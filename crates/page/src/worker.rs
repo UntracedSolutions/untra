@@ -235,6 +235,7 @@ pub(crate) fn request(
         async_or_defer: false,
         source: RequestSource::Fetch,
         use_cors_preflight: false,
+        agent: None,
         exempt_headers: Vec::new(),
         referrer_policy: policy,
         ancestors: Vec::new(),
@@ -329,6 +330,7 @@ enum Script {
 /// Поток воркера: изолят, глобальный объект, загрузка и исполнение скрипта, цикл до
 /// `close()`/`terminate()`, затем снятие (вложенные воркеры, `blob:` URL потока, `Closed`).
 fn run(cfg: Config, start: WorkerStart, link: Link, activity: Activity) {
+    untra_dom::set_agent(start.agent.clone());
     let to_owner = start.to_owner.clone();
     let loads = link.state().loads.clone();
     let Ok(script_url) = Url::parse(start.url.as_str()) else {
@@ -412,6 +414,7 @@ fn run(cfg: Config, start: WorkerStart, link: Link, activity: Activity) {
         })));
         {
             let hs = glue::runtime_pin(rs);
+            untra_bindings::set_global_privacy_control(start.profile.as_deref().is_some_and(|p| p.navigator.gpc()));
             let template = untra_glue::install(hs, cfg.platform, GlobalKind::DedicatedWorkerGlobalScope)
                 .expect("новый изолят");
             // Делегат консоли — как у страницы (методы `V8Console`), журнал — страницы.

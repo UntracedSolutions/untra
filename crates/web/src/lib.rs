@@ -28,6 +28,7 @@ pub use blob_url::{BlobUrlRegistry, clear_blob_urls, set_blob_registry};
 pub use blob::{Blob, BlobReadError, normalize_type};
 pub use body::{BodyInit, Extracted, Unread, cancel_body_reads};
 pub use encoding::{TextDecoder, TextEncoder};
+pub use blob_url::{blob_url_exists, load_blob};
 pub use fetch::{
     Environment, RequestData, ResponseData, build_response, set_environment,
 };

@@ -920,6 +920,10 @@ pub fn computed_text_with(
 /// Сериализация longhand-а; `used` спрашивается для физического свойства.
 pub(crate) fn longhand_text(style: &ComputedStyle, prop: PropertyId, used: Used) -> Option<String> {
     let named = prop.resolve();
+    // `ValueForNinePieceImage` от `border-image`: своего места в стиле нет.
+    if named == PropertyId::WebkitBorderImage {
+        return crate::shorthands::text(style, PropertyId::BorderImage, used);
+    }
     // Логическое свойство — значение физического по режиму письма элемента
     // (`CSSDirectionAwareResolver`; Blink отдаёт `ResolveDirectionAwareProperty`).
     let prop = crate::logical::physical(named, writing_mode(style));

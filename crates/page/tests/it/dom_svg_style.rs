@@ -135,3 +135,28 @@ fn svg_mathml_inline_style_and_mixins_match_chrome() {
     }
     assert_eq!(got.lines().count(), CHROME.lines().count());
 }
+
+/// Свойства SVG из JS: `CSS.supports`, `element.style` и `getComputedStyle` —
+/// съёмка Chrome 157.0.8103.78 (CfT Linux) `crates/css/tests/fixtures/svg.tsv`.
+#[test]
+fn svg_properties_match_chrome() {
+    let rows = include_str!("../../../css/tests/fixtures/svg.tsv");
+    let html = "<!DOCTYPE html><div id=t style='font-size: 20px; color: rgb(1, 2, 3)'></div>";
+    let text = include_str!("../../../profile/examples/windows-x64-cft157-ref.json");
+    let profile: Profile = untra_profile::load(text).expect("пример профиля");
+    let opts = LoadOptions { virtual_time: true, profile: Some(Arc::new(profile)), ..LoadOptions::DEFAULT };
+    let mut p = Page::load_with(html.as_bytes(), opts).expect("загрузка");
+    let script = format!(
+        "{rows:?}.trimEnd().split('\\n').map(row => {{
+            const [p, v] = row.split('\\t'), t = document.getElementById('t');
+            t.style.setProperty(p, v);
+            const out = [p, v, t.style.getPropertyValue(p), getComputedStyle(t).getPropertyValue(p)];
+            t.style.removeProperty(p);
+            return out.join('\\t') + (CSS.supports(p, v) === (out[2] !== '') ? '' : ' supports');
+        }}).join('\\n')"
+    );
+    let got = p.evaluate(&script).expect("сценарий");
+    let bad: Vec<_> = got.lines().zip(rows.lines()).filter(|(got, want)| got != want).collect();
+    assert_eq!(got.lines().count(), rows.lines().count());
+    assert!(bad.is_empty(), "{} расхождений:\n{bad:#?}", bad.len());
+}

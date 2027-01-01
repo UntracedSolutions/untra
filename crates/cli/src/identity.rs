@@ -198,7 +198,8 @@ fn add(args: &[String]) -> ExitCode {
     if !valid_name(name) {
         return usage_err(&format!("identity name \"{}\" is invalid: use [a-z0-9][a-z0-9_-]{{0,63}}, not a Windows device name", crate::shown(name)));
     }
-    let (mut profile, mut session, mut proxy, mut bypass, mut tz, mut lang) = (None, None, None, None, None, None);
+    let (mut profile, mut session, mut proxy, mut bypass, mut ua) = (None, None, None, None, None);
+    let mut region = crate::region::Region::default();
     let mut it = args[1..].iter();
     while let Some(flag) = it.next() {
         let Some(val) = it.next() else { return usage_err(&format!("{} has no value", shown(flag))) };
@@ -207,9 +208,11 @@ fn add(args: &[String]) -> ExitCode {
             "--session" => &mut session,
             "--proxy" => &mut proxy,
             "--proxy-bypass" => &mut bypass,
-            "--timezone" | "--tz" => &mut tz,
-            "--lang" => &mut lang,
-            _ => return usage_err(&format!("unknown parameter {}", shown(flag))),
+            "--user-agent" => &mut ua,
+            _ => match region.take::<std::convert::Infallible>(flag, &mut || Ok(val.clone())) {
+                Ok(true) => continue,
+                _ => return usage_err(&format!("unknown parameter {}", shown(flag))),
+            },
         };
         *slot = Some(val.clone());
     }
@@ -221,7 +224,7 @@ fn add(args: &[String]) -> ExitCode {
     {
         return usage_err(&e);
     }
-    // Профиль: как есть (проверяется сразу); с поясом или языком — своя копия, правленная кодом `profile set`.
+    // Профиль: как есть (проверяется сразу); с поясом, языком, координатами или User-Agent — своя копия, правленная кодом `profile set`.
     let mut profile_path = None;
     let mut base_text = None;
     if let Some(p) = &profile {
@@ -260,7 +263,7 @@ fn add(args: &[String]) -> ExitCode {
         }
         undo.0.push(own.clone());
     }
-    let derived = tz.is_some() || lang.is_some();
+    let derived = region.any() || ua.is_some();
     if derived {
         let text = match base_text {
             Some(t) => t,
@@ -269,16 +272,19 @@ fn add(args: &[String]) -> ExitCode {
                 Err(e) => return fail(e),
             },
         };
-        let mut pairs = Vec::new();
-        if let Some(l) = &lang {
-            pairs.push(("locale.languages".to_string(), l.clone()));
-        }
-        if let Some(t) = &tz {
-            pairs.push(("locale.timezone".to_string(), t.clone()));
-        }
-        let text = match untra_profile::edit::apply(&text, &pairs) {
+        let text = match region.apply(text) {
             Ok(t) => t,
-            Err(e) => return usage_err(&format!("--timezone/--lang: {e}")),
+            Err(e) => return usage_err(&e),
+        };
+        let text = match ua.as_ref().map(|ua| untra_profile::user_agent::edit(&text, &[], ua)) {
+            None => text,
+            Some(Ok((t, note))) => {
+                if let Some(note) = note {
+                    eprintln!("untra identity: --user-agent: {note}");
+                }
+                t
+            }
+            Some(Err(e)) => return usage_err(&format!("--user-agent: {e}")),
         };
         let out = own.join("profile.json");
         undo.0.push(out.clone());
@@ -314,8 +320,9 @@ fn add(args: &[String]) -> ExitCode {
         "session_owned": owned_session,
         "proxy": proxy,
         "proxy_bypass": bypass,
-        "timezone": tz,
-        "lang": lang,
+        "timezone": region.timezone,
+        "lang": region.lang,
+        "geo": region.geo,
     });
     let text = serde_json::to_string_pretty(&rec).unwrap_or_default() + "\n";
     match put_file(&rec_path, &text, false) {
@@ -406,6 +413,9 @@ fn show(name: &str) -> ExitCode {
     }
     if let Some(l) = g("lang") {
         println!("lang      {l}");
+    }
+    if let Some(g) = g("geo") {
+        println!("geo       {g}");
     }
     ExitCode::SUCCESS
 }

@@ -1,7 +1,7 @@
 //! Правила согласованности (ADR 005, правило 4 и 5). Каждое правило — отдельная функция.
 
 use crate::{derive, short};
-use crate::types::{Arch, OsFamily, Profile, Source, css_hex};
+use crate::types::{Arch, MediaDeviceKind, OsFamily, PermissionState, Profile, Source, UaBrand, css_hex};
 
 pub type RuleFn = fn(&Profile) -> Result<(), String>;
 
@@ -35,6 +35,7 @@ pub const RULES: &[(&str, RuleFn)] = &[
     ("system-colors", system_colors),
     ("theme-colors", theme_colors),
     ("battery", battery),
+    ("media-devices", media_devices),
     ("keyboard-layout", keyboard_layout),
     ("fonts-defaults", fonts_defaults),
     ("color-depth", color_depth),
@@ -44,7 +45,13 @@ pub const RULES: &[(&str, RuleFn)] = &[
     ("navigator-constants", navigator_constants),
     ("permissions-complete", permissions_complete),
     ("gpu-snapshot", gpu_snapshot),
+    ("gpu-custom", crate::gpu_custom::lint_strings),
+    ("gpu-class", crate::gpu_custom::lint_class),
     ("heap-limit", heap_limit),
+    ("media-source-refused", media_source_refused),
+    ("geolocation-permission", geolocation_permission),
+    ("geolocation-timezone", geolocation_timezone),
+    ("ua-data", ua_data_of_chrome),
 ];
 
 /// Формат: значения, с которыми движок не может работать (отказ, паника, ноль в делителе). Только они мешают
@@ -83,6 +90,13 @@ fn major(p: &Profile) -> Result<u32, String> {
     })
 }
 
+fn header_text(field: &str, value: &str) -> Result<(), String> {
+    match value.chars().find(|c| !matches!(c, '\t' | ' '..='~' | '\u{80}'..='\u{ff}')) {
+        Some(c) => Err(format!("{field}: character {c:?} cannot be sent in an HTTP header")),
+        None => Ok(()),
+    }
+}
+
 /// Значения профиля, которые уходят в заголовки запроса: символ — один байт (ByteString Fetch), управляющих нет.
 fn header_chars(p: &Profile) -> Result<(), String> {
     let (net, ch) = (&p.net, &p.net.client_hints);
@@ -96,9 +110,18 @@ fn header_chars(p: &Profile) -> Result<(), String> {
         ("net.client_hints.model", &ch.model),
         ("meta.browser.brand", p.meta.browser.brand.as_deref().unwrap_or_default()),
     ] {
-        if let Some(c) = value.chars().find(|c| !matches!(c, '\t' | ' '..='~' | '\u{80}'..='\u{ff}')) {
-            return Err(format!("{field}: character {c:?} cannot be sent in an HTTP header"));
-        }
+        header_text(field, value)?;
+    }
+    let brands = |list: &Option<Vec<UaBrand>>| list.iter().flatten().flat_map(|b| [b.brand.clone(), b.version.clone()]).collect::<String>();
+    for (field, value) in [
+        ("net.client_hints.brands", brands(&ch.brands)),
+        ("net.client_hints.full_version_list", brands(&ch.full_version_list)),
+        ("net.client_hints.full_version", ch.full_version.clone().unwrap_or_default()),
+    ] {
+        header_text(field, &value)?;
+    }
+    if net.user_agent.trim_matches([' ', '\t']) != net.user_agent {
+        return Err("net.user_agent: a space or tab at the start or end is not part of an HTTP header value: a server would read another string than navigator.userAgent".into());
     }
     // Обычный запрос несёт U+0080–U+00FF одним байтом, а WebSocket и `CONNECT` — строку UTF-8 (`HeaderValue::from_str`,
     // http 1.5.0): у одного профиля было бы два разных значения.
@@ -129,6 +152,41 @@ fn trust_anchor_ids(p: &Profile) -> Result<(), String> {
         return Err(format!("net.trust_anchor_ids take {total} bytes, at most 65533 fit"));
     }
     Ok(())
+}
+
+/// Заданные `navigator.platform`, `navigator.app_version` и необязательные поля `net.client_hints` ↔ то, что Chrome
+/// этой версии и ОС выводит сам.
+pub fn ua_data_of_chrome(p: &Profile) -> Result<(), String> {
+    let mut plain = p.clone();
+    let ch = &mut plain.net.client_hints;
+    (ch.brands, ch.full_version_list, ch.full_version, ch.sent) = (None, None, None, None);
+    (plain.navigator.platform, plain.navigator.app_version) = (None, None);
+    let mut bad = Vec::new();
+    match (derive::ua_data(p), derive::ua_data(&plain).unwrap_or_default()) {
+        (None, _) => bad.push("net.client_hints.sent is false: Chrome always sends client hints".to_string()),
+        (Some(has), want) => {
+            for (field, has, want) in [
+                ("brands", &has.brands, &want.brands),
+                ("full_version_list", &has.full_version_list, &want.full_version_list),
+            ] {
+                if has != want {
+                    bad.push(format!("net.client_hints.{field} is {has:?}, Chrome of this profile has {want:?}"));
+                }
+            }
+            if has.full_version != want.full_version {
+                bad.push(format!("net.client_hints.full_version is `{}`, meta.chrome_version is `{}`", has.full_version, want.full_version));
+            }
+        }
+    }
+    for (field, has, want) in [
+        ("platform", derive::platform(p), derive::platform(&plain)),
+        ("app_version", derive::app_version(p), derive::app_version(&plain)),
+    ] {
+        if has != want {
+            bad.push(format!("navigator.{field} is `{has}`, Chrome with this OS and User-Agent has `{want}`"));
+        }
+    }
+    if bad.is_empty() { Ok(()) } else { Err(bad.join("; ")) }
 }
 
 /// User-Agent ↔ client hints ↔ ОС.
@@ -371,7 +429,7 @@ pub fn gpu_renderer_os(p: &Profile) -> Result<(), String> {
     Ok(())
 }
 
-fn same_numbers(a: &serde_json::Value, b: &serde_json::Value) -> bool {
+pub(crate) fn same_numbers(a: &serde_json::Value, b: &serde_json::Value) -> bool {
     use serde_json::Value::{Array, Number};
     match (a, b) {
         (Number(x), Number(y)) => x.as_f64() == y.as_f64(),
@@ -813,6 +871,35 @@ pub fn theme_colors(p: &Profile) -> Result<(), String> {
     Ok(())
 }
 
+/// Устройства: список сходится со счётчиками и идёт с солью; при выданном праве без списка нечего показать странице.
+pub fn media_devices(p: &Profile) -> Result<(), String> {
+    let d = &p.media.devices;
+    let kinds = [
+        ("audio_inputs", d.audio_inputs, MediaDeviceKind::AudioInput, "microphone"),
+        ("video_inputs", d.video_inputs, MediaDeviceKind::VideoInput, "camera"),
+        ("audio_outputs", d.audio_outputs, MediaDeviceKind::AudioOutput, "microphone"),
+    ];
+    let Some(list) = &d.list else {
+        let granted = |name: &str| p.features.permissions.iter().any(|x| x.name == name && x.state == PermissionState::Granted);
+        return match kinds.iter().find(|(_, n, _, permission)| *n > 0 && granted(permission)) {
+            Some((name, n, _, permission)) => Err(format!(
+                "features.permissions grants `{permission}` and media.devices.{name} = {n}, but media.devices.list is not set: the page is to see labels and ids"
+            )),
+            None => Ok(()),
+        };
+    };
+    for (name, n, kind, _) in kinds {
+        let have = list.iter().filter(|x| x.kind == kind).count();
+        if have != n as usize {
+            return Err(format!("media.devices.{name} = {n}, but media.devices.list has {have}: the page is answered from the list"));
+        }
+    }
+    if !list.is_empty() && d.salt.is_none() {
+        return Err("media.devices.list is set without media.devices.salt: the ids are hashed with an empty salt".into());
+    }
+    Ok(())
+}
+
 /// Батарея: уровень 0…1 с шагом 0,01, время — секунды ≥ 0 или `null` (`Infinity`). Связи полей на Windows —
 /// `ComputeWebBatteryStatus` (`services/device/battery/battery_status_manager_win.cc:117-143`): полный заряд от
 /// сети — `charging_time` 0, неполный — `Infinity`; без сети `charging_time` — `Infinity`; время разряда от
@@ -848,6 +935,38 @@ pub fn battery(p: &Profile) -> Result<(), String> {
         ));
     }
     Ok(())
+}
+
+/// Отказ закрывает тип из списка поддержанных: действует отказ.
+pub fn media_source_refused(p: &Profile) -> Result<(), String> {
+    let m = &p.media;
+    let pairs = m.media_source_refused.iter().flat_map(|r| m.media_source_types.iter().map(move |t| (r, t)));
+    let hidden: Vec<String> = pairs.filter(|(r, t)| refusal_covers(r, t)).map(|(r, t)| format!("refused `{r}` covers `{t}`")).collect();
+    if hidden.is_empty() {
+        return Ok(());
+    }
+    Err(format!("media.media_source_refused applies over media.media_source_types, the page gets false: {}", hidden.join("; ")))
+}
+
+/// Закрывает ли отказ `refused` тип `ty` — то же правило, что `covers` в `dom` (`media/codecs.rs`), менять вместе:
+/// контейнер один без учёта регистра; кодеков нет у обоих либо все кодеки отказа названы в типе.
+fn refusal_covers(refused: &str, ty: &str) -> bool {
+    let (no, asked) = (container_and_codecs(refused), container_and_codecs(ty));
+    no.0.eq_ignore_ascii_case(asked.0) && no.1.is_empty() == asked.1.is_empty() && no.1.iter().all(|c| asked.1.contains(c))
+}
+
+/// Тип до `;` и список из первого параметра `codecs`, без кавычек и пробелов; `;` в кавычках параметр не кончает.
+fn container_and_codecs(s: &str) -> (&str, Vec<String>) {
+    let ascii_space = |c: char| c.is_ascii_whitespace() || c == '\u{0b}';
+    let mut quoted = false;
+    let mut params = s.split(move |c: char| {
+        quoted ^= c == '"';
+        c == ';' && !quoted
+    });
+    let codecs = params.find_map(|x| x.split_once('=').filter(|(k, _)| k.trim().eq_ignore_ascii_case("codecs")));
+    let codecs = codecs.map(|(_, v)| v.replace('"', "")).unwrap_or_default();
+    let codecs = codecs.split(',').map(|c| c.trim_matches(ascii_space).to_string()).filter(|c| !c.is_empty()).collect();
+    (s.split(';').next().unwrap_or_default().trim(), codecs)
 }
 
 /// Раскладка — только та, для которой есть таблица символов: по чужому имени отвечать было бы нечем.
@@ -929,6 +1048,37 @@ pub fn timezone_iana(p: &Profile) -> Result<(), String> {
         ));
     }
     Ok(())
+}
+
+/// Координаты заданы, а разрешения нет: страница их сразу не получит.
+pub fn geolocation_permission(p: &Profile) -> Result<(), String> {
+    let state = p.features.permissions.iter().find(|e| e.name == "geolocation").map(|e| e.state);
+    if p.geolocation.is_none() || state == Some(PermissionState::Granted) {
+        return Ok(());
+    }
+    Err("geolocation is set, but the geolocation permission in features.permissions is not `granted`: a page does not get the coordinates without it".into())
+}
+
+/// Стандартное (не летнее) смещение поясов IANA в минутах, строка на смещение; tzdata 2026f. Поясов без места (`UTC`,
+/// `Etc/*`, `EST5EDT`) здесь нет. Источник — IANA Time Zone Database (https://www.iana.org/time-zones), она в общественном
+/// достоянии; здесь только выведенные из неё смещения.
+const IANA_OFFSETS: &str = include_str!("iana_offsets.txt");
+
+/// Наибольшее расхождение солнечного времени долготы и пояса, часы. У настоящих мест — до 3,1 (запад Китая).
+const MAX_SOLAR_GAP: f64 = 4.0;
+
+/// Долгота координат грубо сходится со смещением `locale.timezone`; пояс без места не проверяется.
+pub fn geolocation_timezone(p: &Profile) -> Result<(), String> {
+    let z = &p.locale.timezone;
+    let row = IANA_OFFSETS.lines().find(|l| l.split(' ').skip(1).any(|n| n == z));
+    let offset = row.and_then(|l| l.split(' ').next()?.parse::<f64>().ok());
+    let (Some(g), Some(offset)) = (&p.geolocation, offset) else { return Ok(()) };
+    let gap = (g.longitude / 15.0 - offset / 60.0).abs() % 24.0;
+    let gap = gap.min(24.0 - gap);
+    if gap <= MAX_SOLAR_GAP {
+        return Ok(());
+    }
+    Err(format!("geolocation.longitude = {} is {gap:.1} hours of solar time away from locale.timezone `{z}`", g.longitude))
 }
 
 /// Имена, которые ICU знает сверх IANA: старые короткие, `SystemV/*` и бывшие ссылки tzdata. Источник — `Names` из
@@ -1720,19 +1870,22 @@ pub fn gpu_snapshot(p: &Profile) -> Result<(), String> {
             }
         }
     }
-    let Some(renderer) = p.gpu.unmasked_renderer.as_deref().filter(|_| p.meta.os.family == OsFamily::Windows) else {
+    let Some(renderer) = catalog_renderer(p).filter(|_| p.meta.os.family == OsFamily::Windows) else {
         return Ok(());
     };
+    let custom = p.meta.gpu_custom.is_some();
     let generated = p.meta.source == Source::Generator;
     let (mut known, mut newest) = (false, None);
-    for s in short::model_snapshots(renderer) {
+    for s in short::model_snapshots(&renderer) {
         let s = s?;
         known = true;
         if derive::chrome_major(&s.profile.meta.chrome_version) != Some(major(p)?) {
             continue;
         }
         let unverified = not_captured(&s);
-        let skip = |path: &str| !generated && unverified.iter().any(|u| covers(u, path));
+        let skip = |path: &str| {
+            (custom && own_string(path)) || (!generated && unverified.iter().any(|u| covers(u, path)))
+        };
         match model_diff(p, &s.profile, generated, &skip)? {
             None => return Ok(()),
             Some(d) => {
@@ -1755,11 +1908,11 @@ pub fn gpu_snapshot(p: &Profile) -> Result<(), String> {
 /// Пометка для `profile check` (не нарушение): что в снятом профиле Windows каталог не подтверждает. Сгенерированный
 /// профиль несёт такой список сам (`meta.generator.unverified`).
 pub fn gpu_unverified(p: &Profile) -> Option<String> {
-    let renderer = p.gpu.unmasked_renderer.as_deref()?;
+    let renderer = catalog_renderer(p)?;
     if p.meta.os.family != OsFamily::Windows || p.meta.source == Source::Generator {
         return None;
     }
-    match short::model_snapshots(renderer).next() {
+    match short::model_snapshots(&renderer).next() {
         None => Some(format!(
             "GPU `{renderer}` is not in the catalog: WebGL, WebGPU, codecs, cores, memory and screen are not verified against the model"
         )),
@@ -1770,9 +1923,26 @@ pub fn gpu_unverified(p: &Profile) -> Option<String> {
     }
 }
 
+/// Строка модели, от которой значения карты: у своей карты (`meta.gpu_custom`) — `based_on`, а не строка профиля.
+fn catalog_renderer(p: &Profile) -> Option<String> {
+    match &p.meta.gpu_custom {
+        Some(c) => crate::catalog::gpu_models().iter().find(|m| m.id == c.based_on)?.unmasked_renderer(),
+        None => p.gpu.unmasked_renderer.clone(),
+    }
+}
+
+/// Строка, которую задаёт `gpu.custom`.
+fn own_string(path: &str) -> bool {
+    let of = |ends: &[&str]| ends.iter().any(|e| path.ends_with(e));
+    match path.starts_with("gpu.webgpu.adapters.") {
+        true => of(&[".info.vendor", ".info.architecture", ".info.device", ".info.description"]),
+        false => of(&[".params.UNMASKED_VENDOR_WEBGL", ".params.UNMASKED_RENDERER_WEBGL"]),
+    }
+}
+
 /// Поля модели, которых съём не подтвердил. Не снята даже строка рендерера — модель не снимали вовсе: её WebGL, WebGPU
 /// и медиа каталог взял с другой карты вендора, хотя в `unverified` они названы не у всех.
-fn not_captured(s: &short::ModelSnapshot) -> Vec<&'static str> {
+pub(crate) fn not_captured(s: &short::ModelSnapshot) -> Vec<&'static str> {
     let mut fields = s.unverified.clone();
     if fields.contains(&"gpu.unmasked_renderer") {
         for f in ["gpu.webgl", "gpu.webgl2", "gpu.webgpu", "media"] {
@@ -1903,6 +2073,12 @@ mod tests {
             o.as_object_mut().unwrap().remove(key).unwrap();
             o
         };
+        let with = |ptr: &str, key: &str, x: serde_json::Value| {
+            let v: serde_json::Value = serde_json::from_str(WIN).unwrap();
+            let mut o = v.pointer(ptr).unwrap().clone();
+            o[key] = x;
+            o
+        };
         let limits = "/gpu/webgpu/adapters/default/limits";
         // 256 OID: 255 по 255 байт (и байт длины у каждого), последний добирает список до `total`.
         let anchors = |total: usize| -> serde_json::Value {
@@ -1915,8 +2091,15 @@ mod tests {
             ("/meta/chrome_version", "158.0.0.0".into(), "tls-http2-version"),
             ("/net/user_agent", "a\nb".into(), "header-chars"),
             ("/net/user_agent", "Any/1.0 é".into(), "header-chars"),
+            ("/net/user_agent", "".into(), "schema"),
+            ("/net/user_agent", " Any/1.0".into(), "header-chars"),
+            ("/net/user_agent", "Any/1.0\t".into(), "header-chars"),
             ("/net/accept_language", "dé".into(), "header-chars"),
             ("/net/client_hints/model", "Модель".into(), "header-chars"),
+            ("/net/client_hints", with("/net/client_hints", "brands", serde_json::json!([{ "brand": "a\nb", "version": "1" }])), "header-chars"),
+            ("/net/client_hints", with("/net/client_hints", "full_version_list", serde_json::json!([{ "brand": "a", "version": "Ж" }])), "header-chars"),
+            ("/net/client_hints", with("/net/client_hints", "full_version", "1\r".into()), "header-chars"),
+            ("/net/client_hints", with("/net/client_hints", "brands", serde_json::json!([{ "brand": "a" }])), "schema"),
             ("/net/trust_anchor_ids", serde_json::json!(["1.x"]), "schema"),
             ("/net/trust_anchor_ids", serde_json::json!(["1.18446744073709551616"]), "trust-anchor-ids"),
             ("/net/trust_anchor_ids", serde_json::json!(["1.".repeat(255) + "1"]), "trust-anchor-ids"),
@@ -1937,6 +2120,16 @@ mod tests {
         for (ptr, x) in [
             ("/net/user_agent", serde_json::json!("Any/1.0")),
             ("/net/client_hints/model", "é".into()),
+            ("/net/client_hints/architecture", "".into()),
+            ("/net/client_hints/bitness", "".into()),
+            ("/net/client_hints/platform", "".into()),
+            ("/net/client_hints", with("/net/client_hints", "brands", serde_json::json!([]))),
+            ("/net/client_hints", with("/net/client_hints", "brands", serde_json::json!([{ "brand": "A\"\\B", "version": "" }]))),
+            ("/net/client_hints", with("/net/client_hints", "full_version", "9".into())),
+            ("/net/client_hints", with("/net/client_hints", "sent", false.into())),
+            ("/navigator/vendor", "".into()),
+            ("/navigator", with("/navigator", "platform", "MacIntel".into())),
+            ("/navigator", with("/navigator", "app_version", "".into())),
             ("/navigator/device_memory", 3.into()),
             ("/navigator/hardware_concurrency", 200.into()),
             ("/screen/refresh_rate", serde_json::Value::Null),

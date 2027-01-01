@@ -32,6 +32,17 @@ moves = [
   ["globalThis", "AsyncDisposableStack", "decodeURI", "renumber"],
 ]
 
+# Готовый V8 со сжатием указателей под x86_64-pc-windows-msvc: релиз с тегом tag в репозитории url, собран packaging/windows/v8.ps1.
+# version — крейт v8, для которого он собран: при другой версии в Cargo.lock packaging/windows/build.ps1 останавливается.
+# sha256_lib — распакованная библиотека. При смене крейта — новая сборка, новый релиз и новые суммы.
+[v8.windows]
+version = "152.2.0"
+url = "https://github.com/UntracedSolutions/untra"
+tag = "v8-152.2.0-ptrcomp-windows"
+sha256_lib_gz = "1bd0253d8e7d9e450b8cd029e0272427acbc88eacae1b7c050896dcf8ac0e8dc"
+sha256_lib = "6a706ff10a9a5820619ce8c99ebea9e1b5582a30247a52d92baa7086c5a35194"
+sha256_binding = "23340d545149e601f8739aaa1f7fe56fc9bed23c619b30e8706e9b17b25f1ad5"
+
 # skia-safe и skia-bindings (ADR 009 п. 1): milestone — как у Chrome.
 [skia]
 crate = "0.157.0"

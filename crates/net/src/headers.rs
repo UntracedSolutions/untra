@@ -13,7 +13,7 @@ use std::{
     task::Poll,
 };
 
-use untra_profile::{Profile, derive};
+use untra_profile::{Profile, agent::AgentOverride, derive};
 use wreq::{
     header::{
         ACCEPT, CACHE_CONTROL, CONNECTION, HeaderMap, HeaderName, HeaderValue, IF_MODIFIED_SINCE, IF_NONE_MATCH,
@@ -43,31 +43,13 @@ pub(crate) fn chrome_major(profile: &Profile) -> Result<u32, NetError> {
     })
 }
 
-/// Значение заголовка устройства (UA, client hints, язык) из профиля;
-/// `None` — заголовок не из профиля.
-pub(crate) fn device_value(profile: &Profile, major: u32, name: &str) -> Option<String> {
-    let net = &profile.net;
-    let ch = &net.client_hints;
-    let brand = profile.meta.browser.brand.as_deref();
-    let quoted = |s: &str| format!("\"{s}\"");
-    let flag = |b: bool| if b { "?1" } else { "?0" }.to_string();
-    Some(match name {
-        "user-agent" => net.user_agent.clone(),
-        "accept-language" => net.accept_language.clone(),
-        "sec-ch-ua" => derive::sec_ch_ua(major, brand),
-        "sec-ch-ua-mobile" => derive::sec_ch_ua_mobile(ch.mobile).to_string(),
-        "sec-ch-ua-platform" => quoted(&ch.platform),
-        "sec-ch-ua-platform-version" => quoted(&ch.platform_version),
-        "sec-ch-ua-arch" => quoted(&ch.architecture),
-        "sec-ch-ua-bitness" => quoted(&ch.bitness),
-        "sec-ch-ua-model" => quoted(&ch.model),
-        "sec-ch-ua-wow64" => flag(ch.wow64),
-        "sec-ch-ua-full-version" => quoted(&profile.meta.chrome_version),
-        "sec-ch-ua-full-version-list" => {
-            derive::sec_ch_ua_full_version_list(major, brand, &profile.meta.chrome_version)
-        }
-        _ => return None,
-    })
+/// Значение заголовка устройства (UA, язык) из профиля; `None` — заголовок не из профиля. Подсказки — `Values`.
+pub(crate) fn device_value(profile: &Profile, name: &str) -> Option<String> {
+    match name {
+        "user-agent" => Some(profile.net.user_agent.clone()),
+        "accept-language" => Some(profile.net.accept_language.clone()),
+        _ => None,
+    }
 }
 
 /// Значение заголовка — ByteString Fetch: каждый символ до U+00FF — один байт
@@ -122,7 +104,8 @@ pub(crate) fn author_header(
 
 /// Заголовки клиентских подсказок со значениями из профиля, по номеру
 /// подсказки (`client_hints::NAMES`); без значения в профиле — `None`.
-struct HintHeaders {
+#[derive(Clone)]
+pub(crate) struct HintHeaders {
     values: Vec<Option<(HeaderName, HeaderValue)>>,
     /// Сырые `rtt`, `downlink` и соли профиля: значения заголовков зависят от хоста и пути
     /// (`client_hints::Noise`): соль браузера (навигация) и соль Blink (подресурс).
@@ -133,8 +116,8 @@ struct HintHeaders {
 }
 
 impl HintHeaders {
-    fn new(profile: &Profile, major: u32) -> Result<HintHeaders, NetError> {
-        let values = Values::new(profile, |n| device_value(profile, major, n));
+    fn new(profile: &Profile) -> Result<HintHeaders, NetError> {
+        let values = Values::new(profile);
         let values = client_hints::NAMES
             .iter()
             .map(|n| values.get(n).map(|v| header(n, v)).transpose())
@@ -147,6 +130,21 @@ impl HintHeaders {
             browser_salt: derive::header_salt(profile),
             blink_salt: derive::blink_salt(profile),
         })
+    }
+
+    /// Подсказки под командой `setUserAgentOverride`: `Sec-CH-UA*` — её метаданных, без них подсказок UA нет; прочие —
+    /// профиля. `None` — своего UA команда не задала.
+    fn with_agent(&self, agent: &AgentOverride) -> Result<Option<HintHeaders>, NetError> {
+        if agent.user_agent().is_none() {
+            return Ok(None);
+        }
+        let mut out = self.clone();
+        for (n, slot) in client_hints::NAMES.iter().zip(&mut out.values) {
+            if derive::UaData::default().header(n).is_some() {
+                *slot = agent.metadata.as_ref().and_then(|m| m.header(n)).map(|v| header(n, &v)).transpose()?;
+            }
+        }
+        Ok(Some(out))
     }
 
     /// Подсказка для запроса к `host`: `rtt` и `downlink` — с шумом Chrome пути `noise`.
@@ -215,6 +213,95 @@ pub(crate) struct BodyType<'a> {
     pub(crate) from_history: bool,
 }
 
+/// `DNT` и `Sec-GPC` настроек профиля в порядке, в котором их ставит Chrome: имя, написание HTTP/1.1 (`kDoNotTrackHeader`,
+/// `kGlobalPrivacyControlHeader`, loader_constants.cc:9-10), значение. Обе настройки выключены — пусто.
+struct Privacy<'p>(Vec<(&'static str, &'static str, &'p str)>);
+
+impl<'p> Privacy<'p> {
+    fn of(profile: &'p Profile) -> Privacy<'p> {
+        let n = &profile.navigator;
+        let dnt = n.dnt().map(|v| ("dnt", "DNT", v));
+        Privacy(dnt.into_iter().chain(n.gpc().then_some(("sec-gpc", "Sec-GPC", "1"))).collect())
+    }
+
+    fn names(&self) -> Vec<&'static str> {
+        self.0.iter().map(|(n, _, _)| *n).collect()
+    }
+
+    fn case(&self) -> Vec<&'static str> {
+        self.0.iter().map(|(_, c, _)| *c).collect()
+    }
+
+    fn values(&self) -> Vec<(&'static str, &'p str)> {
+        self.0.iter().map(|(n, _, v)| (*n, *v)).collect()
+    }
+
+    /// Порядок `order` с этими заголовками на месте `at`.
+    fn within(&self, order: &[&'static str], at: usize) -> Vec<&'static str> {
+        let (head, tail) = order.split_at(at.min(order.len()));
+        head.iter().copied().chain(self.names()).chain(tail.iter().copied()).collect()
+    }
+}
+
+/// Ставит ли имя в `HTTPHeaderMap` сам Blink: `User-Agent`, подсказки `initial` и заголовки [`Privacy`] (в `blink_map`
+/// они есть, только когда настройка включена).
+pub(crate) fn set_by_blink(n: &str, blink_map: &[&str], initial: HintSet) -> bool {
+    n == "user-agent" || initial.contains(n) || (matches!(n, "dnt" | "sec-gpc") && blink_map.contains(&n))
+}
+
+/// Кто начал навигацию: от этого зависит место `DNT` и `Sec-GPC` (navigation_request.cc:389-430).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum NavStart {
+    /// Браузер (адресная строка, F5, история): они перед `upgrade-insecure-requests`.
+    Browser,
+    /// Страница (ссылка, скрипт, кадр): порядок обхода `HTTPHeaderMap` (`RenderFrameImpl::FinalizeRequestInternal`).
+    Renderer,
+    /// Форма с телом: в карте ещё `content-type`.
+    Form,
+    /// `location.reload()`: браузер снимает их и ставит заново, после заголовков рендерера.
+    Reload,
+}
+
+impl NavStart {
+    /// Начало навигации по запросу. Браузерную перезагрузку страницы, открытой по ссылке, от `location.reload()` у GET
+    /// не отличить (инициатор есть у обеих): считается второй.
+    pub(crate) fn of(req: &crate::FetchRequest) -> NavStart {
+        let page = matches!(req.kind, crate::RequestKind::Nested(_)) || req.navigation_initiator.is_some();
+        let bodyless = matches!(req.method.as_str(), "GET" | "HEAD");
+        if !page || req.navigation_content_type_from_history {
+            NavStart::Browser
+        } else if bodyless && req.cache == crate::CacheMode::NoCache {
+            NavStart::Reload
+        } else if !bodyless && req.navigation_content_type.is_some() {
+            NavStart::Form
+        } else {
+            NavStart::Renderer
+        }
+    }
+
+    /// Ставит `privacy` в порядок навигации `names`.
+    fn place(self, names: &mut Vec<String>, privacy: &[&str]) {
+        const UIR: &str = "upgrade-insecure-requests";
+        const TYPE: &str = "content-type";
+        let uir = names.iter().position(|n| n == UIR).unwrap_or(0);
+        let (at, block) = match self {
+            NavStart::Browser => (uir, privacy.to_vec()),
+            NavStart::Reload => {
+                let last = names.iter().rposition(|n| n == UIR || n == TYPE);
+                (last.map_or(0, |i| i + 1), privacy.to_vec())
+            }
+            NavStart::Renderer | NavStart::Form => {
+                let form = (self == NavStart::Form).then_some(TYPE);
+                let map: Vec<&str> = form.into_iter().chain([UIR]).chain(privacy.iter().copied()).collect();
+                let at = names[..uir].iter().filter(|n| !map.contains(&n.as_str())).count();
+                names.retain(|n| !map.contains(&n.as_str()));
+                (at, header_map::iteration_order(&map).into_iter().map(|i| map[i]).collect())
+            }
+        };
+        names.splice(at..at, block.into_iter().map(String::from));
+    }
+}
+
 /// Заголовки навигации — верхнего уровня и кадра (Chromium `NavigationRequest`):
 /// порядок — `net.header_order` профиля, постоянное — таблица навигации
 /// версии; клиентские подсказки — блоком по набору шага, место блока — по
@@ -235,8 +322,8 @@ pub(crate) struct NavHeaders {
     accept_encoding_plain: &'static str,
     hints: HintHeaders,
     hint_order: &'static [&'static str],
-    /// Порядок на проводе по [`HintPlace`].
-    wires: [Wire; 3],
+    /// Порядок на проводе по [`NavStart`] и [`HintPlace`]; без [`Privacy`] он один — первый.
+    wires: Vec<[Wire; 3]>,
     /// То же при типе тела из записи истории.
     resubmit_wires: [Wire; 3],
 }
@@ -248,7 +335,6 @@ impl NavHeaders {
         table: &'static Subresources,
         streams: Option<&StreamPriorities>,
     ) -> Result<NavHeaders, NetError> {
-        let major = chrome_major(profile)?;
         let mut names: Vec<String> = profile.net.header_order.iter().map(|n| n.to_ascii_lowercase()).collect();
         if !names.iter().any(|n| n == "sec-fetch-storage-access")
             && let Some(i) = names.iter().position(|n| n == "sec-fetch-dest")
@@ -297,19 +383,15 @@ impl NavHeaders {
             .position(|n| is_hint(n))
             .ok_or_else(|| NetError::Profile("net.header_order: no client hints".into()))?;
         names.retain(|n| !is_hint(n));
-        let after = |m: &str| {
-            names.iter().position(|n| n == m).map(|i| i + 1).ok_or_else(|| {
-                NetError::Profile(format!("net.header_order: no {m} to place the hints at"))
-            })
-        };
-        let places = [first, after(nav.client_hints_after_redirect)?, after(nav.client_hints_after_restart)?];
         let mut http2_extra = Vec::new();
         for (n, v) in nav.http2_only {
             http2_extra.push(header(n, v)?);
         }
         let http2_extra = Arc::new(http2_extra);
         let stream = stream_priority(streams, nav.urgency)?;
-        let wire = |at: usize, resubmit: bool| -> Result<Wire, NetError> {
+        let privacy = Privacy::of(profile);
+        let case = privacy.case();
+        let wire = |names: &[String], at: usize, resubmit: bool| -> Result<Wire, NetError> {
             let mut list: Vec<&str> = names.iter().map(String::as_str).collect();
             list.splice(at..at, nav.client_hints.iter().copied());
             if resubmit {
@@ -322,7 +404,7 @@ impl NavHeaders {
                 list.insert(after, "content-type");
             }
             Ok(Wire {
-                order: Arc::new(WireOrder::new(list, nav, &[], &[])?),
+                order: Arc::new(WireOrder::new(list, nav, &case, &[])?),
                 http2_extra: http2_extra.clone(),
                 stream,
                 priority: None,
@@ -333,8 +415,27 @@ impl NavHeaders {
                 observer: None,
             })
         };
-        let wires = [wire(places[0], false)?, wire(places[1], false)?, wire(places[2], false)?];
-        let resubmit_wires = [wire(places[0], true)?, wire(places[1], true)?, wire(places[2], true)?];
+        let layout = |start: NavStart, resubmit: bool| -> Result<[Wire; 3], NetError> {
+            let mut list = names.clone();
+            start.place(&mut list, &privacy.names());
+            let after = |m: &str| {
+                list.iter().position(|n| n == m).map(|i| i + 1).ok_or_else(|| {
+                    NetError::Profile(format!("net.header_order: no {m} to place the hints at"))
+                })
+            };
+            // Подсказки, стоявшие за `upgrade-insecure-requests`, заголовки приватности сдвигают.
+            let moved = names.iter().position(|n| n == "upgrade-insecure-requests").is_some_and(|i| first > i);
+            let first = if moved { first + privacy.0.len() } else { first };
+            let places = [first, after(nav.client_hints_after_redirect)?, after(nav.client_hints_after_restart)?];
+            Ok([wire(&list, places[0], resubmit)?, wire(&list, places[1], resubmit)?, wire(&list, places[2], resubmit)?])
+        };
+        let mut wires = vec![layout(NavStart::Browser, false)?];
+        if !privacy.0.is_empty() {
+            for start in [NavStart::Renderer, NavStart::Form, NavStart::Reload] {
+                wires.push(layout(start, false)?);
+            }
+        }
+        let resubmit_wires = layout(NavStart::Browser, true)?;
         let mut slots = Vec::with_capacity(names.len());
         for n in &names {
             if nav.http2_only.iter().any(|(h, _)| h == n) {
@@ -355,7 +456,7 @@ impl NavHeaders {
                 "content-type" => NavSlot::ContentType,
                 "referer" => NavSlot::Referer,
                 "accept-encoding" => NavSlot::AcceptEncoding,
-                n => match device_value(profile, major, n) {
+                n => match device_value(profile, n) {
                     Some(v) => {
                         let (hn, hv) = header(n, &v)?;
                         NavSlot::Device(hn, hv)
@@ -367,11 +468,15 @@ impl NavHeaders {
                 },
             });
         }
+        for (n, v) in privacy.values() {
+            let (hn, hv) = header(n, v)?;
+            slots.push(NavSlot::Fixed(hn, hv, false));
+        }
         Ok(NavHeaders {
             slots,
             accept_encoding_secure: table.accept_encoding_secure,
             accept_encoding_plain: table.accept_encoding_plain,
-            hints: HintHeaders::new(profile, major)?,
+            hints: HintHeaders::new(profile)?,
             hint_order: nav.client_hints,
             wires,
             resubmit_wires,
@@ -380,25 +485,30 @@ impl NavHeaders {
 
     /// Порядок первого запроса навигации (запасной у слоя клиента).
     pub(crate) fn wire(&self) -> Wire {
-        self.wires[0].clone()
+        self.wires[0][0].clone()
     }
 
-    /// Подсказки, которые навигация может послать (есть значение в профиле).
-    pub(crate) fn hints_available(&self) -> HintSet {
-        self.hints.available().intersect(HintSet::of(self.hint_order))
+    /// Подсказки, которые навигация может послать: есть значение в профиле или в команде `own`.
+    pub(crate) fn hints_available(&self, own: Option<&HintHeaders>) -> HintSet {
+        own.unwrap_or(&self.hints).available().intersect(HintSet::of(self.hint_order))
+    }
+
+    /// Подсказки запроса под командой `setUserAgentOverride`; `None` — профиля.
+    pub(crate) fn agent_hints(&self, agent: Option<&AgentOverride>) -> Result<Option<HintHeaders>, NetError> {
+        Ok(agent.map(|a| self.hints.with_agent(a)).transpose()?.flatten())
     }
 
     /// Заголовки шага `hop` (без `cookie`) и порядок на проводе; `dest` —
     /// назначение кадра (`None` — документ верхнего уровня); `content_type` —
     /// тип тела шага (`None` — без заголовка); `hints` — клиентские подсказки
-    /// шага (их выбирает клиент), `place` — место их блока.
+    /// шага (их выбирает клиент), `own` — их значения под командой, `place` — место их блока, `start` — кто начал навигацию.
     pub(crate) fn build(
         &self,
         hop: &FrameHop,
         dest: Option<FrameDestination>,
         content_type: Option<BodyType<'_>>,
-        hints: HintSet,
-        place: HintPlace,
+        (hints, own): (HintSet, Option<&HintHeaders>),
+        (start, place): (NavStart, HintPlace),
     ) -> Result<(HeaderMap, Wire), NetError> {
         let mut h = HeaderMap::with_capacity(self.slots.len() + 1);
         let put = |h: &mut HeaderMap, name: &'static str, value: &str| -> Result<(), NetError> {
@@ -466,12 +576,16 @@ impl NavHeaders {
         }
         for name in self.hint_order {
             if hints.contains(name)
-                && let Some((n, v)) = self.hints.get(name, &hop.host, Noise::Browser)
+                && let Some((n, v)) = own.unwrap_or(&self.hints).get(name, &hop.host, Noise::Browser)
             {
                 h.append(n, v);
             }
         }
-        let wires = if content_type.is_some_and(|t| t.from_history) { &self.resubmit_wires } else { &self.wires };
+        let wires = if content_type.is_some_and(|t| t.from_history) {
+            &self.resubmit_wires
+        } else {
+            self.wires.get(start as usize).unwrap_or(&self.wires[0])
+        };
         let wire = match place {
             HintPlace::Initial => &wires[0],
             HintPlace::Redirect => &wires[1],
@@ -506,7 +620,6 @@ enum Slot {
 /// постоянные значения версии.
 fn make_slots(
     profile: &Profile,
-    major: u32,
     nav: &Navigation,
     names: &[&str],
     fixed: &[(&str, &str)],
@@ -531,7 +644,7 @@ fn make_slots(
             "access-control-request-headers" => Slot::RequestHeaders,
             n if nav.http2_only.iter().any(|(h, _)| *h == n) => Slot::Http2,
             n => {
-                let v = device_value(profile, major, n).ok_or_else(|| {
+                let v = device_value(profile, n).ok_or_else(|| {
                     NetError::Profile(format!("subresource headers: no value for {n}"))
                 })?;
                 let (hn, hv) = header(n, &v)?;
@@ -587,6 +700,8 @@ const DESTINATIONS: [Destination; 26] = [
 pub(crate) struct SubresourceHeaders {
     table: &'static Subresources,
     streams: Option<&'static StreamPriorities>,
+    /// Имена `HTTPHeaderMap` Blink, которые ставит браузер, в порядке вставки: `blink_map` таблицы и [`Privacy`].
+    blink_map: Vec<&'static str>,
     slots: Vec<Slot>,
     order: Arc<WireOrder>,
     preflight_slots: Vec<Slot>,
@@ -606,7 +721,6 @@ pub(crate) struct SubresourceHeaders {
 /// Заголовки пробы соседнего имени `www`: от запроса не зависят.
 fn www_probe(
     profile: &Profile,
-    major: u32,
     nav: &Navigation,
     table: &Subresources,
     streams: Option<&StreamPriorities>,
@@ -616,7 +730,7 @@ fn www_probe(
         p.fixed.iter().copied().chain([("accept-encoding", table.accept_encoding_secure)]).collect();
     let mut headers = HeaderMap::with_capacity(p.order.len());
     let mut http2 = Vec::new();
-    for slot in make_slots(profile, major, nav, p.order, &fixed)? {
+    for slot in make_slots(profile, nav, p.order, &fixed)? {
         match slot {
             Slot::Device(n, v) => {
                 headers.append(n, v);
@@ -650,7 +764,6 @@ impl SubresourceHeaders {
         table: &'static Subresources,
         streams: Option<&'static StreamPriorities>,
     ) -> Result<SubresourceHeaders, NetError> {
-        let major = chrome_major(profile)?;
         for d in DESTINATIONS {
             if !table.kinds.iter().any(|k| k.destination == d) {
                 return Err(NetError::Profile(format!("no subresource headers {d:?}")));
@@ -659,7 +772,15 @@ impl SubresourceHeaders {
         for u in table.kinds.iter().map(|k| k.urgency).chain([table.async_or_defer_urgency, table.beacon_urgency, table.worker_script.urgency]) {
             stream_priority(streams, u)?;
         }
-        let slots = make_slots(profile, major, nav, table.order, &[])?;
+        // `DNT` и `Sec-GPC` ставит `FrameFetchContext::PrepareRequest` сразу после `User-Agent` (frame_fetch_context.cc:424-447;
+        // у воркера — worker_fetch_context.cc:210-219): место — из обхода карты.
+        let privacy = Privacy::of(profile);
+        let values = privacy.values();
+        let blink_map: Vec<&'static str> = table.blink_map.iter().copied().chain(privacy.names()).collect();
+        // За `user-agent`: место карты в порядке задаёт первое её имя.
+        let agent = table.order.iter().position(|n| *n == "user-agent").map_or(0, |i| i + 1);
+        let names = privacy.within(table.order, agent);
+        let slots = make_slots(profile, nav, &names, &values)?;
         // В таблице Blink — `user-agent` и все подсказки; заголовки таблицы
         // Blink в `order` (место её обхода) — только из неё.
         for n in table.blink_map {
@@ -677,11 +798,12 @@ impl SubresourceHeaders {
                 return Err(NetError::Profile(format!("hint {n} is not in the Blink table")));
             }
         }
+        let case: Vec<&'static str> = table.http1_case.iter().copied().chain(privacy.case()).collect();
         let order = Arc::new(WireOrder::new(
-            table.order.iter().copied(),
+            names,
             nav,
-            table.http1_case,
-            table.blink_map,
+            &case,
+            &blink_map,
         )?);
         let pf = &table.preflight;
         let sw = &table.service_worker;
@@ -692,29 +814,34 @@ impl SubresourceHeaders {
         if let Some(n) = table.worker_script.order.iter().find(|n| **n != "save-data" && client_hints::index(n).is_some()) {
             return Err(NetError::Profile(format!("hint {n} in a worker script request")));
         }
-        let worker_case: Vec<&'static str> = table.http1_case.iter().copied().chain(["Save-Data"]).collect();
-        let sw_case: Vec<&'static str> = table.http1_case.iter().chain(sw.http1_case).copied().collect();
+        let worker_case: Vec<&'static str> = case.iter().copied().chain(["Save-Data"]).collect();
+        let sw_case: Vec<&'static str> = case.iter().chain(sw.http1_case).copied().collect();
+        // Запросы браузера (`UpdateAdditionalHeadersForBrowserInitiatedRequest`): у скрипта воркера — сразу за `Accept`
+        // (worker_script_fetcher.cc:109-129), у service worker — первыми (service_worker_loader_helpers.cc:296-307).
+        let worker_names = privacy.within(table.worker_script.order, 1);
+        let sw_names = privacy.within(sw.order, 0);
+        let sw_fixed: Vec<(&str, &str)> = sw.fixed.iter().copied().chain(values.iter().copied()).collect();
         Ok(SubresourceHeaders {
             table,
             streams,
+            blink_map,
             slots,
             order,
-            preflight_slots: make_slots(profile, major, nav, pf.order, &[])?,
+            preflight_slots: make_slots(profile, nav, pf.order, &[])?,
             preflight_order: Arc::new(WireOrder::new(pf.order.iter().copied(), nav, pf.http1_case, &[])?),
-            worker_slots: make_slots(profile, major, nav, table.worker_script.order, &[])?,
+            worker_slots: make_slots(profile, nav, &worker_names, &values)?,
             // Заголовки сессии отладчика стоят за `Accept` — на его месте.
-            worker_order: Arc::new(WireOrder::new(table.worker_script.order.iter().copied(), nav, &worker_case, &["accept"])?),
-            sw_slots: make_slots(profile, major, nav, sw.order, sw.fixed)?,
+            worker_order: Arc::new(WireOrder::new(worker_names, nav, &worker_case, &["accept"])?),
+            sw_slots: make_slots(profile, nav, &sw_names, &sw_fixed)?,
             sw_import_slots: make_slots(
                 profile,
-                major,
                 nav,
-                &sw.order.iter().copied().filter(|n| !sw.fixed.iter().any(|(f, _)| f == n)).collect::<Vec<_>>(),
-                &[],
+                &sw_names.iter().copied().filter(|n| !sw.fixed.iter().any(|(f, _)| f == n)).collect::<Vec<_>>(),
+                &values,
             )?,
-            sw_order: Arc::new(WireOrder::new(sw.order.iter().copied(), nav, &sw_case, &[])?),
-            www_probe: www_probe(profile, major, nav, table, streams)?,
-            hints: HintHeaders::new(profile, major)?,
+            sw_order: Arc::new(WireOrder::new(sw_names, nav, &sw_case, &[])?),
+            www_probe: www_probe(profile, nav, table, streams)?,
+            hints: HintHeaders::new(profile)?,
         })
     }
 
@@ -746,9 +873,14 @@ impl SubresourceHeaders {
         self.www_probe.clone()
     }
 
-    /// Подсказки, которые подресурс может послать (есть значение в профиле).
-    pub(crate) fn hints_available(&self) -> HintSet {
-        self.hints.available()
+    /// Имена `HTTPHeaderMap` Blink, которые ставит браузер, в порядке вставки.
+    pub(crate) fn blink_map(&self) -> &[&'static str] {
+        &self.blink_map
+    }
+
+    /// Подсказки, которые подресурс может послать: есть значение в профиле или в команде `own`.
+    pub(crate) fn hints_available(&self, own: Option<&HintHeaders>) -> HintSet {
+        own.unwrap_or(&self.hints).available()
     }
 
     /// Заголовки шага `hop` запроса `sub` в порядке таблицы (без `cookie`) с
@@ -761,7 +893,7 @@ impl SubresourceHeaders {
         sub: &Subresource,
         hop: &Hop,
         stack: &[(HeaderName, HeaderValue)],
-        hints: HintSet,
+        (hints, own): (HintSet, Option<&HintHeaders>),
         initial: HintSet,
     ) -> Result<(HeaderMap, Wire), NetError> {
         let (kind, urgency) = self.urgency(sub)?;
@@ -827,7 +959,7 @@ impl SubresourceHeaders {
         // Подсказку Blink ставит поверх значения автора (`SetHttpHeaderField`).
         for name in client_hints::NAMES {
             if hints.contains(name)
-                && let Some((n, v)) = self.hints.get(name, &hop.host, Noise::Renderer)
+                && let Some((n, v)) = own.unwrap_or(&self.hints).get(name, &hop.host, Noise::Renderer)
             {
                 headers.insert(n, v);
             }
@@ -922,7 +1054,7 @@ impl SubresourceHeaders {
                 names.push((n, false));
             }
         }
-        for n in self.table.blink_map.iter().filter(|n| **n == "user-agent" || initial.contains(n)) {
+        for n in self.blink_map.iter().filter(|n| set_by_blink(n, &self.blink_map, initial)) {
             let n = header(n, "")?.0;
             if !names.iter().any(|(m, _)| *m == n) {
                 names.push((n, true));
@@ -1312,7 +1444,7 @@ pub(crate) struct Wire {
     /// Значения автора с управляющими байтами: подстановка в `HeaderMap` →
     /// байты для провода HTTP/1.1 (см. `author_header`).
     pub(crate) raw: Arc<HashMap<Vec<u8>, Vec<u8>>>,
-    /// Заголовки сессии отладчика вне карты Blink, по байтам имени в заданном написании: стоят перед `Accept` и в
+    /// Заголовки сессии отладчика вне карты Blink, в порядке [`crate::agent`] и заданном написании: стоят перед `Accept` и в
     /// HTTP/1.1, и в HTTP/2 (там — строчные). Пусто — запрос прежний.
     pub(crate) names: Arc<Vec<(HeaderName, String)>>,
     /// Кому отдать заголовки, как они ушли.
@@ -1338,13 +1470,12 @@ pub(crate) fn extra_header(name: &str, value: &str) -> Option<(HeaderName, Heade
     Some((n, v))
 }
 
-/// Заголовки сессии для [`Wire::names`]: по байтам имени в заданном написании.
+/// Заголовки сессии для [`Wire::names`]: в данном порядке и написании.
 pub(crate) fn extra_names(extra: &[(String, String)]) -> Arc<Vec<(HeaderName, String)>> {
     let mut v: Vec<(HeaderName, String)> = extra
         .iter()
         .filter_map(|(n, _)| HeaderName::from_bytes(n.as_bytes()).ok().map(|h| (h, n.clone())))
         .collect();
-    v.sort_by(|a, b| a.1.cmp(&b.1));
     v.dedup_by(|a, b| a.0 == b.0);
     Arc::new(v)
 }

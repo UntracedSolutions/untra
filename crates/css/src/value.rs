@@ -46,6 +46,11 @@ impl Unit {
     /// листе UA; `suffix()` — `em` (`UnitTypeToString`).
     pub const QUIRKY_EMS: Unit = Unit::Length("__qem");
 
+    /// `kUserUnits`: длина числом без единицы в режиме `kSVGAttributeMode`. Равна `px`
+    /// (css_primitive_value.cc, `ConversionToCanonicalUnitsScaleFactor`), но пишется числом;
+    /// `from_dimension` её не даёт.
+    pub const USER_UNITS: Unit = Unit::Length("__user");
+
     /// `CSSPrimitiveValue::StringToUnitType`: без учёта регистра ASCII.
     pub fn from_dimension(unit: &str) -> Option<Unit> {
         let find = |t: &[&'static str]| t.iter().copied().find(|u| u.eq_ignore_ascii_case(unit));
@@ -72,6 +77,7 @@ impl Unit {
             Unit::Percent => "%",
             Unit::Flex => "fr",
             Unit::Length("__qem") => "em",
+            Unit::Length("__user") => "",
             Unit::Length(u)
             | Unit::Angle(u)
             | Unit::Time(u)
@@ -167,7 +173,12 @@ impl Value {
                     if i > 0 {
                         out.push_str(", ");
                     }
-                    v.write(out);
+                    match v {
+                        Value::String(path) if *f == ValueId::Path => {
+                            serialize_string(&crate::parse::path_text(path), out);
+                        }
+                        v => v.write(out),
+                    }
                 }
                 out.push(')');
             }

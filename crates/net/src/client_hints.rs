@@ -117,8 +117,8 @@ impl HintSet {
 pub(crate) struct Values([Option<String>; 27]);
 
 impl Values {
-    /// `ua` — значения UA-подсказок (`headers::device_value`).
-    pub(crate) fn new(profile: &Profile, ua: impl Fn(&str) -> Option<String>) -> Values {
+    pub(crate) fn new(profile: &Profile) -> Values {
+        let ua = derive::ua_data(profile);
         let number = |v: f64| format!("{v}");
         let nav = &profile.navigator;
         let screen = &profile.screen;
@@ -169,11 +169,9 @@ impl Values {
                     }
                     .to_string(),
                 ),
-                // `GetFormFactorsClientHint`: общий вывод с `getHighEntropyValues`.
-                "sec-ch-ua-form-factors" => Some(derive::sec_ch_ua_form_factors(profile.net.client_hints.mobile)),
                 // Ширина ресурса известна только раскладке (`sizes`).
                 "width" | "sec-ch-width" => None,
-                n => ua(n),
+                n => ua.as_ref().and_then(|u| u.header(n)),
             };
         }
         Values(v)

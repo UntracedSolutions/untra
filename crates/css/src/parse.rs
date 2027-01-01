@@ -50,15 +50,21 @@ mod misc;
 mod property_rule;
 mod radius;
 mod shadow;
+mod shorthands;
+mod svg;
+mod svg_path;
 mod text;
 mod transform;
 
 pub(crate) use anchor::anchored_fallback;
+pub use svg_path::absolute_path;
+pub(crate) use svg_path::css_text as path_text;
 pub(crate) use animation::keyframe_key_list;
 pub(crate) use animation_props::{serialize_layered, serialize_range};
 pub(crate) use contain::single_container_name;
 pub(crate) use font::{feature_index, named_families, palette_descriptor};
 pub(crate) use mask::serialize as serialize_mask;
+pub(crate) use shorthands::serialize as serialize_shorthand;
 pub use property_rule::{PropertyRule, Syntax, SyntaxType, SyntaxValue};
 
 /// Longhands слоёв маски (`mask-*`, `-webkit-mask-position-x/y`).
@@ -159,8 +165,8 @@ pub fn parse_value_fast(prop: Id, text: &str, ctx: &Context) -> R<Parsed> {
     parse_value(prop, text, ctx)
 }
 
-/// `IsColorPropertyID` быстрого пути (из нашего набора свойств: `caret-color`, `fill`, `stroke`
-/// разбор в этом крейте пока не имеет). `-webkit-tap-highlight-color` в списке
+/// `IsColorPropertyID` быстрого пути (из нашего набора свойств: `caret-color` разбора в этом
+/// крейте пока не имеет). `-webkit-tap-highlight-color` в списке
 /// Blink нет.
 fn is_fast_color_property(prop: Id) -> bool {
     use Id::*;
@@ -170,7 +176,7 @@ fn is_fast_color_property(prop: Id) -> bool {
             | BorderLeftColor | BorderBlockStartColor | BorderBlockEndColor
             | BorderInlineStartColor | BorderInlineEndColor | OutlineColor | TextDecorationColor
             | TextEmphasisColor | FloodColor | LightingColor | StopColor | WebkitTextFillColor
-            | WebkitTextStrokeColor | ColumnRuleColor | RowRuleColor
+            | WebkitTextStrokeColor | ColumnRuleColor | RowRuleColor | Fill | Stroke
     )
 }
 
@@ -358,6 +364,10 @@ fn length_percent_anchor(p: &mut P, ctx: &Context, range: Bound, percent: bool, 
             Token::Percentage { unit_value, .. } if percent => {
                 Value::Numeric(exact(p, start, unit_value * 100.0, 1.0), Unit::Percent)
             }
+            // `ShouldAcceptUnitlessLength` (css_parsing_utils.cc:1295, 1383): и ноль — `kUserUnits`.
+            Token::Number { value, .. } if svg::attribute_mode() => {
+                Value::Numeric(exact(p, start, value, 1.0), Unit::USER_UNITS)
+            }
             Token::Number { value: 0.0, .. } => {
                 Value::Numeric(0.0, Unit::Length("px"))
             }
@@ -371,9 +381,10 @@ fn length_percent_anchor(p: &mut P, ctx: &Context, range: Bound, percent: bool, 
     .ok()
     .or_else(|| {
         if percent {
+            // `CanConsumeCalcValue` (css_parsing_utils.cc:1464).
             let accept = [CalcCategory::Length, CalcCategory::Percent, CalcCategory::LengthFunction];
-            calc::parse_full(p, true, range.range(), &|c| accept.contains(&c), &[], anchors)
-                .map(anchor_value)
+            let accept = |c| accept.contains(&c) || (c == CalcCategory::Number && svg::attribute_mode());
+            calc::parse_full(p, true, range.range(), &accept, &[], anchors).map(anchor_value)
         } else {
             math(p, false, range.range(), &[CalcCategory::Length])
         }
@@ -707,11 +718,12 @@ fn longhand(prop: Id, p: &mut P, ctx: &Context) -> R<Value> {
         BorderTopLeftRadius | BorderTopRightRadius | BorderBottomRightRadius | BorderBottomLeftRadius
         | BorderStartStartRadius | BorderStartEndRadius | BorderEndStartRadius
         | BorderEndEndRadius => radius::corner(p, ctx),
-        BorderImageSource => misc::image_or_none(p, ctx),
-        BorderImageRepeat => border_image::repeat(p, ctx),
-        BorderImageSlice => border_image::slice(p, ctx),
-        BorderImageWidth => border_image::width(p, ctx),
-        BorderImageOutset => border_image::outset(p, ctx),
+        BorderImageSource | WebkitMaskBoxImageSource => misc::image_or_none(p, ctx),
+        BorderImageRepeat | WebkitMaskBoxImageRepeat => border_image::repeat(p, ctx),
+        BorderImageSlice | WebkitMaskBoxImageSlice => border_image::slice(p, ctx, false),
+        BorderImageWidth | WebkitMaskBoxImageWidth => border_image::width(p, ctx),
+        BorderImageOutset | WebkitMaskBoxImageOutset => border_image::outset(p, ctx),
+        WebkitBorderImage => border_image::webkit(p, ctx),
         // `*::ParseSingleValue` → `ConsumeColor`: в json5 у этих свойств `typedom_types` только
         // `Keyword` (`currentcolor`), грамматика — `<color>`.
         Color | BackgroundColor | BorderTopColor | BorderRightColor | BorderBottomColor
@@ -732,7 +744,19 @@ fn longhand(prop: Id, p: &mut P, ctx: &Context) -> R<Value> {
         FlexBasis => ident_value(p, ctx, &[K::Auto, K::Content])
             .or_else(|| ident_value(p, ctx, WIDTH_KEYWORDS))
             .or_else(|| length_percent(p, ctx, Bound::NonNegative, true)),
-        Opacity => alpha(p),
+        Opacity | FillOpacity | StrokeOpacity | StopOpacity | FloodOpacity => alpha(p),
+        Fill | Stroke => svg::paint(p, ctx),
+        StrokeWidth => svg::length(p, ctx, Bound::NonNegative),
+        StrokeDashoffset => svg::length(p, ctx, Bound::All),
+        StrokeDasharray => svg::dasharray(p, ctx),
+        StrokeMiterlimit => number(p, Bound::NonNegative),
+        MarkerStart | MarkerMid | MarkerEnd => svg::marker(p, ctx),
+        PaintOrder => svg::paint_order(p, ctx),
+        BaselineShift => svg::baseline_shift(p, ctx),
+        X | Y | Cx | Cy => svg::geometry(p, ctx, Bound::All),
+        R => svg::geometry(p, ctx, Bound::NonNegative),
+        Rx | Ry => svg::radius(p, ctx),
+        D => svg::d(p, ctx),
         Order => integer(p),
         RowGap | ColumnGap => gap(p, ctx),
         ColumnCount => column_count(p, ctx),
@@ -818,7 +842,7 @@ fn longhand(prop: Id, p: &mut P, ctx: &Context) -> R<Value> {
         | ScrollPaddingBlockStart | ScrollPaddingBlockEnd | ScrollPaddingInlineStart
         | ScrollPaddingInlineEnd => ident_value(p, ctx, &[K::Auto])
             .or_else(|| length_percent(p, ctx, Bound::NonNegative, true)),
-        _ => generic(prop, p, ctx),
+        _ => shorthands::longhand(prop, p, ctx),
     }
 }
 
@@ -1092,8 +1116,9 @@ fn white_space(p: &mut P, ctx: &Context) -> R<Parsed> {
         return None;
     }
     Some(vec![
-        (Id::WhiteSpaceCollapse, collapse.unwrap_or(Value::Ident(K::Collapse))),
-        (Id::TextWrapMode, wrap.unwrap_or(Value::Ident(K::Wrap))),
+        // `use_initial_value_function = false`: пропущенное — ключевое слово `initial`.
+        (Id::WhiteSpaceCollapse, collapse.unwrap_or(Value::Ident(K::Initial))),
+        (Id::TextWrapMode, wrap.unwrap_or(Value::Ident(K::Initial))),
     ])
 }
 
@@ -1108,21 +1133,33 @@ fn shorthand(prop: Id, p: &mut P, ctx: &Context) -> R<Parsed> {
         Padding => four(lh, p, |p| padding(p, ctx, true)),
         ScrollMargin | ScrollPadding => four(lh, p, |p| longhand(lh[0], p, ctx)),
         Container => contain::container(p, ctx),
+        Marker => {
+            let v = svg::marker(p, ctx)?;
+            Some(lh.iter().map(|&l| (l, v.clone())).collect())
+        }
         TextDecoration => text::decoration(p, ctx),
         BorderSpacing => misc::border_spacing_shorthand(p, ctx),
         BorderWidth => four(lh, p, |p| quirky_border_width(p, ctx)),
         BorderStyle => four(lh, p, |p| keyword_of(lh[0], p, ctx)),
         BorderColor => four(lh, p, |p| color(p, ctx)),
-        BorderTop | BorderRight | BorderBottom | BorderLeft | BorderBlockStart | BorderBlockEnd
-        | BorderInlineStart | BorderInlineEnd | BorderBlock | BorderInline => {
-            let (w, s, c) = border_line(p, ctx)?;
+        BorderTop | BorderRight | BorderBottom | BorderLeft => {
+            let (w, s, c) = border_initial(border_line(p, ctx, false)?);
+            Some(by_suffix(lh, w, s, c))
+        }
+        // `use_initial_value_function = false`: пропущенное — ключевое слово `initial`.
+        BorderBlockStart | BorderBlockEnd | BorderInlineStart | BorderInlineEnd => {
+            let [w, s, c] = border_line(p, ctx, false)?.map(|v| v.unwrap_or(Value::Ident(K::Initial)));
+            Some(by_suffix(lh, w, s, c))
+        }
+        BorderBlock | BorderInline => {
+            let (w, s, c) = border_initial(border_line(p, ctx, true)?);
             Some(by_suffix(lh, w, s, c))
         }
         BorderBlockWidth | BorderInlineWidth => two_with(lh, p, |p| border_width(p, ctx)),
         BorderBlockStyle | BorderInlineStyle => two_with(lh, p, |p| keyword_of(lh[0], p, ctx)),
         BorderBlockColor | BorderInlineColor => two_with(lh, p, |p| color(p, ctx)),
         Border => {
-            let (w, s, c) = border_line(p, ctx)?;
+            let (w, s, c) = border_initial(border_line(p, ctx, true)?);
             // Все ширины, затем все стили, затем все цвета; `border-image` — в начальные значения.
             let mut out = Vec::new();
             for (sub, v) in [(BorderWidth, w), (BorderStyle, s), (BorderColor, c)] {
@@ -1131,6 +1168,7 @@ fn shorthand(prop: Id, p: &mut P, ctx: &Context) -> R<Parsed> {
             out.extend(border_image_initial());
             Some(out)
         }
+        BorderImage | WebkitMaskBoxImage => border_image::shorthand(prop, p, ctx),
         // `ConsumeShorthandVia2Longhands`: каждое значение — грамматикой своего longhand.
         MarginBlock | MarginInline | InsetBlock | InsetInline | PaddingBlock | PaddingInline
         | ScrollMarginBlock | ScrollMarginInline | ScrollPaddingBlock | ScrollPaddingInline
@@ -1163,7 +1201,10 @@ fn shorthand(prop: Id, p: &mut P, ctx: &Context) -> R<Parsed> {
         BackgroundPosition => background::background_position(p, ctx),
         Outline => outline(p, ctx),
         ListStyle => misc::list_style(p, ctx),
-        ColumnRule => column_rule(p, ctx),
+        ColumnRule => {
+            let [w, s, c] = gap_rule_lists(p, ctx)?;
+            Some(by_suffix(lh, w, s, c))
+        }
         Columns => columns(p, ctx),
         Font => font::font(p, ctx),
         FontVariant => font::variant(p, ctx),
@@ -1181,7 +1222,7 @@ fn shorthand(prop: Id, p: &mut P, ctx: &Context) -> R<Parsed> {
         GridArea => grid::area(p, ctx),
         PlaceContent => place_content(p, ctx),
         PlaceItems | PlaceSelf => place_items(lh, p, ctx),
-        _ => None,
+        _ => shorthands::shorthand(prop, p, ctx),
     }
 }
 
@@ -1263,8 +1304,10 @@ fn four(lh: &[Id], p: &mut P, mut f: impl FnMut(&mut P) -> R<Value>) -> R<Parsed
     Some(lh.iter().copied().zip([top, right, bottom, left]).collect())
 }
 
-/// `ConsumeBorderShorthand`: `<line-width> || <line-style> || <color>`, пропуски — начальные.
-fn border_line(p: &mut P, ctx: &Context) -> R<(Value, Value, Value)> {
+/// `<line-width> || <line-style> || <color>`, пропуски — `None`. `commas` — сокращения через
+/// `ConsumeBorderShorthand` (`border`, `border-block`, `border-inline`): после каждой части
+/// допустима запятая (`1px, solid`); у сторон (`ConsumeShorthandGreedilyViaLonghands`) — нет.
+fn border_line(p: &mut P, ctx: &Context, commas: bool) -> R<[Option<Value>; 3]> {
     let (mut w, mut s, mut c) = (None, None, None);
     loop {
         if w.is_none() && let Some(v) = border_width(p, ctx) {
@@ -1276,15 +1319,21 @@ fn border_line(p: &mut P, ctx: &Context) -> R<(Value, Value, Value)> {
         } else {
             break;
         }
+        if commas {
+            let _ = p.try_parse(|p| p.expect_comma());
+        }
     }
-    if w.is_none() && s.is_none() && c.is_none() {
-        return None;
-    }
-    Some((
+    let parts = [w, s, c];
+    parts.iter().any(Option::is_some).then_some(parts)
+}
+
+/// Пропущенные части рамки — начальные значения longhands.
+fn border_initial([w, s, c]: [Option<Value>; 3]) -> (Value, Value, Value) {
+    (
         w.unwrap_or(Value::Ident(K::Medium)),
         s.unwrap_or(Value::Ident(K::None)),
         c.unwrap_or(Value::Ident(K::Currentcolor)),
-    ))
+    )
 }
 
 /// `outline`: `ConsumeShorthandGreedilyViaLonghands` по `outline-color`, `-style`, `-width`.
@@ -1404,8 +1453,8 @@ fn gap_rule(p: &mut P, ctx: &Context) -> R<[Value; 3]> {
     ])
 }
 
-/// `ColumnRule::ParseShorthand` (`ConsumeGapDecorationsRuleShorthand`).
-fn column_rule(p: &mut P, ctx: &Context) -> R<Parsed> {
+/// `ConsumeGapDecorationsRuleShorthand`: списки ширин, стилей и цветов.
+fn gap_rule_lists(p: &mut P, ctx: &Context) -> R<[Value; 3]> {
     let mut lists: [Vec<Value>; 3] = [Vec::new(), Vec::new(), Vec::new()];
     let mut auto_seen = false;
     while !p.is_exhausted() {
@@ -1444,15 +1493,10 @@ fn column_rule(p: &mut P, ctx: &Context) -> R<Parsed> {
             break;
         }
     }
-    let [w, s, c] = lists;
-    if w.is_empty() {
+    if lists[0].is_empty() {
         return None;
     }
-    Some(vec![
-        (Id::ColumnRuleWidth, Value::List(Sep::Comma, w)),
-        (Id::ColumnRuleStyle, Value::List(Sep::Comma, s)),
-        (Id::ColumnRuleColor, Value::List(Sep::Comma, c)),
-    ])
+    Some(lists.map(|l| Value::List(Sep::Comma, l)))
 }
 
 fn by_suffix(lh: &[Id], w: Value, s: Value, c: Value) -> Parsed {

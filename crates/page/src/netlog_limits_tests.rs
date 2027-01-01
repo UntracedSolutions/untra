@@ -136,7 +136,7 @@ fn request_body_is_shared_by_the_chain() {
 #[test]
 fn oldest_frames_go_first() {
     let j = journal(BodyLimits { max_session: 400, ..BodyLimits::default() });
-    let r = WebSocketRequest { url: "ws://a.test/".into(), origin: "http://a.test".into(), top_frame: None, protocols: Vec::new() };
+    let r = WebSocketRequest { url: "ws://a.test/".into(), origin: "http://a.test".into(), top_frame: None, protocols: Vec::new(), agent: None };
     let s = j.socket(&r, 1, NetSource::Page, Initiator::default());
     for t in ["one", "two", "three", "four", "five"] {
         s.sent(&WebSocketCommand::Text(t.into()));
@@ -202,7 +202,7 @@ fn a_redirect_in_a_full_journal_keeps_the_body() {
 #[test]
 fn a_late_outcome_is_seen() {
     let j = journal(BodyLimits::default());
-    let r = WebSocketRequest { url: "ws://a.test/".into(), origin: "http://a.test".into(), top_frame: None, protocols: Vec::new() };
+    let r = WebSocketRequest { url: "ws://a.test/".into(), origin: "http://a.test".into(), top_frame: None, protocols: Vec::new(), agent: None };
     let socket = j.socket(&r, 1, NetSource::Page, Initiator::default());
     let events = stream(&j);
     for _ in 0..NET_JOURNAL_RECORDS {
@@ -360,7 +360,7 @@ fn urls_and_headers_are_bounded() {
         ("preflight", Box::new(|j| drop(begin(j, "/", None).probe().preflight(&format!("http://a.test/{long}"))))),
         ("error", Box::new(|j| begin(j, "/", None).end(Some(&long), false))),
         ("socket", Box::new(|j| {
-            let r = WebSocketRequest { url: "ws://a.test/".into(), origin: "http://a.test".into(), top_frame: None, protocols: Vec::new() };
+            let r = WebSocketRequest { url: "ws://a.test/".into(), origin: "http://a.test".into(), top_frame: None, protocols: Vec::new(), agent: None };
             j.socket(&r, 1, NetSource::Page, Initiator::default()).handshake(&field(), 101, "", &[]);
         })),
     ];
@@ -386,7 +386,7 @@ fn running_records_outlive_finished_ones() {
     let long = format!("/{}", "x".repeat(MB));
     let over = NET_JOURNAL_HEADS as usize / MB + 8;
     let j = journal(BodyLimits::default());
-    let r = WebSocketRequest { url: "ws://a.test/".into(), origin: "http://a.test".into(), top_frame: None, protocols: Vec::new() };
+    let r = WebSocketRequest { url: "ws://a.test/".into(), origin: "http://a.test".into(), top_frame: None, protocols: Vec::new(), agent: None };
     let socket = j.socket(&r, 1, NetSource::Page, Initiator::default());
     let mut events = stream(&j);
     let chain = begin(&j, "/a", None);
@@ -470,7 +470,7 @@ fn frame_files_have_their_own_names() {
         assert!(j.dropped().frames >= 3);
     };
     let j = journal(limits());
-    let r = WebSocketRequest { url: "ws://a.test/".into(), origin: "http://a.test".into(), top_frame: None, protocols: Vec::new() };
+    let r = WebSocketRequest { url: "ws://a.test/".into(), origin: "http://a.test".into(), top_frame: None, protocols: Vec::new(), agent: None };
     let s = j.socket(&r, 1, NetSource::Page, Initiator::default());
     paths(&j, &mut |t| s.sent(&WebSocketCommand::Text(t.into())));
     let j = journal(limits());

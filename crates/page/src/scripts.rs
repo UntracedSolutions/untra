@@ -164,10 +164,10 @@ fn process(
     }
     let extracted = encoding::extract_mime(&r);
     let mime = extracted.as_ref().map_or("", |m| m.essence.as_str());
-    // `data:` — статические данные: Chrome 157 исполняет и `data:image/png,…` (сверено), проверка
-    // типа — у сетевых ответов.
+    // Проверка типа — у сетевых ответов: Chrome 157 исполняет и `data:image/png,…`, и `blob:` с типом
+    // `image/png` (сверено).
     let blocked_type = mime.starts_with("image/") || mime.starts_with("audio/") || mime.starts_with("video/") || mime == "text/csv";
-    if blocked_type && r.url.scheme() != "data" {
+    if blocked_type && !matches!(r.url.scheme(), "data" | "blob") {
         return fail(format!("MIME type '{mime}' is not executable"));
     }
     // Fetch «determine nosniff»: первое значение заголовка.
@@ -177,8 +177,9 @@ fn process(
         return fail(format!("MIME type '{mime}' is not executable under nosniff"));
     }
     // CORS-same-origin: проверка CORS пройдена (`crossorigin`) или вся цепочка — того же
-    // происхождения.
+    // происхождения; `blob:` отдаётся только своему происхождению, в том числе непрозрачному.
     let shared = r.tainting == Tainting::Cors
+        || r.url.scheme() == "blob"
         || std::iter::once(request_url)
             .chain(r.redirects.iter())
             .chain(std::iter::once(&r.url))
@@ -515,10 +516,18 @@ impl Host {
     /// целостности подходят ([`ClassicAttrs::reusable_for`]); загружающаяся — всегда,
     /// загруженная — до конца `load` окна (`IsLoadComplete`; после него — запрос через кэш HTTP
     /// сети, а после `document.open` — снова) и если осталась в кэше ([`reusable_response`]).
+    /// Отзыв `blob:` URL убирает из кэша и загружающуюся (Blink `URLFileAPI::revokeObjectURL` →
+    /// `MemoryCache::RemoveURLFromCache`).
     fn cached(&self, cx: &mut Scope<'_, '_>, url: &Url, attrs: &ClassicAttrs) -> Option<Slot> {
         let found = self.modules.classic.borrow().iter().find(|r| same_resource(&r.url, url)).cloned()?;
         if !found.attrs.reusable_for(attrs) {
             return None;
+        }
+        if url.scheme() == "blob" {
+            let origin = self.window.get(cx).origin_text(cx);
+            if !untra_web::blob_url_exists(&origin, url) {
+                return None;
+            }
         }
         let slot: Slot = Rc::new(RefCell::new(Fetch { result: None, waiter: Waiter::Unclaimed }));
         let complete = self.load_finished(cx);
@@ -1172,7 +1181,7 @@ pub(crate) fn start<'s>(
             Preload::Image(s) => (Subresource::Image, Destination::Image, s),
         };
         let initiator = preload_initiator(&sub);
-        if !resources::fetchable(&sub.url)
+        if !(resources::fetchable(&sub.url) || sub.url.scheme() == "blob")
             || !crate::csp::allow_preload(cx, &csp, destination, &sub.url, &initiator, false)
             || !untra_dom::claim_subresource(window, kind, sub.cross_origin, &sub.url)
         {
@@ -1208,7 +1217,7 @@ fn preload_initiator(sub: &SubPreload) -> crate::csp::Initiator {
 /// Ответ на запрос `data:` без сети (Blink `ResourceFetcher::CreateResourceForStaticData`,
 /// Fetch «scheme fetch»): статус 200, тип из URL (пустой — `text/plain;charset=US-ASCII`);
 /// неверный base64 и отсутствие запятой — ошибка сети.
-pub(crate) fn data_response(request: &Request) -> Result<crate::loader::Response, crate::loader::LoadError> {
+fn data_response(request: &Request) -> Result<crate::loader::Response, crate::loader::LoadError> {
     let (mime, body) = untra_dom::data_url(&request.url).ok_or_else(|| crate::loader::LoadError("net::ERR_INVALID_URL".into()))?;
     let mime = if mime.is_empty() {
         "text/plain;charset=US-ASCII".to_string()
@@ -1229,11 +1238,39 @@ pub(crate) fn data_response(request: &Request) -> Result<crate::loader::Response
     })
 }
 
-/// Запрос загрузчику `loader`; `data:` — ответ на месте ([`data_response`]), без загрузчика;
+/// Ответ на запрос `blob:` из хранилища blob URL (Fetch «scheme fetch»; Blink `LoaderFactoryForFrame` →
+/// `PublicURLManager::Resolve`): запись видна происхождению инициатора запроса и берётся сейчас —
+/// отзыв URL после начала загрузки ей не мешает.
+pub(crate) fn blob_response(request: &Request) -> LoadResult {
+    let origin = request.initiator.as_deref().unwrap_or("null");
+    let r = untra_web::load_blob(origin, &request.url, &request.method)
+        .map_err(|_| crate::loader::LoadError(if request.method == "GET" { "net::ERR_FILE_NOT_FOUND" } else { "net::ERR_METHOD_NOT_SUPPORTED" }.into()))?;
+    Ok(crate::loader::Response {
+        status: r.status,
+        status_text: r.status_text,
+        headers: r.headers,
+        body: r.body,
+        url: r.url,
+        redirects: Vec::new(),
+        tainting: Tainting::Basic,
+        nav: None,
+    })
+}
+
+/// Ответ без загрузчика: `data:` ([`data_response`]) и `blob:` ([`blob_response`]); прочие схемы — `None`.
+pub(crate) fn local_response(request: &Request) -> Option<LoadResult> {
+    match request.url.scheme() {
+        "data" => Some(data_response(request)),
+        "blob" => Some(blob_response(request)),
+        _ => None,
+    }
+}
+
+/// Запрос загрузчику `loader`; `data:` и `blob:` — ответ на месте ([`local_response`]), без загрузчика;
 /// без загрузчика остальное — ошибка сети.
 fn send(loader: Option<&Arc<dyn ResourceLoader>>, request: Request, reply: Reply) {
-    if request.url.scheme() == "data" {
-        return reply.send(data_response(&request));
+    if let Some(result) = local_response(&request) {
+        return reply.send(result);
     }
     match loader {
         Some(l) => l.start(request, reply),

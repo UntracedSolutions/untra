@@ -1672,7 +1672,7 @@ impl<'a> Gen<'a> {
                 v.len() - 1
             })
         };
-        format!("crate::shape::Cond {{ id: {}, touch: {}, secure: {} }}", row(c.mask), row(c.touch), c.secure)
+        format!("crate::shape::Cond {{ id: {}, touch: {}, gpc: {}, secure: {} }}", row(c.mask), row(c.touch), row(c.gpc), c.secure)
     }
 
     /// Строка пула таблиц: выражение `crate::shape::S` (равные строки — одно место).
@@ -1771,7 +1771,7 @@ impl<'a> Gen<'a> {
                 } else {
                     base.clone()
                 };
-                out.push((tag.name.clone(), js, Cond { mask, touch: mask, secure: false }));
+                out.push((tag.name.clone(), js, Cond { mask, touch: mask, gpc: mask, secure: false }));
             }
             self.tags.insert(t.namespace.clone(), (out, t.fallback.clone()));
         }
@@ -5722,6 +5722,7 @@ impl<'a> Gen<'a> {
             let cond = group_ms.iter().fold(Cond::NEVER, |acc, m| Cond {
                 mask: acc.mask | m.cond.mask,
                 touch: acc.touch | m.cond.touch,
+                gpc: acc.gpc | m.cond.gpc,
                 secure: if acc.mask == 0 { m.cond.secure } else { acc.secure && m.cond.secure },
             });
             let cond = cond.within(on);

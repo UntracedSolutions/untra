@@ -3,14 +3,16 @@
 //! `lint`. Ничего не генерируется и не подставляется: значение — ровно то, что передал пользователь (ADR 005).
 
 use crate::short::{self, ShortFile};
-use crate::types::Profile;
-use crate::{Violation, check_format, derive, pack, schema, unique};
+use crate::types::{CanvasBackend, GpuClass, GpuCustom, Profile};
+use crate::{Violation, check_format, derive, gpu_custom, pack, schema, unique};
 use serde_json::Value;
+use std::collections::BTreeSet;
 
 /// Другие имена полей.
 const ALIASES: &[(&str, &str)] = &[
     ("machine.cpu_name", "meta.machine.cpu_name"),
     ("privacy.do_not_track", "navigator.do_not_track"),
+    ("privacy.global_privacy_control", "navigator.global_privacy_control"),
     ("gpu.webgl.params.UNMASKED_VENDOR_WEBGL", "gpu.unmasked_vendor"),
     ("gpu.webgl2.params.UNMASKED_VENDOR_WEBGL", "gpu.unmasked_vendor"),
     ("gpu.webgl.params.UNMASKED_RENDERER_WEBGL", "gpu.unmasked_renderer"),
@@ -33,6 +35,7 @@ const LOCKED: &[(&str, &str)] = &[
     ),
     ("gpu.extensions", "is not what a site sees: set gpu.webgl.extensions and gpu.webgl2.extensions"),
     ("gpu.shader_precisions", "is not what a site sees: set gpu.webgl.shader_precisions and gpu.webgl2.shader_precisions"),
+    ("meta.gpu_custom", "is a note of gpu.custom: set gpu.custom"),
 ];
 
 const CLIENT_HELLO: &str = "is not configurable: it is a part of the TLS ClientHello, which is that of the Chrome version of the program";
@@ -203,6 +206,75 @@ fn values(p: &Profile) -> Result<Value, EditError> {
     serde_json::to_value(p).map_err(|e| EditError::Key(e.to_string()))
 }
 
+/// Поле и то, что из него выводится.
+pub(crate) const DERIVED: &[(&str, &[&str])] = &[
+    ("locale.languages", &["net.accept_language", "locale.ui"]),
+    ("navigator.device_memory", &["navigator.js_heap_size_limit"]),
+    ("media.media_source_types", &["media.media_source_refused"]),
+];
+
+/// Вывод после правки `key` в `v`: источник назван командой или изменён ею (в том числе целым разделом) — выводятся
+/// поля, которых команда сама не задала. `start` — профиль до команды, `before` — до этой правки, `named` — поля, заданные ею явно; поле внутри
+/// записанного раздела задано явно, если отличается от `start`: прежнее значение приехало вместе с разделом.
+fn derive_after(start: &Value, before: &Value, v: &mut Value, key: &str, named: &mut BTreeSet<&'static str>, add_heap: bool) {
+    let same = |a: &Value, b: &Value, path: &str| match (a.pointer(&pointer(path)), b.pointer(&pointer(path))) {
+        (Some(a), Some(b)) => crate::rules::same_numbers(a, b),
+        (a, b) => a == b,
+    };
+    for (source, targets) in DERIVED {
+        for path in std::iter::once(source).chain(*targets) {
+            if key == *path || (inside(path, key) && v.pointer(&pointer(path)).is_some() && !same(start, v, path)) {
+                named.insert(*path);
+            } else if inside(path, key) {
+                named.remove(path);
+            }
+        }
+        if !named.contains(source) && same(start, v, source) && same(before, v, source) {
+            continue;
+        }
+        let keep: Vec<(String, Option<Value>)> = targets
+            .iter()
+            .filter(|t| named.contains(*t))
+            .map(|t| (pointer(t), v.pointer(&pointer(t)).cloned()))
+            .collect();
+        match *source {
+            "locale.languages" => derive_from_languages(v),
+            "media.media_source_types" => derive_from_media_source(before, v),
+            _ => derive_from_memory(v, add_heap || start.pointer("/navigator/js_heap_size_limit").is_some()),
+        }
+        for (ptr, x) in keep {
+            // Раздел поля есть: команда задала это поле.
+            let _ = pack::put(v, &ptr, x);
+        }
+    }
+}
+
+/// Отвергнутые типы — из того, что правка убрала из `media.media_source_types` профиля `before` и вернула туда.
+fn derive_from_media_source(before: &Value, v: &mut Value) {
+    let types = |v: &Value| short::strings(v.pointer("/media/media_source_types"));
+    let (old, new) = (types(before), types(v));
+    let mut refused = short::strings(v.pointer("/media/media_source_refused"));
+    refused.retain(|t| old.contains(t) || !new.contains(t));
+    for t in old {
+        if !new.contains(&t) && !refused.contains(&t) {
+            refused.push(t);
+        }
+    }
+    if let Some(m) = v.pointer_mut("/media").and_then(Value::as_object_mut) {
+        m.insert("media_source_refused".into(), refused.into());
+    }
+    drop_empty_refused(v);
+}
+
+/// Пустой список отвергнутых типов — то же, что его отсутствие.
+fn drop_empty_refused(v: &mut Value) {
+    if let Some(m) = v.pointer_mut("/media").and_then(Value::as_object_mut)
+        && m.get("media_source_refused").and_then(Value::as_array).is_some_and(Vec::is_empty)
+    {
+        m.remove("media_source_refused");
+    }
+}
+
 /// `Accept-Language` и UI-локаль — из `locale.languages`.
 pub(crate) fn derive_from_languages(v: &mut Value) {
     let Some(l) = v.pointer("/locale/languages").and_then(Value::as_array) else {
@@ -250,6 +322,17 @@ fn copy_unmasked(v: &mut Value, field: &str) {
     }
 }
 
+/// Основу SwiftShader без `gpu_class` движок узнаёт только по строке рендерера: до её замены класс записывается.
+fn keep_swiftshader(v: &mut Value) -> Result<(), EditError> {
+    let renderer = v.pointer("/gpu/unmasked_renderer").and_then(Value::as_str);
+    if v.get("gpu_class").is_none_or(Value::is_null) && renderer.is_some_and(gpu_custom::is_swiftshader) {
+        let class = serde_json::to_value(GpuClass::measured(gpu_custom::SWIFTSHADER, CanvasBackend::Cpu))
+            .map_err(|e| EditError::Key(e.to_string()))?;
+        pack::put(v, "/gpu_class", Some(class)).map_err(EditError::Key)?;
+    }
+    Ok(())
+}
+
 /// Модель GPU `id` (`gen::set_gpu` с его проверками) в тексте профиля; вид файла сохраняется.
 pub fn set_gpu(text: &str, id: &str) -> Result<String, String> {
     change_gpu(text, id).map(|c| c.text)
@@ -257,28 +340,53 @@ pub fn set_gpu(text: &str, id: &str) -> Result<String, String> {
 
 /// `set_gpu` с отчётом о том, что при этом пропало.
 pub fn change_gpu(text: &str, id: &str) -> Result<GpuChange, String> {
+    change_card(text, id, None)
+}
+
+/// Своя карта: строки `raw` (JSON `gpu.custom`) поверх значений `based_on` или ближайшей модели того же вендора.
+pub fn change_gpu_custom(text: &str, raw: &str) -> Result<GpuChange, String> {
+    let custom = gpu_custom::parse(raw)?;
+    let mark = custom.base()?;
+    let mut change = change_card(text, &mark.based_on, Some((custom, &mark)))?;
+    let mut notes = gpu_custom::notes(&mark);
+    notes.append(&mut change.notes);
+    change.notes = notes;
+    Ok(change)
+}
+
+fn change_card(text: &str, id: &str, custom: Option<(gpu_custom::Custom, &GpuCustom)>) -> Result<GpuChange, String> {
     let mut p = crate::load(text)?;
     let mut notes = Vec::new();
     if p.meta.os.family != crate::types::OsFamily::Windows {
         notes.push("the card values were captured on Windows (Direct3D 11 renderer, codecs), the profile is not a Windows one".into());
     }
-    let Some(file) = short::parse_file(text) else {
-        if crate::r#gen::set_gpu_of(&mut p, id, short::CATALOG_VERSION)? {
-            notes.push(
-                "gpu, gpu_class, media.codecs and media.media_source_types are replaced as a whole with the catalog values; \
-                 the previous ones are not kept, edits included"
-                    .into(),
-            );
-        }
-        return Ok(GpuChange { text: crate::r#gen::to_text(&p)?, dropped: Vec::new(), notes });
+    let mut file = short::parse_file(text).transpose()?;
+    let whole = match (custom, &file) {
+        (Some((c, mark)), _) => c.put(&mut p, mark.clone())?,
+        (None, Some(f)) => crate::r#gen::set_gpu_of(&mut p, id, f.gpu_catalog(id)?)?,
+        (None, None) => crate::r#gen::set_gpu_of(&mut p, id, short::CATALOG_VERSION)?,
     };
-    let mut file = file?;
-    crate::r#gen::set_gpu_of(&mut p, id, file.gpu_catalog(id)?)?;
-    let mut dropped: Vec<_> = file.record_gpu(id, &p)?.into_iter().map(|(k, v)| (k.replace("~1", "/"), v)).collect();
-    // Копию строки карты запишет её действующее поле.
-    let all = dropped.clone();
-    dropped.retain(|(k, v)| alias(k).is_none_or(|to| !all.iter().any(|(a, b)| a == to && b == v)));
-    let text = file.to_text()?;
+    let mut dropped: Vec<(String, Value)> = Vec::new();
+    let text = match &mut file {
+        None => {
+            if whole {
+                notes.push(
+                    "gpu, gpu_class, media.codecs and media.media_source_types are replaced as a whole with the catalog values; \
+                     the previous ones are not kept, edits included"
+                        .into(),
+                );
+            }
+            crate::r#gen::to_text(&p)?
+        }
+        Some(file) => {
+            dropped.extend(file.record_gpu(id, &p)?.into_iter().map(|(k, v)| (k.replace("~1", "/"), v)));
+            // Копию строки карты запишет её действующее поле; пометки `gpu.custom` пользователь не писал.
+            let all = dropped.clone();
+            dropped.retain(|(k, v)| alias(k).is_none_or(|to| !all.iter().any(|(a, b)| a == to && b == v)));
+            dropped.retain(|(k, _)| k != "meta.gpu_custom" && k != "meta.generator.machine_class");
+            file.to_text()?
+        }
+    };
     match check_format(&text, None).violations.first() {
         Some(v) => Err(format!("rule {}: {}", v.rule, v.message)),
         None => Ok(GpuChange { text, dropped, notes }),
@@ -287,7 +395,8 @@ pub fn change_gpu(text: &str, id: &str) -> Result<GpuChange, String> {
 
 /// Применяет `ключ=значение` к тексту профиля. Ключ — путь поля развёрнутого профиля; значение — JSON, строка как
 /// есть или список через запятую (что годится полю), у `fonts.families` ещё и `+имя,-имя`. Из `locale.languages` и
-/// `navigator.device_memory` выводятся `net.accept_language`, `locale.ui` и предел кучи. Возвращает новый текст
+/// `navigator.device_memory` выводятся `net.accept_language`, `locale.ui` и предел кучи, кроме заданных той же
+/// командой (`derive_after`). Возвращает новый текст
 /// (форматированный JSON), только если это профиль: полный файл остаётся полным, в коротком (ADR 138) правки
 /// записываются в `edits`.
 pub fn apply(text: &str, pairs: &[(String, String)]) -> Result<String, EditError> {
@@ -302,6 +411,7 @@ pub fn apply(text: &str, pairs: &[(String, String)]) -> Result<String, EditError
     }
     let old = crate::load(text).map_err(bad)?;
     let root = schema_json()?;
+    let (start, mut named) = (v.clone(), BTreeSet::new());
     for (key, raw) in pairs {
         let key = canonical(key);
         if let Some(why) = locked(key) {
@@ -311,15 +421,18 @@ pub fn apply(text: &str, pairs: &[(String, String)]) -> Result<String, EditError
         if key == "gpu" {
             return Err(EditError::Key("`gpu` is a catalog model id; for the values use gpu.<field>".into()));
         }
-        let at = assign(&root, &mut v, key, raw)?;
-        if key == "locale.languages" {
-            derive_from_languages(&mut v);
+        let before = v.clone();
+        if key == "gpu.unmasked_renderer" {
+            keep_swiftshader(&mut v)?;
         }
+        let at = assign(&root, &mut v, key, raw)?;
+        let add_heap = file.as_ref().is_none_or(ShortFile::heap_follows_memory);
+        derive_after(&start, &before, &mut v, key, &mut named, add_heap);
         if key.starts_with("gpu.unmasked_") {
             copy_unmasked(&mut v, key);
         }
-        if key == "navigator.device_memory" {
-            derive_from_memory(&mut v, file.as_ref().is_none_or(ShortFile::heap_follows_memory));
+        if key == "media" || inside(key, "media") {
+            drop_empty_refused(&mut v);
         }
         if let Some(f) = &mut file {
             f.record(&at, &v).map_err(EditError::Key)?;
@@ -418,6 +531,8 @@ mod tests {
             ("net.client_hints.mobile", "true", serde_json::json!(true)),
             ("navigator.do_not_track", "1", serde_json::json!("1")),
             ("privacy.do_not_track", "null", Value::Null),
+            ("navigator.global_privacy_control", "false", serde_json::json!(false)),
+            ("privacy.global_privacy_control", "true", serde_json::json!(true)),
             ("navigator.max_touch_points", "10", serde_json::json!(10)),
             ("input.pointer", "coarse", "coarse".into()),
             ("features.media_queries.prefers_color_scheme", "dark", "dark".into()),
@@ -447,6 +562,22 @@ mod tests {
             panic!("ожидалось нарушение");
         };
         assert!(v.iter().any(|x| x.rule == "closed-sets"));
+    }
+
+    /// Настройки приватности: в файле без поля GPC её нет и после пересборки; заголовок `DNT` — только при `0` и `1`.
+    #[test]
+    fn privacy_settings_are_off_until_set() {
+        let p = crate::load(WIN).unwrap();
+        assert_eq!((p.navigator.dnt(), p.navigator.gpc()), (None, false));
+        assert!(!serde_json::to_string(&p).unwrap().contains("global_privacy_control"));
+        for (raw, dnt) in [("1", Some("1")), ("0", Some("0")), ("yes", None), ("null", None)] {
+            let p = crate::load(&apply(WIN, &pair("privacy.do_not_track", raw)).unwrap()).unwrap();
+            assert_eq!(p.navigator.dnt(), dnt, "{raw}");
+        }
+        for (raw, on) in [("true", true), ("false", false)] {
+            let p = crate::load(&apply(WIN, &pair("privacy.global_privacy_control", raw)).unwrap()).unwrap();
+            assert_eq!(p.navigator.gpc(), on, "{raw}");
+        }
     }
 
     /// Предел кучи следует за памятью: у 16 ГБ он тот же, у 8 неизвестен — поля нет.

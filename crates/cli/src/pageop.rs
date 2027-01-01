@@ -22,6 +22,8 @@ use untra_mcp::{Clicked, ConsoleEntry, Dialog, ElementState, InputMode, PageBack
 #[cfg(unix)]
 use untra_net::obstacle::Obstacle;
 #[cfg(unix)]
+use untra_profile::agent::AgentOverride;
+#[cfg(unix)]
 use untra_page::{
     ClipRect, DeviceMetrics, EntryPreview, InternalProperty, KeyAction, MouseAction, MouseButton, NavigationDisposition, NavigationKind,
     NavigationPost, NavigationReason, NetResponse, ObjectPreview, PropertyDescriptor, PropertyPreview, RemoteObject, ScreenshotFormat, Thrown,
@@ -1054,6 +1056,7 @@ impl Wire for EmuOp {
             EmuOp::Touch(on, n) => n.put(on.put(e.u8(3))),
             EmuOp::Focus(on) => on.put(e.u8(4)),
             EmuOp::Scripts(off) => off.put(e.u8(5)),
+            EmuOp::Agent(a) => e.u8(6).str(&serde_json::to_string(&a.as_deref()).unwrap_or_default()),
         }
     }
     fn get(d: &mut Dec) -> Result<Self, String> {
@@ -1064,6 +1067,7 @@ impl Wire for EmuOp {
             3 => EmuOp::Touch(d.bool()?, Wire::get(d)?),
             4 => EmuOp::Focus(d.bool()?),
             5 => EmuOp::Scripts(d.bool()?),
+            6 => EmuOp::Agent(serde_json::from_str::<Option<AgentOverride>>(&d.str()?).map_err(|_| bad("user agent"))?.map(Arc::new)),
             _ => return Err(bad("emulation")),
         })
     }

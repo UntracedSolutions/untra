@@ -353,6 +353,7 @@ async fn websocket_shares_tls_sessions_with_https() {
             protocols: Vec::new(),
             opaque_top_level: None,
             extra_headers: Vec::new(),
+            agent: None,
         };
         // Сервер отвечает по HTTP/2: рукопожатие WebSocket не состоится, но
         // ClientHello уже прочитан.

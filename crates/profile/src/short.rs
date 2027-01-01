@@ -309,12 +309,15 @@ impl Expansion {
     }
 
     /// Снимок в профиле — того же вендора, что у модели `m`: по строке рендерера, а чтобы вписанная рукой строка чужим
-    /// снимком не распорядилась — ещё и по модели генератора, без него — по `unmasked_vendor`.
+    /// снимком не распорядилась — ещё и по модели генератора, без него — по `unmasked_vendor` и вендору адаптера WebGPU.
     fn has_snapshot_of(&self, p: &Profile, m: &Model, v: &Vendor) -> bool {
         self.model_of(p).is_some_and(|x| x.vendor == m.vendor)
             && match &p.meta.generator {
                 Some(g) => self.models.get(&g.gpu_model).is_some_and(|x| x.vendor == m.vendor),
-                None => p.gpu.unmasked_vendor.as_ref() == Some(&v.gl_vendor),
+                None => {
+                    let adapter = p.gpu.webgpu.as_ref().and_then(|w| w.adapters.default.as_ref());
+                    p.gpu.unmasked_vendor.as_ref() == Some(&v.gl_vendor) && adapter.is_none_or(|a| a.info.vendor == v.webgpu_vendor)
+                }
             }
     }
 
@@ -322,13 +325,19 @@ impl Expansion {
     /// каталога целиком, прочее в профиле — пользователя.
     fn replace_model(&self, p: &mut Profile, id: &str) -> Result<bool, String> {
         let (m, v) = self.model(id)?;
-        let whole = !self.has_snapshot_of(p, m, v);
-        let old = self.model_of(p).map(|x| x.class).or(p.meta.generator.as_ref().map(|g| g.machine_class));
+        // Строки своей карты о снимке в профиле не говорят ничего.
+        let custom = p.meta.gpu_custom.take().is_some();
+        let whole = custom || !self.has_snapshot_of(p, m, v);
+        let named = self.model_of(p).filter(|_| !custom).map(|x| x.class);
+        let old = named.or(p.meta.generator.as_ref().map(|g| g.machine_class));
         if whole {
             let new = self.snapshot(v)?;
             p.gpu = new.gpu;
             p.media.codecs = new.media.codecs;
-            p.media.media_source_types = new.media.media_source_types;
+            let old = std::mem::replace(&mut p.media.media_source_types, new.media.media_source_types);
+            // Как в `edit::apply`: тип, вернувшийся в список, больше не отвергнут.
+            let types = &p.media.media_source_types;
+            p.media.media_source_refused.retain(|t| old.contains(t) || !types.contains(t));
         }
         apply_model(p, m, v);
         // Ответ, который отличается от ответа прежнего класса, записал пользователь (или его сняли) — он остаётся.
@@ -710,17 +719,11 @@ impl ShortFile {
 
     fn record_field(&mut self, key: &str, full: &Value) -> Result<(), String> {
         let ptr = pointer(key);
-        let mut value = full
-            .pointer(&ptr)
-            .cloned()
-            .ok_or_else(|| format!("profile has no field `{key}`"))?;
         self.edits.remove(key);
-        if key == "locale.languages" {
-            self.edits.remove("net.accept_language");
-            self.edits.remove("locale.ui");
-        }
-        if key == "navigator.device_memory" {
-            self.edits.remove("navigator.js_heap_size_limit");
+        // Опустевшее необязательное поле: правки больше нет.
+        let Some(mut value) = full.pointer(&ptr).cloned() else { return Ok(()) };
+        for (_, targets) in crate::edit::DERIVED.iter().filter(|(source, _)| *source == key) {
+            targets.iter().for_each(|t| drop(self.edits.remove(*t)));
         }
         if key == "fonts.families" {
             let (old, new) = (strings(self.expand()?.pointer(&ptr)), strings(Some(&value)));

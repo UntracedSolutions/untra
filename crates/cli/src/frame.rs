@@ -5,6 +5,7 @@
 use std::io::{self, Read};
 #[cfg(test)]
 use std::io::Write;
+use std::sync::Arc;
 
 use untra_net::obstacle::{Kind, Obstacle};
 use untra_mcp::{ConsoleLog, Evaluated, Navigated, NetRecord, SnapNode, SnapshotTree};
@@ -13,6 +14,7 @@ use untra_page::{
     Request, RequestMode, RequestSource, Response, ResponseTiming, ScriptCookie, ScriptSameSite, ScriptSetCookie, SNAPSHOT_MAX_DEPTH, SNAPSHOT_MAX_NODES, StepTiming, Tainting,
     Url, WebSocketCommand, WebSocketEvent, WebSocketRequest,
 };
+use untra_profile::agent::AgentOverride;
 
 /// Предел кадра (ADR 070 п. 2): больше — движок считается скомпрометированным.
 pub const MAX_FRAME: usize = 64 << 20;
@@ -523,7 +525,16 @@ pub fn enc_request(r: &Request) -> Vec<u8> {
         .bool(r.body_from_history)
         .u8(cache(r.cache))
         .pairs(&r.exempt_headers);
-    enc_hints(e, r.client_hints.as_ref()).done()
+    enc_agent(enc_hints(e, r.client_hints.as_ref()), r.agent.as_deref()).done()
+}
+
+/// Команда `setUserAgentOverride` (ADR 161) — строка JSON.
+fn enc_agent(e: Enc, a: Option<&AgentOverride>) -> Enc {
+    e.opt_str(a.and_then(|a| serde_json::to_string(a).ok()).as_deref())
+}
+
+fn dec_agent(d: &mut Dec) -> Result<Option<Arc<AgentOverride>>, String> {
+    d.opt_str()?.map(|s| serde_json::from_str(&s).map(Arc::new).map_err(|_| bad())).transpose()
 }
 
 /// Политика подсказок запроса (ADR 120): `0` — нет; `1`, `top`, включённые, число записей и
@@ -568,6 +579,7 @@ pub fn dec_request(d: &mut Dec) -> Result<Request, String> {
         cache: d.pick(&CACHES, cache)?,
         exempt_headers: d.pairs()?,
         client_hints: dec_hints(d)?,
+        agent: dec_agent(d)?,
     })
 }
 
@@ -893,7 +905,8 @@ pub fn dec_network(d: &mut Dec) -> Result<Vec<NetRecord>, String> {
 }
 
 pub fn enc_ws_request(r: &WebSocketRequest) -> Vec<u8> {
-    Enc::new().str(&r.url).str(&r.origin).opt_str(r.top_frame.as_deref()).strs(&r.protocols).done()
+    let e = Enc::new().str(&r.url).str(&r.origin).opt_str(r.top_frame.as_deref()).strs(&r.protocols);
+    enc_agent(e, r.agent.as_deref()).done()
 }
 
 pub fn enc_ws_shake(h: &crate::netloader::WsShake) -> Vec<u8> {
@@ -905,7 +918,7 @@ pub fn dec_ws_shake(d: &mut Dec) -> Result<crate::netloader::WsShake, String> {
 }
 
 pub fn dec_ws_request(d: &mut Dec) -> Result<WebSocketRequest, String> {
-    Ok(WebSocketRequest { url: d.str()?, origin: d.str()?, top_frame: d.opt_str()?, protocols: d.strs()? })
+    Ok(WebSocketRequest { url: d.str()?, origin: d.str()?, top_frame: d.opt_str()?, protocols: d.strs()?, agent: dec_agent(d)? })
 }
 
 /// Части большого сообщения WebSocket, кроме последней; текст делится между символами: последняя часть — сама строка UTF-8.
@@ -1134,9 +1147,10 @@ mod tests {
                 HintAllow { name: "sec-ch-ua-model".into(), all: false, origins: Vec::new() },
             ],
         });
+        r.agent = Some(Arc::new(AgentOverride { user_agent: "é\"".into(), accept_language: "it,es".into(), ..Default::default() }));
         let b = enc_request(&r);
         let back = dec_request(&mut Dec::new(&b)).unwrap();
-        assert_eq!(r.client_hints, back.client_hints);
+        assert_eq!((&r.client_hints, &r.agent), (&back.client_hints, &back.agent));
         let resp = Response {
             status: 302,
             status_text: "Found".into(),
@@ -1296,8 +1310,11 @@ mod tests {
 
     #[test]
     fn websocket_frames_round_trip() {
-        let r = WebSocketRequest { url: "wss://h/x".into(), origin: "null".into(), top_frame: None, protocols: vec!["a".into(), "b".into()] };
-        assert_eq!(dec_ws_request(&mut Dec::new(&enc_ws_request(&r))).unwrap(), r);
+        let r = WebSocketRequest { url: "wss://h/x".into(), origin: "null".into(), top_frame: None, protocols: vec!["a".into(), "b".into()], agent: None };
+        let agent = AgentOverride { user_agent: "é\"".into(), metadata: Some(untra_profile::derive::UaData { mobile: true, ..Default::default() }), ..Default::default() };
+        for r in [WebSocketRequest { agent: Some(Arc::new(agent)), ..r.clone() }, r] {
+            assert_eq!(dec_ws_request(&mut Dec::new(&enc_ws_request(&r))).unwrap(), r);
+        }
         let commands = [
             None,
             Some(WebSocketCommand::Text("т".into())),

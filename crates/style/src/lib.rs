@@ -32,6 +32,7 @@ mod selector_filter;
 mod shared;
 mod shorthands;
 mod state;
+mod svg;
 mod system_color;
 mod theme;
 mod ua;

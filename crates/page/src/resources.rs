@@ -63,7 +63,7 @@ impl untra_dom::ResourceHost for Resources {
     /// [`MEDIA_SNIFF`] байт, у статуса не 200/206 — без тела) уходят задачей `Networking` в
     /// `untra_dom::media_done` (ORB, статус и контейнер проверяет документ), затем загрузка
     /// отменяется (как приостановка игрока Chrome после метаданных; долг — SPEC). Ошибка сети до
-    /// первых байт, отброшенный ответ, не `http(s)`, нет загрузчика — `None`.
+    /// первых байт, отброшенный ответ, не `http(s)` и не `blob:`, нет загрузчика — `None`.
     fn media<'s>(&self, cx: &mut Scope<'s, '_>, window: Gc<'s, Window>, fetch: Fetch, video: bool, load: MediaLoad) {
         let destination = if video { Destination::Video } else { Destination::Audio };
         // Цикл не простаивает, пока начало ответа не пришло и загрузка не отменена.
@@ -151,6 +151,9 @@ impl untra_dom::ResourceHost for Resources {
                 let reply = Reply::to_stream(tx).with_cancel(stop.0.clone());
                 loader.start(request, crate::netlog_origin::mark(cx, Some(window), "parser", None, reply));
             }
+            _ if allowed && request.url.scheme() == "blob" => {
+                Reply::to_stream(tx).with_cancel(stop.0.clone()).send(crate::scripts::blob_response(&request));
+            }
             // Передатчик брошен без ответа — ошибка сети.
             _ => drop(tx),
         }
@@ -232,8 +235,9 @@ impl untra_dom::ResourceHost for Resources {
 const SAME_ORIGIN_BLOCKED: &str = "request blocked: same-origin mode, different origin: ";
 
 impl Resources {
-    /// Запрос в сеть; без загрузчика, не `http(s)` или запрет CSP окна — ответ отброшен (ошибка
-    /// сети). Запрет CSP даёт запись загрузки `load` сразу (Blink
+    /// Запрос в сеть, у `blob:` — ответ хранилища blob URL на месте
+    /// ([`crate::scripts::blob_response`]); без загрузчика, прочие схемы или запрет CSP окна — ответ
+    /// отброшен (ошибка сети). Запрет CSP даёт запись загрузки `load` сразу (Blink
     /// `ResourceFetcher::CreateResourceForBlockedRequest`).
     fn send<'s>(
         &self,
@@ -247,10 +251,15 @@ impl Resources {
         let mut request = request;
         request.client_hints = hints(cx, window);
         let csp = untra_dom::csp_policies(cx, window);
-        let Some(loader) = &self.loader else { return };
         if !crate::csp::allow(cx, &csp, request.destination, &request.url, initiator) {
-            load.finish(cx, None);
-        } else if fetchable(&request.url) || local(cx, window, &request.url) {
+            return load.finish(cx, None);
+        }
+        if request.url.scheme() == "blob" {
+            return reply.send(crate::scripts::blob_response(&request));
+        }
+        if let Some(loader) = &self.loader
+            && (fetchable(&request.url) || local(cx, window, &request.url))
+        {
             loader.start(request, crate::netlog_origin::mark(cx, Some(window), "parser", None, reply));
         }
     }
@@ -272,8 +281,8 @@ fn link_initiator() -> crate::csp::Initiator {
     crate::csp::Initiator::element(attrs.nonce, attrs.integrity, attrs.parser_inserted)
 }
 
-/// Идёт ли запрос подресурса в сеть: `http(s)`. `data:` Chrome разбирает сам; `blob:` —
-/// долг; `file:` — [`local`].
+/// Идёт ли запрос подресурса в сеть: `http(s)`. `data:` Chrome разбирает сам; на `blob:` отвечает
+/// хранилище blob URL ([`Resources::send`]); `file:` — [`local`].
 pub(crate) fn fetchable(url: &Url) -> bool {
     matches!(url.scheme(), "http" | "https")
 }
@@ -346,6 +355,7 @@ pub(crate) fn request<'s>(
         async_or_defer: false,
         source: RequestSource::Fetch,
         use_cors_preflight: false,
+        agent: None,
         exempt_headers: Vec::new(),
         referrer_policy,
         ancestors: Vec::new(),

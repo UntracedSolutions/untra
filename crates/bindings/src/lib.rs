@@ -20,7 +20,7 @@ pub use reflect::ContentAttributes;
 pub use untra_js_core::glue::Intercept;
 pub use shape::{
     ContextInfo, FIELD_PLATFORMS, HTML_FALLBACK_INTERFACE, IterKind, Platform, async_iter_pair, async_iter_value,
-    html_element_interface, mathml_element_interface, set_unimplemented_log, stub_hits, svg_element_interface,
+    html_element_interface, mathml_element_interface, set_global_privacy_control, set_unimplemented_log, stub_hits, svg_element_interface,
     take_unimplemented,
 };
 

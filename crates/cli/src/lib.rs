@@ -44,6 +44,7 @@ mod profile_cmd;
 mod profile_default;
 mod profile_load;
 mod proxy;
+mod region;
 mod savepage;
 mod scriptcookies;
 mod show;
@@ -181,10 +182,11 @@ const COMMANDS: &[&str] = &["run", "fetch", "mcp", "cdp", "profile", "identity",
 
 /// Ключи `run`.
 const RUN_FLAGS: &[&str] = &[
-    "--url", "--profile", "--eval", "--idle-ms", "--idle-from", "--after-eval-ms", "--script-timeout-ms", "--virtual-time", "--stats",
+    "--url", "--profile", "--user-agent", "--dnt", "--gpc", "--eval", "--idle-ms", "--idle-from", "--after-eval-ms", "--script-timeout-ms", "--virtual-time", "--stats",
     "--unimplemented", "--stress-gc", "--allow-net", "--proxy", "--proxy-auth-file", "--proxy-bypass", "--ca-file",
     "--resolve", "--allow-private", "--timeout", "--connect-timeout", "--timeout-ms", "--connect-timeout-ms", "--max-body-bytes", "--fonts-dir",
     "--show", "--net-log", "--net-bodies", "--har", "--console-log", "--save-page",
+    "--timezone", "--tz", "--lang", "--geo",
 ];
 
 /// Пиковый RSS процесса в байтах.
@@ -285,12 +287,6 @@ impl NetFlags {
         }
         Ok(b)
     }
-}
-
-/// Профиль устройства из файла (схема, правила, архитектура хоста: `profile_load`).
-fn load_profile(path: &str) -> Result<untra_profile::Profile, String> {
-    let text = std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
-    profile_load::load_for_process(&text, path)
 }
 
 /// Строка о пределе цикла событий: `untra: цикл событий не опустел за {предел}: {причина}`.
@@ -492,11 +488,13 @@ fn takes_value(key: &str) -> bool {
             | "--eval"
             | "--file"
             | "--format"
+            | "--geo"
             | "--har"
             | "--human-seed"
             | "--identity"
             | "--idle-ms"
             | "--idle-from"
+            | "--lang"
             | "--max-body-bytes"
             | "--max-connections"
             | "--min-interval"
@@ -517,8 +515,11 @@ fn takes_value(key: &str) -> bool {
             | "--session"
             | "--timeout"
             | "--timeout-ms"
+            | "--timezone"
             | "--token-file"
+            | "--tz"
             | "--url"
+            | "--user-agent"
             | "--wait-until"
     )
 }
@@ -716,6 +717,9 @@ fn run_command(mut args: Vec<String>) -> ExitCode {
     let mut script_timeout = untra_page::LoadOptions::DEFAULT.script_timeout;
     let mut url_arg: Option<String> = None;
     let mut profile_path: Option<String> = None;
+    let mut region = region::Region::default();
+    let mut user_agent = None;
+    let mut sets = Vec::new();
     let mut wanted = collect::Opts::default();
     let mut i = 2;
     while i < args.len() {
@@ -766,6 +770,14 @@ fn run_command(mut args: Vec<String>) -> ExitCode {
             "--profile" if i + 1 < args.len() => {
                 profile_path = Some(args[i + 1].clone());
                 i += 2;
+            }
+            "--user-agent" if i + 1 < args.len() => {
+                user_agent = Some(args[i + 1].clone());
+                i += 2;
+            }
+            flag @ ("--dnt" | "--gpc") => {
+                sets.push(profile_load::privacy(flag));
+                i += 1;
             }
             "--virtual-time" => {
                 virtual_time = true;
@@ -837,6 +849,11 @@ fn run_command(mut args: Vec<String>) -> ExitCode {
                 wanted.bodies = true;
                 i += 1;
             }
+            flag if region::FLAGS.contains(&flag) && i + 1 < args.len() => {
+                let value = args[i + 1].clone();
+                let _ = region.take::<std::convert::Infallible>(flag, &mut || Ok(value.clone()));
+                i += 2;
+            }
             flag @ ("--net-log" | "--har" | "--console-log" | "--save-page") if i + 1 < args.len() => {
                 let value = args[i + 1].clone();
                 let _ = wanted.take::<std::convert::Infallible>(flag, &mut || Ok(value.clone()));
@@ -886,7 +903,7 @@ fn run_command(mut args: Vec<String>) -> ExitCode {
             return ExitCode::from(2);
         }
     };
-    if network && profile_path.is_none() {
+    if (network || region.any() || user_agent.is_some() || !sets.is_empty()) && profile_path.is_none() {
         match profile_default::resolve(None) {
             Ok(p) => profile_path = Some(p.display().to_string()),
             Err(e) => {
@@ -895,9 +912,10 @@ fn run_command(mut args: Vec<String>) -> ExitCode {
             }
         }
     }
-    let profile = match profile_path.as_deref().map(load_profile) {
+    let source = profile_path.map(|path| profile_load::Source { path: path.into(), region, user_agent, sets });
+    let profile = match source.map(|s| s.load()) {
         None => None,
-        Some(Ok(p)) => Some(std::sync::Arc::new(p)),
+        Some(Ok((p, _))) => Some(std::sync::Arc::new(p)),
         Some(Err(e)) => {
             eprintln!("untra: {e}");
             return ExitCode::from(2);

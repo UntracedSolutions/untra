@@ -78,6 +78,7 @@ pub fn table() -> Result<String, String> {
     let works = rows.iter().filter(|f| f.works()).count();
     let checked = rows.iter().filter(|f| f.works() && f.engine.as_deref() == Some("yes")).count();
     out += &format!("\nA site can see {seen} fields. `untra profile set` changes and the engine reads {works} of them, {checked} checked on a page.\n");
+    out += "`navigator.oscpu` is not configurable: Chrome has no such property.\n";
     Ok(out)
 }
 

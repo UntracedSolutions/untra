@@ -7,6 +7,8 @@ param([string]$Root = $env:UNTRA_WIN_ROOT, [string]$Repo)
 $ErrorActionPreference = 'Stop'
 if (-not $Root) { throw 'Корень сборки не задан: -Root <каталог> или $env:UNTRA_WIN_ROOT' }
 $Root = [IO.Path]::GetFullPath($Root)
+# Конечный «\» перед кавычкой испортил бы аргумент дочернего процесса; у корня диска он нужен.
+if ($Root -ne [IO.Path]::GetPathRoot($Root)) { $Root = $Root.TrimEnd('\') }
 $env:UNTRA_WIN_ROOT = $Root
 foreach ($d in 'cargo', 'rustup', 'target', 'cache', 'cache\v8', 'cache\skia', 'logs', 'tmp', 'bin', 'out') {
     New-Item -ItemType Directory -Force -Path (Join-Path $Root $d) | Out-Null
@@ -19,15 +21,42 @@ if (-not $Repo -and -not (Test-Path (Join-Path $UntraRepo 'Cargo.toml'))) { $Unt
 $Triple = 'x86_64-pc-windows-msvc'
 $Jobs = 8   # предел для cargo и ninja (V8, Skia)
 
+# Запись в файл, общий для сборок с одним корнем: пишет один, остальные повторяют попытку до 10 с, потом — ошибка.
+# Не Add-Content: при занятом файле он не закрывает собственный поток и этим держит файл и для себя, и для других.
+function Write-Shared([string]$Path, [string]$Text, [Text.Encoding]$Encoding, [switch]$Append) {
+    $bytes = $Encoding.GetBytes($Text)
+    for ($i = 1; ; $i++) {
+        try {
+            $file = [IO.File]::Open($Path, $(if ($Append) { 'Append' } else { 'Create' }), 'Write', 'Read')
+            try {
+                if ($file.Length -eq 0) { $bytes = $Encoding.GetPreamble() + $bytes }
+                $file.Write($bytes, 0, $bytes.Length)
+            } finally { $file.Dispose() }
+            return
+        } catch [IO.IOException] {
+            if ($i -ge 100) { throw "Не записан ${Path}: за 10 с файл не освободился или недоступен: $($_.Exception.Message)" }
+            Start-Sleep -Milliseconds 100
+        }
+    }
+}
 function Set-Status([string]$Step, [string]$State) {
     $line = '{0} {1} {2}' -f (Get-Date -Format 'yyyy-MM-ddTHH:mm:sszzz'), $Step, $State
-    Add-Content -Path (Join-Path $Root 'STATUS.txt') -Value $line -Encoding utf8
+    Write-Shared (Join-Path $Root 'STATUS.txt') "$line`r`n" ([Text.Encoding]::UTF8) -Append
     Write-Host $line
 }
 
-# Внешняя команда с журналом в logs\<имя>.log; ненулевой код — исключение.
+# Строка об ошибке — из catch перед throw: сбой самой записи не должен заслонить исходную ошибку.
+function Set-Failure([string]$Step, $ErrorRecord) {
+    try { Set-Status $Step ('ошибка: ' + $ErrorRecord.Exception.Message) }
+    catch { Write-Host "STATUS.txt: $($_.Exception.Message)" }
+}
+
+# Общее для всех загрузок curl: без соединения за 30 с или с передачей медленнее 1 КБ/с целую минуту попытка обрывается.
+$CurlArgs = '-fsSL', '--retry', '3', '--connect-timeout', '30', '--speed-limit', '1024', '--speed-time', '60'
+
+# Внешняя команда с журналом в logs\<имя>-<PID>.log (у каждой сборки свой); ненулевой код — исключение.
 function Invoke-Logged([string]$Log, [string]$Exe, [string[]]$ArgList, [string]$Dir = $null) {
-    $logPath = Join-Path $Root "logs\$Log.log"
+    $logPath = Join-Path $Root "logs\$Log-$PID.log"
     Add-Content -Path $logPath -Value ('>>> {0} {1} {2}' -f (Get-Date -Format o), $Exe, ($ArgList -join ' ')) -Encoding utf8
     $old = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
@@ -81,7 +110,8 @@ $ninja = Get-Command ninja.exe -ErrorAction SilentlyContinue | Select-Object -Fi
 if (-not $ninja) { throw 'Нет ninja.exe в PATH' }
 # Skia зовёт ninja без -j: обёртка с тем же пределом, что у V8.
 $ninjaJ = Join-Path $Root 'bin\ninja-j.cmd'
-Set-Content -Path $ninjaJ -Value ('@"{0}" -j {1} %*' -f $ninja.Source, $Jobs) -Encoding ascii
+$ninjaCmd = ('@"{0}" -j {1} %*' -f $ninja.Source, $Jobs) + "`r`n"
+if (-not (Test-Path $ninjaJ) -or "$(Get-Content -Raw $ninjaJ)" -ne $ninjaCmd) { Write-Shared $ninjaJ $ninjaCmd ([Text.Encoding]::ASCII) }
 $env:SKIA_NINJA_COMMAND = $ninjaJ
 
 $env:CARGO_HOME = Join-Path $Root 'cargo'
@@ -244,10 +274,15 @@ if (-not $skiaCached -and $skiaSrcOk) { $env:SKIA_SOURCE_DIR = $SkiaSrc }
 # Данные ICU для untra.dll — из тех же исходников Skia (ADR 116, «Данные ICU»): в них tzdata Chrome 157, в V8 — старее.
 Remove-Item Env:UNTRA_ICU_DATA -ErrorAction SilentlyContinue
 if ($skiaSrcOk) { $env:UNTRA_ICU_DATA = ($SkiaSrc -replace '\\', '/') + '/third_party/externals/icu/common/icudtl.dat' }   # через «/»: путь идёт в строку .incbin
-# git (git-sync-deps, подмодули) в этом процессе и потомках: длинные имена файлов во внешних репозиториях Skia.
-$env:GIT_CONFIG_COUNT = '1'
+# git (git-sync-deps, подмодули) в этом процессе и потомках: длинные имена файлов во внешних репозиториях Skia
+# и обрыв остановившейся передачи, как у curl.
+$env:GIT_CONFIG_COUNT = '3'
 $env:GIT_CONFIG_KEY_0 = 'core.longpaths'
 $env:GIT_CONFIG_VALUE_0 = 'true'
+$env:GIT_CONFIG_KEY_1 = 'http.lowSpeedLimit'
+$env:GIT_CONFIG_VALUE_1 = '1024'
+$env:GIT_CONFIG_KEY_2 = 'http.lowSpeedTime'
+$env:GIT_CONFIG_VALUE_2 = '60'
 
 # BoringSSL ревизии Chrome 157 (ADR 017): собранный кэш, иначе исходники из репозитория.
 $BoringSrc = Join-Path $UntraRepo 'third_party\boringssl'
@@ -267,23 +302,149 @@ if ((Test-Path (Join-Path $BoringCache 'lib\crypto.lib')) -and (Test-Path (Join-
     Remove-Item Env:BORING_BSSL_PATH -ErrorAction SilentlyContinue
 }
 
-# V8 со сжатием указателей — только из кэша (v8.ps1), пересборка лишь при смене версии крейта.
+# V8 со сжатием указателей: RUSTY_V8_ARCHIVE пользователя, иначе кэш. Кэш наполняют build.ps1 (архив из релиза Untra)
+# и v8.ps1 (сборка из исходников); новый нужен лишь при смене версии крейта.
 $V8Cache = Join-Path $Root 'cache\v8'
 $V8Lib = Join-Path $V8Cache "rusty_v8_ptrcomp_release_$Triple.lib"
 $V8Binding = Join-Path $V8Cache "src_binding_ptrcomp_release_$Triple.rs"
-# Кэш годится, только если метка версии крейта v8 (.version) равна Cargo.lock, а sha256 архива — записанному v8.ps1.
-function Test-V8Cache {
-    if (-not ((Test-Path $V8Lib) -and (Test-Path $V8Binding))) { return $false }
-    $want = Get-LockVersion 'v8'
-    $have = if (Test-Path "$V8Lib.version") { (Get-Content -Raw "$V8Lib.version").Trim() } else { $null }
-    if (-not $want -or $have -ne $want) { Write-Host "V8: в кэше крейт '$have', в Cargo.lock '$want' — кэш не используется"; return $false }
-    if (-not (Test-Path "$V8Lib.sha256")) { Write-Host 'V8: нет .sha256 — кэш не используется'; return $false }
-    if ((Get-Content -Raw "$V8Lib.sha256").Trim().Split(' ')[0] -ne (Get-Sha256 $V8Lib)) { Write-Host 'V8: sha256 архива не совпадает с записанным — кэш не используется'; return $false }
+# Готовый V8 из релиза Untra: версия крейта, адрес и суммы — versions.toml [v8.windows].
+function Get-V8ReleaseInfo {
+    $r = @{}
+    foreach ($k in 'version', 'url', 'tag', 'sha256_lib_gz', 'sha256_lib', 'sha256_binding') { $r[$k] = Get-TomlValue (Join-Path $UntraRepo 'versions.toml') 'v8.windows' $k }
+    return $r
+}
+function Get-Label([string]$Path) { if (Test-Path $Path) { "$(Get-Content -Raw $Path)".Trim().Split(' ')[0] } else { $null } }
+# Каким суммам обязан отвечать кэш. Архив из релиза (есть метка .origin) — суммам versions.toml: соседний .sha256 можно
+# подменить вместе с файлом. Своя сборка — записанным при укладке; без записи о привязках годится, только если совпадает с релизом.
+function Get-V8CacheSums {
+    $own = @{ Lib = (Get-Label "$V8Lib.sha256"); Binding = (Get-Label "$V8Binding.sha256") }
+    if (-not (Test-Path "$V8Lib.origin") -and $own.Binding) { return $own }
+    $r = Get-V8ReleaseInfo
+    return @{ Lib = $r.sha256_lib; Binding = $r.sha256_binding }
+}
+# Почему кэш не годится; $null — годится: есть оба файла, метка версии равна версии крейта v8, суммы обоих совпали.
+function Get-V8CacheFault([string]$Want = (Get-LockVersion 'v8')) {
+    if (-not ((Test-Path $V8Lib) -and (Test-Path $V8Binding))) { return 'в кэше нет библиотеки или файла привязок' }
+    $have = Get-Label "$V8Lib.version"
+    if (-not $Want -or $have -ne $Want) { return "в кэше крейт '$have', нужен '$Want'" }
+    $sums = Get-V8CacheSums
+    foreach ($f in @($V8Lib, $sums.Lib), @($V8Binding, $sums.Binding)) {
+        $sum = Get-Sha256 $f[0]
+        if ($sum -ne $f[1]) { return "sha256 $(Split-Path -Leaf $f[0]) в кэше $sum, нужен '$($f[1])'" }
+    }
+    return $null
+}
+# Метка .origin есть только у архива из релиза: V8_FROM_SOURCE=1 таким кэшем не удовлетворяется.
+function Get-V8BuiltFault([string]$Want = (Get-LockVersion 'v8')) {
+    if (Test-Path "$V8Lib.origin") { return 'в кэше архив из релиза, а не своя сборка' }
+    return Get-V8CacheFault $Want
+}
+# Кэш V8 делят сборки с одним корнем: пишет один (замок целиком), читают многие (-Shared). Замок — открытый файл,
+# с гибелью процесса он снимается сам. -NoWait — не ждать, вернуть $false. Повторное взятие в том же процессе (env.ps1
+# подключён ещё раз) оставляет прежний поток и лишь считается: сколько взятий, столько Unlock-V8Cache; -All снимает сразу.
+# Поэтому $script:V8Lock здесь не обнуляется.
+function Lock-V8Cache([switch]$Shared, [switch]$NoWait) {
+    if ($script:V8Lock) {
+        if ($script:V8Lock.Shared -and -not $Shared) { throw 'V8: замок кэша уже взят этим процессом на чтение, на запись его не взять' }
+        $script:V8Lock.Depth++
+        return $true
+    }
+    # Предел больше сборки V8 из исходников: её может вести держатель замка. Остановившиеся загрузки обрываются раньше сами.
+    $minutes = 360
+    if ($env:UNTRA_V8_LOCK_MINUTES -and (-not [int]::TryParse($env:UNTRA_V8_LOCK_MINUTES, [ref]$minutes) -or $minutes -lt 1)) { throw "UNTRA_V8_LOCK_MINUTES: нужно целое число минут от 1, а не '$env:UNTRA_V8_LOCK_MINUTES'" }
+    $path = Join-Path $V8Cache '.lock'
+    $note = Join-Path $V8Cache ".holder-$PID"
+    $waited = [Diagnostics.Stopwatch]::StartNew()
+    $said = $false
+    while ($true) {
+        try {
+            $file = if ($Shared) { [IO.File]::Open($path, 'OpenOrCreate', 'Read', 'Read') } else { [IO.File]::Open($path, 'OpenOrCreate', 'ReadWrite', 'None') }
+            break
+        } catch [IO.IOException] {
+            # 32 и 33 — файл занят другим процессом; остальное — настоящая ошибка.
+            if (($_.Exception.HResult -band 0xffff) -notin 32, 33) { throw }
+            if ($NoWait) { return $false }
+        }
+        if ($waited.Elapsed.TotalMinutes -ge $minutes) {
+            throw "V8: кэш занят другой сборкой дольше $minutes мин, держит $(Get-V8LockHolder) ($path). Дождаться её или остановить и повторить; предел — `$env:UNTRA_V8_LOCK_MINUTES"
+        }
+        if (-not $said) { Set-Status 'v8' "кэш V8 занят другой сборкой, ожидание до $minutes мин, держит $(Get-V8LockHolder) ($path)"; $said = $true }
+        Start-Sleep -Milliseconds 500
+    }
+    $script:V8Lock = [pscustomobject]@{ File = $file; Shared = [bool]$Shared; Depth = 1; Note = $note }
+    Write-Shared $note $(if ($Shared) { 'чтение' } else { 'запись' }) ([Text.Encoding]::UTF8)
     return $true
 }
-if (Test-V8Cache) {
+function Unlock-V8Cache([switch]$All) {
+    if (-not $script:V8Lock) { return }
+    $script:V8Lock.Depth--
+    if ($script:V8Lock.Depth -gt 0 -and -not $All) { return }
+    Remove-Item -LiteralPath $script:V8Lock.Note -Force -ErrorAction SilentlyContinue
+    $script:V8Lock.File.Dispose()
+    $script:V8Lock = $null
+}
+# Кто держит замок, по меткам .holder-<PID>; метки убитых процессов убираются.
+function Get-V8LockHolder {
+    $who = @(foreach ($f in Get-ChildItem -LiteralPath $V8Cache -Filter '.holder-*' -File -Force) {
+        $id = [int]$f.Name.Substring('.holder-'.Length)
+        $p = Get-Process -Id $id -ErrorAction SilentlyContinue
+        $born = try { $p.StartTime } catch { $null }   # у процесса другого пользователя может быть закрыто
+        # Процесс моложе метки — тот же номер достался другому.
+        if (-not $p -or ($born -and $born -gt $f.LastWriteTime)) { Remove-Item -LiteralPath $f.FullName -Force -ErrorAction SilentlyContinue; continue }
+        "PID $id ($(Get-Content -Raw -LiteralPath $f.FullName -Encoding UTF8 -ErrorAction SilentlyContinue), с $($f.LastWriteTime.ToString('HH:mm:ss')))"
+    })
+    if ($who) { return $who -join ', ' } else { return 'неизвестный процесс' }
+}
+# Укладка готовых *.part в кэш. Прежняя пара убирается до переименований, .version пишется последней: обрыв в любом
+# месте оставляет кэш, который Get-V8CacheFault не примет. Вызывать под замком.
+function Save-V8Cache([string]$Version, [string]$LibSum, [string]$BindingSum, [string]$Origin) {
+    foreach ($f in @("$V8Lib.part", $LibSum), @("$V8Binding.part", $BindingSum)) {
+        $sum = Get-Sha256 $f[0]
+        if ($sum -ne $f[1]) { throw "V8: sha256 $($f[0]) перед укладкой в кэш $sum, нужен $($f[1])" }
+    }
+    foreach ($f in "$V8Lib.version", "$V8Lib.sha256", "$V8Binding.sha256", "$V8Lib.origin", (Join-Path $V8Cache 'args.gn'), $V8Binding, $V8Lib) {
+        if (Test-Path $f) { Remove-Item $f -Force }
+    }
+    if ($Origin) { Set-Content -Path "$V8Lib.origin" -Value $Origin -Encoding ascii }
+    Move-Item "$V8Lib.part" $V8Lib
+    Move-Item "$V8Binding.part" $V8Binding
+    Set-Content -Path "$V8Lib.sha256" -Value "$LibSum  $(Split-Path -Leaf $V8Lib)" -Encoding ascii
+    Set-Content -Path "$V8Binding.sha256" -Value "$BindingSum  $(Split-Path -Leaf $V8Binding)" -Encoding ascii
+    Set-Content -Path "$V8Lib.version" -Value $Version -Encoding ascii
+}
+# Значения, которые поставил сам env.ps1, записаны в UNTRA_V8_ENV: при повторном подключении в том же процессе
+# они снимаются, а всё остальное — заданное пользователем — остаётся.
+function Clear-V8Env {
+    $own = "$env:UNTRA_V8_ENV".Split('|')
+    foreach ($n in 'RUSTY_V8_ARCHIVE', 'RUSTY_V8_ARCHIVE_SHA256', 'RUSTY_V8_SRC_BINDING_PATH') {
+        $v = [Environment]::GetEnvironmentVariable($n)
+        if ($v -and $own -contains $v) { Remove-Item "Env:$n" }
+    }
+    Remove-Item Env:UNTRA_V8_ENV -ErrorAction SilentlyContinue
+}
+# Сумма — ещё и признак для build.rs крейта v8: путь в кэше постоянный, и без неё он оставил бы прежний архив.
+function Use-V8Cache {
+    Clear-V8Env
+    $own = @($V8Lib, $V8Binding)
     $env:RUSTY_V8_ARCHIVE = $V8Lib
     $env:RUSTY_V8_SRC_BINDING_PATH = $V8Binding
-} else {
-    Remove-Item Env:RUSTY_V8_ARCHIVE, Env:RUSTY_V8_SRC_BINDING_PATH -ErrorAction SilentlyContinue
+    if (-not $env:RUSTY_V8_ARCHIVE_SHA256) {
+        $env:RUSTY_V8_ARCHIVE_SHA256 = (Get-V8CacheSums).Lib
+        $own += $env:RUSTY_V8_ARCHIVE_SHA256
+    }
+    $env:UNTRA_V8_ENV = $own -join '|'
+}
+Clear-V8Env
+$V8UserArchive = $env:RUSTY_V8_ARCHIVE
+if (-not $V8UserArchive) {
+    foreach ($n in 'RUSTY_V8_SRC_BINDING_PATH', 'RUSTY_V8_SRC_BINDING_URL') {
+        if ([Environment]::GetEnvironmentVariable($n)) { throw "V8: $n задан без RUSTY_V8_ARCHIVE: привязки годятся только к библиотеке той же сборки. Задать обе переменные или снять $n" }
+    }
+    # Занят другой сборкой — не ждать: V8 нужен только шагам v8 и cli, они берут замок сами.
+    if (Lock-V8Cache -Shared -NoWait) {
+        try {
+            $v8Fault = Get-V8CacheFault
+            if (-not $v8Fault) { Use-V8Cache } elseif (Test-Path $V8Lib) { Write-Host "V8: ${v8Fault} — кэш не используется" }
+        } finally { Unlock-V8Cache }
+    }
 }

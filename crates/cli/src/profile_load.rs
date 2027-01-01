@@ -10,6 +10,42 @@ use untra_profile::rules::HostNan;
 use untra_profile::types::Arch;
 use untra_profile::{Profile, Report, Violation, check_format, rules};
 
+/// Профиль запуска: файл и ключи запуска поверх него (пояс, языки, координаты, User-Agent, приватность); файл не меняется.
+#[derive(Default)]
+pub struct Source {
+    pub path: std::path::PathBuf,
+    pub region: crate::region::Region,
+    pub user_agent: Option<String>,
+    /// Поля профиля и значения, как у `untra profile set`.
+    pub sets: Vec<(String, String)>,
+}
+
+impl Source {
+    /// Профиль процесса ([`load_for_process`]) и его текст с правкой: он нужен процессу движка.
+    pub fn load(&self) -> Result<(Profile, String), String> {
+        let name = self.path.display().to_string();
+        let mut text = std::fs::read_to_string(&self.path).map_err(|e| format!("{name}: {e}"))?;
+        text = self.region.apply(text)?;
+        if !self.sets.is_empty() {
+            text = untra_profile::edit::apply(&text, &self.sets).map_err(|e| format!("{name}: {e}"))?;
+        }
+        if let Some(ua) = &self.user_agent {
+            let (edited, note) = untra_profile::user_agent::edit(&text, &[], ua).map_err(|e| format!("{name}: --user-agent: {e}"))?;
+            if let Some(note) = note {
+                eprintln!("untra: warning: --user-agent: {note}");
+            }
+            text = edited;
+        }
+        Ok((load_for_process(&text, &name)?, text))
+    }
+}
+
+/// Поле профиля, которое включает ключ `--dnt` или `--gpc`.
+pub fn privacy(flag: &str) -> (String, String) {
+    let (field, value) = if flag == "--gpc" { ("navigator.global_privacy_control", "true") } else { ("navigator.do_not_track", "1") };
+    (field.to_string(), value.to_string())
+}
+
 /// Профиль процесса (все входы: `run`, `fetch`, `mcp`, `cdp`, движок): [`load_checked`] и архитектура
 /// растра Skia по профилю (ADR 145) — до первой отрисовки. Второй профиль другой архитектуры в том же
 /// процессе — ошибка запуска, не тихая подмена.

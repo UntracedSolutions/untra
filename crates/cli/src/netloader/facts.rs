@@ -13,6 +13,7 @@ use std::time::Instant;
 
 use untra_net::{Observer, Received, Redirect, Transfer};
 use untra_page::{Destination, NetEntry, Request, RequestMode};
+use untra_profile::agent::AgentOverride;
 
 /// Записей не больше, чем в журнале страницы (`NET_LOG_ENTRIES`).
 const MAX_FACTS: usize = 1000;
@@ -96,6 +97,8 @@ pub(crate) struct Facts {
     pub evicted: bool,
     pub arrived: Arrived,
     pub wire: Arc<Vec<Wire>>,
+    /// Команда `setUserAgentOverride`, с которой запрос ушёл.
+    pub agent: Option<Arc<AgentOverride>>,
 }
 
 /// Тело ответа, пришедшее к этому моменту, — для `Network.dataReceived`.
@@ -193,6 +196,9 @@ pub(crate) struct NetFacts {
     /// Будильник рассылки сети: пришла часть тела.
     bell: OnceLock<SyncSender<()>>,
     log: Mutex<Log>,
+    /// Последняя команда `setUserAgentOverride` цели: `Some(None)` — снята, `None` — не было ни одной. Страница могла её ещё
+    /// не получить.
+    agent: Mutex<Option<Option<Arc<AgentOverride>>>>,
     /// Сессии цели, у которых `Network` включён.
     holders: Mutex<BTreeMap<String, Before>>,
 }
@@ -240,7 +246,7 @@ impl Log {
         self.next += 1;
         let id = self.next;
         let url = untra_url::without_userinfo(r.url.as_str()).into_owned();
-        self.records.push_back(Record { id, mark: Mark::of(r), url, method: r.method.clone(), at: Instant::now(), begun, bound: None, coming: Vec::new(), facts: Facts { worker_script: r.destination == Destination::Worker, document: matches!(r.destination, Destination::Document | Destination::Iframe | Destination::Frame), origin: shown_origin(r), ..Facts::default() } });
+        self.records.push_back(Record { id, mark: Mark::of(r), url, method: r.method.clone(), at: Instant::now(), begun, bound: None, coming: Vec::new(), facts: Facts { worker_script: r.destination == Destination::Worker, document: matches!(r.destination, Destination::Document | Destination::Iframe | Destination::Frame), origin: shown_origin(r), agent: r.agent.clone(), ..Facts::default() } });
         if self.records.len() > MAX_FACTS
             && let Some(old) = self.records.pop_front()
         {
@@ -393,6 +399,20 @@ impl NetFacts {
         self.sockets.load(SeqCst)
     }
 
+    /// Команда отдаётся странице: зовётся до неё.
+    pub(crate) fn set_agent(&self, agent: Option<Arc<AgentOverride>>) {
+        *self.agent.lock().unwrap_or_else(|e| e.into_inner()) = Some(agent);
+    }
+
+    pub(crate) fn agent(&self) -> Option<Arc<AgentOverride>> {
+        self.agent.lock().unwrap_or_else(|e| e.into_inner()).clone().flatten()
+    }
+
+    /// Команда была: с какой ушёл запрос, знают только его сведения — и после её снятия.
+    pub(crate) fn commanded(&self) -> bool {
+        self.agent.lock().unwrap_or_else(|e| e.into_inner()).is_some()
+    }
+
     /// Страница начала запрос; до сети он ещё не дошёл (перехват `Fetch`, кэш).
     pub(crate) fn asked(&self, r: &Request) {
         self.asks.store(true, SeqCst);
@@ -432,6 +452,13 @@ impl NetFacts {
         Some(r.facts.clone())
     }
 
+    /// Сведения о запросе `id` (`requestId` событий, [`crate::cdpnet::id_of`]), уже сведённые [`NetFacts::bind`].
+    pub(crate) fn of(&self, id: &str) -> Option<Facts> {
+        let log = self.log();
+        let r = log.records.iter().find(|r| r.bound.as_ref().is_some_and(|(l, s)| crate::cdpnet::seq_of(id, l, true) == Some(*s)))?;
+        Some(r.facts.clone())
+    }
+
     /// Тело ответа `seq` загрузки `loader`, снятое загрузчиком; идущее не отдаётся.
     pub(crate) fn body(&self, loader: &str, seq: u64) -> Option<Arc<Vec<u8>>> {
         let log = self.log();
@@ -444,11 +471,13 @@ impl NetFacts {
         self.log().records.iter().any(|r| r.facts.evicted && r.bound.as_ref().is_some_and(|(l, s)| *s == seq && l == loader))
     }
 
-    /// Запрос `e`, чьё событие зависит от сведений (тело; `Origin` или скрипт воркера у ресурса документа), журнал уже записал, а
+    /// Запрос `e`, чьё событие зависит от сведений (тело; `Origin` или скрипт воркера у ресурса документа; после команды
+    /// `setUserAgentOverride` — любой из сети), журнал уже записал, а
     /// [`NetFacts::asked`] или [`NetFacts::begin`] ещё нет: событие разошлёт его поток либо проход, который разбудит брокер.
     pub(crate) fn in_flight(&self, e: &NetEntry) -> bool {
         let told = !matches!(e.method.as_str(), "GET" | "HEAD") || matches!(e.resource_type, "script" | "stylesheet" | "image" | "font" | "texttrack") && e.url.starts_with("http");
-        self.asks.load(SeqCst) && told && e.resource_type != "document" && e.response.is_none() && e.duration_ms.is_none()
+        let told = told && e.resource_type != "document" || e.url.starts_with("http") && self.commanded();
+        self.asks.load(SeqCst) && told && e.response.is_none() && e.duration_ms.is_none()
     }
 
     /// Тело запроса `seq` загрузки `loader`; `None` — о запросе ничего не известно. Редирект заводит запись Chrome заново, со
@@ -668,6 +697,38 @@ mod tests {
         assert!(f.log().records.is_empty());
     }
 
+    /// Съёмка Chrome 157: заголовки сессии слабее команды `setUserAgentOverride` у запросов браузера — документа и главного
+    /// скрипта воркера; команда — та, с которой запрос ушёл, а скрипт воркера узнаётся не по `Accept`.
+    #[test]
+    fn extra_headers_yield_to_the_agent_of_the_request() {
+        let f = NetFacts::default();
+        f.enable(0);
+        let extra = [("accept", "x"), ("accept-language", "x"), ("user-agent", "x")].map(|(n, v)| (n.to_string(), v.to_string()));
+        let shown = |seq: u64, id: &str, destination: Destination, agent: Option<(&str, &str)>| {
+            let mut r = request("http://h/a", "GET", None);
+            r.destination = destination;
+            r.agent = agent.map(|(ua, l)| Arc::new(AgentOverride { user_agent: ua.into(), accept_language: l.into(), ..Default::default() }));
+            let e = entry(seq, "http://h/a", "GET", Instant::now());
+            f.asked(&r);
+            f.bind("L", &e).unwrap();
+            let headers = serde_json::json!({"User-Agent": "own", "Accept-Language": "own"});
+            let mut events = [("Network.requestWillBeSent".to_string(), serde_json::json!({"requestId": id, "request": {"headers": headers}}))];
+            // Повторная рассылка ничего не меняет.
+            for _ in 0..2 {
+                crate::cdpws::show_extra(&mut events, &extra, &f);
+            }
+            let h = events[0].1["request"]["headers"].take();
+            assert_eq!(h["accept"], "x");
+            ["User-Agent", "Accept-Language"].map(|n| h[n] == "own")
+        };
+        assert_eq!(shown(0, "L", Destination::Document, Some(("U", "de"))), [true, true]);
+        assert_eq!(shown(1, "L.1", Destination::Worker, Some(("U", ""))), [true, false]);
+        assert_eq!(shown(2, "L.2", Destination::Iframe, Some(("", ","))), [false, true]);
+        assert_eq!(shown(3, "L.3", Destination::Script, Some(("U", "de"))), [false, false]);
+        assert_eq!(shown(4, "L.4", Destination::Worker, None), [false, false]);
+        assert!(f.of("L.5").is_none() && f.of("M.1").is_none());
+    }
+
     /// Запрос доходит до сети той же записью, а не второй.
     #[test]
     fn network_continues_the_asked_record() {
@@ -692,6 +753,8 @@ mod tests {
         assert!(f.in_flight(&e) && f.bind("L", &e).is_none());
         let of = |ty: &'static str, url: &str| f.in_flight(&NetEntry { resource_type: ty, ..entry(2, url, "GET", Instant::now()) });
         assert!(of("script", "http://h/a") && !of("script", "data:,a") && !of("fetch", "http://h/a") && !of("document", "http://h/a"));
+        f.set_agent(None);
+        assert!(of("fetch", "http://h/a") && of("document", "http://h/a") && !of("fetch", "data:,a"));
         f.begin(&request("http://h/a", "POST", Some(b"x")));
         assert_eq!(f.bind("L", &e).unwrap().post, PostData::Bytes(Arc::new(b"x".to_vec())));
     }

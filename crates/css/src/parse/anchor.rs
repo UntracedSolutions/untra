@@ -32,7 +32,7 @@ fn dashed_ident(p: &mut P, ctx: &Context) -> R<Value> {
 
 /// `ConsumeDashedIdentOrTactic`: имя и тактика в любом порядке; вывод — имя, затем слова
 /// тактики в порядке записи.
-fn dashed_ident_or_tactic(p: &mut P, ctx: &Context) -> R<Value> {
+pub(super) fn dashed_ident_or_tactic(p: &mut P, ctx: &Context) -> R<Value> {
     let mut name = None;
     let mut flips = Vec::new();
     while !p.is_exhausted() {
@@ -173,7 +173,7 @@ fn repeated(id: K) -> bool {
 /// `ConsumePositionArea`: одно или два слова; пара упорядочивается (горизонталь или блок —
 /// первой), слово по умолчанию (`span-all`, в запросе `any`) рядом с неповторяемым
 /// опускается.
-fn position_area(p: &mut P, ctx: &Context, allow_any: bool) -> R<Value> {
+pub(super) fn position_area(p: &mut P, ctx: &Context, allow_any: bool) -> R<Value> {
     let mut first = area_keyword(p, ctx, allow_any)?;
     let Some(mut second) = area_keyword(p, ctx, allow_any) else {
         return Some(Value::Ident(first.0));

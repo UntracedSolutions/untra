@@ -168,7 +168,7 @@ impl Op {
 
 // --- Единицы (CSS Values 4) ---
 
-const ABSOLUTE_LENGTHS: &[&str] = &["px", "cm", "mm", "q", "in", "pt", "pc"];
+const ABSOLUTE_LENGTHS: &[&str] = &["px", "cm", "mm", "q", "in", "pt", "pc", "__user"];
 
 /// `UnitCategory` для литерала.
 fn unit_category(u: Unit) -> CalcCategory {

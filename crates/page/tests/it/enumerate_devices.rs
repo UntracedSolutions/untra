@@ -46,7 +46,7 @@ fn profile(devices: [u32; 3]) -> untra_profile::Profile {
     }
     let p = untra_profile::load(&text).expect("профиль");
     let [audio_inputs, video_inputs, audio_outputs] = devices;
-    assert_eq!(p.media.devices, MediaDevices { audio_inputs, video_inputs, audio_outputs });
+    assert_eq!(p.media.devices, MediaDevices { audio_inputs, video_inputs, audio_outputs, list: None, salt: None });
     p
 }
 

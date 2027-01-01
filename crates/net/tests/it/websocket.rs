@@ -229,6 +229,7 @@ fn request(url: String, protocols: &[&str]) -> WebSocketRequest {
         protocols: protocols.iter().map(|p| p.to_string()).collect(),
         opaque_top_level: None,
         extra_headers: Vec::new(),
+        agent: None,
     }
 }
 

@@ -1,0 +1,1 @@
+Answers of Chrome 157 to the values listed in each `.tsv` file, recorded with the harness. The `blink_*.txt` files are output of the Chromium 157 build script named in their headers; the Chromium license is in `third_party/chromium-data/LICENSE`.

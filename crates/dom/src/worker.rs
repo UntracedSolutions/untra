@@ -55,6 +55,8 @@ pub struct WorkerStart {
     pub credentials: String,
     /// Профиль создателя: `WorkerNavigator` берёт значения из него же.
     pub profile: Option<Arc<Profile>>,
+    /// Команда `setUserAgentOverride` создателя, какой её получает воркер (`AgentOverride::for_worker`).
+    pub agent: Option<Arc<untra_profile::agent::AgentOverride>>,
     /// Создатель — безопасный контекст (HTML: безопасность воркера — от создателя).
     pub secure: bool,
     /// У создателя флаг песочницы «opaque origin»: воркер `data:` наследует его с политиками
@@ -239,6 +241,7 @@ impl WorkerMethods<Dom> for Worker {
             module,
             credentials,
             profile: creator.profile(),
+            agent: crate::agent().and_then(|a| a.for_worker()).map(Arc::new),
             secure: creator.secure(cx),
             sandboxed: match creator {
                 Global::Window(w) => crate::frames::sandbox_of(cx, w).origin,

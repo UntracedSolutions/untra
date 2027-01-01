@@ -5,7 +5,7 @@ use std::process::ExitCode;
 use untra_profile::r#gen::{self as pgen, GpuChoice, Opts};
 use untra_profile::short::ShortFile;
 use untra_profile::types::MachineClass;
-use untra_profile::{Profile, Report, check_format, derive, edit, fields, lint, rules};
+use untra_profile::{Profile, Report, check_format, derive, edit, fields, lint, rules, user_agent};
 
 fn read(file: &str) -> Result<String, ExitCode> {
     std::fs::read_to_string(file).map_err(|e| {
@@ -157,7 +157,7 @@ fn show(file: &str) -> ExitCode {
     println!("sha256    {}", p.hash());
     println!("format    {}", if r.violations.is_empty() { "valid".to_string() } else { format!("NOT valid, errors {}", r.violations.len()) });
     println!("UA        {}", p.net.user_agent);
-    println!("platform  {} ({:?} {:?} {})", derive::navigator_platform(p.meta.os.family, p.meta.os.arch), p.meta.os.family, p.meta.os.arch, p.meta.os.version);
+    println!("platform  {} ({:?} {:?} {})", derive::platform(&p), p.meta.os.family, p.meta.os.arch, p.meta.os.version);
     println!("languages {}  (Accept-Language: {})", p.locale.languages.join(", "), p.net.accept_language);
     println!("timezone  {}", p.locale.timezone);
     println!("screen    {}x{} (available {}x{}), scale {}, depth {}", s.width, s.height, s.avail_width, s.avail_height, s.device_pixel_ratio, s.color_depth);
@@ -171,13 +171,16 @@ fn show(file: &str) -> ExitCode {
     let versions: Vec<&str> = [&p.gpu.webgl, &p.gpu.webgl2].into_iter().flatten().filter_map(|c| c.params.get("VERSION")?.as_str()).collect();
     match (&p.gpu.unmasked_vendor, &p.gpu.unmasked_renderer) {
         (Some(v), Some(r)) if !versions.is_empty() => {
-            println!("gpu       {v} / {r}");
+            println!("gpu       {} / {}", printable(v), printable(r));
             println!("WebGL     {}", versions.join("; "));
         }
         _ => {
             println!("gpu       none: WebGL is unavailable, getContext('webgl'/'webgl2') returns null");
             println!("WebGL     unavailable");
         }
+    }
+    for line in untra_profile::gpu_custom::describe(&p) {
+        println!("card      {line}");
     }
     println!("fonts     {}", p.fonts.families.len());
     println!("network   {} {}", p.net.tls_profile, p.net.http2_profile);
@@ -241,23 +244,35 @@ fn write_out(file: &str, text: &str) -> Result<(), ExitCode> {
     })
 }
 
-/// Текст профиля с правками `set`: сперва `gpu=<id>` (`edit::change_gpu`), затем остальные пары — правка поля сильнее
-/// карты; вид файла (короткий или полный) сохраняется.
+/// Текст профиля с правками `set`: сперва карта — `gpu=<id>` или `gpu.custom={…}` (`edit::change_gpu*`), затем остальные пары — правка поля сильнее
+/// карты — и `ua=<строка>` (`user_agent::edit`); вид файла (короткий или полный) сохраняется.
 fn edited(text: &str, pairs: &[(String, String)]) -> Result<String, ExitCode> {
-    let (gpu, rest): (Vec<_>, Vec<_>) = pairs.iter().cloned().partition(|(k, _)| k == "gpu");
+    let (gpu, rest): (Vec<_>, Vec<_>) = pairs.iter().cloned().partition(|(k, _)| k == "gpu" || k == "gpu.custom");
+    let (ua, rest): (Vec<_>, Vec<_>) = rest.into_iter().partition(|(k, _)| k == "ua");
+    if gpu.iter().any(|(k, _)| *k != gpu[0].0) {
+        return Err(usage_err("set: gpu and gpu.custom both replace the card, give one of them"));
+    }
     let mut text = text.to_string();
     let mut notes: Vec<String> = Vec::new();
-    if let Some((_, id)) = gpu.last() {
-        let new = edit::change_gpu(&text, id).map_err(|e| {
-            eprintln!("untra: file not changed\ngpu={}: {e}", crate::shown(id));
+    if let Some((key, value)) = gpu.last() {
+        let new = match key.as_str() {
+            "gpu" => edit::change_gpu(&text, value).map_err(|e| format!("gpu={}: {e}", crate::shown(value))),
+            _ => edit::change_gpu_custom(&text, value),
+        };
+        let new = new.map_err(|e| {
+            eprintln!("untra: file not changed\n{e}");
             ExitCode::from(1)
         })?;
         text = new.text;
         notes = new.notes;
         notes.extend(new.dropped.iter().map(|(k, v)| format!("the edit gave way to the card, its value was {}", quoted(&format!("{k}={v}")))));
     }
-    if !rest.is_empty() {
-        text = edit::apply(&text, &rest).map_err(|e| match e {
+    if !rest.is_empty() || !ua.is_empty() {
+        let done = match ua.last() {
+            Some((_, ua)) => user_agent::edit(&text, &rest, ua),
+            None => edit::apply(&text, &rest).map(|t| (t, None)),
+        };
+        let (new, note) = done.map_err(|e| match e {
             edit::EditError::Key(_) => {
                 eprintln!("untra: {e}");
                 ExitCode::from(2)
@@ -267,6 +282,10 @@ fn edited(text: &str, pairs: &[(String, String)]) -> Result<String, ExitCode> {
                 ExitCode::from(1)
             }
         })?;
+        if let Some(note) = note {
+            eprintln!("untra: ua: {note}");
+        }
+        text = new;
     }
     for (key, _) in &rest {
         if let Some(to) = edit::alias(key).filter(|to| to.starts_with("gpu.")) {
@@ -285,10 +304,14 @@ fn edited(text: &str, pairs: &[(String, String)]) -> Result<String, ExitCode> {
     Ok(text)
 }
 
+/// Управляющие символы — `\uXXXX`: строку профиля терминал не исполняет.
+fn printable(s: &str) -> String {
+    s.chars().map(|c| if c.is_control() { format!("\\u{:04x}", c as u32) } else { c.to_string() }).collect()
+}
+
 /// Аргумент для оболочки: в одинарных кавычках. Управляющих символов C0 в JSON нет, остальные — `\u`.
 fn quoted(arg: &str) -> String {
-    let arg: String = arg.chars().map(|c| if c.is_control() { format!("\\u{:04x}", c as u32) } else { c.to_string() }).collect();
-    format!("'{}'", arg.replace('\'', r"'\''"))
+    format!("'{}'", printable(arg).replace('\'', r"'\''"))
 }
 
 fn usage_err(msg: &str) -> ExitCode {
@@ -305,6 +328,7 @@ pub(crate) fn os_seed() -> u64 {
 fn new(args: &[String]) -> ExitCode {
     let mut o = Opts { seed: 0, gpu: GpuChoice::Any, lang: None, tz: None, screen: None, class: None };
     let (mut seed, mut out) = (None, None);
+    let mut region = crate::region::Region::default();
     let mut it = args.iter();
     while let Some(flag) = it.next() {
         let Some(val) = it.next() else {
@@ -332,6 +356,7 @@ fn new(args: &[String]) -> ExitCode {
                 o.lang = Some(l);
             }
             "--timezone" | "--tz" => o.tz = Some(val.clone()),
+            "--geo" => region.geo = Some(val.clone()),
             "--screen" => {
                 let wh = val.split_once('x').and_then(|(w, h)| Some((w.parse::<u32>().ok()?, h.parse::<u32>().ok()?)));
                 match wh {
@@ -350,11 +375,15 @@ fn new(args: &[String]) -> ExitCode {
             _ => return usage_err(&format!("unknown parameter {}", crate::shown(flag))),
         }
     }
+    let values = crate::region::Region { timezone: o.tz.clone(), lang: o.lang.as_ref().map(|l| l.join(",")), geo: region.geo.clone() };
+    if let Err(e) = values.check() {
+        return usage_err(&e);
+    }
     o.seed = seed.unwrap_or_else(os_seed);
     if seed.is_none() {
         eprintln!("untra: seed {} (to repeat: --seed {})", o.seed, o.seed);
     }
-    let text = match pgen::generate(&o).and_then(|p| ShortFile::of(&p)?.to_text()) {
+    let text = match pgen::generate(&o).and_then(|p| ShortFile::of(&p)?.to_text()).and_then(|t| region.apply(t)) {
         Ok(t) => t,
         Err(e) => {
             eprintln!("untra: {e}");

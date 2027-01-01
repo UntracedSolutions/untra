@@ -243,13 +243,13 @@ fn tainted_address_is_not_requested() {
 }
 
 /// То же у остальных свойств с картинкой и их сокращений; рядом — что обычный адрес они принимают.
-/// Сокращения `border-image` разбор `css` пока не знает.
 #[test]
 fn tainted_address_in_other_properties() {
     for (prop, longhand, initial) in [
         ("mask-image", "mask-image", "none"),
         ("mask", "mask-image", "none"),
         ("border-image-source", "border-image-source", "none"),
+        ("border-image", "border-image-source", "none"),
         ("list-style-image", "list-style-image", "none"),
         ("list-style", "list-style-image", "none"),
         ("content", "content", "normal"),

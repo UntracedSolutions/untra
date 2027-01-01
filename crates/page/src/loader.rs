@@ -191,6 +191,8 @@ pub struct Request {
     /// подресурсов документа окна; `None` — политика неизвестна (навигация верхнего уровня,
     /// воркер, запрос без окна).
     pub client_hints: Option<untra_dom::client_hints_delegate::HintsPolicy>,
+    /// Команда отладчика `setUserAgentOverride` (ADR 161); ставит загрузчик отладчика, `None` — значения профиля.
+    pub agent: Option<std::sync::Arc<untra_profile::agent::AgentOverride>>,
 }
 
 /// Режим кэша загрузки навигации: Chrome `ReloadType` → флаги `net::LOAD_*` запроса
@@ -230,6 +232,7 @@ impl Request {
             async_or_defer: false,
             source: RequestSource::Fetch,
             use_cors_preflight: false,
+            agent: None,
             exempt_headers: Vec::new(),
             ancestors: Vec::new(),
             user_activation: false,

@@ -1,0 +1,38 @@
+fill	red	rgb(0, 0, 0)	rgb(255, 0, 0)	rgb(255, 0, 0)
+stroke	red	none	rgb(255, 0, 0)	rgb(255, 0, 0)
+stroke-width	1em	1px	10px	10px
+stroke-dasharray	1em 2	none	10px, 2px	10px, 2px
+stroke-dashoffset	1em	0px	10px	10px
+stroke-miterlimit	7	4	7	7
+fill-opacity	0.3	1	0.3	0.3
+stroke-opacity	0.3	1	0.3	0.3
+stop-opacity	0.3	1	1	0.3
+flood-opacity	0.3	1	1	0.3
+stop-color	red	rgb(0, 0, 0)	rgb(0, 0, 0)	rgb(255, 0, 0)
+flood-color	red	rgb(0, 0, 0)	rgb(0, 0, 0)	rgb(255, 0, 0)
+lighting-color	red	rgb(255, 255, 255)	rgb(255, 255, 255)	rgb(255, 0, 0)
+marker-start	url("#a")	none	url("#a")	url("#a")
+marker-mid	url("#a")	none	url("#a")	url("#a")
+marker-end	url("#a")	none	url("#a")	url("#a")
+paint-order	stroke	normal	stroke	stroke
+baseline-shift	sub	0px	0px	sub
+x	1em	0px	0px	10px
+y	1em	0px	0px	10px
+cx	1em	0px	0px	10px
+cy	1em	0px	0px	10px
+r	1em	0px	0px	10px
+rx	1em	auto	auto	10px
+ry	1em	auto	auto	10px
+d	path("m1 1l2 2")	none	none	path("M 1 1 L 3 3")
+fill-rule	evenodd	nonzero	evenodd	evenodd
+clip-rule	evenodd	nonzero	evenodd	evenodd
+stroke-linecap	round	butt	round	round
+stroke-linejoin	round	miter	round	round
+vector-effect	non-scaling-stroke	none	none	non-scaling-stroke
+text-anchor	middle	start	middle	middle
+dominant-baseline	middle	auto	middle	middle
+color-interpolation	linearrgb	srgb	linearrgb	linearrgb
+color-interpolation-filters	srgb	linearrgb	srgb	srgb
+color-rendering	optimizespeed	auto	optimizespeed	optimizespeed
+shape-rendering	crispedges	auto	crispedges	crispedges
+mask-type	alpha	luminance	luminance	alpha

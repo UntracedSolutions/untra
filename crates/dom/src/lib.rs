@@ -39,6 +39,7 @@ mod dataset;
 mod date_edit;
 mod document;
 mod element;
+mod agent;
 mod emulation;
 mod event_path;
 mod event_target;
@@ -190,6 +191,7 @@ mod xpath;
 
 pub use untra_gfx::{fonts_dir, set_fonts_dir, set_raster_arch};
 pub use permission_overrides::{PermissionOverride, PermissionOverrides, permission_overrides_changed, set_permission_overrides};
+pub use agent::{agent, set_agent};
 pub use emulation::{Emulation, MediaOverrides, scripting_enabled, set_emulation, touch_detection};
 pub use webgl::{WebglReduced, set_angle_dir, webgl_contexts_for_testing, webgl_reduced};
 pub use mutation::{MutationObserver, MutationRecord};

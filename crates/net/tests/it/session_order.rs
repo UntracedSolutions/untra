@@ -428,6 +428,50 @@ async fn post_redirect_order() {
     }
 }
 
+/// Команда `setUserAgentOverride` (съёмка Chrome 157, `h1.{ua,ua-min,lang,all,extra-both}`): порядок с её `User-Agent` и
+/// `Accept-Language`, подсказки `Sec-CH-UA*` — её метаданных, без них сняты; заголовки сессии слабее у документа и
+/// главного скрипта воркера, сильнее у `fetch()`.
+#[tokio::test]
+async fn agent_override_order() {
+    use untra_profile::{agent::AgentOverride, derive::UaData};
+    const HINTS: &str = "sec-ch-ua=\"P\";v=\"9\" sec-ch-ua-mobile=?1 sec-ch-ua-platform=\"Android\"";
+    let origin = format!("http://{}", raw_server().await);
+    let c = Client::builder(profile()).allow_private(true).build().unwrap();
+    let meta = UaData { brands: vec![("P".into(), "9".into())], platform: "Android".into(), mobile: true, ..Default::default() };
+    let of = |ua: &str, lang: &str, metadata| AgentOverride { user_agent: ua.into(), accept_language: lang.into(), platform: String::new(), metadata };
+    let extra = &[("Accept-Language", "it"), ("User-Agent", "e")][..];
+    let hinted = |tail: &str| format!("{HINTS} Upgrade-Insecure-Requests {tail}");
+    let cases = [
+        (of("U", "", None), &[][..], "Upgrade-Insecure-Requests User-Agent=U Accept ".to_string(), "Connection User-Agent=U Accept Sec-Fetch-Site", "Accept User-Agent=U Sec-Fetch-Site"),
+        (of("U", "", Some(meta.clone())), &[], hinted("User-Agent=U Accept "), "sec-ch-ua-platform=\"Android\" User-Agent=U sec-ch-ua=\"P\";v=\"9\" sec-ch-ua-mobile=?1 Accept", "Accept User-Agent=U Sec-Fetch-Site"),
+        (of("U", "de,fr", Some(meta)), &[], hinted("User-Agent=U Accept-Language=de,fr;q=0.9 Accept "), "sec-ch-ua-platform=\"Android\" User-Agent=U sec-ch-ua=\"P\";v=\"9\" Accept-Language=de,fr;q=0.9 sec-ch-ua-mobile=?1 Accept", "Accept User-Agent=U Accept-Language=de,fr;q=0.9 Sec-Fetch-Site"),
+        (of("U", "de", None), extra, "Upgrade-Insecure-Requests User-Agent=U Accept-Language=de Accept ".into(), "Connection User-Agent=e Accept-Language=it Accept", "Accept Accept-Language=de User-Agent=U Sec-Fetch-Site"),
+    ];
+    for (agent, extra, doc, fetch, worker) in cases {
+        let main = Subresource { destination: Destination::Worker, mode: RequestMode::SameOrigin, ..fetch_from(&origin) };
+        for (req, want) in [
+            (FetchRequest::navigate(format!("{origin}/echo")), doc.as_str()),
+            (FetchRequest::subresource(format!("{origin}/echo"), fetch_from(&origin)), fetch),
+            (FetchRequest::subresource(format!("{origin}/echo"), main), worker),
+        ] {
+            let extra_headers = extra.iter().map(|(n, v)| (n.to_string(), v.to_string())).collect();
+            let got = sent(&c, FetchRequest { extra_headers, agent: Some(Box::new(agent.clone())), ..req }, true).await;
+            let ours = |n: &str| matches!(n.to_ascii_lowercase().as_str(), "user-agent" | "accept-language") || n.starts_with("sec-ch-ua");
+            let got = got.iter().map(|(n, v)| if ours(n) { format!("{n}={v}") } else { n.clone() }).collect::<Vec<_>>().join(" ");
+            assert!(got.contains(want), "{agent:?}\n  ждали {want}\n  дошло {got}");
+            assert_eq!(got.contains("sec-ch-ua"), want.contains("sec-ch-ua"), "{got}");
+        }
+    }
+    // Редирект навигации снимает `User-Agent` сессии, но не команды.
+    let to = hop(&format!("http://{}", http_server().await), 302, &format!("{origin}/echo"));
+    for (agent, kept) in [(Some(Box::new(of("U", "de", None))), true), (None, false)] {
+        let extra_headers = vec![("User-Agent".to_string(), "e".to_string())];
+        let got = sent(&c, FetchRequest { extra_headers, agent, ..FetchRequest::navigate(&to) }, true).await;
+        let has = |n: &str, v: &str| got.iter().any(|(m, w)| m == n && w == v);
+        assert_eq!((has("User-Agent", "U"), has("Accept-Language", "de"), has("User-Agent", "e")), (kept, kept, false), "{got:?}");
+    }
+}
+
 /// Клиент и два происхождения одного сервера HTTP/2.
 async fn h2_client() -> (Client, String, String) {
     h2_client_of(profile()).await

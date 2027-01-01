@@ -35,7 +35,7 @@ use crate::state::{Stateful, UserState};
 use crate::values::{
     Bases, ContainerUnits, FontMetricsFn, FontSettings, FontSize, FontUnitMetrics, FontUnits, LineBase, Media,
     SystemFont,
-    computed, computed_font_size, default_system_font, font_size, font_value,
+    absolute, computed, computed_font_size, default_system_font, font_size, font_value,
     generic_family_change, gradient_angle, gradient_position, initial_font_size, is_monospace,
     line_height, opacity, opacity_number, resolution, standard_family,
 };
@@ -3406,6 +3406,11 @@ fn push<'a>(
             }
         } else if allowed(prop) {
             out.std.push((priority(d.important), origin, prop, d, base));
+            // `ApplyWideOverlapping`: части `border-image` младше `-webkit-border-image` — из него.
+            if prop == PropertyId::WebkitBorderImage {
+                let parts = PropertyId::BorderImage.longhands().iter();
+                out.std.extend(parts.map(|&p| (priority(d.important), origin, p, d, base)));
+            }
         }
     }
     for d in block.custom_properties() {
@@ -3461,6 +3466,7 @@ fn apply<'a>(
     let mode = writing_mode(decls, parent);
     let mut author = 0u8;
     let mut quirks = 0u8;
+    let mut webkit_border = None;
     for (at, &(p, origin, prop, d, base)) in decls.iter().enumerate().rev() {
         let prop = crate::logical::physical(prop, mode);
         let i = prop.index();
@@ -3471,13 +3477,14 @@ fn apply<'a>(
         if animated.is_some() && animation_property(prop) {
             continue;
         }
+        let wide = d.property.resolve() == PropertyId::WebkitBorderImage;
         let substituted;
         let value = match &d.value {
             Value::Unparsed(_) | Value::PendingSubstitution(..) => {
                 // Недействительно при вычислении — как `unset` (CSS Variables 1 §3.1).
                 substituted = match locked.iter().find(|(i, _)| *i == at) {
                     Some((_, v)) => v.clone(),
-                    None => resolver.substitute(prop, &d.value, origin, mode),
+                    None => resolver.substitute(if wide { PropertyId::WebkitBorderImage } else { prop }, &d.value, origin, mode),
                 }
                 .unwrap_or(Value::Ident(ValueId::Unset));
                 &substituted
@@ -3529,6 +3536,15 @@ fn apply<'a>(
             Value::PendingSystemFont(_) if prop != PropertyId::FontSize => {
                 Some(initial_value(prop))
             }
+            // Своего места у `-webkit-border-image` нет: от него — части и ширины рамки.
+            v if prop == PropertyId::WebkitBorderImage => {
+                webkit_border = Some((v.clone(), resolver.context(origin)));
+                None
+            }
+            v if wide => Some(match border_image_part(prop, v) {
+                Some(part) => Some(resolve_urls(part, base)),
+                None => initial_value(prop),
+            }),
             v => Some(Some(resolve_urls(v, base))),
         };
         done[i] = true;
@@ -3688,7 +3704,7 @@ fn apply<'a>(
         let colors = Env { dark, keyword: &keyword, bases: Some(b) };
         match p {
             PropertyId::LineHeight => line_height(&v, b, computed_font, ctx),
-            PropertyId::Opacity => opacity(&v, b),
+            p if alpha(p) => opacity(&v, b),
             PropertyId::Content => pseudo::content(image_computed(computed(p, &v, b, ctx), b, &colors)),
             p if font::handles(p) => font::computed(p, &v, b, parent),
             PropertyId::Color => match colors.compute(computed(p, &v, b, ctx)) {
@@ -3700,9 +3716,11 @@ fn apply<'a>(
             },
             p if color_valued(p) => colors.compute(computed(p, &v, b, ctx)),
             PropertyId::Filter | PropertyId::BackdropFilter => filter_computed(computed(p, &v, b, ctx), &colors),
+            p if image_slice(p) => slice_computed(&v, b, ctx),
             p if image_valued(p) => image_computed(computed(p, &v, b, ctx), b, &colors),
             p if line_width(p) => border_width(computed(p, &v, b, ctx), inputs.zoom, line_width_max(p)),
             PropertyId::OutlineOffset => outline_offset(computed(p, &v, b, ctx), inputs.zoom),
+            p if crate::svg::handles(p) => crate::svg::computed(p, &v, b, ctx),
             // `Resize::ApplyValue` (`TextAreasAreResizable` по умолчанию включено).
             PropertyId::Resize => match computed(p, &v, b, ctx) {
                 Value::Ident(ValueId::Auto | ValueId::InternalTextareaAuto) => Value::Ident(ValueId::Both),
@@ -3722,10 +3740,10 @@ fn apply<'a>(
             // Кадр не округляется и не зажимается: это делает применение итога.
             let frame = |v: &Value, ctx: &Context<'_>| {
                 Some(match p {
-                    PropertyId::Opacity => opacity_number(v, b),
+                    p if alpha(p) => opacity_number(v, b),
                     PropertyId::LineHeight => computed(p, v, b, ctx),
                     p if gap_rule_width(p) => auto_widths(computed(p, v, b, ctx), inputs.zoom),
-                    p if line_width(p) || p == PropertyId::OutlineOffset => computed(p, v, b, ctx),
+                    p if line_width(p) || p == PropertyId::OutlineOffset || image_slice(p) => computed(p, v, b, ctx),
                     // Функция от `currentcolor` — от `color` самого элемента, не родителя
                     // (`ResolveCurrentColor`, css_color_interpolation_type.cc:26).
                     PropertyId::Color => match (Env { dark, keyword: &keyword, bases: Some(b) }).compute(computed(p, v, b, ctx)) {
@@ -3739,7 +3757,12 @@ fn apply<'a>(
             let color = under.filter(|_| single_color).map(|v| resolved(v.clone()));
             let shown = t.value(color.as_ref().or(under), &|| text_color(style), &frame);
             if let Some(v) = shown {
-                let v = if gap_rule_width(p) { animated_rule_width(v, inputs.zoom) } else { value(p, v, &author_ctx, b) };
+                let v = match p {
+                    p if gap_rule_width(p) => animated_rule_width(v, inputs.zoom),
+                    // `CSSImageSliceInterpolationType`: число среза при анимации дробное.
+                    p if image_slice(p) => v,
+                    p => value(p, v, &author_ctx, b),
+                };
                 style.put(p, Some(v));
                 style.set_url_base(p, None);
                 margins |= margin_bit(p);
@@ -3781,6 +3804,25 @@ fn apply<'a>(
     }
     for (p, v, ctx) in rest {
         style.put(p, v.map(|v| value(p, v, &ctx, &b)));
+    }
+    // `MapNinePieceImage`: длина ширины `-webkit-border-image` — ещё и ширина рамки, если своей
+    // каскад не задаёт (`ApplyMatchResult` идёт позже и её перекрывает); поле — `int`, без
+    // подъёма до 1, как в `ConvertBorderWidth`.
+    if let Some((v, ctx)) = &webkit_border
+        && let Some(Value::List(_, sides)) = border_image_part(PropertyId::BorderImageWidth, v)
+    {
+        let widths = [PropertyId::BorderTopWidth, PropertyId::BorderRightWidth, PropertyId::BorderBottomWidth, PropertyId::BorderLeftWidth];
+        for (n, p) in widths.into_iter().enumerate() {
+            // Опущенные стороны: правая — верхняя, нижняя — верхняя, левая — правая.
+            let side = sides.get(n).or_else(|| sides.get(n.saturating_sub(2))).unwrap_or(&sides[0]);
+            if !done[p.index()]
+                && tracks.iter().all(|t| t.prop != p)
+                && let Value::Numeric(n, Unit::Length(_)) = computed(p, side, &b, ctx)
+            {
+                let z = f64::from(inputs.zoom);
+                style.put(p, Some(px((n * z).trunc() / z)));
+            }
+        }
     }
     if tracks.iter().any(|t| t.prop == PropertyId::Color) {
         animate(&mut style, &b, &|p| p == PropertyId::Color);
@@ -3843,11 +3885,21 @@ fn defines_font(p: PropertyId) -> bool {
         )
 }
 
+/// Свойства с `StyleBuilderConverter::ConvertAlpha`.
+fn alpha(p: PropertyId) -> bool {
+    use PropertyId as P;
+    matches!(p, P::Opacity | P::FillOpacity | P::StrokeOpacity | P::StopOpacity | P::FloodOpacity)
+}
+
 /// Свойство со значением `<image>`.
 pub(crate) fn image_valued(p: PropertyId) -> bool {
     matches!(
         p,
-        PropertyId::BackgroundImage | PropertyId::ListStyleImage | PropertyId::BorderImageSource | PropertyId::MaskImage
+        PropertyId::BackgroundImage
+            | PropertyId::ListStyleImage
+            | PropertyId::BorderImageSource
+            | PropertyId::MaskImage
+            | PropertyId::WebkitMaskBoxImageSource
     )
 }
 
@@ -4000,6 +4052,40 @@ fn gradient_leaf(v: Value, b: &Bases, colors: &Env<'_>) -> Value {
         }
         v @ (Value::Numeric(_, Unit::Angle(_)) | Value::Math(_)) => gradient_angle(&v, b),
         v => colors.compute(v),
+    }
+}
+
+/// Часть `border-image`, заданная значением `-webkit-border-image` (`MapNinePieceImage`): срез,
+/// ширина и вынос — по месту в списке через `/`, пропущенная раньше сдвигает следующие.
+fn border_image_part(prop: PropertyId, v: &Value) -> Option<&Value> {
+    let Value::List(_, items) = v else { return None };
+    let sides = items.iter().find_map(|i| match i {
+        Value::List(css::Sep::Slash, l) => Some(l.as_slice()),
+        Value::List(_, l) if !matches!(l[0], Value::Ident(_)) => Some(std::slice::from_ref(i)),
+        _ => None,
+    });
+    match prop {
+        PropertyId::BorderImageSource => items.iter().find(|i| !matches!(i, Value::List(..))),
+        PropertyId::BorderImageSlice => sides?.first(),
+        PropertyId::BorderImageWidth => sides?.get(1),
+        PropertyId::BorderImageOutset => sides?.get(2),
+        _ => items.iter().find(|i| matches!(i, Value::List(css::Sep::Space, l) if matches!(l[0], Value::Ident(_)))),
+    }
+}
+
+fn image_slice(p: PropertyId) -> bool {
+    matches!(p, PropertyId::BorderImageSlice | PropertyId::WebkitMaskBoxImageSlice)
+}
+
+/// `ConvertBorderImageSliceSide`: `calc()` сведён к числу или проценту не меньше 0, число — целое.
+fn slice_computed(v: &Value, b: &Bases, ctx: &Context<'_>) -> Value {
+    if let Value::List(sep, l) = v {
+        return Value::List(*sep, l.iter().map(|v| slice_computed(v, b, ctx)).collect());
+    }
+    match absolute(v, b, ctx) {
+        Value::Numeric(n, Unit::Number) => Value::Numeric(n.max(0.0).round(), Unit::Number),
+        Value::Numeric(n, unit) => Value::Numeric(n.max(0.0), unit),
+        v => v,
     }
 }
 
@@ -4173,8 +4259,8 @@ fn writing_mode(decls: &[Decl<'_>], parent: &ComputedStyle) -> crate::logical::M
 mod tests {
     use super::*;
 
-    /// `css` не разбирает `fill: url() red`, поэтому преобразование цветов в списке проверяется на
-    /// значениях напрямую.
+    /// Преобразование цветов в списке (`fill: url() red`, `scrollbar-color`) — на значениях
+    /// напрямую.
     #[test]
     fn named_colors_inside_lists() {
         let env = Env { dark: false, keyword: &|_| None, bases: None };

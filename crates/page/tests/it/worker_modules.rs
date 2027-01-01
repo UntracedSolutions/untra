@@ -393,7 +393,7 @@ fn local_schemes() {
 
 /// `blob:` URL снят сразу после конструктора: Chrome 157 разрешает его в конструкторе и исполняет воркер.
 #[test]
-#[ignore = "долг web: запись реестра blob: нужна в конструкторе Worker, а чтения записи у untra-web нет (SPEC, «Долги воркеров»)"]
+#[ignore = "долг: запись реестра blob: читает поток воркера, а не конструктор Worker (SPEC, «Долги воркеров»)"]
 fn blob_url_revoked_after_the_constructor() {
     for options in ["{type: 'module'}", "{}"] {
         let (mut p, _) = load(&[]);

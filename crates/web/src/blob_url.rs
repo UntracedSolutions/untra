@@ -48,7 +48,7 @@ fn key(url: &str) -> &str {
     url.split('#').next().unwrap_or(url)
 }
 
-/// Регистрирует содержимое (файл с диска читает [`respond`]) и возвращает `blob:<origin>/<uuid>`; непрозрачное происхождение — `null`.
+/// Регистрирует содержимое (файл с диска читает ответ на загрузку) и возвращает `blob:<origin>/<uuid>`; непрозрачное происхождение — `null`.
 pub(crate) fn register(origin: &str, content: Content, content_type: String) -> String {
     let url = new_url(origin);
     let entry = Entry { content, content_type, origin: origin.into(), owner: std::thread::current().id() };
@@ -136,18 +136,47 @@ fn valid_mime(t: &str) -> bool {
     essence.split_once('/').is_some_and(|(a, b)| token(a) && token(b))
 }
 
-/// Ответ на запрос `blob:`; любой отказ — сетевая ошибка.
-pub(crate) fn fetch(origin: &str, request: &NetRequest) -> Result<NetResponse, Failure> {
-    let range = request.headers.iter().find(|(n, _)| n.eq_ignore_ascii_case("range")).map(|(_, v)| v.as_str());
-    let (status, status_text, headers, body) =
-        respond(origin, request.url.as_str(), &request.method, range).map_err(|m| Failure::Network(m.into()))?;
+/// Запись хранилища, взятая в начале загрузки (Blink `PublicURLManager::Resolve`): отзыв URL и уход
+/// контекста, зарегистрировавшего его, начатой загрузке не мешают. `None` — URL не найден.
+#[derive(Clone)]
+pub(crate) struct Captured(Option<(Content, String)>);
+
+/// Запись `url`, видимая происхождению `origin`; тело не читается.
+pub(crate) fn capture(origin: &str, url: &str) -> Captured {
+    let reg = registry();
+    let map = reg.0.lock().unwrap();
+    Captured(map.get(key(url)).filter(|e| e.origin == origin).map(|e| (e.content.clone(), e.content_type.clone())))
+}
+
+/// Есть ли у `url` запись, видимая происхождению `origin`: отозванный URL Blink убирает и из кэша
+/// памяти (`URLFileAPI::revokeObjectURL` → `MemoryCache::RemoveURLFromCache`).
+pub fn blob_url_exists(origin: &str, url: &url::Url) -> bool {
+    capture(origin, url.as_str()).0.is_some()
+}
+
+/// Ответ на запрос `blob:` без `fetch()` (подресурсы и навигации страницы); любой отказ — сетевая
+/// ошибка.
+pub fn load_blob(origin: &str, url: &url::Url, method: &str) -> Result<NetResponse, Failure> {
+    response(url, capture(origin, url.as_str()).respond(method, None))
+}
+
+impl Captured {
+    /// Ответ на запрос `blob:`; любой отказ — сетевая ошибка.
+    pub(crate) fn fetch(self, request: &NetRequest) -> Result<NetResponse, Failure> {
+        let range = request.headers.iter().find(|(n, _)| n.eq_ignore_ascii_case("range")).map(|(_, v)| v.as_str());
+        response(&request.url, self.respond(&request.method, range))
+    }
+}
+
+fn response(url: &url::Url, reply: Result<Reply, &'static str>) -> Result<NetResponse, Failure> {
+    let (status, status_text, headers, body) = reply.map_err(|m| Failure::Network(m.into()))?;
     Ok(NetResponse {
         status,
         status_text: status_text.into(),
         headers,
         body,
         decoded: false,
-        url: request.url.clone(),
+        url: url.clone(),
         redirected: false,
         tainting: Tainting::Basic,
     })
@@ -158,43 +187,42 @@ const UNREAD: &str = "blob: file cannot be read";
 
 type Reply = (u16, &'static str, Vec<(String, String)>, Vec<u8>);
 
-fn respond(origin: &str, url: &str, method: &str, range: Option<&str>) -> Result<Reply, &'static str> {
-    if method != "GET" {
-        return Err("blob: only GET is allowed");
-    }
-    let (content, content_type) = registry()
-        .0
-        .lock()
-        .unwrap()
-        .get(key(url))
-        .filter(|e| e.origin == origin)
-        .map(|e| (e.content.clone(), e.content_type.clone()))
-        .ok_or("blob: URL not found")?;
-    let content_type = if valid_mime(&content_type) { content_type } else { String::new() };
-    let mut headers = vec![("Content-Type".to_string(), content_type)];
-    let (status, status_text, body) = match range {
-        None => (200, "OK", content.read(None).map_err(|_| UNREAD)?),
-        Some(v) => {
-            let (start, end) = parse_range(v).ok_or("invalid Range")?;
-            let size = content.len().ok_or(UNREAD)?;
-            // HttpByteRange::ComputeBounds.
-            let (first, last) = match (start, end) {
-                _ if size == 0 => return Err("Range not satisfiable"),
-                (None, Some(n)) if n > 0 => (size - n.min(size), size - 1),
-                (Some(f), l) if f < size && l.is_none_or(|l| l >= f) => (f, l.map_or(size - 1, |l| l.min(size - 1))),
-                _ => return Err("Range not satisfiable"),
-            };
-            headers.push(("Content-Range".into(), format!("bytes {first}-{last}/{size}")));
-            (206, "Partial Content", content.read(Some((first, last - first + 1))).map_err(|_| UNREAD)?)
+impl Captured {
+    fn respond(self, method: &str, range: Option<&str>) -> Result<Reply, &'static str> {
+        if method != "GET" {
+            return Err("blob: only GET is allowed");
         }
-    };
-    headers.insert(1, ("Content-Length".into(), body.len().to_string()));
-    Ok((status, status_text, headers, body))
+        let (content, content_type) = self.0.ok_or("blob: URL not found")?;
+        let content_type = if valid_mime(&content_type) { content_type } else { String::new() };
+        let mut headers = vec![("Content-Type".to_string(), content_type)];
+        let (status, status_text, body) = match range {
+            None => (200, "OK", content.read(None).map_err(|_| UNREAD)?),
+            Some(v) => {
+                let (start, end) = parse_range(v).ok_or("invalid Range")?;
+                let size = content.len().ok_or(UNREAD)?;
+                // HttpByteRange::ComputeBounds.
+                let (first, last) = match (start, end) {
+                    _ if size == 0 => return Err("Range not satisfiable"),
+                    (None, Some(n)) if n > 0 => (size - n.min(size), size - 1),
+                    (Some(f), l) if f < size && l.is_none_or(|l| l >= f) => (f, l.map_or(size - 1, |l| l.min(size - 1))),
+                    _ => return Err("Range not satisfiable"),
+                };
+                headers.push(("Content-Range".into(), format!("bytes {first}-{last}/{size}")));
+                (206, "Partial Content", content.read(Some((first, last - first + 1))).map_err(|_| UNREAD)?)
+            }
+        };
+        headers.insert(1, ("Content-Length".into(), body.len().to_string()));
+        Ok((status, status_text, headers, body))
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn respond(origin: &str, url: &str, method: &str, range: Option<&str>) -> Result<Reply, &'static str> {
+        capture(origin, url).respond(method, range)
+    }
 
     fn reg(origin: &str, data: &[u8]) -> String {
         register(origin, Content::memory(data.to_vec()), "text/plain".into())
@@ -252,5 +280,16 @@ mod tests {
         assert_eq!(&u[14..15], "4");
         assert!("89ab".contains(&u[19..20]));
         assert_ne!(u, uuid_v4());
+    }
+
+    #[test]
+    fn captured_entry_survives_revoke() {
+        let u = reg("https://a.test", b"abc");
+        let taken = capture("https://a.test", &u);
+        assert!(blob_url_exists("https://a.test", &url::Url::parse(&u).unwrap()));
+        revoke("https://a.test", &u);
+        assert!(!blob_url_exists("https://a.test", &url::Url::parse(&u).unwrap()));
+        assert_eq!(taken.respond("GET", None).unwrap().3, b"abc");
+        assert!(load_blob("https://a.test", &url::Url::parse(&u).unwrap(), "GET").is_err());
     }
 }

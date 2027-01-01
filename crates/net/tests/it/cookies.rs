@@ -249,6 +249,7 @@ async fn clear_site_data_of_401_and_websocket() {
         protocols: Vec::new(),
         opaque_top_level: None,
         extra_headers: Vec::new(),
+        agent: None,
     };
     assert!(c.websocket(ws).await.is_err());
     assert_eq!(names(&c), ["last"]);

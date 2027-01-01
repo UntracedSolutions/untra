@@ -13,6 +13,7 @@ use serde_json::{Value, json};
 use untra_cdp::{Backend, CdpError, Hub, PageReply, TargetEvent, TargetInfo};
 use untra_mcp::PageBackend;
 use untra_page::{CallArg, ClipRect, DeviceMetrics, LoadOptions, MAX_JPEG_QUALITY, NavigationDisposition, NetWatch, NavigationKind, NavigationReason, PropertyQuery, Remote, RemoteError, RemoteId, RemoteOptions, RequestedNavigation, Rgba, ScreenshotError, ScreenshotFormat, ScreenshotParams, StorageNamespace, Thrown};
+use untra_profile::agent::AgentOverride;
 use untra_profile::types::{Orientation, OrientationType};
 use untra_profile::Profile;
 
@@ -1177,7 +1178,7 @@ impl CdpBackend {
                 let scope = NetScope { agent: &self.agent, frame_id: target, loader_id: &loader, document_url: &doc, requested: about.is_none(), base: self.start, now, document_initiator: nav.as_ref().map(|n| &n.0), user_gesture: nav.as_ref().is_some_and(|n| n.1), document_post: post.as_deref(), facts: Some(&link.names.2) };
                 let mut out = cdpnet::started(&mut e.net, &entries, &scope);
                 // Заголовки сессий видны и в запросах документа новой загрузки.
-                cdpws::show_extra(&mut out, &e.cache.extra.headers());
+                cdpws::show_extra(&mut out, &e.cache.extra.headers(), &link.names.2);
                 out
             };
             for (m, p) in events {
@@ -1222,8 +1223,8 @@ impl CdpBackend {
     /// [`Self::net_events_in_order`] с моментами.
     fn net_timed(&self, target: &str, main_only: bool, until: Option<(u64, SystemTime)>) -> Result<Vec<cdpnet::Timed>, CdpError> {
         let mut out = self.net_journal_events(target, main_only, until.map(|u| u.0))?;
-        if let Some(cache) = self.lock().pages.get(target).map(|p| p.cache.clone()) {
-            cdpws::show_extra(&mut out, &cache.extra.headers());
+        if let Some((cache, link)) = self.lock().pages.get(target).map(|p| (p.cache.clone(), p.link.clone())) {
+            cdpws::show_extra(&mut out, &cache.extra.headers(), &link.names.2);
         }
         let mut out = cdpnet::timed(out);
         if !main_only {
@@ -1300,8 +1301,8 @@ impl CdpBackend {
         })
         .map(|mut out| {
             // Заголовки сессий видны в `requestWillBeSent` на любом пути рассылки (повторное применение безвредно).
-            if let Some(cache) = self.lock().pages.get(target).map(|p| p.cache.clone()) {
-                cdpws::show_extra(&mut out, &cache.extra.headers());
+            if let Some((cache, link)) = self.lock().pages.get(target).map(|p| (p.cache.clone(), p.link.clone())) {
+                cdpws::show_extra(&mut out, &cache.extra.headers(), &link.names.2);
             }
             out
         })
@@ -3037,6 +3038,23 @@ impl CdpBackend {
         self.release_network(session, target);
     }
 
+    /// `setUserAgentOverride` сессии (ADR 161); ответ — когда страница итог получила.
+    fn set_user_agent(&self, session: &str, target: &str, p: &Value) -> Result<(), CdpError> {
+        let agent = cdpctx::user_agent_override(&self.profile, p)?;
+        let c = self.lock().pages.get(target).map(|e| e.cache.clone()).ok_or_else(gone)?;
+        c.agents.set(session, agent, |a| self.give_agent(target, a));
+        self.call(target, EVAL_WAIT, op::NetworkQuietTimes {}).map(|_| ())
+    }
+
+    /// Итог команд сессий — сведениям сети и странице. Страницу не ждёт; сведениям — раньше неё: запрос по обе стороны смены
+    /// ждёт своих.
+    fn give_agent(&self, target: &str, agent: Option<Arc<AgentOverride>>) {
+        if let Some(e) = self.lock().pages.get(target) {
+            e.link.names.2.set_agent(agent.clone());
+        }
+        self.post(target, op::Emulate { op: EmuOp::Agent(agent) });
+    }
+
     /// `Network.enable` сессии: пока его держит хотя бы одна, цель копирует сетевые сведения и тела.
     fn hold_network(&self, session: &str, target: &str, max_post: usize) -> Result<(), CdpError> {
         let link = self.lock().pages.get(target).map(|e| e.link.clone()).ok_or_else(gone)?;
@@ -3212,6 +3230,9 @@ impl CdpBackend {
                         let _o = order.as_ref().map(|o| o.lock().unwrap_or_else(|e| e.into_inner()));
                         self.release_network(session, target);
                         Ok(PageReply { result: json!({}), ..Default::default() })
+                    }
+                    None if matches!(method, "Network.setUserAgentOverride" | "Emulation.setUserAgentOverride") => {
+                        self.set_user_agent(session, target, p).map(|()| PageReply { result: json!({}), ..Default::default() })
                     }
                     None => match later.and_then(|t| self.later_command(session, target, method, p, t)) {
                         Some(r) => r,
@@ -3400,6 +3421,10 @@ impl Backend for CdpBackend {
 
     fn session_opened(&self, session: &str, target: &str) {
         self.prints.open(session, target);
+        let cache = self.lock().pages.get(target).map(|e| e.cache.clone());
+        if let Some(c) = cache {
+            c.agents.open(session);
+        }
     }
 
     fn session_closed(&self, session: &str, target: &str) {
@@ -3424,6 +3449,7 @@ impl Backend for CdpBackend {
         // встанут за этими.
         self.post(target, op::CloseSession { session: session.to_string() });
         self.close_network(session, target, &c);
+        c.agents.close(session, |a| self.give_agent(target, a));
     }
 
     fn page_session_command(&self, target: &str, method: &str, p: &Value) -> Result<PageReply, CdpError> {
@@ -3627,7 +3653,6 @@ impl Backend for CdpBackend {
             "Network.setCookie" => r.result = json!({"success": cdpctx::set_one(self.jar_of(target)?.client().cookies(), p)?}),
             "Network.deleteCookies" => cdpctx::delete(self.jar_of(target)?.client().cookies(), p)?,
             "Network.clearBrowserCookies" => self.jar_of(target)?.client().cookies().clear(),
-            "Network.setUserAgentOverride" | "Emulation.setUserAgentOverride" => cdpctx::check_user_agent(&self.profile, p)?,
             "Emulation.setLocaleOverride" => cdpctx::check_locale(&self.profile, p)?,
             "Emulation.setTimezoneOverride" => cdpctx::check_timezone(&self.profile, p)?,
             "Emulation.setGeolocationOverride" => cdpctx::check_geolocation(p)?,

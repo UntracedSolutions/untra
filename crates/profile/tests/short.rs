@@ -85,6 +85,143 @@ fn heap_limit_written_by_hand_survives_the_memory_edit() {
     assert!(v["edits"].get("navigator.js_heap_size_limit").is_none(), "{text}");
 }
 
+/// Правки одной командой в полном и в коротком файле: профиль один и тот же.
+fn set_both(pairs: &[(&str, &str)]) -> untra_profile::Profile {
+    let p = (0..).map(|s| generate(&any(s)).unwrap()).find(|p| p.navigator.device_memory == 32.0).unwrap();
+    let pairs: Vec<(String, String)> = pairs.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
+    let [full, file] = [to_text(&p).unwrap(), ShortFile::of(&p).unwrap().to_text().unwrap()]
+        .map(|t| load(&edit::apply(&t, &pairs).unwrap_or_else(|e| panic!("{pairs:?}: {e}"))).unwrap());
+    assert_eq!(full.hash(), file.hash(), "{pairs:?}");
+    full
+}
+
+/// Раздел из `set_both` без правок с заменёнными полями — как его правит пользователь.
+fn section(name: &str, fields: &[(&str, Value)]) -> String {
+    let mut v = serde_json::to_value(set_both(&[])).unwrap()[name].take();
+    fields.iter().for_each(|(k, x)| v[*k] = x.clone());
+    v.to_string()
+}
+
+/// Раздел целиком выводит то же, что поле.
+#[test]
+fn a_section_derives_the_same_as_its_field() {
+    let by_field = set_both(&[("locale.languages", "de-DE,de")]);
+    assert_eq!((by_field.net.accept_language.as_str(), by_field.locale.ui.as_str()), ("de-DE,de;q=0.9", "de"));
+    let locale = section("locale", &[("languages", json!(["de-DE", "de"]))]);
+    assert_eq!(set_both(&[("locale", &locale)]).hash(), by_field.hash());
+    // Прежний `Accept-Language`, приехавший вместе с разделом, явным не считается.
+    let net = section("net", &[]);
+    let (locale, net) = (("locale", locale.as_str()), ("net", net.as_str()));
+    for pairs in [[locale, net], [net, locale]] {
+        assert_eq!(set_both(&pairs).hash(), by_field.hash());
+    }
+    let old = section("locale", &[]);
+    assert_eq!(set_both(&[("locale.languages", "de-DE"), ("locale", &old)]).hash(), set_both(&[]).hash());
+    let navigator = section("navigator", &[("device_memory", json!(8))]);
+    let less = set_both(&[("navigator", &navigator)]);
+    assert_eq!(less.navigator.js_heap_size_limit, None);
+    assert_eq!(less.hash(), set_both(&[("navigator.device_memory", "8")]).hash());
+}
+
+/// Заданное явно остаётся при любом порядке ключей — полем и разделом.
+#[test]
+fn an_explicit_value_is_kept_in_any_order() {
+    let locale = section("locale", &[("languages", json!(["de-DE"])), ("ui", json!("fr"))]);
+    let net = section("net", &[("accept_language", json!("xx"))]);
+    let navigator = section("navigator", &[("device_memory", json!(8)), ("js_heap_size_limit", json!(2_000_000_000_u64))]);
+    for mut pairs in [
+        [("net.accept_language", "xx"), ("locale.languages", "de-DE")],
+        [("net", net.as_str()), ("locale.languages", "de-DE")],
+        [("net.accept_language", "xx"), ("locale", locale.as_str())],
+    ] {
+        for _ in 0..2 {
+            let p = set_both(&pairs);
+            assert_eq!((p.net.accept_language.as_str(), p.locale.languages.join(",")), ("xx", "de-DE".into()), "{pairs:?}");
+            assert_eq!(p.locale.ui, if pairs.iter().any(|(k, _)| *k == "locale") { "fr" } else { "de" });
+            pairs.reverse();
+        }
+    }
+    let mut pairs = [("navigator.js_heap_size_limit", "2000000000"), ("navigator.device_memory", "8")];
+    for _ in 0..2 {
+        assert_eq!(set_both(&pairs).navigator.js_heap_size_limit, Some(2_000_000_000), "{pairs:?}");
+        pairs.reverse();
+    }
+    assert_eq!(set_both(&[("navigator", &navigator)]).navigator.js_heap_size_limit, Some(2_000_000_000));
+}
+
+/// Убранный из `media_source_types` тип попадает в отвергнутые, возвращённый — уходит оттуда; полем и разделом.
+#[test]
+fn a_removed_media_source_type_is_refused() {
+    let base = set_both(&[]);
+    assert!(base.media.media_source_refused.is_empty() && !to_text(&base).unwrap().contains("media_source_refused"));
+    let all = base.media.media_source_types.clone();
+    let list = |types: &[String]| serde_json::to_string(types).unwrap();
+    let (whole, less, gone) = (list(&all), list(&all[1..]), &all[..1]);
+    const TYPES: &str = "media.media_source_types";
+    const REFUSED: &str = "media.media_source_refused";
+
+    let by_field = set_both(&[(TYPES, &less)]);
+    assert_eq!((&by_field.media.media_source_types[..], &by_field.media.media_source_refused[..]), (&all[1..], gone));
+    let media = section("media", &[("media_source_types", json!(all[1..]))]);
+    assert_eq!(set_both(&[("media", &media)]).hash(), by_field.hash());
+    let old = section("media", &[]);
+    for back in [(TYPES, whole.as_str()), ("media", old.as_str())] {
+        assert_eq!(set_both(&[(TYPES, &less), back]).hash(), base.hash());
+    }
+    // Двумя командами: список исчезает и из короткого файла.
+    for text in [to_text(&base).unwrap(), ShortFile::of(&base).unwrap().to_text().unwrap()] {
+        let removed = set(&text, TYPES, &less);
+        assert_eq!(load(&removed).unwrap().media.media_source_refused, gone);
+        for (key, value) in [(TYPES, &whole), (REFUSED, &"[]".to_string())] {
+            let out = set(&removed, key, value);
+            assert!(!out.contains("media_source_refused"), "{key}");
+            assert_eq!(out.contains("\"media\":"), text.contains("\"media\":"), "{key}: раздел записан целиком");
+        }
+    }
+    // Явный список остаётся при любом порядке; тип в обоих списках — совет.
+    for pairs in [[(TYPES, less.as_str()), (REFUSED, "[\"x/y\"]")], [(REFUSED, "[\"x/y\"]"), (TYPES, less.as_str())]] {
+        assert_eq!(set_both(&pairs).media.media_source_refused, ["x/y"]);
+    }
+    for pairs in [[(TYPES, less.as_str()), (REFUSED, "[]")], [(REFUSED, "[]"), (TYPES, less.as_str())]] {
+        assert!(set_both(&pairs).media.media_source_refused.is_empty());
+    }
+    let both = set_both(&[(REFUSED, &list(gone))]);
+    assert_eq!(both.media.media_source_types, all);
+    assert!(untra_profile::lint(&both).iter().any(|v| v.rule == "media-source-refused"));
+    assert!(!untra_profile::lint(&by_field).iter().any(|v| v.rule == "media-source-refused"));
+}
+
+/// Возвращённый тип, закрытый другим отказом, запись не открывает, и `lint` об этом говорит.
+#[test]
+fn a_returned_type_under_another_refusal_is_advised() {
+    const TYPES: &str = "media.media_source_types";
+    let vp9 = r#"video/webm; codecs="vp9""#;
+    let all = set_both(&[]).media.media_source_types;
+    assert!(all.iter().any(|t| t == vp9));
+    let less: Vec<&String> = all.iter().filter(|t| *t != vp9).collect();
+    let (whole, less) = (json!(all).to_string(), json!(less).to_string());
+    let advice = |p: &untra_profile::Profile| untra_profile::lint(p).into_iter().find(|v| v.rule == "media-source-refused");
+    let refused = json!([vp9, "video/webm; codecs=vp9"]).to_string();
+    let p = set_both(&[(TYPES, &less), ("media.media_source_refused", &refused)]);
+    assert!(advice(&p).is_none());
+    for text in [to_text(&p).unwrap(), ShortFile::of(&p).unwrap().to_text().unwrap()] {
+        let back = load(&set(&text, TYPES, &whole)).unwrap();
+        assert_eq!(back.media.media_source_refused, ["video/webm; codecs=vp9"]);
+        let message = advice(&back).unwrap().message;
+        assert!(message.contains(&format!("refused `video/webm; codecs=vp9` covers `{vp9}`")), "{message}");
+    }
+}
+
+/// Голоса ставятся правкой одинаково в полном и коротком файле; генератор их не пишет.
+#[test]
+fn voices_are_set_as_a_list() {
+    assert_eq!(set_both(&[]).features.voices, None);
+    assert_eq!(set_both(&[("features.voices", "[]")]).features.voices, Some(vec![]));
+    let p = set_both(&[("features.voices", r#"[{"name":"B","lang":"de-DE","local_service":false},{"name":"A","lang":"en-US","local_service":true}]"#)]);
+    let voices: Vec<_> = p.features.voices.unwrap().into_iter().map(|v| (v.name, v.lang, v.local_service)).collect();
+    assert_eq!(voices, [("B".into(), "de-DE".into(), false), ("A".to_string(), "en-US".to_string(), true)]);
+}
+
 fn sha(text: &str) -> String {
     Sha256::digest(text.as_bytes())
         .iter()

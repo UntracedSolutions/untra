@@ -106,6 +106,17 @@ fn a_renderer_written_by_hand_does_not_make_the_snapshot_native() {
     assert_eq!(full.hash(), short.hash());
 }
 
+/// Файл без записи генератора, обе строки карты вписаны рукой: снимок узнаётся по адаптеру WebGPU, а не по ним.
+#[test]
+fn both_strings_written_by_hand_do_not_make_the_snapshot_native() {
+    let model = catalog::gpu_models().iter().find(|m| m.id == "amd-rx-6600").unwrap();
+    let amd = generate(&opts(1, GpuChoice::Amd, MachineClass::Desktop)).unwrap().gpu.unmasked_vendor.unwrap();
+    let mut full: Value = serde_json::from_str(&both(&opts(1, GpuChoice::Nvidia, MachineClass::Desktop))[0]).unwrap();
+    full["meta"].as_object_mut().unwrap().remove("generator");
+    let edited = set(&full.to_string(), &[("gpu.unmasked_vendor", &amd), ("gpu.unmasked_renderer", &model.unmasked_renderer().unwrap())]);
+    assert_whole_card(&load(&gpu(&edited, "amd-rx-7800-xt")).unwrap());
+}
+
 /// Правки карты уступают модели, правки остальных разделов остаются.
 #[test]
 fn edits_of_the_card_give_way_and_the_others_stay() {
@@ -135,6 +146,31 @@ fn edits_of_the_card_give_way_and_the_others_stay() {
     assert_eq!(full.hash(), short.hash());
     assert_whole_card(&full);
     assert_eq!(serde_json::to_value(&full.media.devices).unwrap(), media["devices"]);
+}
+
+/// Тип, убранный правкой, возвращается с новой картой — и из отвергнутых уходит; отвергнутый отдельно остаётся.
+#[test]
+fn a_media_type_of_the_new_card_is_not_refused() {
+    const TYPES: &str = "media.media_source_types";
+    const REFUSED: &str = "media.media_source_refused";
+    let files = both(&opts(1, GpuChoice::Nvidia, MachineClass::Desktop));
+    let all = load(&files[0]).unwrap().media.media_source_types;
+    let less = json!(all[1..]).to_string();
+    for (pairs, before, after) in [
+        (&[(TYPES, less.as_str())][..], &all[..1], &[][..]),
+        (&[(REFUSED, "[\"x/y\"]")][..], &["x/y".to_string()][..], &["x/y".to_string()][..]),
+    ] {
+        let hashes = files.each_ref().map(|t| {
+            let t = set(t, pairs);
+            assert_eq!(load(&t).unwrap().media.media_source_refused, before);
+            let p = load(&gpu(&t, "amd-rx-6600")).unwrap();
+            assert_whole_card(&p);
+            assert!(p.media.media_source_types.contains(&all[0]));
+            assert_eq!(p.media.media_source_refused, after);
+            p.hash()
+        });
+        assert_eq!(hashes[0], hashes[1]);
+    }
 }
 
 /// Файл старого каталога: карта другого вендора — по новейшему, возврат к своему — прежний профиль.

@@ -1,5 +1,6 @@
-﻿# V8 со сжатием указателей под Windows x64 — один раз из исходников (ADR 012, 116).
-# Готового ptrcomp-архива rusty_v8 для x86_64-pc-windows-msvc нет, поэтому V8_FROM_SOURCE=1 по дереву rusty_v8 с подмодулями.
+﻿# V8 со сжатием указателей под Windows x64 из исходников (ADR 012, 116): дерево rusty_v8 с подмодулями, V8_FROM_SOURCE=1.
+# Нужен, только если не годится готовый архив из релиза Untra, который берёт build.ps1. Его же build.ps1 зовёт сам при
+# V8_FROM_SOURCE=1. К релизу Untra не обращается; архив из релиза в кэше заменяет своим.
 # Результат: <корень>\cache\v8\rusty_v8_ptrcomp_release_<цель>.lib и src_binding_ptrcomp_release_<цель>.rs;
 # дальше сборка Untra берёт их через RUSTY_V8_ARCHIVE / RUSTY_V8_SRC_BINDING_PATH (env.ps1).
 # Шаги идемпотентны: после обрыва запуск продолжает с места (клон докачивается, gn_out не чистится).
@@ -27,16 +28,15 @@ $BuildDir = Join-Path $TargetDir "$Triple\release"     # build_dir() крейт�
 $GnOut = Join-Path $BuildDir 'gn_out'
 $git = (Get-Command git.exe).Source
 
-if ((Test-Path $V8Lib) -and (Test-Path $V8Binding) -and -not $Force) {
-    # Метки кэша (env.ps1 Test-V8Cache): версия крейта v8 и sha256. Для кэша без меток — только если дерево v8src той же версии.
-    $vcrate = Join-Path $Src 'Cargo.toml'
-    if (-not (Test-Path "$V8Lib.version") -and (Test-Path $vcrate) -and ((Get-TomlValue $vcrate 'package' 'version') -eq $Version)) {
-        Set-Content -Path "$V8Lib.version" -Value $Version -Encoding ascii
-        if (-not (Test-Path "$V8Lib.sha256")) { Set-Content -Path "$V8Lib.sha256" -Value ('{0}  {1}' -f (Get-Sha256 $V8Lib), (Split-Path -Leaf $V8Lib)) -Encoding ascii }
-        Set-Status 'v8' "метка версии $Version записана для готового кэша (дерево v8src той же версии)"
+try {
+[void](Lock-V8Cache)
+if (-not $Force) {
+    $fault = Get-V8BuiltFault $Version
+    if (-not $fault) {
+        Set-Status 'v8' "кэш уже есть: $V8Lib — пересборка не нужна"
+        return
     }
-    Set-Status 'v8' "кэш уже есть: $V8Lib — пересборка не нужна"
-    return
+    Set-Status 'v8' "нужна сборка: $fault"
 }
 
 # Для крейта v8 нужны: собственный тулчейн не нужен — тот же, что у Untra (RUSTUP_TOOLCHAIN перекрывает rust-toolchain.toml rusty_v8).
@@ -64,13 +64,12 @@ function Install-ToolsWin([bool]$AllowNetwork) {
     $commit = ($line -split ' ')[0]
     if ($commit -notmatch '^[0-9a-f]{40}$') { throw "Не прочитан коммит подмодуля tools/win: '$line'" }
     $tgz = Join-Path $env:TMP "tools-win-$commit.tar.gz"
-    Invoke-Logged 'v8-fetch' 'curl.exe' @('-fL', '-o', $tgz, "https://chromium.googlesource.com/chromium/src/tools/win/+archive/$commit.tar.gz")
+    Invoke-Logged 'v8-fetch' 'curl.exe' ($CurlArgs + @('-o', $tgz, "https://chromium.googlesource.com/chromium/src/tools/win/+archive/$commit.tar.gz"))
     New-Item -ItemType Directory -Force $dir | Out-Null
     Invoke-Logged 'v8-fetch' 'tar.exe' @('-xzf', $tgz, '-C', $dir)
     Remove-Item $tgz -Force
 }
 
-try {
 if ($Stage -in 'fetch', 'all') {
     Set-Status 'v8-fetch' "начало: rusty_v8 v$Version -> $Src"
     Invoke-Logged 'v8-fetch' (Join-Path $rustupBin 'rustup.exe') @('toolchain', 'install', $Toolchain, '--profile', 'minimal', '--no-self-update')
@@ -114,15 +113,15 @@ if ($Stage -in 'build', 'all') {
     foreach ($f in $lib, $binding) { if (-not (Test-Path $f)) { throw "Сборка прошла, но нет $f" } }
     $gn = Join-Path $GnOut 'args.gn'
     Copy-Item $lib "$V8Lib.part" -Force
-    Move-Item "$V8Lib.part" $V8Lib -Force
-    Copy-Item $binding $V8Binding -Force
+    Copy-Item $binding "$V8Binding.part" -Force
+    $sum = Get-Sha256 $lib
+    Save-V8Cache $Version $sum (Get-Sha256 $binding)
     if (Test-Path $gn) { Copy-Item $gn (Join-Path $V8Cache 'args.gn') -Force }
-    $sum = (Get-FileHash -Algorithm SHA256 $V8Lib).Hash.ToLower()
-    Set-Content -Path "$V8Lib.version" -Value $Version -Encoding ascii
-    Set-Content -Path "$V8Lib.sha256" -Value "$sum  $(Split-Path -Leaf $V8Lib)" -Encoding ascii
     Set-Status 'v8-build' ("готово: {0} ({1:N0} Б, sha256 {2})" -f $V8Lib, (Get-Item $V8Lib).Length, $sum)
 }
 } catch {
-    Set-Status "v8-$Stage" ('ошибка: ' + $_.Exception.Message)
+    Set-Failure "v8-$Stage" $_
     throw
+} finally {
+    Unlock-V8Cache -All
 }

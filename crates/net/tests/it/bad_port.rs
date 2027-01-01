@@ -45,6 +45,7 @@ async fn websocket_to_bad_port_is_refused() {
         protocols: Vec::new(),
         opaque_top_level: None,
         extra_headers: Vec::new(),
+        agent: None,
     };
     let e = client().websocket(req).await.err().unwrap();
     assert_eq!(e, NetError::UnsafePort(6667));

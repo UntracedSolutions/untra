@@ -1,11 +1,13 @@
 //! События `Network.*` режима `untra cdp` из журнала сети страницы (`Page::network_log`): значения только из
 //! загрузки — URL, метод, заголовки автора, статус, заголовки и тело ответа, время. Чистые функции без страницы.
 
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::time::Instant;
 
 use serde_json::{Map, Value, json};
 use untra_page::NetEntry;
+use untra_profile::agent::AgentOverride;
 use untra_profile::{Profile, derive};
 
 use crate::netloader::facts::{Answer, Arrived, Facts, NetFacts, PostData, Wire, head_size, redirect_method};
@@ -81,25 +83,42 @@ impl NetCursor {
     }
 }
 
-/// Заголовки устройства, которые Chrome показывает в самом `requestWillBeSent`: их ставят до сети blink и браузер. Подмена
-/// через CDP отличаться от профиля не может (`cdpctx::check_user_agent`).
+/// Заголовки устройства, которые Chrome показывает в самом `requestWillBeSent`: их ставят до сети blink и браузер.
+#[derive(Clone)]
 pub struct Agent {
     user_agent: String,
+    /// `Accept-Language` команды `setUserAgentOverride`; язык профиля ставит сеть, и здесь его нет.
+    language: Option<String>,
     /// Подсказки по умолчанию (`sec-ch-ua`, `-mobile`, `-platform`) — только надёжным адресам.
     hints: Vec<(&'static str, String)>,
+    /// `DNT` и `Sec-GPC` включённых настроек профиля: их ставят и blink, и браузер.
+    privacy: Vec<(&'static str, String)>,
 }
 
 impl Agent {
     pub fn of(p: &Profile) -> Agent {
-        let ch = &p.net.client_hints;
-        let brands = derive::chrome_major(&p.meta.chrome_version).map(|m| ("sec-ch-ua", derive::sec_ch_ua(m, p.meta.browser.brand.as_deref())));
-        let rest = [("sec-ch-ua-mobile", derive::sec_ch_ua_mobile(ch.mobile).to_string()), ("sec-ch-ua-platform", format!("\"{}\"", ch.platform))];
-        Agent { user_agent: p.net.user_agent.clone(), hints: brands.into_iter().chain(rest).collect() }
+        let dnt = p.navigator.dnt().map(|v| ("DNT", v.to_string()));
+        let privacy = dnt.into_iter().chain(p.navigator.gpc().then(|| ("Sec-GPC", "1".to_string()))).collect();
+        Agent { user_agent: p.net.user_agent.clone(), language: None, hints: hints(derive::ua_data(p).as_ref()), privacy }
+    }
+
+    /// То же у запроса, ушедшего с командой `setUserAgentOverride`; UA без метаданных — без подсказок. Настройки приватности
+    /// команда не меняет.
+    fn with(&self, a: &AgentOverride) -> Agent {
+        let (user_agent, hints) = match a.user_agent() {
+            Some(ua) => (ua.to_string(), hints(a.metadata.as_ref())),
+            None => (self.user_agent.clone(), self.hints.clone()),
+        };
+        Agent { user_agent, language: a.accept_language(), hints, privacy: self.privacy.clone() }
     }
 
     fn hints_for(&self, url: &str) -> &[(&'static str, String)] {
         if trustworthy(url) { &self.hints } else { &[] }
     }
+}
+
+fn hints(ua: Option<&derive::UaData>) -> Vec<(&'static str, String)> {
+    ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform"].into_iter().filter_map(|n| Some((n, ua?.header(n)?))).collect()
 }
 
 /// Secure Contexts, 3.1, для сетевых адресов: шифрованная схема или свой узел.
@@ -149,6 +168,12 @@ impl NetScope<'_> {
     /// Сведения о записи; `None` — её запрос до загрузчика вкладки не дошёл.
     fn facts(&self, e: &NetEntry) -> Option<Facts> {
         self.facts?.bind(self.loader_id, e)
+    }
+
+    /// Заголовки устройства, с которыми ушёл запрос; до загрузчика не дошёл — последней команды.
+    fn agent(&self, facts: Option<&Facts>) -> Cow<'_, Agent> {
+        let command = facts.map_or_else(|| self.facts.and_then(NetFacts::agent), |f| f.agent.clone());
+        command.map_or(Cow::Borrowed(self.agent), |a| Cow::Owned(self.agent.with(&a)))
     }
 
     /// Момент монотонных секунд сети (`untra_net::ticks_of`) по шкале `timestamp`.
@@ -259,17 +284,31 @@ fn request_headers(scope: &NetScope, e: &NetEntry, facts: Option<&Facts>) -> Vec
             out.push((n.into(), v.into()));
         }
     };
-    if facts.is_some_and(|f| f.worker_script) {
-        // Скрипт воркера грузит браузер: из заголовков у него только этот.
+    let agent = scope.agent(facts);
+    if let Some(l) = &agent.language {
+        add("Accept-Language", l);
+    }
+    if let Some(f) = facts.filter(|f| f.worker_script) {
+        // Скрипт воркера грузит браузер: из заголовков у него только этот, настройки приватности
+        // (worker_script_fetcher.cc:109-129) и UA с языком команды.
         add("Accept", "*/*");
+        for (n, v) in &agent.privacy {
+            add(n, v);
+        }
+        if f.agent.as_ref().is_some_and(|a| a.user_agent().is_some()) {
+            add("User-Agent", &agent.user_agent);
+        }
         return out;
     }
     let document = e.resource_type == "document";
     if document {
         add("Upgrade-Insecure-Requests", "1");
     }
-    add("User-Agent", &scope.agent.user_agent);
-    for (n, v) in scope.agent.hints_for(&e.url) {
+    add("User-Agent", &agent.user_agent);
+    for (n, v) in &agent.privacy {
+        add(n, v);
+    }
+    for (n, v) in agent.hints_for(&e.url) {
         add(n, v);
     }
     if let Some(o) = facts.and_then(|f| f.origin.as_deref()) {
@@ -284,15 +323,20 @@ fn request_headers(scope: &NetScope, e: &NetEntry, facts: Option<&Facts>) -> Vec
     out
 }
 
-/// Заголовки запроса после перенаправления на `url`: blink собирает его заново — `User-Agent` и `Referer`, браузер у документа
+/// Заголовки запроса после перенаправления на `url`: blink собирает его заново — `User-Agent`, `DNT` с `Sec-GPC`
+/// (`FrameFetchContext::PrepareRequest` зовётся и здесь) и `Referer`, браузер у документа
 /// сохраняет все (и `Content-Type` с `Origin` после смены метода), пересчитывая подсказки (съёмка 157). `wire` — следующее звено.
-fn redirected_headers(scope: &NetScope, e: &NetEntry, headers: &mut Map<String, Value>, url: &str, same: bool, wire: Option<&Wire>) {
+fn redirected_headers(agent: &Agent, e: &NetEntry, headers: &mut Map<String, Value>, url: &str, same: bool, wire: Option<&Wire>) {
     let is = |k: &str, n: &str| k.eq_ignore_ascii_case(n);
     if e.resource_type == "document" {
-        headers.retain(|k, _| !scope.agent.hints.iter().any(|(n, _)| is(k, n)));
-        headers.extend(scope.agent.hints_for(url).iter().map(|(n, v)| (n.to_string(), json!(v))));
+        headers.retain(|k, _| !agent.hints.iter().any(|(n, _)| is(k, n)));
+        headers.extend(agent.hints_for(url).iter().map(|(n, v)| (n.to_string(), json!(v))));
     } else {
-        headers.retain(|k, _| is(k, "user-agent") || is(k, "referer"));
+        let kept = |k: &str| {
+            let language = agent.language.is_some().then_some("accept-language");
+            ["user-agent", "referer"].into_iter().chain(language).chain(agent.privacy.iter().map(|(n, _)| *n)).any(|n| is(k, n))
+        };
+        headers.retain(|k, _| kept(k));
     }
     match wire {
         Some(w) => {
@@ -526,6 +570,7 @@ fn redirected(scope: &NetScope, e: &NetEntry, id: &str, facts: &Facts, a: &Answe
     let first = will_be_sent(scope, e, id, Some(facts));
     let started = ts(scope, e, 0);
     let (mut at, mut request) = (started, first["request"].clone());
+    let agent = scope.agent(Some(facts));
     let mut out = Vec::new();
     for (i, r) in a.redirects.iter().enumerate() {
         let (next, url) = (a.redirects.get(i + 1), r.location.as_str());
@@ -546,7 +591,7 @@ fn redirected(scope: &NetScope, e: &NetEntry, id: &str, facts: &Facts, a: &Answe
         };
         let wire = wires.take(&r.url, r.status);
         if let Some(h) = request["headers"].as_object_mut() {
-            redirected_headers(scope, e, h, url, same, wires.next(url));
+            redirected_headers(&agent, e, h, url, same, wires.next(url));
         }
         let (bare, fragment) = url.split_once('#').map_or((url, None), |(u, f)| (u, Some(f)));
         request["url"] = json!(bare);
@@ -947,7 +992,8 @@ mod tests {
         }
     }
 
-    static AGENT: std::sync::LazyLock<Agent> = std::sync::LazyLock::new(|| Agent { user_agent: "ua".into(), hints: vec![("sec-ch-ua", "c".into())] });
+    static AGENT: std::sync::LazyLock<Agent> =
+        std::sync::LazyLock::new(|| Agent { user_agent: "ua".into(), language: None, hints: vec![("sec-ch-ua", "c".into())], privacy: vec![] });
 
     fn scope(base: Instant) -> NetScope<'static> {
         NetScope { agent: &AGENT, frame_id: "F", loader_id: "L", document_url: "http://h/", requested: true, base, now: 9.0, document_initiator: None, user_gesture: false, document_post: None, facts: None }
@@ -1141,6 +1187,51 @@ mod tests {
         assert!(r["timing"].is_null() && r["remoteIPAddress"].is_null(), "{r}");
     }
 
+    /// `DNT` и `Sec-GPC` видны в `requestWillBeSent` документа, подресурса и скрипта воркера и остаются после перенаправления,
+    /// с командой `setUserAgentOverride` тоже; без настроек их нет.
+    #[test]
+    fn privacy_headers_are_in_the_provisional_request() {
+        let mut profile = untra_profile::load(include_str!("../../profile/examples/windows-x64-cft157-ref.json")).unwrap();
+        let hop = untra_net::Redirect {
+            url: "http://h/a".into(),
+            status: 302,
+            location: "http://h/b".into(),
+            status_text: "Found".into(),
+            version: "HTTP/1.1".into(),
+            headers: vec![],
+            transfer: Default::default(),
+        };
+        let f = answer(false, Default::default(), vec![hop]);
+        let worker = Facts { worker_script: true, ..answer(false, Default::default(), vec![]) };
+        let command = AgentOverride { user_agent: "own".into(), ..Default::default() };
+        let commanded = |f: &Facts| Facts { agent: Some(std::sync::Arc::new(command.clone())), ..f.clone() };
+        let (f_own, worker_own) = (commanded(&f), commanded(&worker));
+        let mut seen = |dnt: Option<&str>, gpc: Option<bool>| {
+            profile.navigator.do_not_track = dnt.map(str::to_string);
+            profile.navigator.global_privacy_control = gpc;
+            let agent = Agent::of(&profile);
+            let both = |h: &Value| (h["DNT"].as_str().map(str::to_string), h["Sec-GPC"].as_str().map(str::to_string));
+            let mut out = Vec::new();
+            for ty in ["document", "fetch"] {
+                let e = entry(3, ty, "http://h/a", true);
+                let scope = NetScope { agent: &agent, ..scope(e.started) };
+                out.push(both(&headers_object(&request_headers(&scope, &e, None))));
+                for f in [&f, &f_own] {
+                    out.push(both(&responded(&scope, &e, "L.3", Some(f))[0].1["request"]["headers"]));
+                }
+            }
+            let e = entry(4, "script", "http://h/w.js", true);
+            for f in [&worker, &worker_own] {
+                out.push(both(&headers_object(&request_headers(&NetScope { agent: &agent, ..scope(e.started) }, &e, Some(f)))));
+            }
+            out
+        };
+        let want = |dnt: Option<&str>, gpc: Option<&str>| vec![(dnt.map(str::to_string), gpc.map(str::to_string)); 8];
+        assert_eq!(seen(Some("1"), Some(true)), want(Some("1"), Some("1")));
+        assert_eq!(seen(Some("0"), None), want(Some("0"), None));
+        assert_eq!(seen(None, Some(false)), want(None, None));
+    }
+
     /// Шаг на чужое происхождение теряет `Authorization` и `Referer`; `303` — метод и тело с его заголовками.
     #[test]
     fn redirect_steps_rewrite_the_request() {
@@ -1164,6 +1255,11 @@ mod tests {
         assert_eq!(one["headers"], json!({"User-Agent": "ua", "Referer": "http://h/"}));
         assert_eq!((&two["method"], &two["url"], &two["hasPostData"]), (&json!("GET"), &json!("http://o/c"), &Value::Null));
         assert_eq!(two["headers"], json!({"User-Agent": "ua"}));
+        // Команда `setUserAgentOverride`, с которой запрос ушёл, — на каждом шаге.
+        let agent = AgentOverride { user_agent: "own".into(), accept_language: "it,es".into(), ..Default::default() };
+        let commanded = Facts { agent: Some(std::sync::Arc::new(agent)), ..f.clone() };
+        let own = responded(&scope(e.started), &e, "L.3", Some(&commanded));
+        assert_eq!(own[1].1["request"]["headers"], json!({"User-Agent": "own", "Accept-Language": "it,es;q=0.9"}));
         // Документ сохраняет заголовки и после смены метода; подсказки — по надёжности нового адреса.
         e.resource_type = "document";
         let mut f = answer(false, Default::default(), vec![hop("http://h/a", 303, "https://h/b"), hop("https://h/b", 302, "http://127.1.2.3/")]);
@@ -1221,6 +1317,31 @@ mod tests {
         assert!(facts.bind("L", &e).is_none());
         let out = report(&mut NetCursor::default(), std::slice::from_ref(&e), &s, false);
         assert_eq!(names(&out), ["Network.requestWillBeSent", "Network.loadingFailed"]);
+    }
+
+    /// Смена `setUserAgentOverride` по пути запроса: событие ждёт его сведений и показывает ту команду, с которой он ушёл, —
+    /// и когда страница новую ещё не получила (тайм-аут), и после снятия.
+    #[test]
+    fn event_shows_the_agent_the_request_left_with() {
+        let agent = |ua: &str| Some(std::sync::Arc::new(AgentOverride { user_agent: ua.into(), ..Default::default() }));
+        for (old, new) in [(None, agent("new")), (agent("old"), agent("new")), (agent("old"), None)] {
+            let facts = NetFacts::default();
+            facts.enable(0);
+            let url = untra_page::Url::parse("http://h/b").unwrap();
+            facts.asked(&untra_page::Request::navigation(untra_page::Url::parse("http://h/other").unwrap()));
+            if old.is_some() {
+                facts.set_agent(old.clone());
+            }
+            let e = entry(3, "fetch", "http://h/b", false);
+            facts.set_agent(new);
+            let s = NetScope { facts: Some(&facts), ..scope(e.started) };
+            let mut cur = NetCursor::default();
+            assert!(report(&mut cur, std::slice::from_ref(&e), &s, false).is_empty() && !cur.settled());
+            facts.asked(&untra_page::Request { agent: old.clone(), ..untra_page::Request::navigation(url) });
+            let out = report(&mut cur, std::slice::from_ref(&e), &s, false);
+            assert_eq!(names(&out), ["Network.requestWillBeSent"]);
+            assert_eq!(out[0].1["request"]["headers"]["User-Agent"], old.as_ref().map_or("ua", |a| a.user_agent.as_str()));
+        }
     }
 
     #[test]

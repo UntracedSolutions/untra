@@ -57,12 +57,14 @@ pub(super) fn parse(prop: Id, p: &mut P, ctx: &Context) -> R<Parsed> {
     match prop {
         Id::Animation => animation_shorthand(prop, p, ctx),
         Id::Transition => transition_shorthand(prop, p, ctx),
-        Id::AnimationRange => animation_range_shorthand(prop, p, ctx),
+        Id::AnimationRange => {
+            range_shorthand(prop.longhands(), p, |p, percent| range(p, ctx, percent), K::Normal)
+        }
         _ => longhand(prop, p, ctx).map(|v| vec![(prop, v)]),
     }
 }
 
-fn comma(p: &mut P) -> bool {
+pub(super) fn comma(p: &mut P) -> bool {
     p.try_parse(|p| p.expect_comma()).is_ok()
 }
 
@@ -74,7 +76,7 @@ fn at_comma(p: &mut P) -> bool {
 }
 
 /// `ConsumeCommaSeparatedList`.
-fn comma_list(p: &mut P, mut f: impl FnMut(&mut P) -> R<Value>) -> R<Value> {
+pub(super) fn comma_list(p: &mut P, mut f: impl FnMut(&mut P) -> R<Value>) -> R<Value> {
     let mut out = vec![f(p)?];
     while comma(p) {
         out.push(f(p)?);
@@ -168,7 +170,7 @@ fn animation_name(p: &mut P, ctx: &Context) -> R<Value> {
 }
 
 /// Имя временной шкалы `--*` (`ConsumeDashedIdent`).
-fn dashed_ident(p: &mut P) -> R<Value> {
+pub(super) fn dashed_ident(p: &mut P) -> R<Value> {
     p.try_parse(|p| {
         let s = p.expect_ident().map_err(|_| ())?;
         if s.starts_with("--") { Ok(Value::CustomIdent(s.to_string())) } else { Err(()) }
@@ -176,12 +178,12 @@ fn dashed_ident(p: &mut P) -> R<Value> {
     .ok()
 }
 
-fn axis(p: &mut P, ctx: &Context) -> R<K> {
+pub(super) fn axis(p: &mut P, ctx: &Context) -> R<K> {
     ident_in(p, ctx, &[K::Block, K::Inline, K::X, K::Y])
 }
 
 /// `ConsumeAnimationTimeline`.
-fn timeline(p: &mut P, ctx: &Context) -> R<Value> {
+pub(super) fn timeline(p: &mut P, ctx: &Context) -> R<Value> {
     if let Some(id) = ident_in(p, ctx, &[K::None, K::Auto]) {
         return Some(Value::Ident(id));
     }
@@ -242,7 +244,7 @@ fn scroll_function(p: &mut P, ctx: &Context) -> R<Value> {
 }
 
 /// `ConsumeSingleTimelineInsetSide`.
-fn inset_side(p: &mut P, ctx: &Context) -> R<Value> {
+pub(super) fn inset_side(p: &mut P, ctx: &Context) -> R<Value> {
     ident_in(p, ctx, &[K::Auto]).map(Value::Ident).or_else(|| length_percent(p, ctx, Bound::All, true))
 }
 
@@ -288,7 +290,7 @@ fn range_name_value(p: &mut P) -> R<Value> {
 }
 
 /// `ConsumeAnimationRange`.
-fn range(p: &mut P, ctx: &Context, default_percent: f64) -> R<Value> {
+pub(super) fn range(p: &mut P, ctx: &Context, default_percent: f64) -> R<Value> {
     if let Some(id) = ident_in(p, ctx, &[K::Normal]) {
         return Some(Value::Ident(id));
     }
@@ -317,7 +319,7 @@ fn known_percent(v: &Value) -> Option<f64> {
 }
 
 /// `GetImpliedRangeEnd`.
-fn implied_range_end(start: &Value) -> R<Value> {
+pub(super) fn implied_range_end(start: &Value) -> R<Value> {
     match start {
         Value::List(Sep::Space, items) if matches!(items.first(), Some(Value::Ident(_))) => {
             Some(Value::List(Sep::Space, vec![items[0].clone()]))
@@ -478,20 +480,26 @@ fn transition_shorthand(prop: Id, p: &mut P, ctx: &Context) -> R<Parsed> {
     Some(ordered(prop, out))
 }
 
-fn animation_range_shorthand(prop: Id, p: &mut P, ctx: &Context) -> R<Parsed> {
+/// `ParseAnimationRangeShorthand`: `item` разбирает границу с данным процентом по умолчанию,
+/// `end_word` — конец, если его нет и он не выводится из начала.
+pub(super) fn range_shorthand(
+    lh: &[Id],
+    p: &mut P,
+    mut item: impl FnMut(&mut P, f64) -> R<Value>,
+    end_word: K,
+) -> R<Parsed> {
     let (mut starts, mut ends) = (Vec::new(), Vec::new());
     loop {
-        let start = range(p, ctx, 0.0);
-        let end = range(p, ctx, 100.0);
+        let start = item(p, 0.0);
+        let end = item(p, 100.0);
         let end = end.or_else(|| start.as_ref().and_then(implied_range_end));
         let start = start?;
         starts.push(start);
-        ends.push(end.unwrap_or(Value::Ident(K::Normal)));
+        ends.push(end.unwrap_or(Value::Ident(end_word)));
         if !comma(p) {
             break;
         }
     }
-    let lh = prop.longhands();
     Some(vec![
         (lh[0], Value::List(Sep::Comma, starts)),
         (lh[1], Value::List(Sep::Comma, ends)),
@@ -510,7 +518,7 @@ fn range_percent(v: &Value, default: f64) -> (Option<K>, f64) {
 }
 
 /// `DropAnimationRangeEndValue`.
-fn drop_range_end(start: &Value, end: &Value) -> bool {
+pub(super) fn drop_range_end(start: &Value, end: &Value) -> bool {
     let (name, _) = range_percent(start, 0.0);
     range_percent(end, 100.0) == (name, 100.0)
 }

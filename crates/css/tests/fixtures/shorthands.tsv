@@ -1,0 +1,424 @@
+# Chrome 157.0.8103.78 (CfT Linux): element.style после записи сокращения: свойство, значение, принято, текст сокращения, тексты longhands по порядку css_properties.json5.
+text-wrap	wrap	1	wrap	wrap	initial
+text-wrap	nowrap	1	nowrap	nowrap	initial
+text-wrap	balance	1	balance	initial	balance
+text-wrap	nowrap pretty	1	nowrap pretty	nowrap	pretty
+text-wrap	stable wrap	1	stable	wrap	stable
+text-wrap	auto	1	wrap	initial	auto
+text-wrap	wrap wrap	0			
+text-wrap	none	0			
+text-wrap	balance pretty	0			
+overscroll-behavior	auto	1	auto	auto	auto
+overscroll-behavior	contain	1	contain	contain	contain
+overscroll-behavior	none contain	1	none contain	none	contain
+overscroll-behavior	contain contain	1	contain	contain	contain
+overscroll-behavior	chain	1	chain	chain	chain
+overscroll-behavior	auto none contain	0			
+overscroll-behavior	1px	0			
+offset	none	1	normal	normal	none	0px	auto	auto
+offset	path("M0 0L10 10")	1	path("M 0 0 L 10 10")	normal	path("M 0 0 L 10 10")	0px	auto	auto
+offset	path("M0 0L10 10") 10px	1	path("M 0 0 L 10 10") 10px	normal	path("M 0 0 L 10 10")	10px	auto	auto
+offset	path("M0 0L10 10") 10px 30deg / 5px 5px	1	path("M 0 0 L 10 10") 10px 30deg / 5px 5px	normal	path("M 0 0 L 10 10")	10px	30deg	5px 5px
+offset	auto / center	1	auto / center center	auto	none	0px	auto	center center
+offset	ray(45deg) reverse	1	ray(45deg) reverse	normal	ray(45deg)	0px	reverse	auto
+offset	10px	1	10px center	10px center	none	0px	auto	auto
+offset	path("M0 0L10 10") /	0						
+offset	foo	0						
+contain-intrinsic-size	none	1	none	none	none
+contain-intrinsic-size	10px	1	10px	10px	10px
+contain-intrinsic-size	10px 20px	1	10px 20px	10px	20px
+contain-intrinsic-size	auto 10px	1	auto 10px	auto 10px	auto 10px
+contain-intrinsic-size	auto 10px none	1	auto 10px none	auto 10px	none
+contain-intrinsic-size	auto none	1	auto none	auto none	auto none
+contain-intrinsic-size	-1px	0			
+contain-intrinsic-size	10%	0			
+contain-intrinsic-size	auto	0			
+contain-intrinsic-size	10px 20px 30px	0			
+interest-delay	normal	1	normal	normal	normal
+interest-delay	1s	1	1s	1s	1s
+interest-delay	1s 200ms	1	1s 200ms	1s	200ms
+interest-delay	normal 1s	1	normal 1s	normal	1s
+interest-delay	-1s	0			
+interest-delay	1	0			
+interest-delay	1s 2s 3s	0			
+page-break-after	auto	1	auto	auto
+page-break-after	always	1	always	page
+page-break-after	avoid	1	avoid	avoid
+page-break-after	left	1	left	left
+page-break-after	right	1	right	right
+page-break-after	page	0		
+page-break-after	avoid-page	0		
+page-break-after	always always	0		
+page-break-before	auto	1	auto	auto
+page-break-before	always	1	always	page
+page-break-before	avoid	1	avoid	avoid
+page-break-before	left	1	left	left
+page-break-before	right	1	right	right
+page-break-before	page	0		
+page-break-before	column	0		
+page-break-inside	auto	1	auto	auto
+page-break-inside	avoid	1	avoid	avoid
+page-break-inside	always	0		
+page-break-inside	avoid-page	0		
+page-break-inside	avoid-column	0		
+-webkit-column-break-after	auto	1		auto
+-webkit-column-break-after	always	1		column
+-webkit-column-break-after	avoid	1		avoid
+-webkit-column-break-after	column	0		
+-webkit-column-break-after	left	0		
+-webkit-column-break-after	avoid-column	0		
+-webkit-column-break-before	auto	1		auto
+-webkit-column-break-before	always	1		column
+-webkit-column-break-before	avoid	1		avoid
+-webkit-column-break-before	column	0		
+-webkit-column-break-before	left	0		
+-webkit-column-break-inside	auto	1		auto
+-webkit-column-break-inside	avoid	1		avoid
+-webkit-column-break-inside	always	0		
+-webkit-column-break-inside	avoid-column	0		
+position-try	none	1	none	normal	none
+position-try	flip-block	1	flip-block	normal	flip-block
+position-try	normal flip-block	1	flip-block	normal	flip-block
+position-try	most-width flip-block, flip-inline	1	most-width flip-block, flip-inline	most-width	flip-block, flip-inline
+position-try	--a flip-start	1	--a flip-start	normal	--a flip-start
+position-try	most-width	0			
+position-try	flip-block most-width	0			
+position-try	none, flip-block	0			
+scroll-timeline	none	1	none	none	block
+scroll-timeline	--a	1	--a	--a	block
+scroll-timeline	--a inline	1	--a inline	--a	inline
+scroll-timeline	--a block, --b x	1	--a, --b x	--a, --b	block, x
+scroll-timeline	inline --a	0			
+scroll-timeline	a	0			
+scroll-timeline	--a inline block	0			
+scroll-timeline	--a,	0			
+view-timeline	none	1	none	none	block	auto
+view-timeline	--a	1	--a	--a	block	auto
+view-timeline	--a inline	1	--a inline	--a	inline	auto
+view-timeline	--a inline 10px	1	--a inline 10px	--a	inline	10px
+view-timeline	--a 10px auto block	1	--a 10px auto	--a	block	10px auto
+view-timeline	--a, --b y	1	--a, --b y	--a, --b	block, y	auto, auto
+view-timeline	a	0				
+view-timeline	--a 1px 2px 3px	0				
+text-box	normal	1	normal	none	auto
+text-box	trim-both	1	trim-both	trim-both	auto
+text-box	trim-start cap alphabetic	1	trim-start cap alphabetic	trim-start	cap alphabetic
+text-box	cap alphabetic	1	cap alphabetic	trim-both	cap alphabetic
+text-box	trim-both auto	1	trim-both	trim-both	auto
+text-box	trim-end text	1	trim-end text	trim-end	text
+text-box	none	1	normal	none	auto
+text-box	trim-both trim-start	0			
+text-box	cap cap cap	0			
+text-emphasis	none	1	none	none	initial
+text-emphasis	filled	1	filled	filled	initial
+text-emphasis	open dot	1	open dot	open dot	initial
+text-emphasis	dot red	1	dot red	dot	red
+text-emphasis	red	1	red	initial	red
+text-emphasis	"x"	1	"x"	"x"	initial
+text-emphasis	"x" red	1	"x" red	"x"	red
+text-emphasis	open filled	0			
+text-emphasis	dot circle	0			
+text-emphasis	red blue	0			
+-webkit-text-stroke	1px	1	1px	1px	initial
+-webkit-text-stroke	1px red	1	1px red	1px	red
+-webkit-text-stroke	red	1	red	initial	red
+-webkit-text-stroke	thin blue	1	thin blue	thin	blue
+-webkit-text-stroke	red 2px	1	2px red	2px	red
+-webkit-text-stroke	-1px	0			
+-webkit-text-stroke	1px 2px	0			
+-webkit-text-stroke	1%	0			
+corner-shape	round	1	round	round	round	round	round
+corner-shape	bevel	1	bevel	bevel	bevel	bevel	bevel
+corner-shape	square notch	1	square notch	square	notch	square	notch
+corner-shape	scoop squircle round bevel	1	scoop squircle round bevel	scoop	squircle	round	bevel
+corner-shape	superellipse(2)	1	superellipse(2)	superellipse(2)	superellipse(2)	superellipse(2)	superellipse(2)
+corner-shape	superellipse(infinity) round	1	superellipse(infinity) round	superellipse(infinity)	round	superellipse(infinity)	round
+corner-shape	foo	0					
+corner-shape	round round round round round	0					
+corner-shape	1px	0					
+corner-top-shape	round	1	round	round	round
+corner-top-shape	bevel notch	1	bevel notch	bevel	notch
+corner-top-shape	superellipse(-1)	1	superellipse(-1)	superellipse(-1)	superellipse(-1)
+corner-top-shape	round round round	0			
+corner-top-shape	foo	0			
+corner-bottom-shape	round	1	round	round	round
+corner-bottom-shape	bevel notch	1	bevel notch	bevel	notch
+corner-bottom-shape	superellipse(-1)	1	superellipse(-1)	superellipse(-1)	superellipse(-1)
+corner-bottom-shape	round round round	0			
+corner-bottom-shape	foo	0			
+corner-left-shape	round	1	round	round	round
+corner-left-shape	bevel notch	1	bevel notch	bevel	notch
+corner-left-shape	superellipse(-1)	1	superellipse(-1)	superellipse(-1)	superellipse(-1)
+corner-left-shape	round round round	0			
+corner-left-shape	foo	0			
+corner-right-shape	round	1	round	round	round
+corner-right-shape	bevel notch	1	bevel notch	bevel	notch
+corner-right-shape	superellipse(-1)	1	superellipse(-1)	superellipse(-1)	superellipse(-1)
+corner-right-shape	round round round	0			
+corner-right-shape	foo	0			
+corner-block-start-shape	round	1	round	round	round
+corner-block-start-shape	bevel notch	1	bevel notch	bevel	notch
+corner-block-start-shape	superellipse(-1)	1	superellipse(-1)	superellipse(-1)	superellipse(-1)
+corner-block-start-shape	round round round	0			
+corner-block-start-shape	foo	0			
+corner-block-end-shape	round	1	round	round	round
+corner-block-end-shape	bevel notch	1	bevel notch	bevel	notch
+corner-block-end-shape	superellipse(-1)	1	superellipse(-1)	superellipse(-1)	superellipse(-1)
+corner-block-end-shape	round round round	0			
+corner-block-end-shape	foo	0			
+corner-inline-start-shape	round	1	round	round	round
+corner-inline-start-shape	bevel notch	1	bevel notch	bevel	notch
+corner-inline-start-shape	superellipse(-1)	1	superellipse(-1)	superellipse(-1)	superellipse(-1)
+corner-inline-start-shape	round round round	0			
+corner-inline-start-shape	foo	0			
+corner-inline-end-shape	round	1	round	round	round
+corner-inline-end-shape	bevel notch	1	bevel notch	bevel	notch
+corner-inline-end-shape	superellipse(-1)	1	superellipse(-1)	superellipse(-1)	superellipse(-1)
+corner-inline-end-shape	round round round	0			
+corner-inline-end-shape	foo	0			
+rule-width	1px	1	1px	1px	1px
+rule-width	thin	1	thin	thin	thin
+rule-width	1px, 2px	1	1px, 2px	1px, 2px	1px, 2px
+rule-width	repeat(2, 1px)	1	repeat(2, 1px)	repeat(2, 1px)	repeat(2, 1px)
+rule-width	repeat(auto, 1px) 2px	0			
+rule-width	-1px	0			
+rule-width	1%	0			
+rule-style	solid	1	solid	solid	solid
+rule-style	none	1	none	none	none
+rule-style	solid, dotted	1	solid, dotted	solid, dotted	solid, dotted
+rule-style	repeat(2, solid dashed)	0			
+rule-style	solid dotted	0			
+rule-style	foo	0			
+rule-style	1px	0			
+rule-color	red	1	red	red	red
+rule-color	currentcolor	1	currentcolor	currentcolor	currentcolor
+rule-color	red, blue	1	red, blue	red, blue	red, blue
+rule-color	repeat(auto, red)	1	repeat(auto, red)	repeat(auto, red)	repeat(auto, red)
+rule-color	repeat(2, red), blue	1	repeat(2, red), blue	repeat(2, red), blue	repeat(2, red), blue
+rule-color	foo	0			
+rule-color	1px	0			
+rule	1px solid red	1	1px solid red	1px	solid	red	1px	solid	red
+rule	solid	1	solid	medium	solid	currentcolor	medium	solid	currentcolor
+rule	none	1	medium	medium	none	currentcolor	medium	none	currentcolor
+rule	thick dotted, thin solid blue	1	thick dotted, thin solid blue	thick, thin	dotted, solid	currentcolor, blue	thick, thin	dotted, solid	currentcolor, blue
+rule	repeat(2, 1px solid red)	1	repeat(2, 1px solid red)	repeat(2, 1px)	repeat(2, solid)	repeat(2, red)	repeat(2, 1px)	repeat(2, solid)	repeat(2, red)
+rule	repeat(auto, solid)	1	repeat(auto, solid)	repeat(auto, medium)	repeat(auto, solid)	repeat(auto, currentcolor)	repeat(auto, medium)	repeat(auto, solid)	repeat(auto, currentcolor)
+rule	1px 2px	0							
+rule	solid dotted	0							
+rule	foo	0							
+row-rule	1px solid red	1	1px solid red	1px	solid	red
+row-rule	solid	1	solid	medium	solid	currentcolor
+row-rule	red	1	red	medium	none	red
+row-rule	1px solid, 2px dotted blue	1	1px solid, 2px dotted blue	1px, 2px	solid, dotted	currentcolor, blue
+row-rule	repeat(auto, 1px solid)	1	repeat(auto, 1px solid)	repeat(auto, 1px)	repeat(auto, solid)	repeat(auto, currentcolor)
+row-rule	1px 1px	0				
+row-rule	foo	0				
+rule-break	none	1	none	none	none
+rule-break	normal	1	normal	normal	normal
+rule-break	intersection	1	intersection	intersection	intersection
+rule-break	spanning-item	0			
+rule-break	auto	0			
+rule-break	foo	0			
+rule-break	none none	0			
+rule-visibility-items	all	1	all	all	all
+rule-visibility-items	around	1	around	around	around
+rule-visibility-items	between	1	between	between	between
+rule-visibility-items	normal	1	normal	normal	normal
+rule-visibility-items	auto	0			
+rule-visibility-items	foo	0			
+rule-visibility-items	all all	0			
+rule-inset	0	1	0px	0px	0px	0px	0px	0px	0px	0px	0px
+rule-inset	1px	1	1px	1px	1px	1px	1px	1px	1px	1px	1px
+rule-inset	10%	1	10%	10%	10%	10%	10%	10%	10%	10%	10%
+rule-inset	1px 2px	1	1px 2px / 1px 2px	1px	2px	1px	2px	1px	2px	1px	2px
+rule-inset	1px / 2px	1	1px 1px / 2px 2px	1px	1px	2px	2px	1px	1px	2px	2px
+rule-inset	auto	0									
+rule-inset	overlap-join	1	overlap-join	overlap-join	overlap-join	overlap-join	overlap-join	overlap-join	overlap-join	overlap-join	overlap-join
+rule-inset	1px 2px / 3px 4px	1	1px 2px / 3px 4px	1px	2px	3px	4px	1px	2px	3px	4px
+rule-inset	calc(1px + 1%)	1	calc(1% + 1px)	calc(1% + 1px)	calc(1% + 1px)	calc(1% + 1px)	calc(1% + 1px)	calc(1% + 1px)	calc(1% + 1px)	calc(1% + 1px)	calc(1% + 1px)
+rule-inset	-1px	1	-1px	-1px	-1px	-1px	-1px	-1px	-1px	-1px	-1px
+rule-inset	foo	0									
+rule-inset	1px 2px 3px	0									
+rule-inset-cap	0	1	0px	0px	0px	0px	0px
+rule-inset-cap	1px	1	1px	1px	1px	1px	1px
+rule-inset-cap	10%	1	10%	10%	10%	10%	10%
+rule-inset-cap	1px 2px	1	1px 2px	1px	2px	1px	2px
+rule-inset-cap	1px / 2px	0					
+rule-inset-cap	auto	0					
+rule-inset-cap	overlap-join	1	overlap-join	overlap-join	overlap-join	overlap-join	overlap-join
+rule-inset-cap	1px 2px / 3px 4px	0					
+rule-inset-cap	calc(1px + 1%)	1	calc(1% + 1px)	calc(1% + 1px)	calc(1% + 1px)	calc(1% + 1px)	calc(1% + 1px)
+rule-inset-cap	-1px	1	-1px	-1px	-1px	-1px	-1px
+rule-inset-cap	foo	0					
+rule-inset-cap	1px 2px 3px	0					
+rule-inset-junction	0	1	0px	0px	0px	0px	0px
+rule-inset-junction	1px	1	1px	1px	1px	1px	1px
+rule-inset-junction	10%	1	10%	10%	10%	10%	10%
+rule-inset-junction	1px 2px	1	1px 2px	1px	2px	1px	2px
+rule-inset-junction	1px / 2px	0					
+rule-inset-junction	auto	0					
+rule-inset-junction	overlap-join	1	overlap-join	overlap-join	overlap-join	overlap-join	overlap-join
+rule-inset-junction	1px 2px / 3px 4px	0					
+rule-inset-junction	calc(1px + 1%)	1	calc(1% + 1px)	calc(1% + 1px)	calc(1% + 1px)	calc(1% + 1px)	calc(1% + 1px)
+rule-inset-junction	-1px	1	-1px	-1px	-1px	-1px	-1px
+rule-inset-junction	foo	0					
+rule-inset-junction	1px 2px 3px	0					
+rule-inset-start	0	1	0px	0px	0px	0px	0px
+rule-inset-start	1px	1	1px	1px	1px	1px	1px
+rule-inset-start	10%	1	10%	10%	10%	10%	10%
+rule-inset-start	1px 2px	0					
+rule-inset-start	1px / 2px	0					
+rule-inset-start	auto	0					
+rule-inset-start	overlap-join	1	overlap-join	overlap-join	overlap-join	overlap-join	overlap-join
+rule-inset-start	1px 2px / 3px 4px	0					
+rule-inset-start	calc(1px + 1%)	1	calc(1% + 1px)	calc(1% + 1px)	calc(1% + 1px)	calc(1% + 1px)	calc(1% + 1px)
+rule-inset-start	-1px	1	-1px	-1px	-1px	-1px	-1px
+rule-inset-start	foo	0					
+rule-inset-start	1px 2px 3px	0					
+rule-inset-end	0	1	0px	0px	0px	0px	0px
+rule-inset-end	1px	1	1px	1px	1px	1px	1px
+rule-inset-end	10%	1	10%	10%	10%	10%	10%
+rule-inset-end	1px 2px	0					
+rule-inset-end	1px / 2px	0					
+rule-inset-end	auto	0					
+rule-inset-end	overlap-join	1	overlap-join	overlap-join	overlap-join	overlap-join	overlap-join
+rule-inset-end	1px 2px / 3px 4px	0					
+rule-inset-end	calc(1px + 1%)	1	calc(1% + 1px)	calc(1% + 1px)	calc(1% + 1px)	calc(1% + 1px)	calc(1% + 1px)
+rule-inset-end	-1px	1	-1px	-1px	-1px	-1px	-1px
+rule-inset-end	foo	0					
+rule-inset-end	1px 2px 3px	0					
+column-rule-inset	0	1	0px	0px	0px	0px	0px
+column-rule-inset	1px	1	1px	1px	1px	1px	1px
+column-rule-inset	10%	1	10%	10%	10%	10%	10%
+column-rule-inset	1px 2px	1	1px 2px / 1px 2px	1px	2px	1px	2px
+column-rule-inset	1px / 2px	1	1px 1px / 2px 2px	1px	1px	2px	2px
+column-rule-inset	auto	0					
+column-rule-inset	overlap-join	1	overlap-join	overlap-join	overlap-join	overlap-join	overlap-join
+column-rule-inset	1px 2px / 3px 4px	1	1px 2px / 3px 4px	1px	2px	3px	4px
+column-rule-inset	calc(1px + 1%)	1	calc(1% + 1px)	calc(1% + 1px)	calc(1% + 1px)	calc(1% + 1px)	calc(1% + 1px)
+column-rule-inset	-1px	1	-1px	-1px	-1px	-1px	-1px
+column-rule-inset	foo	0					
+column-rule-inset	1px 2px 3px	0					
+column-rule-inset-cap	0	1	0px	0px	0px
+column-rule-inset-cap	1px	1	1px	1px	1px
+column-rule-inset-cap	10%	1	10%	10%	10%
+column-rule-inset-cap	1px 2px	1	1px 2px	1px	2px
+column-rule-inset-cap	1px / 2px	0			
+column-rule-inset-cap	auto	0			
+column-rule-inset-cap	overlap-join	1	overlap-join	overlap-join	overlap-join
+column-rule-inset-cap	1px 2px / 3px 4px	0			
+column-rule-inset-cap	calc(1px + 1%)	1	calc(1% + 1px)	calc(1% + 1px)	calc(1% + 1px)
+column-rule-inset-cap	-1px	1	-1px	-1px	-1px
+column-rule-inset-cap	foo	0			
+column-rule-inset-cap	1px 2px 3px	0			
+column-rule-inset-junction	0	1	0px	0px	0px
+column-rule-inset-junction	1px	1	1px	1px	1px
+column-rule-inset-junction	10%	1	10%	10%	10%
+column-rule-inset-junction	1px 2px	1	1px 2px	1px	2px
+column-rule-inset-junction	1px / 2px	0			
+column-rule-inset-junction	auto	0			
+column-rule-inset-junction	overlap-join	1	overlap-join	overlap-join	overlap-join
+column-rule-inset-junction	1px 2px / 3px 4px	0			
+column-rule-inset-junction	calc(1px + 1%)	1	calc(1% + 1px)	calc(1% + 1px)	calc(1% + 1px)
+column-rule-inset-junction	-1px	1	-1px	-1px	-1px
+column-rule-inset-junction	foo	0			
+column-rule-inset-junction	1px 2px 3px	0			
+column-rule-inset-start	0	1	0px	0px	0px
+column-rule-inset-start	1px	1	1px	1px	1px
+column-rule-inset-start	10%	1	10%	10%	10%
+column-rule-inset-start	1px 2px	0			
+column-rule-inset-start	1px / 2px	0			
+column-rule-inset-start	auto	0			
+column-rule-inset-start	overlap-join	1	overlap-join	overlap-join	overlap-join
+column-rule-inset-start	1px 2px / 3px 4px	0			
+column-rule-inset-start	calc(1px + 1%)	1	calc(1% + 1px)	calc(1% + 1px)	calc(1% + 1px)
+column-rule-inset-start	-1px	1	-1px	-1px	-1px
+column-rule-inset-start	foo	0			
+column-rule-inset-start	1px 2px 3px	0			
+column-rule-inset-end	0	1	0px	0px	0px
+column-rule-inset-end	1px	1	1px	1px	1px
+column-rule-inset-end	10%	1	10%	10%	10%
+column-rule-inset-end	1px 2px	0			
+column-rule-inset-end	1px / 2px	0			
+column-rule-inset-end	auto	0			
+column-rule-inset-end	overlap-join	1	overlap-join	overlap-join	overlap-join
+column-rule-inset-end	1px 2px / 3px 4px	0			
+column-rule-inset-end	calc(1px + 1%)	1	calc(1% + 1px)	calc(1% + 1px)	calc(1% + 1px)
+column-rule-inset-end	-1px	1	-1px	-1px	-1px
+column-rule-inset-end	foo	0			
+column-rule-inset-end	1px 2px 3px	0			
+row-rule-inset	0	1	0px	0px	0px	0px	0px
+row-rule-inset	1px	1	1px	1px	1px	1px	1px
+row-rule-inset	10%	1	10%	10%	10%	10%	10%
+row-rule-inset	1px 2px	1	1px 2px / 1px 2px	1px	2px	1px	2px
+row-rule-inset	1px / 2px	1	1px 1px / 2px 2px	1px	1px	2px	2px
+row-rule-inset	auto	0					
+row-rule-inset	overlap-join	1	overlap-join	overlap-join	overlap-join	overlap-join	overlap-join
+row-rule-inset	1px 2px / 3px 4px	1	1px 2px / 3px 4px	1px	2px	3px	4px
+row-rule-inset	calc(1px + 1%)	1	calc(1% + 1px)	calc(1% + 1px)	calc(1% + 1px)	calc(1% + 1px)	calc(1% + 1px)
+row-rule-inset	-1px	1	-1px	-1px	-1px	-1px	-1px
+row-rule-inset	foo	0					
+row-rule-inset	1px 2px 3px	0					
+row-rule-inset-cap	0	1	0px	0px	0px
+row-rule-inset-cap	1px	1	1px	1px	1px
+row-rule-inset-cap	10%	1	10%	10%	10%
+row-rule-inset-cap	1px 2px	1	1px 2px	1px	2px
+row-rule-inset-cap	1px / 2px	0			
+row-rule-inset-cap	auto	0			
+row-rule-inset-cap	overlap-join	1	overlap-join	overlap-join	overlap-join
+row-rule-inset-cap	1px 2px / 3px 4px	0			
+row-rule-inset-cap	calc(1px + 1%)	1	calc(1% + 1px)	calc(1% + 1px)	calc(1% + 1px)
+row-rule-inset-cap	-1px	1	-1px	-1px	-1px
+row-rule-inset-cap	foo	0			
+row-rule-inset-cap	1px 2px 3px	0			
+row-rule-inset-junction	0	1	0px	0px	0px
+row-rule-inset-junction	1px	1	1px	1px	1px
+row-rule-inset-junction	10%	1	10%	10%	10%
+row-rule-inset-junction	1px 2px	1	1px 2px	1px	2px
+row-rule-inset-junction	1px / 2px	0			
+row-rule-inset-junction	auto	0			
+row-rule-inset-junction	overlap-join	1	overlap-join	overlap-join	overlap-join
+row-rule-inset-junction	1px 2px / 3px 4px	0			
+row-rule-inset-junction	calc(1px + 1%)	1	calc(1% + 1px)	calc(1% + 1px)	calc(1% + 1px)
+row-rule-inset-junction	-1px	1	-1px	-1px	-1px
+row-rule-inset-junction	foo	0			
+row-rule-inset-junction	1px 2px 3px	0			
+row-rule-inset-start	0	1	0px	0px	0px
+row-rule-inset-start	1px	1	1px	1px	1px
+row-rule-inset-start	10%	1	10%	10%	10%
+row-rule-inset-start	1px 2px	0			
+row-rule-inset-start	1px / 2px	0			
+row-rule-inset-start	auto	0			
+row-rule-inset-start	overlap-join	1	overlap-join	overlap-join	overlap-join
+row-rule-inset-start	1px 2px / 3px 4px	0			
+row-rule-inset-start	calc(1px + 1%)	1	calc(1% + 1px)	calc(1% + 1px)	calc(1% + 1px)
+row-rule-inset-start	-1px	1	-1px	-1px	-1px
+row-rule-inset-start	foo	0			
+row-rule-inset-start	1px 2px 3px	0			
+row-rule-inset-end	0	1	0px	0px	0px
+row-rule-inset-end	1px	1	1px	1px	1px
+row-rule-inset-end	10%	1	10%	10%	10%
+row-rule-inset-end	1px 2px	0			
+row-rule-inset-end	1px / 2px	0			
+row-rule-inset-end	auto	0			
+row-rule-inset-end	overlap-join	1	overlap-join	overlap-join	overlap-join
+row-rule-inset-end	1px 2px / 3px 4px	0			
+row-rule-inset-end	calc(1px + 1%)	1	calc(1% + 1px)	calc(1% + 1px)	calc(1% + 1px)
+row-rule-inset-end	-1px	1	-1px	-1px	-1px
+row-rule-inset-end	foo	0			
+row-rule-inset-end	1px 2px 3px	0			
+timeline-trigger	none	1	none	none	auto	normal	normal	auto	auto
+timeline-trigger	normal	1	none	none	auto	normal	normal	auto	auto
+timeline-trigger	auto	1	none	none	auto	normal	normal	auto	auto
+timeline-trigger	round	0							
+timeline-trigger	1px	1	1px	none	auto	1px	normal	auto	auto
+timeline-trigger-activation-range	none	0			
+timeline-trigger-activation-range	normal	1	normal	normal	normal
+timeline-trigger-activation-range	auto	0			
+timeline-trigger-activation-range	round	0			
+timeline-trigger-activation-range	1px	1	1px	1px	normal
+timeline-trigger-active-range	none	0			
+timeline-trigger-active-range	normal	1	normal	normal	auto
+timeline-trigger-active-range	auto	1	auto	auto	auto
+timeline-trigger-active-range	round	0			
+timeline-trigger-active-range	1px	1	1px	1px	auto

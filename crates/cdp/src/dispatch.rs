@@ -883,8 +883,12 @@ impl Connection {
         }
         // `Page.close` меняет цели соединения: исполняется с соединением целиком, как `Target.closeTarget`. Поведение
         // загрузок ставит процесс браузера (`BrowserHandler` есть и у сессии страницы): очереди страницы оно не ждёт.
-        // Там же `Browser.close` (`headless_devtools_session.cc:37-38`, `browser_handler.cc:76-81`).
-        if matches!(method, browser::CloseParams::METHOD | "Page.close" | "Browser.setDownloadBehavior" | "Page.setDownloadBehavior") {
+        // Там же `Browser.close` (`headless_devtools_session.cc:37-38`, `browser_handler.cc:76-81`) и `Browser.getVersion`
+        // (`render_frame_devtools_agent_host.cc:421`, `browser_handler.cc:129`).
+        if matches!(
+            method,
+            browser::CloseParams::METHOD | browser::GetVersionParams::METHOD | "Page.close" | "Browser.setDownloadBehavior" | "Page.setDownloadBehavior"
+        ) {
             return Step::Browser(req);
         }
         let human = self.human.clone().filter(|_| method == "Input.dispatchMouseEvent");

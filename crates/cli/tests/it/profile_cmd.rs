@@ -155,6 +155,8 @@ fn any_field_is_set_and_read_back() {
         ("navigator.hardware_concurrency", "200"),
         ("features.media_queries.prefers_color_scheme", "dark"),
         ("navigator.do_not_track", "1"),
+        ("privacy.do_not_track", "0"),
+        ("privacy.global_privacy_control", "true"),
         ("machine.cpu_name", "AMD Ryzen 7 9700X"),
     ] {
         let o = untra(&["profile", "set", &f, &format!("{path}={value}")]);
@@ -169,6 +171,36 @@ fn any_field_is_set_and_read_back() {
     assert_eq!(lint.status.code(), Some(0));
     assert!(out(&lint).contains("[ua-ch-os]"), "{}", out(&lint));
     assert!(out(&untra(&["profile", "show", &f])).contains("AMD Ryzen 7 9700X: a note, sites do not see it"));
+}
+
+/// Число потоков, записанное командой, читают и страница, и её воркер.
+#[test]
+fn page_and_worker_read_the_thread_count_that_was_set() {
+    use std::io::{Read, Write};
+    let (_d, f) = copy();
+    let o = untra(&["profile", "set", &f, "navigator.hardware_concurrency=200"]);
+    assert_eq!(o.status.code(), Some(0), "{}", String::from_utf8_lossy(&o.stderr));
+    let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}/", l.local_addr().unwrap());
+    std::thread::spawn(move || {
+        for mut s in l.incoming().flatten() {
+            let _ = s.read(&mut [0u8; 4096]);
+            let _ = s.write_all(b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: 15\r\nConnection: close\r\n\r\n<!DOCTYPE html>");
+        }
+    });
+    let gate = option_env!("UNTRA_GATE_PLATFORM").is_some_and(|v| !v.is_empty());
+    let read = "new Promise((done, failed) => {
+        const w = new Worker(URL.createObjectURL(new Blob(['postMessage(navigator.hardwareConcurrency)'])));
+        w.onmessage = e => done([navigator.hardwareConcurrency, e.data]);
+        w.onerror = e => failed(new Error('worker: ' + e.message));
+    })";
+    let o = Command::new(env!("CARGO_BIN_EXE_untra"))
+        .env("UNTRA_ALLOW_ARCH_MISMATCH", if gate { "1" } else { "0" })
+        .args(["fetch", &url, "--allow-private", "--profile", &f, "--eval", read])
+        .output()
+        .unwrap();
+    assert_eq!(o.status.code(), Some(0), "{}", String::from_utf8_lossy(&o.stderr));
+    assert_eq!(serde_json::from_slice::<serde_json::Value>(&o.stdout).unwrap(), serde_json::json!([200, 200]));
 }
 
 const WINDOWS_REF: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../profile/examples/windows-x64-cft157-ref.json");

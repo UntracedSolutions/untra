@@ -137,6 +137,8 @@ pub struct Emulation {
     pub touch_points: Option<u32>,
     /// `setScriptExecutionDisabled`: скрипты страницы выключены.
     pub script_disabled: bool,
+    /// `setUserAgentOverride` (ADR 161); `None` — значения профиля.
+    pub agent: Option<std::sync::Arc<untra_profile::agent::AgentOverride>>,
 }
 
 impl Emulation {
@@ -148,6 +150,7 @@ impl Emulation {
         focus: false,
         touch_points: None,
         script_disabled: false,
+        agent: None,
     };
 
     /// Переопределения для `untra-dom`; без профиля экрана нет (члены — заглушки).
@@ -167,6 +170,14 @@ impl Emulation {
 }
 
 impl crate::Page {
+    /// CDP `Emulation.setUserAgentOverride` и `Network.setUserAgentOverride`: `navigator` и `userAgentData` всех окон
+    /// страницы — сразу, новых выделенных воркеров — с запуска. Запросы ставит загрузчик отладчика. Переживает навигации
+    /// (через [`crate::LoadOptions::emulation`]).
+    pub fn set_agent_override(&mut self, agent: Option<std::sync::Arc<untra_profile::agent::AgentOverride>>) {
+        self.emulation.agent = agent.clone();
+        untra_dom::set_agent(agent);
+    }
+
     /// CDP `Emulation.setScriptExecutionDisabled` (Blink `DevToolsEmulator::SetScriptExecutionDisabled`):
     /// скрипты страницы и её кадров не исполняются — скрипты разметки, обработчики из атрибутов,
     /// URL `javascript:` ([`untra_dom::scripting_enabled`]); разборщик считает сценарии

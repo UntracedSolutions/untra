@@ -1,0 +1,54 @@
+stroke-width	2	6	0.25	3px
+stroke-width	2	6	0.75	5px
+stroke-width	2	10%	0.25	calc(2.5% + 1.5px)
+stroke-width	2	10%	0.75	calc(7.5% + 0.5px)
+stroke-width	0	1em	0.25	5px
+stroke-width	0	1em	0.75	15px
+stroke-dashoffset	0	8	0.25	2px
+stroke-dashoffset	0	8	0.75	6px
+stroke-dasharray	none	4	0.25	none
+stroke-dasharray	none	4	0.75	4px
+stroke-miterlimit	4	8	0.25	5
+stroke-miterlimit	4	8	0.75	7
+fill-opacity	0	1	0.25	0.25
+fill-opacity	0	1	0.75	0.75
+fill-opacity	20%	0.6	0.25	0.3
+fill-opacity	20%	0.6	0.75	0.5
+stroke-opacity	0	1	0.25	0.25
+stroke-opacity	0	1	0.75	0.75
+stop-opacity	0	1	0.25	0.25
+stop-opacity	0	1	0.75	0.75
+flood-opacity	0	1	0.25	0.25
+flood-opacity	0	1	0.75	0.75
+x	0	10px	0.25	2.5px
+x	0	10px	0.75	7.5px
+y	10	20	0.25	12.5px
+y	10	20	0.75	17.5px
+cx	0	10	0.25	2.5px
+cx	0	10	0.75	7.5px
+cy	0	10%	0.25	2.5%
+cy	0	10%	0.75	7.5%
+r	0	10	0.25	2.5px
+r	0	10	0.75	7.5px
+rx	auto	10px	0.25	auto
+rx	auto	10px	0.75	10px
+rx	2	10	0.25	4px
+rx	2	10	0.75	8px
+ry	2	10	0.25	4px
+ry	2	10	0.75	8px
+baseline-shift	2px	6px	0.25	3px
+baseline-shift	2px	6px	0.75	5px
+baseline-shift	sub	6px	0.25	sub
+baseline-shift	sub	6px	0.75	6px
+fill	none	blue	0.25	none
+fill	none	blue	0.75	rgb(0, 0, 255)
+stop-color	red	blue	0.25	rgb(191, 0, 64)
+stop-color	red	blue	0.75	rgb(64, 0, 191)
+flood-color	red	blue	0.25	rgb(191, 0, 64)
+flood-color	red	blue	0.75	rgb(64, 0, 191)
+lighting-color	red	blue	0.25	rgb(191, 0, 64)
+lighting-color	red	blue	0.75	rgb(64, 0, 191)
+marker-start	none	url("#a")	0.25	none
+marker-start	none	url("#a")	0.75	url("#a")
+paint-order	normal	stroke	0.25	normal
+paint-order	normal	stroke	0.75	stroke

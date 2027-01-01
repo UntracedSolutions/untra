@@ -886,6 +886,7 @@ fn to_fetch(r: &Request) -> FetchRequest {
             .map(|a| (a.name.clone(), untra_net::HintAllowlist { all: a.all, origins: a.origins.clone() }))
             .collect(),
     });
+    f.agent = r.agent.as_deref().cloned().map(Box::new);
     f
 }
 
@@ -1345,6 +1346,7 @@ impl NetLoader {
                 protocols: request.protocols,
                 opaque_top_level,
                 extra_headers,
+                agent: request.agent.as_deref().cloned().map(Box::new),
             };
             // Команды до конца рукопожатия (объект их не шлёт в `CONNECTING`) — следом за ним.
             let mut early = Vec::new();
@@ -1774,6 +1776,7 @@ pub(crate) mod tests {
             async_or_defer: false,
             source: RequestSource::Fetch,
             use_cors_preflight: false,
+            agent: None,
             exempt_headers: Vec::new(),
             referrer_policy: Default::default(),
             ancestors: Vec::new(),
@@ -1824,6 +1827,7 @@ pub(crate) mod tests {
                 async_or_defer: false,
                 source: RequestSource::Fetch,
                 use_cors_preflight: false,
+                agent: None,
                 exempt_headers: Vec::new(),
                 referrer_policy: Default::default(),
                 ancestors: Vec::new(),
@@ -1903,6 +1907,7 @@ pub(crate) mod tests {
             async_or_defer: false,
             source: RequestSource::Fetch,
             use_cors_preflight: false,
+            agent: None,
             exempt_headers: Vec::new(),
             referrer_policy: Default::default(),
             ancestors: vec!["http://localhost:1".into()],
@@ -2415,6 +2420,7 @@ pub(crate) mod tests {
             origin: "http://127.0.0.1:1".into(),
             top_frame: Some("http://127.0.0.1:1".into()),
             protocols: vec!["chat".into()],
+            agent: None,
         };
         loader.websocket_remote(request, Vec::new(), rx, Far(events));
         assert!(matches!(got.recv_timeout(std::time::Duration::from_secs(20)), Ok(WebSocketEvent::Open { .. })));

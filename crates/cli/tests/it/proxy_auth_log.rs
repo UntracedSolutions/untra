@@ -16,12 +16,13 @@ const HIDDEN: &str = "Basic ***";
 const LIMIT: Duration = Duration::from_secs(60);
 const SITE: &str = "http://site.test";
 
-/// Перенаправление на `/page`; она — 407 с принятыми раньше данными, обрыв, отказ туннеля и WebSocket.
+/// Перенаправление на `/page`; она — 407 с принятыми раньше данными, обрыв, обрыв preflight, отказ туннеля и WebSocket.
 const PAGE: &str = "<!DOCTYPE html><title>start</title><script>(async () => {
     const said = [];
-    const ask = u => fetch(u).then(r => said.push(r.status), e => { said.push('failed'); console.error(e.message); });
+    const ask = (u, o) => fetch(u, o).then(r => said.push(r.status), e => { said.push('failed'); console.error(e.message); });
     await ask('/denied');
     await ask('/drop');
+    await ask('http://api.test/', { headers: { 'X-Own': '1' } });
     await ask('https://closed.test/');
     await new Promise(done => {
         const w = new WebSocket('ws://site.test/ws');
@@ -30,7 +31,7 @@ const PAGE: &str = "<!DOCTYPE html><title>start</title><script>(async () => {
     });
     document.title = said.join(' ');
 })()</script>";
-const DONE: &str = "407 failed failed open";
+const DONE: &str = "407 failed failed failed open";
 
 type Heads = Arc<Mutex<Vec<String>>>;
 
@@ -65,7 +66,7 @@ fn serve(mut s: TcpStream, heads: &Heads) -> Option<()> {
         let (status, extra, body) = match target.strip_prefix(SITE).unwrap_or(target) {
             _ if !h.contains(&authed) => ("407 Proxy Authentication Required", "Proxy-Authenticate: Basic realm=\"own\"\r\n", "need"),
             "/denied" => ("407 Proxy Authentication Required", "Proxy-Authenticate: Basic realm=\"own\"\r\n", "denied"),
-            "/drop" => return None,
+            "/drop" | "http://api.test/" => return None,
             "site.test:80" => {
                 tunnel = true;
                 s.write_all(b"HTTP/1.1 200 Connection established\r\n\r\n").ok()?;
@@ -99,7 +100,7 @@ fn proxy() -> (String, Heads) {
 fn wire(heads: &Heads) -> Vec<(String, String)> {
     let heads = heads.lock().unwrap();
     let real = format!("Proxy-Authorization: Basic {}", token());
-    for start in ["GET http://site.test/ ", "GET http://site.test/page ", "GET http://site.test/denied ", "GET http://site.test/drop ", "CONNECT site.test:80 ", "CONNECT closed.test:443 "] {
+    for start in ["GET http://site.test/ ", "GET http://site.test/page ", "GET http://site.test/denied ", "GET http://site.test/drop ", "OPTIONS http://api.test/ ", "CONNECT site.test:80 ", "CONNECT closed.test:443 "] {
         assert!(heads.iter().any(|h| h.starts_with(start) && h.lines().any(|l| l == real)), "{start}: {heads:?}");
     }
     let page = heads.iter().rfind(|h| h.starts_with("GET http://site.test/page ")).unwrap();
@@ -143,6 +144,8 @@ fn files_do_not_keep_proxy_credentials() {
     let page = json!(format!("{SITE}/page"));
     let lines: Vec<Value> = log.lines().map(|l| serde_json::from_str(l).unwrap()).collect();
     let line = lines.iter().find(|v| v["type"] == "request" && v["url"] == page).unwrap();
+    let cut = lines.iter().find(|v| v["method"] == "OPTIONS" && v["url"] == "http://api.test/").unwrap();
+    assert!(!cut["error"].is_null() && pairs(&cut["request"]["headers"]).contains(&("Proxy-Authorization".into(), HIDDEN.into())), "{cut}");
     let har: Value = serde_json::from_str(&har).unwrap();
     let entry = har["log"]["entries"].as_array().unwrap().iter().find(|v| v["request"]["url"] == page).unwrap();
     for r in [line, entry] {

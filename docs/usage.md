@@ -14,7 +14,7 @@ Under development. Working:
 
 ## Build from source
 
-The build needs the system packages named below and network access: crates come from crates.io, the prebuilt V8 library from the GitHub release of the `v8` crate. Skia and BoringSSL are compiled from source; the Skia build script downloads Skia's own dependencies. Allow roughly 15 GB of disk space and 16 GB of memory (an estimate).
+The build needs the system packages named below and network access: crates come from crates.io, the prebuilt V8 library from a GitHub release (see [The V8 library](#the-v8-library)). Skia and BoringSSL are compiled from source; the Skia build script downloads Skia's own dependencies. Allow roughly 15 GB of disk space and 16 GB of memory (an estimate).
 
 ### Linux
 
@@ -45,7 +45,7 @@ Without `--profile` (and without `UNTRA_PROFILE` for `mcp` and `cdp`) the defaul
 
 ### Windows
 
-Windows 10 or 11, x64. There is no prebuilt V8 with pointer compression for `windows-msvc`, so the first step compiles V8 from source: 27 minutes with 8 parallel jobs on a 6-core, 12-thread machine. It is done once per V8 version. Allow 50 GB of free disk space and 16 GB of memory (an estimate, not a measurement).
+Windows 10 or 11, x64. The `v8` crate has no prebuilt library with pointer compression for `windows-msvc`, so the build downloads one from this repository's releases (40 MB) and checks its SHA-256 against `versions.toml`.
 
 Tools, from an administrator PowerShell (Visual Studio is a separate command because of its workload argument):
 
@@ -59,15 +59,39 @@ Then, in a new PowerShell window:
 ```
 git clone https://github.com/UntracedSolutions/untra
 cd untra
-powershell -ExecutionPolicy Bypass -File packaging\windows\v8.ps1 -Root C:\untra-build
 powershell -ExecutionPolicy Bypass -File packaging\windows\build.ps1 -Root C:\untra-build -Stage fetch
+powershell -ExecutionPolicy Bypass -File packaging\windows\build.ps1 -Root C:\untra-build -Stage v8
 powershell -ExecutionPolicy Bypass -File packaging\windows\build.ps1 -Root C:\untra-build -Stage natives
 powershell -ExecutionPolicy Bypass -File packaging\windows\build.ps1 -Root C:\untra-build -Stage cli
 C:\untra-build\out\untra.exe --version
 C:\untra-build\out\untra.exe https://example.com
 ```
 
-`natives` compiles Skia and BoringSSL, `cli` the browser itself. The result is the pair `untra.exe` and `untra.dll` in `C:\untra-build\out`; keep them together. `-Root` is any directory on an NTFS disk, outside the clone and not its parent; keep its path short, because the Skia and V8 sources have long file names. The toolchain, crates, caches and logs (`logs\`, `STATUS.txt`) all stay there, and an interrupted step continues when run again. Once V8 is built, `v8src` and `v8-target` in that directory can be deleted.
+`v8` downloads the V8 library, `natives` compiles Skia and BoringSSL, `cli` the browser itself. The result is the pair `untra.exe` and `untra.dll` in `C:\untra-build\out`; keep them together. `-Root` is any directory on an NTFS disk, outside the clone and not its parent; keep its path short, because the Skia and V8 sources have long file names. The toolchain, crates, caches and logs (`logs\`, `STATUS.txt`) all stay there, and an interrupted step continues when run again.
+
+### The V8 library
+
+The library is taken from the first of these that applies:
+
+1. `RUSTY_V8_ARCHIVE` — your own file, with the meaning it has in the `v8` crate: a library (plain or `.gz`), a directory with the release files, or a URL. `RUSTY_V8_SRC_BINDING_PATH` names the binding file made by the same build; on Windows it is required unless `RUSTY_V8_ARCHIVE` is a directory that contains it, and setting it without `RUSTY_V8_ARCHIVE` is an error. Use absolute paths.
+2. `V8_FROM_SOURCE=1` — V8 is compiled on your machine.
+3. The prebuilt library: on Windows from this repository's releases (kept in `cache\v8` of the build directory), on Linux and macOS from the releases of the `v8` crate.
+
+On Linux and macOS these variables are read by the `v8` crate itself, and there `V8_FROM_SOURCE=1` wins over `RUSTY_V8_ARCHIVE`. A failed download or a checksum mismatch stops the build; it never switches to compiling V8 by itself.
+
+On Windows, builds that share one `-Root` also share the V8 cache. Builds that find a valid library in it do not wait for each other. A build that has to fill or replace the cache waits until no other build is using it, and the others wait until it is done. After 360 minutes of waiting a build stops with an error that names the process holding the cache, if it is known (`UNTRA_V8_LOCK_MINUTES` changes the limit). Downloads made by `curl` and `git` are aborted when they stall for a minute (`curl` retries three times). The Python scripts of `rusty_v8`, which fetch tools when V8 is compiled from source, have no such limit: if one of them hangs, stop the build and run it again.
+
+To build V8 yourself on Windows, run this instead of `-Stage v8`; it does not use this repository's release:
+
+```
+powershell -ExecutionPolicy Bypass -File packaging\windows\v8.ps1 -Root C:\untra-build
+```
+
+Setting `$env:V8_FROM_SOURCE = '1'` before `build.ps1` does the same. It takes 27 minutes with 8 parallel jobs on a 6-core, 12-thread machine and is done once per V8 version. Allow 50 GB of free disk space and 16 GB of memory (an estimate, not a measurement). The tools are the ones listed above. Once V8 is built, `v8src` and `v8-target` in the build directory can be deleted.
+
+On Linux and macOS the fallback is `V8_FROM_SOURCE=1 cargo build --release -p untra-cli`; it has not been tested with this project.
+
+The x64 profile on a Mac needs V8 with a patch for CPUs with FEAT_AFP. That library is built on the Mac itself by `packaging/v8/build-mac.sh` and is not part of the release.
 
 ## Supported hosts
 
@@ -102,10 +126,11 @@ await page.goto('https://example.com/');
 
 A profile is a Chrome 157 (Windows x64) configuration: everything the site sees comes from it. A generator builds your own profile from a catalog of real machines (`crates/profile/catalog/`): randomness exists only in the seed; with the same seed and flags the profile is the same.
 
-1. Create: `untra profile new [--seed N] [--gpu nvidia|amd|intel|any] [--lang ru-RU,ru] [--timezone Europe/Berlin] [--screen 2560x1440] [--class desktop|laptop] -o my.json`. Without `-o` the profile is printed to stdout. Without `--seed` the seed is chosen automatically and printed to stderr (to repeat the run). The machine class (`desktop`/`laptop`) determines cores, memory and screens; the GPU is taken from the catalog within the vendor, and the WebGL/WebGPU strings are consistent with it.
+1. Create: `untra profile new [--seed N] [--gpu nvidia|amd|intel|any] [--lang ru-RU,ru] [--timezone Europe/Berlin] [--screen 2560x1440] [--class desktop|laptop] [--geo 52.52,13.405,30] -o my.json`. Without `-o` the profile is printed to stdout. Without `--seed` the seed is chosen automatically and printed to stderr (to repeat the run). The machine class (`desktop`/`laptop`) determines cores, memory and screens; the GPU is taken from the catalog within the vendor, and the WebGL/WebGPU strings are consistent with it.
 2. Edit: `untra profile set my.json locale.timezone=Europe/Berlin navigator.hardware_concurrency=8 gpu=nvidia-rtx-4070` (any field of the expanded profile, as JSON, text or a comma-separated list; `fonts.families` also takes `+name,-name`; `gpu=<catalog model id>` replaces the card with any one of the catalog). Only a value the engine cannot use is refused: the file is not changed and the reason is printed. The TLS and HTTP/2 fingerprint and the header order cannot be edited. `machine.cpu_name` is a note for you: Chrome shows no CPU model to a site. `untra profile get my.json <path>` prints a field. `untra profile fields [--json]` lists every field: its type and values, whether a site sees it, whether the engine reads it; the same table is in [FIELDS.md](crates/profile/FIELDS.md).
 3. Check and inspect: `untra profile lint my.json` lists the values a real Chrome does not have together and forbids nothing; `untra profile check my.json [--host]` checks the format (the flag goes after the file; `--host` also checks against the host OS, `--allow-arch-mismatch` (only together with `--host`) — do not reject a foreign architecture), `untra profile show my.json` — what the site will see: UA, languages, screen, cores, GPU, number of fonts.
 4. Run: `untra mcp --profile my.json --session <dir>` (`--profile` is the same for `fetch`, `run`, `cdp`; `--session` is for `fetch`, `mcp`, `cdp`, `run` does not have it; the profile can also be set with the `UNTRA_PROFILE` variable for `mcp` and `cdp`).
+5. Another User-Agent: `--user-agent '<string>'` for one run (`fetch`, `run`, `mcp`, `cdp`) or `untra profile set my.json ua='<string>'` to keep it. The client hints follow the string: those of Chrome and Edge are taken from it, any other browser sends none. The TLS handshake stays that of Chrome 157.
 
 What is not confirmed. The catalog is built from captured references, but not every field was captured on a live machine. Such fields are listed in the profile's `meta.generator.unverified` (visible after `untra profile expand my.json`; the set depends on the model): usually `navigator.hardware_concurrency`, `screen.refresh_rate` and `input.*`, for some models also `gpu.*`, `media`, `screen.*`, `navigator.device_memory`. This is not an error but a list of places where the value is an estimate from public statistics or a neighbouring model; for GPUs of a vendor without a captured snapshot (currently Intel) differences from a real machine are most likely. The selection weights (vendors, models, cores, screens) are estimates, the source of each is given in the catalog. Editing with `set` does not clear the list.
 

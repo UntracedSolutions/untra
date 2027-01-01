@@ -6,6 +6,7 @@
 
 use std::sync::Arc;
 use untra_page::{LoadOptions, Page, Url};
+use untra_profile::agent::AgentOverride;
 use untra_profile::{Profile, derive};
 
 fn profile() -> Profile {
@@ -82,6 +83,23 @@ fn languages_same_and_brands_new_frozen_arrays() {
             ("(Object.freeze(navigator), navigator.languages === navigator.languages)", "true".into()),
         ],
     );
+}
+
+/// Язык команды `setUserAgentOverride` из одних запятых — список из локали браузера (Blink `ParseAndSanitize`,
+/// `DefaultLanguage`), а не первый язык профиля; снятие команды возвращает список профиля.
+#[test]
+fn override_of_commas_leaves_the_ui_language() {
+    let p = profile();
+    assert_ne!(p.locale.ui, p.locale.languages[0]);
+    let mut page = load("https://example.test/", Some(p.clone()));
+    for (command, language, languages) in [
+        (Some(","), p.locale.ui.clone(), p.locale.ui.clone()),
+        (Some("de_DE,,fr"), "de-DE".into(), "de-DE,fr".into()),
+        (None, p.locale.languages[0].clone(), joined(p.locale.languages.clone())),
+    ] {
+        page.set_agent_override(command.map(|l| Arc::new(AgentOverride { accept_language: l.into(), ..Default::default() })));
+        check(&mut page, &[("navigator.language", language), ("navigator.languages.join()", languages)]);
+    }
 }
 
 #[test]

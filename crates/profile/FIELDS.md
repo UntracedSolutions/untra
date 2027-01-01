@@ -23,6 +23,7 @@
 | `features.media_queries.prefers_reduced_motion` | string | `no-preference`, `reduce` | yes | matchMedia('(prefers-reduced-motion)') | yes |
 | `features.media_queries.prefers_reduced_transparency` | string | `no-preference`, `reduce` | yes | matchMedia('(prefers-reduced-transparency)') | yes |
 | `features.permissions` | array | each: object, `name`, `state`; a state for every permission | yes | navigator.permissions.query | yes |
+| `features.voices` | array, optional | each: object, `lang`, `local_service`, `name` | yes | speechSynthesis.getVoices | no: the page does not read it yet |
 | `fonts.antialiasing` | string | `none`, `grayscale`, `subpixel` | indirectly | pixels of canvas text | yes |
 | `fonts.default_sizes.fixed` | integer | at least 1 | yes | getComputedStyle().fontSize | yes |
 | `fonts.default_sizes.standard` | integer | at least 1 | yes | getComputedStyle().fontSize | yes |
@@ -39,6 +40,13 @@
 | `fonts.subpixel_positioning` | boolean |  | indirectly | width of text; pixels of canvas text | yes |
 | `fonts.text_contrast` | number, optional | at least 0; at most 1 | indirectly | pixels of canvas text | partly: Windows profile only, a Linux profile does not change; not applied to rotated, skewed or mirrored text, synthetic bold or italic, canvas strokeText, blurred shadows, text above 256 px, embedded bitmap glyphs, web fonts with COLR 1, CBDT, sbix, CFF2 or avar 2; with fonts.antialiasing grayscale it changes canvas text but not page text, with none it changes nothing |
 | `fonts.text_gamma` | number, optional | at least 0; below 4 | indirectly | pixels of canvas text | partly: Windows profile only, a Linux profile does not change; not applied to rotated, skewed or mirrored text, synthetic bold or italic, canvas strokeText, blurred shadows, text above 256 px, embedded bitmap glyphs, web fonts with COLR 1, CBDT, sbix, CFF2 or avar 2; with fonts.antialiasing grayscale it changes canvas text but not page text, with none it changes nothing |
+| `geolocation.accuracy` | number, optional | at least 0 | yes | GeolocationCoordinates.accuracy, meters | no: the page does not read it yet |
+| `geolocation.altitude` | number, optional |  | yes | GeolocationCoordinates.altitude, meters | no: the page does not read it yet |
+| `geolocation.altitude_accuracy` | number, optional | at least 0 | yes | GeolocationCoordinates.altitudeAccuracy, meters | no: the page does not read it yet |
+| `geolocation.heading` | number, optional | at least 0; below 360 | yes | GeolocationCoordinates.heading, degrees clockwise from north | no: the page does not read it yet |
+| `geolocation.latitude` | number, optional | at least -90; at most 90 | yes | GeolocationCoordinates.latitude | no: the page does not read it yet |
+| `geolocation.longitude` | number, optional | at least -180; at most 180 | yes | GeolocationCoordinates.longitude | no: the page does not read it yet |
+| `geolocation.speed` | number, optional | at least 0 | yes | GeolocationCoordinates.speed, meters per second | no: the page does not read it yet |
 | `gpu.drawing_buffer_color_space` | string, optional | `srgb`, `display-p3` | yes | WebGL | no: WebGL takes the values of gpu.webgl and gpu.webgl2 |
 | `gpu.extensions` | array, optional | each: string, not empty | yes | WebGL | not what a site sees: set gpu.webgl.extensions and gpu.webgl2.extensions; no: WebGL takes the values of gpu.webgl and gpu.webgl2 |
 | `gpu.params` | object, optional | `aliased_line_width_range`, `aliased_point_size_range`, `max_combined_texture_image_units`, `max_cube_map_texture_size`, `max_fragment_uniform_vectors`, `max_renderbuffer_size`, `max_texture_image_units`, `max_texture_size`, `max_varying_vectors`, `max_vertex_attribs`, `max_vertex_texture_image_units`, `max_vertex_uniform_vectors`, `max_viewport_dims` | yes | WebGL | no: WebGL takes the values of gpu.webgl and gpu.webgl2 |
@@ -70,7 +78,7 @@
 | `gpu_class.blend_input_unorm8` | boolean, optional |  | indirectly | pixels of a canvas | reads by code, not checked on a page |
 | `gpu_class.filter_fraction_8bit` | boolean, optional |  | indirectly | pixels of a canvas | reads by code, not checked on a page |
 | `gpu_class.msaa_resolve_half_down` | boolean, optional |  | indirectly | pixels of a canvas | reads by code, not checked on a page |
-| `gpu_class.name` | string, optional | `nvidia-graphite`, `amd-graphite`, `nogpu` | no | a note |  |
+| `gpu_class.name` | string, optional | `nvidia-graphite`, `amd-graphite`, `nogpu`, `swiftshader` | no | a note |  |
 | `gpu_class.readback_rcp_down_1ulp` | boolean, optional |  | indirectly | pixels of a canvas | reads by code, not checked on a page |
 | `gpu_class.unorm_write_truncate_12` | boolean, optional |  | indirectly | pixels of a canvas | reads by code, not checked on a page |
 | `input.any_hover` | string | `none`, `hover` | yes | matchMedia('(any-hover)') | yes |
@@ -93,16 +101,21 @@
 | `media.codecs` | array | each: object, `can_play`, `type` | yes | canPlayType; MediaSource.isTypeSupported | yes |
 | `media.devices.audio_inputs` | integer | at least 0 | yes | navigator.mediaDevices.enumerateDevices | yes |
 | `media.devices.audio_outputs` | integer | at least 0 | yes | navigator.mediaDevices.enumerateDevices | yes |
+| `media.devices.list` | array, optional | each: object, `device_id`, `group_id`, `kind`, `label` | yes | navigator.mediaDevices.enumerateDevices; the ids are hashed | no: enumerateDevices does not read the list |
+| `media.devices.salt` | string, optional | not empty | indirectly | navigator.mediaDevices.enumerateDevices: deviceId, groupId | no: enumerateDevices does not read the salt |
 | `media.devices.video_inputs` | integer | at least 0 | yes | navigator.mediaDevices.enumerateDevices | yes |
 | `media.drm.key_systems` | array | each: string, not empty | yes | navigator.requestMediaKeySystemAccess | no: requestMediaKeySystemAccess is missing |
 | `media.drm.widevine` | boolean |  | yes | navigator.requestMediaKeySystemAccess | no: requestMediaKeySystemAccess is missing |
+| `media.media_source_refused` | array, optional | each: string, not empty | yes | MediaSource.isTypeSupported | no: the page does not read it yet |
 | `media.media_source_types` | array | each: string, not empty | yes | MediaSource.isTypeSupported | reads by code, not checked on a page |
-| `meta.browser.brand` | string or null | not empty; characters of an HTTP header | yes | Sec-CH-UA; navigator.userAgentData.brands | yes |
-| `meta.chrome_version` | string | the major version is that of the program | yes | Sec-CH-UA; navigator.userAgentData.brands | yes |
+| `meta.browser.brand` | string or null | not empty; characters of an HTTP header | yes | Sec-CH-UA; Sec-CH-UA-Full-Version-List; navigator.userAgentData.brands; userAgentData.getHighEntropyValues (fullVersionList) | yes |
+| `meta.chrome_version` | string | the major version is that of the program | yes | Sec-CH-UA; Sec-CH-UA-Full-Version; Sec-CH-UA-Full-Version-List; navigator.userAgentData.brands; userAgentData.getHighEntropyValues (uaFullVersion, fullVersionList) | yes |
 | `meta.generator.gpu_model` | string, optional | not empty | no | a note of the generator |  |
 | `meta.generator.machine_class` | string, optional | `desktop`, `laptop` | no | a note of the generator |  |
 | `meta.generator.seed` | integer, optional | at least 0 | no | a note of the generator |  |
 | `meta.generator.unverified` | array, optional | each: string, not empty | no | a note of the generator |  |
+| `meta.gpu_custom.based_on` | string, optional | not empty | no | a note of gpu.custom | a note of gpu.custom: set gpu.custom |
+| `meta.gpu_custom.chosen` | string, optional | `given`, `nearest` | no | a note of gpu.custom | a note of gpu.custom: set gpu.custom |
 | `meta.id` | string | not empty | indirectly | noise of navigator.connection and of the RTT and Downlink headers; pointer path and timing of the input tools of `untra mcp` | reads by code, not checked on a page |
 | `meta.machine.cpu_name` | string or null, optional | not empty | no | a note: Chrome shows no CPU model |  |
 | `meta.os.arch` | string | `x86_64`, `aarch64` | yes | navigator.platform on Linux; pixels of a canvas | yes |
@@ -111,26 +124,33 @@
 | `meta.revision` | string |  | no | CDP Browser.getVersion |  |
 | `meta.source` | string | `reference`, `generator`, `draft` | no | a note |  |
 | `meta.v8_version` | string |  | no | CDP Browser.getVersion |  |
+| `navigator.app_version` | string or null, optional |  | yes | navigator.appVersion | yes |
 | `navigator.cookie_enabled` | boolean |  | yes | navigator.cookieEnabled | yes |
 | `navigator.device_memory` | number | above 0 | yes | navigator.deviceMemory; Device-Memory | yes |
-| `navigator.do_not_track` | string or null |  | yes | navigator.doNotTrack | yes |
+| `navigator.do_not_track` | string or null |  | yes | navigator.doNotTrack; DNT | yes |
+| `navigator.global_privacy_control` | boolean, optional |  | yes | navigator.globalPrivacyControl; Sec-GPC | reads by code, not checked on a page |
 | `navigator.hardware_concurrency` | integer | at least 1; 1 to 256 | yes | navigator.hardwareConcurrency | yes |
 | `navigator.js_heap_size_limit` | integer, optional | at least 1 | yes | performance.memory.jsHeapSizeLimit | no: performance.memory is missing |
 | `navigator.max_touch_points` | integer | at least 0 | yes | navigator.maxTouchPoints | yes |
 | `navigator.mime_types` | array | each: object, `description`, `suffixes`, `type` | yes | navigator.mimeTypes | yes |
 | `navigator.pdf_viewer_enabled` | boolean |  | yes | navigator.pdfViewerEnabled | yes |
+| `navigator.platform` | string or null, optional |  | yes | navigator.platform | yes |
 | `navigator.plugins` | array | each: object, `description`, `filename`, `name` | yes | navigator.plugins | yes |
 | `navigator.product_sub` | string | not empty | yes | navigator.productSub | yes |
-| `navigator.vendor` | string | not empty | yes | navigator.vendor | yes |
+| `navigator.vendor` | string |  | yes | navigator.vendor | yes |
 | `navigator.vendor_sub` | string |  | yes | navigator.vendorSub | yes |
 | `navigator.webdriver` | boolean |  | yes | navigator.webdriver | yes |
 | `net.accept_language` | string | not empty; ASCII characters of an HTTP header | yes | Accept-Language | yes |
-| `net.client_hints.architecture` | string | not empty; characters of an HTTP header | yes | Sec-CH-UA-Arch; userAgentData.getHighEntropyValues | yes |
-| `net.client_hints.bitness` | string | `32`, `64`; characters of an HTTP header | yes | Sec-CH-UA-Bitness; userAgentData.getHighEntropyValues | yes |
+| `net.client_hints.architecture` | string | characters of an HTTP header | yes | Sec-CH-UA-Arch; userAgentData.getHighEntropyValues | yes |
+| `net.client_hints.bitness` | string | characters of an HTTP header | yes | Sec-CH-UA-Bitness; userAgentData.getHighEntropyValues | yes |
+| `net.client_hints.brands` | array or null, optional | each: object, `brand`, `version`; characters of an HTTP header | yes | Sec-CH-UA; navigator.userAgentData.brands | yes |
+| `net.client_hints.full_version` | string or null, optional | characters of an HTTP header | yes | Sec-CH-UA-Full-Version; userAgentData.getHighEntropyValues | yes |
+| `net.client_hints.full_version_list` | array or null, optional | each: object, `brand`, `version`; characters of an HTTP header | yes | Sec-CH-UA-Full-Version-List; userAgentData.getHighEntropyValues | yes |
 | `net.client_hints.mobile` | boolean |  | yes | Sec-CH-UA-Mobile; userAgentData.mobile | yes |
 | `net.client_hints.model` | string | characters of an HTTP header | yes | Sec-CH-UA-Model; userAgentData.getHighEntropyValues | yes |
-| `net.client_hints.platform` | string | not empty; characters of an HTTP header | yes | Sec-CH-UA-Platform; userAgentData.platform | yes |
+| `net.client_hints.platform` | string | characters of an HTTP header | yes | Sec-CH-UA-Platform; userAgentData.platform | yes |
 | `net.client_hints.platform_version` | string | characters of an HTTP header | yes | Sec-CH-UA-Platform-Version; userAgentData.getHighEntropyValues | yes |
+| `net.client_hints.sent` | boolean or null, optional |  | yes | Sec-CH-UA*; navigator.userAgentData | yes |
 | `net.client_hints.wow64` | boolean |  | yes | Sec-CH-UA-WoW64; userAgentData.getHighEntropyValues | yes |
 | `net.header_order` | array | items: at least 1; each: string, not empty | yes | order of HTTP headers | not configurable yet; reads by code, not checked on a page |
 | `net.http2_profile` | string | not empty; that of the Chrome version | yes | HTTP/2 SETTINGS and frames | not configurable: HTTP/2 is that of the Chrome version of the program; reads by code, not checked on a page |
@@ -177,4 +197,5 @@
 | `timing.performance_now_isolated_resolution_us` | integer | at least 1 | indirectly | step of performance.now | no: the engine has its own constant |
 | `timing.performance_now_resolution_us` | integer | at least 1 | indirectly | step of performance.now | no: the engine has its own constant |
 
-A site can see 164 fields. `untra profile set` changes and the engine reads 117 of them, 103 checked on a page.
+A site can see 182 fields. `untra profile set` changes and the engine reads 124 of them, 109 checked on a page.
+`navigator.oscpu` is not configurable: Chrome has no such property.

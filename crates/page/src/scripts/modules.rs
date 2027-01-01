@@ -210,6 +210,7 @@ fn module_request<'s>(
         async_or_defer: false,
         source: RequestSource::Fetch,
         use_cors_preflight: false,
+        agent: None,
         exempt_headers: Vec::new(),
         referrer_policy: policy,
         ancestors: Vec::new(),

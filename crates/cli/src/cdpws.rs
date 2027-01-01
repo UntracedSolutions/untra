@@ -24,9 +24,11 @@ use untra_page::{
     Destination, NetWatch, ReferrerPolicy, Request, RequestMode, ResourceLoader, WebSocketCommand, WebSocketCommands, WebSocketEvent, WebSocketEvents,
     WebSocketRequest,
 };
+use untra_profile::agent::AgentOverride;
 
 use crate::cdpnet::base64;
 use crate::netloader::WebSocketOut;
+use crate::netloader::facts::NetFacts;
 
 /// Запись журнала сокетов; вид — `SockRec::CREATED` …
 #[derive(Clone, Debug, PartialEq)]
@@ -136,6 +138,69 @@ impl Sessions {
     }
 }
 
+/// `setUserAgentOverride` по сессиям цели (ADR 161); от `Network.enable` не зависит.
+#[derive(Default)]
+pub struct Agents(Mutex<AgentSessions>);
+
+#[derive(Default)]
+struct AgentSessions {
+    /// В порядке присоединения (`DevToolsAgentHostImpl::sessions_`).
+    sessions: Vec<(String, AgentOverride)>,
+    /// `navigator.platform` — настройка страницы, общая у сессий (`SetNavigatorPlatformOverride`): её ставит последняя команда
+    /// и снимает отсоединение любой сессии (`InspectorEmulationAgent::disable`).
+    platform: String,
+}
+
+impl AgentSessions {
+    /// UA с метаданными и язык — каждый от последней присоединённой сессии, где он задан.
+    fn effective(&self) -> Option<Arc<AgentOverride>> {
+        let mut out = AgentOverride { platform: self.platform.clone(), ..Default::default() };
+        for (_, a) in &self.sessions {
+            if !a.user_agent.is_empty() {
+                (out.user_agent, out.metadata) = (a.user_agent.clone(), a.metadata.clone());
+            }
+            if !a.accept_language.is_empty() {
+                out.accept_language.clone_from(&a.accept_language);
+            }
+        }
+        (!out.is_empty()).then(|| Arc::new(out))
+    }
+}
+
+/// Итог отдаётся `deliver` под замком учёта: итоги доходят до страницы в том порядке, в каком получены.
+impl Agents {
+    fn sessions(&self) -> std::sync::MutexGuard<'_, AgentSessions> {
+        self.0.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    pub fn open(&self, session: &str) {
+        self.sessions().sessions.push((session.to_string(), AgentOverride::default()));
+    }
+
+    /// Команда сессии целиком; `None` — снятие. Команда, кончившаяся после отсоединения своей сессии, ничего не меняет.
+    pub fn set(&self, session: &str, agent: Option<Arc<AgentOverride>>, deliver: impl FnOnce(Option<Arc<AgentOverride>>)) {
+        let agent = agent.as_deref().cloned().unwrap_or_default();
+        let mut m = self.sessions();
+        let Some(i) = m.sessions.iter().position(|(s, _)| s == session) else { return };
+        m.platform.clone_from(&agent.platform);
+        m.sessions[i].1 = agent;
+        deliver(m.effective());
+    }
+
+    /// Сессия отсоединилась; `deliver` — если итог стал другим.
+    pub fn close(&self, session: &str, deliver: impl FnOnce(Option<Arc<AgentOverride>>)) {
+        let mut m = self.sessions();
+        let before = m.effective();
+        let Some(i) = m.sessions.iter().position(|(s, _)| s == session) else { return };
+        m.sessions.remove(i);
+        m.platform.clear();
+        let after = m.effective();
+        if after != before {
+            deliver(after);
+        }
+    }
+}
+
 fn effective(m: &BTreeMap<String, Session>) -> Effective {
     let mut out = Effective::default();
     for s in m.values().filter(|s| s.enabled) {
@@ -196,6 +261,8 @@ pub struct Tap {
     leaving: AtomicBool,
     /// Записей журнала всего: растёт — у страницы есть новое ([`crate::fullpage::FullPage::activity`]).
     count: AtomicU64,
+    /// Команда `setUserAgentOverride` страницы (ADR 161).
+    agent: Mutex<Option<Arc<AgentOverride>>>,
 }
 
 thread_local! {
@@ -234,6 +301,14 @@ impl Tap {
         if !e.sockets {
             self.log.lock().unwrap_or_else(|x| x.into_inner()).clear();
         }
+    }
+
+    pub fn set_agent(&self, agent: Option<Arc<AgentOverride>>) {
+        *self.agent.lock().unwrap_or_else(|x| x.into_inner()) = agent;
+    }
+
+    fn agent(&self) -> Option<Arc<AgentOverride>> {
+        self.agent.lock().unwrap_or_else(|x| x.into_inner()).clone()
     }
 
     /// Заголовки сессий сейчас (для запроса рукопожатия соединения).
@@ -479,6 +554,8 @@ impl ResourceLoader for TapLoader {
         // На потоке воркера заголовки сессии страницы получает только его главный скрипт (съёмка Chrome 157): запросы самого
         // воркера принадлежат его сессии, которой у нас нет.
         if Tap::current().is_none() && !worker_main(&request) {
+            // UA — тот, с которым воркер создан: позже команда страницы его не меняет.
+            request.agent = untra_page::agent();
             return with_session(Vec::new(), || self.inner.start(request, reply));
         }
         if let Some(err) = self.tap.refuses(&request) {
@@ -486,10 +563,13 @@ impl ResourceLoader for TapLoader {
             return;
         }
         let headers = self.tap.prepare(&mut request);
+        request.agent = self.tap.agent();
         with_session(headers, || self.inner.start(request, reply));
     }
 
-    fn websocket(&self, request: WebSocketRequest, events: WebSocketEvents) -> WebSocketCommands {
+    /// Рукопожатие, и у воркера, — с командой страницы на этот момент (съёмка Chrome 157).
+    fn websocket(&self, mut request: WebSocketRequest, events: WebSocketEvents) -> WebSocketCommands {
+        request.agent = self.tap.agent();
         self.tap.with_worker_headers(|| self.inner.websocket(request, events))
     }
 
@@ -635,15 +715,26 @@ pub fn events(recs: &[SockRec], base: Instant) -> Vec<crate::cdpnet::Timed> {
 }
 
 /// Заголовки сессий в `requestWillBeSent`: Chrome показывает их в `request.headers` (`PrepareRequest` выполняется до
-/// события): одноимённый заменяется, прочие добавляются.
-pub fn show_extra(events: &mut [(String, Value)], extra: &[(String, String)]) {
+/// события): одноимённый заменяется, прочие добавляются. У запроса браузера (документ, главный скрипт воркера) UA и язык
+/// команды, с которой он ушёл (`facts`), сильнее.
+pub(crate) fn show_extra(events: &mut [(String, Value)], extra: &[(String, String)], facts: &NetFacts) {
     if extra.is_empty() {
         return;
     }
     for (_, p) in events.iter_mut().filter(|(m, _)| m == "Network.requestWillBeSent") {
+        let sent = p["requestId"].as_str().and_then(|id| facts.of(id)).filter(|f| f.worker_script || f.document);
+        let own = sent.and_then(|f| f.agent);
         let Some(h) = p.pointer_mut("/request/headers").and_then(Value::as_object_mut) else { continue };
         for (n, v) in extra {
             if let Some(k) = h.keys().find(|k| k.eq_ignore_ascii_case(n)).cloned() {
+                let kept = own.as_deref().is_some_and(|a| match k.as_str() {
+                    "User-Agent" => a.user_agent().is_some(),
+                    "Accept-Language" => !a.accept_language.is_empty(),
+                    _ => false,
+                });
+                if kept {
+                    continue;
+                }
                 h.remove(&k);
             }
             h.insert(n.clone(), json!(v));
@@ -668,6 +759,51 @@ mod tests {
         s.set("a", h(&[("X", "1")]));
         assert_eq!(s.disable("a"), Effective::default());
         assert_eq!(s.enable("a"), Effective { headers: vec![], sockets: true });
+    }
+
+    /// Съёмка Chrome 157 (`sessions`), `platform` после отсоединения — по исходнику.
+    #[test]
+    fn agents_overlay_by_attach_order_and_leave_with_the_session() {
+        let agent = |ua: &str, language: &str, platform: &str| {
+            Some(Arc::new(AgentOverride { user_agent: ua.into(), accept_language: language.into(), platform: platform.into(), metadata: None }))
+        };
+        let s = Agents::default();
+        let set = |session: &str, a| {
+            let mut got = None;
+            s.set(session, a, |e| got = e);
+            got
+        };
+        let close = |session: &str| {
+            let mut got = None;
+            s.close(session, |e| got = Some(e));
+            got
+        };
+        for session in ["b", "a", "idle"] {
+            s.open(session);
+        }
+        let full = untra_profile::derive::UaData { model: "M".into(), ..Default::default() };
+        let first = AgentOverride { metadata: Some(full), ..agent("First/1", "fr", "P").as_deref().unwrap().clone() };
+        assert_eq!(set("b", Some(Arc::new(first.clone()))).as_deref(), Some(&first));
+        assert_eq!(set("a", agent("Second/2", "", "")), agent("Second/2", "fr", ""));
+        assert_eq!(set("b", agent("First/again", "", "P")), agent("Second/2", "", "P"));
+        assert_eq!(close("a"), Some(agent("First/again", "", "")));
+        assert_eq!(close("idle"), None);
+        assert_eq!(close("b"), Some(None));
+        assert_eq!(close("b"), None);
+    }
+
+    /// Команда отсоединённой сессии и повторное отсоединение не трогают `platform`, заданный после него другой сессией.
+    #[test]
+    fn a_closed_session_leaves_the_platform_of_others() {
+        let agent = |platform: &str| Some(Arc::new(AgentOverride { platform: platform.into(), ..Default::default() }));
+        let s = Agents::default();
+        s.open("a");
+        s.open("b");
+        s.set("a", agent("A"), |e| assert_eq!(e, agent("A")));
+        s.close("a", |e| assert_eq!(e, None));
+        s.set("b", agent("B"), |e| assert_eq!(e, agent("B")));
+        s.set("a", agent("late"), |e| panic!("{e:?}"));
+        s.close("a", |e| panic!("{e:?}"));
     }
 
     #[test]

@@ -78,6 +78,7 @@ pub use binding::{BindingCall, PageException};
 pub use console::{CONSOLE_LOG_ENTRIES, CONSOLE_LOG_V8_SIZE, CONSOLE_TEXT_MAX, CallFrame, ConsoleMessage, ConsoleSource};
 use console::ConsoleLog;
 pub use emulation::{DeviceMetrics, Emulation};
+pub use untra_dom::agent;
 pub use untra_dom::{PermissionOverride, PermissionOverrides};
 pub use favicon::FaviconHistory;
 pub use filechooser::{FileChooserMode, FileChooserOpening, set_file_chooser_mode};
@@ -1146,6 +1147,7 @@ impl Page {
         // изолята, до установки привязок и первого скрипта; записи прежнего
         // изолята стирает установка привязок нового.
         untra_bindings::set_unimplemented_log(opts.unimplemented_log);
+        untra_bindings::set_global_privacy_control(opts.profile.as_deref().is_some_and(|p| p.navigator.gpc()));
         let group = event_loop::ActivityGroup::new();
         let permission_overrides = opts.permission_overrides.clone().unwrap_or_default();
         let emulation = opts.emulation.as_ref().map(|e| e.to_dom(opts.profile.as_deref())).unwrap_or_default();
@@ -1218,6 +1220,7 @@ impl Page {
             // Переопределения DevTools — до окна и первого скрипта (на потоке одна страница:
             // прежние стираются).
             untra_dom::set_emulation(glue::cx(scope), None, emulation);
+            untra_dom::set_agent(opts.emulation.as_ref().and_then(|e| e.agent.clone()));
             untra_dom::set_permission_overrides(permission_overrides);
             Window::reset_page_focus(opts.emulation.as_ref().is_some_and(|e| e.focus));
             let document = scripts::new_document(glue::cx(scope), &content_type);
@@ -1390,6 +1393,7 @@ impl Page {
             async_or_defer: false,
             source: RequestSource::Fetch,
             use_cors_preflight: false,
+            agent: None,
             client_hints: None,
             exempt_headers: Vec::new(),
             referrer_policy: policy,

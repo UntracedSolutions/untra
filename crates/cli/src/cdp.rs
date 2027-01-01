@@ -27,7 +27,7 @@ pub fn main(args: &[String]) -> Result<ExitCode, Usage> {
     };
     let serve = o.serve.resolve(ip)?;
     let profile = match profile_default::resolve(o.profile) {
-        Ok(p) => p,
+        Ok(path) => crate::profile_load::Source { path, region: o.region, user_agent: o.user_agent, sets: o.sets },
         Err(e) => {
             eprintln!("untra cdp: {e}");
             return Err(Usage);
@@ -52,6 +52,9 @@ pub fn main(args: &[String]) -> Result<ExitCode, Usage> {
 
 struct Opts {
     profile: Option<PathBuf>,
+    user_agent: Option<String>,
+    /// Поля профиля от `--dnt` и `--gpc`.
+    sets: Vec<(String, String)>,
     ca: Option<PathBuf>,
     session: Option<PathBuf>,
     proxy: crate::proxy::ProxyArgs,
@@ -65,17 +68,21 @@ struct Opts {
     process: bool,
     show: bool,
     serve: crate::cdpserve::ServeOpts,
+    region: crate::region::Region,
 }
 
 const FLAGS: &[&str] = &[
-    "--profile", "--identity", "--ca-file", "--session", "--proxy", "--proxy-auth-file", "--proxy-bypass", "--allow-private",
+    "--profile", "--user-agent", "--dnt", "--gpc", "--identity", "--ca-file", "--session", "--proxy", "--proxy-auth-file", "--proxy-bypass", "--allow-private",
     "--human-input", "--human-seed", "--port", "--bind", "--engine", "--script-timeout-ms", "--resolve", "--max-connections",
     "--ready-file", "--token-file", "--remote-allow-origins", "--show",
+    "--timezone", "--tz", "--lang", "--geo",
 ];
 
 fn parse(args: &[String]) -> Result<Opts, Usage> {
     let mut o = Opts {
         profile: std::env::var_os("UNTRA_PROFILE").filter(|v| !v.is_empty()).map(PathBuf::from),
+        user_agent: None,
+        sets: Vec::new(),
         ca: None,
         session: None,
         proxy: Default::default(),
@@ -89,6 +96,7 @@ fn parse(args: &[String]) -> Result<Opts, Usage> {
         process: false,
         show: false,
         serve: Default::default(),
+        region: Default::default(),
     };
     let mut identity = None;
     let mut it = args.iter();
@@ -105,6 +113,8 @@ fn parse(args: &[String]) -> Result<Opts, Usage> {
         };
         match arg.as_str() {
             "--profile" => o.profile = Some(PathBuf::from(value()?)),
+            "--user-agent" => o.user_agent = Some(value()?),
+            "--dnt" | "--gpc" => o.sets.push(crate::profile_load::privacy(arg)),
             "--identity" => identity = Some(value()?),
             "--ca-file" => o.ca = Some(PathBuf::from(value()?)),
             "--session" => o.session = Some(PathBuf::from(value()?)),
@@ -138,11 +148,15 @@ fn parse(args: &[String]) -> Result<Opts, Usage> {
             },
             "--resolve" => o.resolve.push(value()?.parse().map_err(|_| bad())?),
             other => {
-                if !o.serve.take(other, &mut value)? {
+                if !o.region.take(other, &mut value)? && !o.serve.take(other, &mut value)? {
                     return Err(crate::unknown_arg("cdp", other, FLAGS));
                 }
             }
         }
+    }
+    if let Err(e) = o.region.check() {
+        eprintln!("untra cdp: {e}");
+        return Err(Usage);
     }
     if let Err(e) = crate::identity::apply(args, identity, &mut o.profile, &mut o.session, &mut o.proxy) {
         eprintln!("untra cdp: {e}");
@@ -172,7 +186,7 @@ pub fn config(profile: &Profile) -> Result<untra_cdp::Config, String> {
 
 #[allow(clippy::too_many_arguments)]
 fn run(
-    profile: PathBuf,
+    profile: crate::profile_load::Source,
     ca: Option<PathBuf>,
     session: Option<PathBuf>,
     proxy: crate::proxy::Proxy,
@@ -187,8 +201,7 @@ fn run(
 ) -> Result<(), String> {
     let _ready_lock = serve.claim_ready()?;
     let read = |p: &PathBuf| std::fs::read(p).map_err(|e| format!("{}: {e}", p.display()));
-    let text = String::from_utf8(read(&profile)?).map_err(|e| format!("{}: {e}", profile.display()))?;
-    let profile = crate::profile_load::load_for_process(&text, &profile.display().to_string())?;
+    let (profile, text) = profile.load()?;
     untra_page::check_profile(&profile).map_err(|e| format!("pages unavailable: {e}"))?;
     let ca_pem = ca.as_ref().map(read).transpose()?;
     let cfg = config(&profile)?;
@@ -231,7 +244,7 @@ fn run(
     };
     #[cfg(not(unix))]
     let engine: Option<std::convert::Infallible> = {
-        let _ = process;
+        let _ = (process, text);
         None
     };
     // Умолчательный контекст — на диске сессии; контексты `Target.createBrowserContext` — в памяти.

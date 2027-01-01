@@ -14,12 +14,17 @@ pub struct Cond {
     pub mask: u128,
     /// Маска контекста, где включён [`TOUCH_DETECTION`]; от него не зависит — `mask`.
     pub touch: u128,
+    /// Маска изолята, где включён [`PRIVACY_CONTROL`]; от него не зависит — `mask`.
+    pub gpc: u128,
     pub secure: bool,
 }
 
 /// Признак пробной версии, который Blink включает на контекст без токена
 /// (`DocumentLoader::CommitNavigation`, `OriginTrialContext::AddFeature`).
 const TOUCH_DETECTION: &str = "TouchEventFeatureDetection";
+
+/// Признак настройки профиля `navigator.global_privacy_control`: у Chrome его включают флаг и политика, на весь процесс.
+const PRIVACY_CONTROL: &str = "GlobalPrivacyControl";
 
 /// Наибольшее число глобальных интерфейсов: по байту маски на каждый.
 pub const MAX_GLOBALS: usize = 16;
@@ -28,11 +33,13 @@ impl Cond {
     pub const ALWAYS: Cond = Cond {
         mask: Cond::uniform(ALL),
         touch: Cond::uniform(ALL),
+        gpc: Cond::uniform(ALL),
         secure: false,
     };
     pub const NEVER: Cond = Cond {
         mask: 0,
         touch: 0,
+        gpc: 0,
         secure: false,
     };
     /// Маска платформ `m` во всех глобальных.
@@ -51,6 +58,7 @@ impl Cond {
         Cond {
             mask: self.mask & o.mask,
             touch: self.touch & o.touch,
+            gpc: self.gpc & o.gpc,
             secure: self.secure || o.secure,
         }
     }
@@ -59,12 +67,13 @@ impl Cond {
         Cond {
             mask: self.mask & on,
             touch: self.touch & on,
+            gpc: self.gpc & on,
             ..self
         }
     }
     /// Ни в одном глобальном ни на одной платформе.
     pub fn never(self) -> bool {
-        self.mask == 0 && self.touch == 0
+        self.mask == 0 && self.touch == 0 && self.gpc == 0
     }
     pub fn always(self) -> bool {
         self == Cond::ALWAYS
@@ -439,13 +448,14 @@ impl Ctx<'_> {
         if mask == 0 && !in_window {
             return never;
         }
-        let mut touch = mask;
+        let (mut touch, mut gpc) = (mask, mask);
         for v in ext.all("RuntimeEnabled") {
             match v {
                 ExtVal::Ident(f) => {
                     let on = self.feature(f, what, in_window)?;
                     mask &= Cond::uniform(on);
                     touch &= Cond::uniform(if f == TOUCH_DETECTION { ALL } else { on });
+                    gpc &= Cond::uniform(if f == PRIVACY_CONTROL { ALL } else { on });
                     if in_window {
                         g.insert(f.clone());
                     }
@@ -460,6 +470,7 @@ impl Ctx<'_> {
                     let on = Cond::uniform(self.feature(f, what, in_window)?);
                     mask &= on;
                     touch &= on;
+                    gpc &= on;
                     if in_window {
                         g.insert(f.clone());
                     }
@@ -476,6 +487,7 @@ impl Ctx<'_> {
         let c = Cond {
             mask,
             touch,
+            gpc,
             secure: ext.has("SecureContext"),
         };
         Ok((c, in_window.then_some(g)))

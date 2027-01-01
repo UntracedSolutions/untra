@@ -17,6 +17,7 @@ use untra_page::{
 };
 use untra_page::{FrameEvent, FrameRecord};
 use untra_profile::Profile;
+use untra_profile::agent::AgentOverride;
 
 use crate::IDLE_TASKS;
 use crate::show::Sight;
@@ -307,6 +308,8 @@ pub enum EmuOp {
     Focus(bool),
     /// `Emulation.setScriptExecutionDisabled`.
     Scripts(bool),
+    /// `Emulation.setUserAgentOverride`, `Network.setUserAgentOverride`; `None` — снятие.
+    Agent(Option<Arc<AgentOverride>>),
 }
 
 /// `Network.setCacheDisabled` целей: состояние по сессиям CDP и итог для загрузчика цели.
@@ -367,6 +370,8 @@ pub(crate) struct CacheSwitch {
     pub(crate) fetch: crate::cdpfetch::FetchState,
     /// `Network.setExtraHTTPHeaders` по сессиям цели.
     pub(crate) extra: crate::cdpws::Sessions,
+    /// `setUserAgentOverride` по сессиям цели.
+    pub(crate) agents: crate::cdpws::Agents,
     /// Отвод потока страницы (кладёт поток страницы при создании `FullPage`): бэкенд читает журнал сокетов и ставит
     /// заголовки, не ожидая шага страницы.
     pub(crate) tap: std::sync::OnceLock<Arc<crate::cdpws::Tap>>,
@@ -374,7 +379,7 @@ pub(crate) struct CacheSwitch {
 
 impl CacheSwitch {
     pub(crate) fn new(inner: Arc<dyn ResourceLoader>, hub: Arc<std::sync::OnceLock<Arc<untra_cdp::Hub>>>) -> CacheSwitch {
-        CacheSwitch { inner, state: CacheOverride::default(), fetch: crate::cdpfetch::FetchState::new(hub), extra: Default::default(), tap: Default::default() }
+        CacheSwitch { inner, state: CacheOverride::default(), fetch: crate::cdpfetch::FetchState::new(hub), extra: Default::default(), agents: Default::default(), tap: Default::default() }
     }
 
     /// Запрос идёт в загрузчик цели (с обходом кэша, если он выключен).
@@ -409,6 +414,9 @@ impl ResourceLoader for CacheSwitch {
 impl FullPage {
     /// Применяет команду к текущей странице, а при её отсутствии — к отложенным переопределениям.
     pub fn emulate(&mut self, op: EmuOp) -> Result<(), String> {
+        if let EmuOp::Agent(a) = &op {
+            self.tap.set_agent(a.clone());
+        }
         if let Some(p) = self.page.as_mut() {
             return match op {
                 EmuOp::SetMetrics(m) => p.set_device_metrics_override(m),
@@ -427,6 +435,10 @@ impl FullPage {
                 }
                 EmuOp::Scripts(off) => {
                     p.set_script_execution_disabled(off);
+                    Ok(())
+                }
+                EmuOp::Agent(a) => {
+                    p.set_agent_override(a);
                     Ok(())
                 }
             };
@@ -451,6 +463,7 @@ impl FullPage {
             }
             EmuOp::Focus(on) => e.focus = on,
             EmuOp::Scripts(off) => e.script_disabled = off,
+            EmuOp::Agent(a) => e.agent = a,
         }
         Ok(())
     }

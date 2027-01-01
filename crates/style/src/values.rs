@@ -265,7 +265,7 @@ pub(crate) fn standard_family(name: &str) -> Value {
 /// Значение в `px` для длины `n` в единице `unit`; `None` — единица не переводится (уже `px`
 /// либо без поставщика метрик: `cap`/`ic`, `lh`/`rlh` при `line-height: normal`).
 /// `ex`, `ch`, `cap`, `ic` — по метрикам первичного шрифта (`FontUnits`).
-fn to_px(n: f64, unit: &str, b: &Bases) -> Option<f64> {
+pub(crate) fn to_px(n: f64, unit: &str, b: &Bases) -> Option<f64> {
     Some(float(n * factor(unit, b)?))
 }
 
@@ -278,6 +278,8 @@ pub(crate) fn factor(unit: &str, b: &Bases) -> Option<f64> {
         "in" => 96.0,
         "pt" => 96.0 / 72.0,
         "pc" => 16.0,
+        // `kUserUnits` (`Unit::USER_UNITS`) — число длины SVG без единицы, равно `px`.
+        "__user" => 1.0,
         // `kQuirkyEms` листа UA — как `em` (css_length_resolver.cc:271–273); признак
         // `Length::Quirk` у полей — `ComputedStyle::margin_quirk`.
         "em" | "__qem" => b.font,
@@ -349,7 +351,7 @@ fn pixels_and_percent(m: &Math, b: &Bases) -> Option<PixelsAndPercent> {
 /// `CalculationExpressionNode` (`ToCalculationExpression`, упрощение `CreateSimplified`);
 /// `fold` — признак `CSSCalcEarlyNaNAndInfFolding`: бесконечное или NaN значение дерева
 /// сворачивается в пару. `None` — единица не переводится.
-fn calc_value(m: &Math, b: &Bases, fold: bool) -> Option<Expr> {
+pub(crate) fn calc_value(m: &Math, b: &Bases, fold: bool) -> Option<Expr> {
     if let Some(pp) = pixels_and_percent(m, b) {
         return Some(Expr::Pp(pp));
     }

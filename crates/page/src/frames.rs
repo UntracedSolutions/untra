@@ -248,6 +248,16 @@ fn javascript_source(url: &Url) -> String {
     String::from_utf8(bytes).unwrap_or_else(|e| e.into_bytes().iter().map(|&b| b as char).collect())
 }
 
+/// Ответ на навигацию `data:` или `blob:`; запись `blob:` — происхождения инициатора запроса.
+fn local_response(request: &Request) -> Option<LoadResult> {
+    let mut result = scripts::local_response(request)?;
+    // Тип тела `blob:` не подбирается (net `ShouldSniffMimeType`: схема), пустой — `text/plain`.
+    for (_, v) in result.iter_mut().flat_map(|r| &mut r.headers).filter(|(n, v)| n.eq_ignore_ascii_case("content-type") && v.is_empty()) {
+        *v = "text/plain".into();
+    }
+    Some(result)
+}
+
 /// `blob:` URL происхождения `origin` (сериализация; непрозрачное — `null`).
 fn own_blob(url: &Url, origin: &str) -> bool {
     if origin == "null" {
@@ -586,6 +596,7 @@ impl Inner {
             async_or_defer: false,
             source: RequestSource::Fetch,
             use_cors_preflight: false,
+            agent: None,
             exempt_headers: Vec::new(),
             ancestors,
             user_activation: false,
@@ -610,7 +621,7 @@ impl Inner {
         let allowed = crate::csp::allow(cx, &csp, destination, &request.url, &none);
         // Ответ `data:`/`blob:` — без загрузчика и до возврата: отзыв `blob:` URL после начала
         // навигации ей не мешает (Blink `FrameLoadRequest`: `BlobURLToken`).
-        let local = (allowed && is_local(&request.url)).then(|| self.local_response(cx, source, &request));
+        let local = allowed.then(|| local_response(&request)).flatten();
         let reply = {
             let scope = &mut v8::ContextScope::new(glue::pin(cx), ctx);
             let me = self.clone();
@@ -635,46 +646,6 @@ impl Inner {
             (None, None) => reply.send(Err(crate::loader::LoadError("no loader (network is not allowed)".into()))),
         }
         true
-    }
-
-    /// Ответ на навигацию `data:` или `blob:`; реестр `blob:` — происхождения инициатора `source`.
-    fn local_response<'s>(&self, cx: &mut Scope<'s, '_>, source: Gc<'s, Window>, request: &Request) -> LoadResult {
-        if request.url.scheme() == "data" {
-            return scripts::data_response(request);
-        }
-        let failed = |why: String| crate::loader::LoadError(why);
-        let ctx = self.context_of(cx, source).ok_or_else(|| failed("blob: initiator is gone".into()))?;
-        let scope = &mut v8::ContextScope::new(glue::pin(cx), ctx);
-        let fetch = untra_web::NetRequest {
-            url: request.url.clone(),
-            method: request.method.clone(),
-            headers: Vec::new(),
-            body: None,
-            mode: untra_bindings::RequestMode::SameOrigin,
-            credentials: untra_bindings::RequestCredentials::SameOrigin,
-            redirect: untra_bindings::RequestRedirect::Follow,
-            referrer: untra_web::Referrer::None,
-            referrer_policy: untra_bindings::ReferrerPolicy::Empty,
-            source: untra_web::RequestSource::Fetch,
-            use_cors_preflight: false,
-            cache: untra_bindings::RequestCache::Default,
-            exempt_headers: Vec::new(),
-        };
-        let mut r = untra_web::fetch_sync(glue::cx(scope), fetch, None).map_err(|e| failed(format!("{}: {e:?}", untra_url::without_userinfo(request.url.as_str()))))?;
-        // Тип тела `blob:` не подбирается (net `ShouldSniffMimeType`: схема), пустой — `text/plain`.
-        for (_, v) in r.headers.iter_mut().filter(|(n, v)| n.eq_ignore_ascii_case("content-type") && v.is_empty()) {
-            *v = "text/plain".into();
-        }
-        Ok(crate::loader::Response {
-            nav: None,
-            status: r.status,
-            status_text: r.status_text,
-            headers: r.headers,
-            body: r.body,
-            url: r.url,
-            redirects: Vec::new(),
-            tainting: Default::default(),
-        })
     }
 
     /// URL происхождения документов-предков от `parent` до верхнего уровня.
@@ -719,6 +690,11 @@ impl Inner {
                 let why = match failed {
                     Some(Err(e)) => e.0,
                     _ => "loader dropped the request".into(),
+                };
+                // Код ошибки `blob:` адреса не называет, а без него не видно, какая запись не нашлась.
+                let why = match p.url.scheme() {
+                    "blob" => format!("{}: {why}", elided(&untra_url::without_userinfo(p.url.as_str()))),
+                    _ => why,
                 };
                 crate::log_error(&format!("frame: {why}"));
                 self.commit(cx, frame, Doc::error());

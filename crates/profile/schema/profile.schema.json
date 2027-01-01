@@ -12,7 +12,7 @@
       "required": ["id", "chrome_version", "v8_version", "revision", "os", "source", "browser"],
       "properties": {
         "id": { "$ref": "#/$defs/str", "x-site": "indirect", "x-api": "noise of navigator.connection and of the RTT and Downlink headers; pointer path and timing of the input tools of `untra mcp`" },
-        "chrome_version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+\\.[0-9]+$", "x-site": "yes", "x-api": "Sec-CH-UA; navigator.userAgentData.brands", "x-engine": "yes", "x-rule": "chrome-version: the major version is that of the program" },
+        "chrome_version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+\\.[0-9]+$", "x-site": "yes", "x-api": "Sec-CH-UA; Sec-CH-UA-Full-Version; Sec-CH-UA-Full-Version-List; navigator.userAgentData.brands; userAgentData.getHighEntropyValues (uaFullVersion, fullVersionList)", "x-engine": "yes", "x-rule": "chrome-version: the major version is that of the program" },
         "v8_version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+\\.[0-9]+$", "x-site": "no", "x-api": "CDP Browser.getVersion" },
         "revision": { "type": "string", "pattern": "^@[0-9a-f]{40}$", "x-site": "no", "x-api": "CDP Browser.getVersion" },
         "os": {
@@ -29,7 +29,7 @@
           "type": "object", "additionalProperties": false,
           "required": ["brand"],
           "properties": {
-            "brand": { "type": ["string", "null"], "minLength": 1, "x-site": "yes", "x-api": "Sec-CH-UA; navigator.userAgentData.brands", "x-engine": "yes", "x-rule": "header-chars: characters of an HTTP header" }
+            "brand": { "type": ["string", "null"], "minLength": 1, "x-site": "yes", "x-api": "Sec-CH-UA; Sec-CH-UA-Full-Version-List; navigator.userAgentData.brands; userAgentData.getHighEntropyValues (fullVersionList)", "x-engine": "yes", "x-rule": "header-chars: characters of an HTTP header" }
           }
         },
         "generator": {
@@ -46,6 +46,14 @@
           "type": "object", "additionalProperties": false,
           "required": ["cpu_name"],
           "properties": { "cpu_name": { "type": ["string", "null"], "minLength": 1, "x-site": "no", "x-api": "a note: Chrome shows no CPU model" } }
+        },
+        "gpu_custom": {
+          "type": "object", "additionalProperties": false,
+          "required": ["based_on", "chosen"],
+          "properties": {
+            "based_on": { "$ref": "#/$defs/str", "x-site": "no", "x-api": "a note of gpu.custom" },
+            "chosen": { "enum": ["given", "nearest"], "x-site": "no", "x-api": "a note of gpu.custom" }
+          }
         }
       }
     },
@@ -61,13 +69,17 @@
           "type": "object", "additionalProperties": false,
           "required": ["platform", "platform_version", "architecture", "bitness", "model", "mobile", "wow64"],
           "properties": {
-            "platform": { "$ref": "#/$defs/str", "x-site": "yes", "x-api": "Sec-CH-UA-Platform; userAgentData.platform", "x-engine": "yes", "x-rule": "header-chars: characters of an HTTP header" },
+            "platform": { "$ref": "#/$defs/str_or_empty", "x-site": "yes", "x-api": "Sec-CH-UA-Platform; userAgentData.platform", "x-engine": "yes", "x-rule": "header-chars: characters of an HTTP header" },
             "platform_version": { "$ref": "#/$defs/str_or_empty", "x-site": "yes", "x-api": "Sec-CH-UA-Platform-Version; userAgentData.getHighEntropyValues", "x-engine": "yes", "x-rule": "header-chars: characters of an HTTP header" },
-            "architecture": { "$ref": "#/$defs/str", "x-site": "yes", "x-api": "Sec-CH-UA-Arch; userAgentData.getHighEntropyValues", "x-engine": "yes", "x-rule": "header-chars: characters of an HTTP header" },
-            "bitness": { "enum": ["32", "64"], "x-site": "yes", "x-api": "Sec-CH-UA-Bitness; userAgentData.getHighEntropyValues", "x-engine": "yes", "x-rule": "header-chars: characters of an HTTP header" },
+            "architecture": { "$ref": "#/$defs/str_or_empty", "x-site": "yes", "x-api": "Sec-CH-UA-Arch; userAgentData.getHighEntropyValues", "x-engine": "yes", "x-rule": "header-chars: characters of an HTTP header" },
+            "bitness": { "$ref": "#/$defs/str_or_empty", "x-site": "yes", "x-api": "Sec-CH-UA-Bitness; userAgentData.getHighEntropyValues", "x-engine": "yes", "x-rule": "header-chars: characters of an HTTP header" },
             "model": { "type": "string", "x-site": "yes", "x-api": "Sec-CH-UA-Model; userAgentData.getHighEntropyValues", "x-engine": "yes", "x-rule": "header-chars: characters of an HTTP header" },
             "mobile": { "type": "boolean", "x-site": "yes", "x-api": "Sec-CH-UA-Mobile; userAgentData.mobile", "x-engine": "yes" },
-            "wow64": { "type": "boolean", "x-site": "yes", "x-api": "Sec-CH-UA-WoW64; userAgentData.getHighEntropyValues", "x-engine": "yes" }
+            "wow64": { "type": "boolean", "x-site": "yes", "x-api": "Sec-CH-UA-WoW64; userAgentData.getHighEntropyValues", "x-engine": "yes" },
+            "brands": { "type": ["array", "null"], "items": { "$ref": "#/$defs/ua_brand" }, "x-site": "yes", "x-api": "Sec-CH-UA; navigator.userAgentData.brands", "x-engine": "yes", "x-rule": "header-chars: characters of an HTTP header" },
+            "full_version_list": { "type": ["array", "null"], "items": { "$ref": "#/$defs/ua_brand" }, "x-site": "yes", "x-api": "Sec-CH-UA-Full-Version-List; userAgentData.getHighEntropyValues", "x-engine": "yes", "x-rule": "header-chars: characters of an HTTP header" },
+            "full_version": { "type": ["string", "null"], "x-site": "yes", "x-api": "Sec-CH-UA-Full-Version; userAgentData.getHighEntropyValues", "x-engine": "yes", "x-rule": "header-chars: characters of an HTTP header" },
+            "sent": { "type": ["boolean", "null"], "x-site": "yes", "x-api": "Sec-CH-UA*; navigator.userAgentData", "x-engine": "yes" }
           }
         },
         "accept_language": { "$ref": "#/$defs/str", "x-site": "yes", "x-api": "Accept-Language", "x-engine": "yes", "x-rule": "header-chars: ASCII characters of an HTTP header" },
@@ -83,13 +95,16 @@
         "device_memory": { "type": "number", "exclusiveMinimum": 0, "x-site": "yes", "x-api": "navigator.deviceMemory; Device-Memory", "x-engine": "yes" },
         "js_heap_size_limit": { "type": "integer", "minimum": 1, "x-site": "yes", "x-api": "performance.memory.jsHeapSizeLimit", "x-engine": "no: performance.memory is missing" },
         "max_touch_points": { "type": "integer", "minimum": 0, "x-site": "yes", "x-api": "navigator.maxTouchPoints", "x-engine": "yes" },
-        "vendor": { "$ref": "#/$defs/str", "x-site": "yes", "x-api": "navigator.vendor", "x-engine": "yes" },
+        "vendor": { "$ref": "#/$defs/str_or_empty", "x-site": "yes", "x-api": "navigator.vendor", "x-engine": "yes" },
         "vendor_sub": { "type": "string", "x-site": "yes", "x-api": "navigator.vendorSub", "x-engine": "yes" },
         "product_sub": { "$ref": "#/$defs/str", "x-site": "yes", "x-api": "navigator.productSub", "x-engine": "yes" },
         "cookie_enabled": { "type": "boolean", "x-site": "yes", "x-api": "navigator.cookieEnabled", "x-engine": "yes" },
         "pdf_viewer_enabled": { "type": "boolean", "x-site": "yes", "x-api": "navigator.pdfViewerEnabled", "x-engine": "yes" },
         "webdriver": { "type": "boolean", "x-site": "yes", "x-api": "navigator.webdriver", "x-engine": "yes" },
-        "do_not_track": { "type": ["string", "null"], "x-site": "yes", "x-api": "navigator.doNotTrack", "x-engine": "yes" },
+        "do_not_track": { "type": ["string", "null"], "x-site": "yes", "x-api": "navigator.doNotTrack; DNT", "x-engine": "yes" },
+        "global_privacy_control": { "type": "boolean", "x-site": "yes", "x-api": "navigator.globalPrivacyControl; Sec-GPC" },
+        "platform": { "type": ["string", "null"], "x-site": "yes", "x-api": "navigator.platform", "x-engine": "yes" },
+        "app_version": { "type": ["string", "null"], "x-site": "yes", "x-api": "navigator.appVersion", "x-engine": "yes" },
         "plugins": {
           "type": "array",
           "items": {
@@ -276,13 +291,24 @@
           }, "x-site": "yes", "x-api": "canPlayType; MediaSource.isTypeSupported", "x-engine": "yes"
         },
         "media_source_types": { "type": "array", "items": { "$ref": "#/$defs/str" }, "x-site": "yes", "x-api": "MediaSource.isTypeSupported" },
+        "media_source_refused": { "type": "array", "items": { "$ref": "#/$defs/str" }, "x-site": "yes", "x-api": "MediaSource.isTypeSupported", "x-engine": "no: the page does not read it yet" },
         "devices": {
           "type": "object", "additionalProperties": false,
           "required": ["audio_inputs", "video_inputs", "audio_outputs"],
           "properties": {
             "audio_inputs": { "type": "integer", "minimum": 0, "x-site": "yes", "x-api": "navigator.mediaDevices.enumerateDevices", "x-engine": "yes" },
             "video_inputs": { "type": "integer", "minimum": 0, "x-site": "yes", "x-api": "navigator.mediaDevices.enumerateDevices", "x-engine": "yes" },
-            "audio_outputs": { "type": "integer", "minimum": 0, "x-site": "yes", "x-api": "navigator.mediaDevices.enumerateDevices", "x-engine": "yes" }
+            "audio_outputs": { "type": "integer", "minimum": 0, "x-site": "yes", "x-api": "navigator.mediaDevices.enumerateDevices", "x-engine": "yes" },
+            "list": {
+              "type": "array",
+              "items": {
+                "type": "object", "additionalProperties": false,
+                "required": ["kind", "label", "device_id", "group_id"],
+                "x-whole": ["kind", "label", "device_id", "group_id"],
+                "properties": { "kind": { "enum": ["audioinput", "videoinput", "audiooutput"] }, "label": { "type": "string" }, "device_id": { "$ref": "#/$defs/str" }, "group_id": { "type": "string" } }
+              }, "x-site": "yes", "x-api": "navigator.mediaDevices.enumerateDevices; the ids are hashed", "x-engine": "no: enumerateDevices does not read the list"
+            },
+            "salt": { "type": "string", "minLength": 1, "x-site": "indirect", "x-api": "navigator.mediaDevices.enumerateDevices: deviceId, groupId", "x-engine": "no: enumerateDevices does not read the salt" }
           }
         },
         "drm": {
@@ -351,6 +377,15 @@
             "charging_time": { "type": ["number", "null"], "minimum": 0, "x-site": "yes", "x-api": "navigator.getBattery chargingTime; null: Infinity", "x-engine": "no: getBattery is missing" },
             "discharging_time": { "type": ["number", "null"], "minimum": 0, "x-site": "yes", "x-api": "navigator.getBattery dischargingTime; null: Infinity", "x-engine": "no: getBattery is missing" }
           }
+        },
+        "voices": {
+          "type": "array",
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["name", "lang", "local_service"],
+            "x-whole": ["name", "lang", "local_service"],
+            "properties": { "name": { "$ref": "#/$defs/str" }, "lang": { "type": "string" }, "local_service": { "type": "boolean" } }
+          }, "x-site": "yes", "x-api": "speechSynthesis.getVoices", "x-engine": "no: the page does not read it yet"
         }
       }
     },
@@ -372,7 +407,7 @@
       "type": "object", "additionalProperties": false,
       "required": ["name", "backend"],
       "properties": {
-        "name": { "enum": ["nvidia-graphite", "amd-graphite", "nogpu"], "x-site": "no", "x-api": "a note" },
+        "name": { "enum": ["nvidia-graphite", "amd-graphite", "nogpu", "swiftshader"], "x-site": "no", "x-api": "a note" },
         "backend": { "enum": ["cpu", "graphite"], "x-site": "indirect", "x-api": "pixels of a canvas" },
         "unorm_write_truncate_12": { "type": "boolean", "x-site": "indirect", "x-api": "pixels of a canvas" },
         "blend_input_unorm8": { "type": "boolean", "x-site": "indirect", "x-api": "pixels of a canvas" },
@@ -397,6 +432,19 @@
         "dark": { "$ref": "#/$defs/theme_words" }
       }
     },
+    "geolocation": {
+      "type": "object", "additionalProperties": false,
+      "required": ["latitude", "longitude", "accuracy"],
+      "properties": {
+        "latitude": { "type": "number", "minimum": -90, "maximum": 90, "x-site": "yes", "x-api": "GeolocationCoordinates.latitude", "x-engine": "no: the page does not read it yet" },
+        "longitude": { "type": "number", "minimum": -180, "maximum": 180, "x-site": "yes", "x-api": "GeolocationCoordinates.longitude", "x-engine": "no: the page does not read it yet" },
+        "accuracy": { "type": "number", "minimum": 0, "x-site": "yes", "x-api": "GeolocationCoordinates.accuracy, meters", "x-engine": "no: the page does not read it yet" },
+        "altitude": { "type": "number", "x-site": "yes", "x-api": "GeolocationCoordinates.altitude, meters", "x-engine": "no: the page does not read it yet" },
+        "altitude_accuracy": { "type": "number", "minimum": 0, "x-site": "yes", "x-api": "GeolocationCoordinates.altitudeAccuracy, meters", "x-engine": "no: the page does not read it yet" },
+        "heading": { "type": "number", "minimum": 0, "exclusiveMaximum": 360, "x-site": "yes", "x-api": "GeolocationCoordinates.heading, degrees clockwise from north", "x-engine": "no: the page does not read it yet" },
+        "speed": { "type": "number", "minimum": 0, "x-site": "yes", "x-api": "GeolocationCoordinates.speed, meters per second", "x-engine": "no: the page does not read it yet" }
+      }
+    },
     "connection": {
       "type": "object", "additionalProperties": false,
       "required": ["effective_type", "rtt_raw_ms", "downlink_raw_kbps", "save_data"],
@@ -409,6 +457,11 @@
     }
   },
   "$defs": {
+    "ua_brand": {
+      "type": "object", "additionalProperties": false, "x-whole": ["brand", "version"],
+      "required": ["brand", "version"],
+      "properties": { "brand": { "type": "string" }, "version": { "type": "string" } }
+    },
     "selection_colors": {
       "type": "object", "additionalProperties": false,
       "required": ["highlight", "highlight_text"],

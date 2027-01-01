@@ -53,8 +53,8 @@ pub use media::{
     PointerType, Pointers, QueryFunction, Restrictor, Scripting, Size, Update, WindowShowState,
 };
 pub use parse::{
-    Context, Parsed, PropertyRule, Syntax, SyntaxType, SyntaxValue, is_color_keyword, named_color, parse_value,
-    parse_value_fast,
+    Context, Parsed, PropertyRule, Syntax, SyntaxType, SyntaxValue, absolute_path, is_color_keyword, named_color,
+    parse_value, parse_value_fast,
 };
 pub use selector::{
     Atom, AttrValue, Namespaces, PseudoClass, PseudoElement, SelectorImpl, SelectorParser, known_namespaces,

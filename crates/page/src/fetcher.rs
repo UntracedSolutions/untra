@@ -484,6 +484,7 @@ fn to_request(r: NetRequest, client: Option<Url>, origin: String, policy: Referr
             untra_web::RequestSource::Beacon => RequestSource::Beacon,
         },
         use_cors_preflight: r.use_cors_preflight,
+        agent: None,
         exempt_headers: r.exempt_headers,
         referrer_policy: policy,
         ancestors: Vec::new(),

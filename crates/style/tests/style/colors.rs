@@ -18,7 +18,7 @@ const CSS_LIMITS: &[&str] = &[
 ];
 
 /// Свойства, которых `css` ещё не разбирает.
-const UNPARSED: &[&str] = &["caret-color", "accent-color", "stroke"];
+const UNPARSED: &[&str] = &["caret-color", "accent-color"];
 
 /// Нижележащая функция от `currentcolor` в Blink остаётся `InterpolableStyleColor`, и доля
 /// `currentcolor` кадра подставляется до перевода в Oklab, а не после; у нас функция — уже цвет.
@@ -169,6 +169,60 @@ fn shadows_as_chrome() {
         let got = text(&computed(&css, 2), prop);
         if !same(&got, want) {
             bad.push(format!("{prop}: {value}\n    {got}\n    {want}"));
+        }
+    }
+    check(bad);
+}
+
+/// Свойства SVG против съёмки Chrome 157 (`crates/css/tests/fixtures/svg.tsv`):
+/// отвергнутое значение — начальное.
+#[test]
+fn svg_as_chrome() {
+    let mut bad = Vec::new();
+    for line in include_str!("../../../css/tests/fixtures/svg.tsv").lines() {
+        let [prop, value, _, want] = line.split('\t').collect::<Vec<_>>()[..] else { panic!("{line}") };
+        let css = format!(".t {{ color: rgb(1, 2, 3); font-size: 20px; {prop}: {value} }}");
+        let got = text(&computed(&css, 2), prop);
+        if got != want {
+            bad.push(format!("{prop}: {value}\n    {got}\n    {want}"));
+        }
+    }
+    check(bad);
+}
+
+/// Анимация свойств SVG (`data/svg_anim.tsv`, та же съёмка, Web Animations): свойство,
+/// кадры, доля, вычисленное. В файле нет пар, чей тип интерполяции ещё не перенесён (SPEC, «Долги»).
+#[test]
+fn svg_animation_as_chrome() {
+    let mut bad = Vec::new();
+    for line in include_str!("data/svg_anim.tsv").lines() {
+        let [prop, from, to, at, want] = line.split('\t').collect::<Vec<_>>()[..] else { panic!("{line}") };
+        let frame = animations::anim(prop, Some(from), Some(to), at.parse().unwrap());
+        let got = text(&animations::animated(".t { color: rgb(1, 2, 3); font-size: 20px }", vec![frame]), prop);
+        if got != want {
+            bad.push(format!("{prop}: {from} -> {to}, {at}\n    {got}\n    {want}"));
+        }
+    }
+    check(bad);
+}
+
+/// Начальное значение и наследование (`data/svg_inherit.tsv`, та же съёмка): свойство, значение у
+/// родителя, начальное, значение ребёнка, оно же при `inherit`.
+#[test]
+fn svg_inheritance_as_chrome() {
+    let mut bad = Vec::new();
+    for line in include_str!("data/svg_inherit.tsv").lines() {
+        let [prop, value, initial, kid, forced] = line.split('\t').collect::<Vec<_>>()[..] else { panic!("{line}") };
+        let base = ".p { color: rgb(1, 2, 3); font-size: 10px } .t { color: rgb(1, 2, 3); font-size: 20px }";
+        for (rule, want) in [
+            (String::new(), initial),
+            (format!(".p {{ {prop}: {value} }}"), kid),
+            (format!(".p {{ {prop}: {value} }} .t {{ {prop}: inherit }}"), forced),
+        ] {
+            let got = text(&computed(&format!("{base} {rule}"), 2), prop);
+            if got != want {
+                bad.push(format!("{prop}: {value} [{rule}]\n    {got}\n    {want}"));
+            }
         }
     }
     check(bad);

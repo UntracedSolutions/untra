@@ -1,6 +1,6 @@
 //! Производные значения (ADR 005, правило 3): в профиле не хранятся, вычисляются здесь.
 
-use crate::types::{Arch, OsFamily, Profile};
+use crate::types::{Arch, OsFamily, Profile, UaBrand};
 
 /// Мажорная версия Chrome из `meta.chrome_version`.
 pub fn chrome_major(full: &str) -> Option<u32> {
@@ -29,9 +29,19 @@ pub fn navigator_platform(family: OsFamily, arch: Arch) -> &'static str {
     }
 }
 
-/// `navigator.appVersion`: User-Agent без префикса `Mozilla/`.
+/// `navigator.appVersion`: всё после первого `/`, без него — вся строка (`navigator_id.cc:55-59`).
 pub fn navigator_app_version(user_agent: &str) -> &str {
-    user_agent.strip_prefix("Mozilla/").unwrap_or(user_agent)
+    user_agent.split_once('/').map_or(user_agent, |(_, rest)| rest)
+}
+
+/// `navigator.platform` профиля.
+pub fn platform(p: &Profile) -> &str {
+    p.navigator.platform.as_deref().unwrap_or_else(|| navigator_platform(p.meta.os.family, p.meta.os.arch))
+}
+
+/// `navigator.appVersion` профиля.
+pub fn app_version(p: &Profile) -> &str {
+    p.navigator.app_version.as_deref().unwrap_or_else(|| navigator_app_version(&p.net.user_agent))
 }
 
 /// `navigator.language`.
@@ -140,7 +150,7 @@ fn brand_order(seed: usize, size: usize) -> Vec<usize> {
 }
 
 /// `GenerateBrandVersionList` Chromium: GREASE, Chromium и (если есть) бренд сборки; затем перестановка по мажорной версии.
-fn brand_pairs(major: u32, brand: Option<&str>, full: Option<&str>) -> Vec<(String, String)> {
+pub(crate) fn brand_pairs(major: u32, brand: Option<&str>, full: Option<&str>) -> Vec<(String, String)> {
     let seed = major as usize;
     let grease = format!(
         "Not{}A{}Brand",
@@ -165,11 +175,23 @@ fn brand_pairs(major: u32, brand: Option<&str>, full: Option<&str>) -> Vec<(Stri
 }
 
 fn brand_list(major: u32, brand: Option<&str>, full: Option<&str>) -> String {
-    brand_pairs(major, brand, full)
-        .iter()
-        .map(|(b, v)| format!("\"{b}\";v=\"{v}\""))
-        .collect::<Vec<_>>()
-        .join(", ")
+    sf_brands(&brand_pairs(major, brand, full))
+}
+
+/// Строка структурированного заголовка (RFC 8941, 4.1.6); вне печатных ASCII — `None`.
+fn sf_string(s: &str) -> Option<String> {
+    s.chars()
+        .all(|c| matches!(c, ' '..='~'))
+        .then(|| format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\"")))
+}
+
+/// `SerializeBrandVersionList` (`user_agent_metadata.cc:27-57`): пустая версия — без `v`; не записать — пустая строка.
+fn sf_brands(list: &[(String, String)]) -> String {
+    let item = |(b, v): &(String, String)| {
+        let version = if v.is_empty() { String::new() } else { format!(";v={}", sf_string(v)?) };
+        Some(sf_string(b)? + &version)
+    };
+    list.iter().map(item).collect::<Option<Vec<_>>>().unwrap_or_default().join(", ")
 }
 
 /// `navigator.userAgentData.brands`: пары (бренд, мажорная версия) в порядке `Sec-CH-UA`.
@@ -189,22 +211,76 @@ pub fn sec_ch_ua_full_version_list(major: u32, brand: Option<&str>, full_version
 
 /// `GetFormFactorsClientHint` (user_agent_utils.cc): по биту `mobile`; XR — только Android.
 /// Общий источник заголовка `sec-ch-ua-form-factors` и `getHighEntropyValues(['formFactors'])`.
-pub fn form_factors(mobile: bool) -> Vec<&'static str> {
-    vec![if mobile { "Mobile" } else { "Desktop" }]
+pub fn form_factors(mobile: bool) -> Vec<String> {
+    vec![if mobile { "Mobile" } else { "Desktop" }.to_string()]
 }
 
-/// Значение `Sec-CH-UA-Form-Factors`: структурированный список строк (RFC 8941).
-pub fn sec_ch_ua_form_factors(mobile: bool) -> String {
-    form_factors(mobile)
-        .iter()
-        .map(|f| format!("\"{f}\""))
-        .collect::<Vec<_>>()
-        .join(", ")
+/// `blink::UserAgentMetadata`: один источник `Sec-CH-UA*`, `navigator.userAgentData` и событий CDP.
+/// Пустое значение — `userAgentData` браузера, который подсказок не посылает.
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct UaData {
+    /// Пары (бренд, версия).
+    pub brands: Vec<(String, String)>,
+    pub full_version_list: Vec<(String, String)>,
+    pub full_version: String,
+    pub platform: String,
+    pub platform_version: String,
+    pub architecture: String,
+    pub bitness: String,
+    pub model: String,
+    pub mobile: bool,
+    pub wow64: bool,
+    pub form_factors: Vec<String>,
 }
 
-/// `Sec-CH-UA-Mobile`.
-pub fn sec_ch_ua_mobile(mobile: bool) -> &'static str {
-    if mobile { "?1" } else { "?0" }
+/// Метаданные UA профиля; `None` — подсказки не посылаются (`net.client_hints.sent`).
+pub fn ua_data(p: &Profile) -> Option<UaData> {
+    let ch = &p.net.client_hints;
+    if ch.sent == Some(false) {
+        return None;
+    }
+    let list = |own: &Option<Vec<UaBrand>>, full: Option<&str>| match own {
+        Some(l) => l.iter().map(|b| (b.brand.clone(), b.version.clone())).collect(),
+        None => chrome_major(&p.meta.chrome_version)
+            .map(|m| brand_pairs(m, p.meta.browser.brand.as_deref(), full))
+            .unwrap_or_default(),
+    };
+    Some(UaData {
+        brands: list(&ch.brands, None),
+        full_version_list: list(&ch.full_version_list, Some(&p.meta.chrome_version)),
+        full_version: ch.full_version.as_ref().unwrap_or(&p.meta.chrome_version).clone(),
+        platform: ch.platform.clone(),
+        platform_version: ch.platform_version.clone(),
+        architecture: ch.architecture.clone(),
+        bitness: ch.bitness.clone(),
+        model: ch.model.clone(),
+        mobile: ch.mobile,
+        wow64: ch.wow64,
+        form_factors: form_factors(ch.mobile),
+    })
+}
+
+impl UaData {
+    /// Значение заголовка `name` (`Sec-CH-UA*` в нижнем регистре); `None` — это не подсказка UA. Строку вне печатных
+    /// ASCII Chrome посылает пустой (`SerializeHeaderString`, `client_hints.cc:518`).
+    pub fn header(&self, name: &str) -> Option<String> {
+        let text = |s: &str| sf_string(s).unwrap_or_default();
+        let flag = |b: bool| if b { "?1" } else { "?0" }.to_string();
+        Some(match name {
+            "sec-ch-ua" => sf_brands(&self.brands),
+            "sec-ch-ua-mobile" => flag(self.mobile),
+            "sec-ch-ua-platform" => text(&self.platform),
+            "sec-ch-ua-platform-version" => text(&self.platform_version),
+            "sec-ch-ua-arch" => text(&self.architecture),
+            "sec-ch-ua-bitness" => text(&self.bitness),
+            "sec-ch-ua-model" => text(&self.model),
+            "sec-ch-ua-wow64" => flag(self.wow64),
+            "sec-ch-ua-full-version" => text(&self.full_version),
+            "sec-ch-ua-full-version-list" => sf_brands(&self.full_version_list),
+            "sec-ch-ua-form-factors" => self.form_factors.iter().map(|f| text(f)).collect::<Vec<_>>().join(", "),
+            _ => return None,
+        })
+    }
 }
 
 /// FNV-1a 64 бита: стабильный вывод солей из `meta.id` (не хеш Chromium).

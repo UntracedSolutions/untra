@@ -163,7 +163,7 @@ impl ClientBuilder {
             SubresourceHeaders::new(&self.profile, &nav.navigation, &nav.subresource, streams)?;
         let navigation = NavHeaders::new(&self.profile, &nav.navigation, &nav.subresource, streams)?;
         let wire = navigation.wire();
-        let websocket = WsHeaders::new(&self.profile, major, &nav.navigation, &nav.subresource, &nav.websocket)?;
+        let websocket = WsHeaders::new(&self.profile, &nav.navigation, &nav.subresource, &nav.websocket)?;
 
         // Пароль прокси в текстах ошибок не печатается: URL — без userinfo.
         let proxy_host = match &self.proxy {
@@ -309,14 +309,13 @@ impl ClientBuilder {
             get_proxy,
             proxy_bypass: self.proxy_bypass,
             os: self.profile.meta.os.family,
-            nav_hints: navigation.hints_available(),
-            sub_hints: subresource.hints_available(),
+            nav_hints: navigation.hints_available(None),
+            sub_hints: subresource.hints_available(None),
             navigation,
             subresource,
             hints,
             hsts,
             preflight: &nav.subresource.preflight,
-            blink_map: nav.subresource.blink_map,
             websocket,
             preflights: preflight::Cache::default(),
             auth: AuthCache::default(),
@@ -382,8 +381,6 @@ pub struct Client {
     hints: client_hints::Store,
     hsts: Arc<hsts::Store>,
     preflight: &'static chrome::Preflight,
-    /// Имена `HTTPHeaderMap` Blink, которые ставит браузер, в порядке вставки.
-    blink_map: &'static [&'static str],
     /// Заголовки рукопожатия WebSocket.
     pub(crate) websocket: WsHeaders,
     /// Кэш предварительных запросов CORS сессии.
@@ -717,10 +714,25 @@ impl Client {
         let mut url = request_url(&req.url)?;
         let mut method = Method::from_bytes(req.method.as_bytes())
             .map_err(|e| NetError::Http(format!("method {}: {e}", req.method)))?;
+        let start = headers::NavStart::of(&req);
         let mut body = req.body;
         let mut redirects = Vec::new();
+        // Команда `setUserAgentOverride` и заголовки сессии — один список; скрипты service worker грузит браузер без них.
+        let agent = req.agent.as_deref().filter(|_| !matches!(&req.kind, RequestKind::Subresource(s) if service_worker_script(s)));
+        let own_hints = self.navigation.agent_hints(agent)?;
+        let own_hints = own_hints.as_ref();
+        let (nav_hints, sub_hints) = match own_hints {
+            Some(_) => (self.navigation.hints_available(own_hints), self.subresource.hints_available(own_hints)),
+            None => (self.nav_hints, self.sub_hints),
+        };
+        let extra = match &req.kind {
+            RequestKind::Subresource(s) if subresource::worker_main_script(s) => crate::agent::worker_script(req.extra_headers, agent),
+            RequestKind::Subresource(s) => crate::agent::blink(s, req.extra_headers, agent),
+            RequestKind::Navigate | RequestKind::Nested(_) => crate::agent::browser(req.extra_headers, agent),
+        };
+        let agent_ua = agent.is_some_and(|a| a.user_agent().is_some());
         let session = match &req.kind {
-            RequestKind::Subresource(s) => SessionHeaders::new(s, &req.extra_headers),
+            RequestKind::Subresource(s) => SessionHeaders::new(s, &extra),
             RequestKind::Navigate | RequestKind::Nested(_) => None,
         };
         let mut sub = match &req.kind {
@@ -813,30 +825,30 @@ impl Client {
             let (mut headers, wire, credentials, context, cookie_partition) = match (&mut sub, &mut nested) {
                 (None, Some(state)) => {
                     let hop = state.hop(&url, method.as_str());
-                    let hints = scope.hop(&self.hints, &url, self.nav_hints);
+                    let hints = scope.hop(&self.hints, &url, nav_hints);
                     let place = if redirects.is_empty() { HintPlace::Initial } else { HintPlace::Redirect };
                     let (mut h, mut wire) =
-                        self.navigation.build(&hop.headers, Some(state.nested.destination), content_type, hints, place)?;
+                        self.navigation.build(&hop.headers, Some(state.nested.destination), content_type, (hints, own_hints), (start, place))?;
                     for (n, v) in flags.network_headers() {
                         h.insert(n, v);
                     }
-                    let step = Step { method: &method, changed: method.as_str() != req.method, crossed, downgraded, first: redirects.is_empty() };
-                    wire.names = session_navigation(&mut h, &req.extra_headers, &hop.headers, flags.disable, step);
+                    let step = Step { method: &method, changed: method.as_str() != req.method, crossed, downgraded, first: redirects.is_empty(), agent_ua };
+                    wire.names = session_navigation(&mut h, &extra, &hop.headers, flags.disable, step);
                     let part = CookiePartitionOf::new(state.nested.ancestors.last().map(String::as_str), !hop.first_party, opaque_top)?;
                     (h, Some(wire), true, context_of(hop.same_site), part)
                 }
                 (None, None) => {
                     let hop = top.hop(&url, method.as_str());
-                    let hints = scope.hop(&self.hints, &url, self.nav_hints);
+                    let hints = scope.hop(&self.hints, &url, nav_hints);
                     first_hints.get_or_insert(hints);
-                    let (mut h, mut wire) = self.navigation.build(&hop.headers, None, content_type, hints, place)?;
+                    let (mut h, mut wire) = self.navigation.build(&hop.headers, None, content_type, (hints, own_hints), (start, place))?;
                     keep_restart_hints(&mut h, &mut wire, &mut kept, place == HintPlace::Restart);
                     place = HintPlace::Redirect;
                     for (n, v) in flags.network_headers() {
                         h.insert(n, v);
                     }
-                    let step = Step { method: &method, changed: method.as_str() != req.method, crossed, downgraded, first: redirects.is_empty() };
-                    wire.names = session_navigation(&mut h, &req.extra_headers, &hop.headers, flags.disable, step);
+                    let step = Step { method: &method, changed: method.as_str() != req.method, crossed, downgraded, first: redirects.is_empty(), agent_ua };
+                    wire.names = session_navigation(&mut h, &extra, &hop.headers, flags.disable, step);
                     accept_all_set_cookie = true;
                     (h, Some(wire), true, hop.context, CookiePartitionOf::top_level(&url, opaque_top))
                 }
@@ -852,13 +864,13 @@ impl Client {
                         let anonymous = ConnKey::of(&req.kind, req.top_frame.as_deref(), &url, false, opaque_top)?;
                         self.preflight((s, req.top_frame.as_deref(), &anonymous, &observer), state, &hop, (need, agent), &url, flags.preflight()).await?;
                     }
-                    let hints = scope.hop(&self.hints, &url, self.sub_hints);
+                    let hints = scope.hop(&self.hints, &url, sub_hints);
                     let stack = flags.network_headers();
-                    let build = || self.subresource.build(s, &hop, &stack, hints, scope.initial());
+                    let build = || self.subresource.build(s, &hop, &stack, (hints, own_hints), scope.initial());
                     let (mut h, mut wire) = if req.stale == StaleMode::Revalidate { revalidation(build).await? } else { build()? };
                     if let Some(x) = &session {
-                        wire.names = x.wire_names(&hop, &stack, redirects.is_empty(), scope.initial());
-                        x.apply((&mut h, &mut wire), &hop, &stack, (self.blink_map, scope.initial()), redirects.is_empty(), downgraded)?;
+                        wire.names = x.wire_names(&h, &hop, &stack, redirects.is_empty(), (self.subresource.blink_map(), scope.initial()));
+                        x.apply((&mut h, &mut wire), &hop, &stack, (self.subresource.blink_map(), scope.initial()), redirects.is_empty(), downgraded)?;
                     }
                     author = hop.author.iter().map(|(n, _)| n.clone()).collect();
                     let part = CookiePartitionOf::new(req.top_frame.as_deref(), !hop.same_site, opaque_top)?;
@@ -1110,7 +1122,7 @@ impl Client {
                     && !critical.intersect(accept).is_subset(before)
                 {
                     restarted.push(key);
-                    let now = self.hints.enabled(Some(&origin)).intersect(self.nav_hints);
+                    let now = self.hints.enabled(Some(&origin)).intersect(nav_hints);
                     if !now.is_subset(first_hints.unwrap_or_default()) {
                         // Ответ отбрасывается (cookies его уже сохранены).
                         drop(pending.take());
@@ -1677,6 +1689,9 @@ fn response_lines(resp: &wreq::Response) -> Vec<(String, Vec<u8>)> {
     }
 }
 
+/// Что браузер ставит в запрос скрипта воркера до сессии, по порядку (`browser_initiated_resource_request.cc:18-60`).
+const BROWSER_SETTINGS: [&str; 3] = ["dnt", "sec-gpc", "save-data"];
+
 /// Заголовки сессии отладчика у подресурса. Blink ставит их в запрос сам (`InspectorNetworkAgent::PrepareRequest`,
 /// `SetHttpHeaderField`), поэтому запреты Fetch на заголовки страницы ([`subresource::author_headers`]) на них не
 /// действуют: `Via`, `Date`, `Cookie`, `User-Agent` и подобные уходят в сеть и не требуют предварительного запроса.
@@ -1695,17 +1710,20 @@ struct SessionHeaders {
     browser: Vec<(HeaderName, HeaderValue)>,
 }
 
+/// Скрипты service worker грузит браузер: агента страницы у их запросов нет.
+fn service_worker_script(s: &Subresource) -> bool {
+    matches!(
+        s.destination,
+        Destination::ServiceWorker
+            | Destination::ServiceWorkerUpdateImport
+            | Destination::ServiceWorkerImportScripts
+            | Destination::ServiceWorkerModuleImport
+    )
+}
+
 impl SessionHeaders {
     fn new(s: &Subresource, extra: &[(String, String)]) -> Option<SessionHeaders> {
-        // Скрипты service worker грузит браузер: агента страницы у их запросов нет.
-        let service_worker = matches!(
-            s.destination,
-            Destination::ServiceWorker
-                | Destination::ServiceWorkerUpdateImport
-                | Destination::ServiceWorkerImportScripts
-                | Destination::ServiceWorkerModuleImport
-        );
-        if extra.is_empty() || service_worker {
+        if extra.is_empty() || service_worker_script(s) {
             return None;
         }
         let page = subresource::request_headers(s);
@@ -1761,23 +1779,29 @@ impl SessionHeaders {
 
     /// Имена сессии для [`Wire::names`] — кроме тех, что на этом шаге ставит сеть на своё место: `Range` после кэша,
     /// заголовки флагов кэша `stack`, `Cookie` хранилища после редиректа, — и тех, что Blink поставил до сессии (подсказки
-    /// `initial`, `User-Agent`): `HTTPHeaderMap::Set` меняет значение, написание остаётся.
+    /// `initial`, `User-Agent`): `HTTPHeaderMap::Set` меняет значение, написание остаётся. `headers` — запрос до сессии: у
+    /// скрипта воркера так же остаётся написание настроек, которые поставил браузер.
     fn wire_names(
         &self,
+        headers: &HeaderMap,
         hop: &Hop,
         stack: &[(HeaderName, HeaderValue)],
         first: bool,
-        initial: HintSet,
+        (blink_map, initial): (&[&str], HintSet),
     ) -> Arc<Vec<(HeaderName, String)>> {
         let blink = !self.worker_main();
         let network = |n: &str| {
             (hop.range_tail && n == "range")
                 || (!first && n == "cookie")
                 || stack.iter().any(|(s, _)| s == n)
-                || (blink && (n == "user-agent" || initial.contains(n)))
+                || if blink { headers::set_by_blink(n, blink_map, initial) } else { BROWSER_SETTINGS.contains(&n) && headers.contains_key(n) }
         };
-        let own: Vec<(String, String)> =
+        let mut own: Vec<(String, String)> =
             self.written.iter().filter(|n| !network(&n.to_ascii_lowercase())).map(|n| (n.clone(), String::new())).collect();
+        // Запрос браузера уже в порядке `agent::browser`.
+        if blink {
+            own.sort();
+        }
         headers::extra_names(&own)
     }
 
@@ -1793,18 +1817,24 @@ impl SessionHeaders {
         first: bool,
         downgraded: bool,
     ) -> Result<(), NetError> {
+        let before: Vec<HeaderName> =
+            BROWSER_SETTINGS.into_iter().filter(|n| headers.contains_key(*n)).map(HeaderName::from_static).collect();
         for (n, v) in &self.browser {
             if (*n != COOKIE || first) && !(downgraded && sec_header(n.as_str())) {
                 headers.insert(n.clone(), v.clone());
             }
         }
+        // Подсказки без `Sec-` (`Save-Data`, `DPR`): сессия ставит своё значение поверх профиля.
+        for (n, v) in hop.author.iter().filter(|(n, _)| client_hints::index(n).is_some() && self.names.contains(n)) {
+            let (n, v) = headers::author_header(n, v, Arc::make_mut(&mut wire.raw))?;
+            headers.insert(n, v);
+        }
         if self.worker_main() {
-            // Главный скрипт воркера запрашивает браузер, `HTTPHeaderMap` нет: заголовки сессии — сразу за `Accept`, по
-            // байтам имён.
-            let mut names = self.written.clone();
-            names.sort();
+            // Главный скрипт воркера запрашивает браузер, `HTTPHeaderMap` нет: заголовки сессии — за `Accept` и настройками
+            // приватности (`worker_script_fetcher.cc:413-423`), в порядке `agent::browser`.
             let mut map: Vec<HeaderName> = vec![http::header::ACCEPT];
-            for n in names.iter().filter_map(|n| HeaderName::from_bytes(n.as_bytes()).ok()) {
+            map.extend(before);
+            for n in self.written.iter().filter_map(|n| HeaderName::from_bytes(n.as_bytes()).ok()) {
                 if headers.contains_key(&n) && !map.contains(&n) && !stack.iter().any(|(s, _)| *s == n) {
                     map.push(n);
                 }
@@ -1823,7 +1853,7 @@ impl SessionHeaders {
         // Вставка Blink: автор, подсказки (`resource_request_utils.cc:169`), `User-Agent` (`frame_fetch_context.cc:424`) и
         // лишь затем сессия (`:447`); повтор имени места не меняет.
         list.extend(self.author.iter().map(String::as_str).filter(|n| !(hop.range_tail && *n == "range")));
-        list.extend(blink_map.iter().copied().filter(|n| *n == "user-agent" || initial.contains(n)));
+        list.extend(blink_map.iter().copied().filter(|n| headers::set_by_blink(n, blink_map, initial)));
         list.extend(self.names.iter().map(String::as_str).filter(|n| !(hop.range_tail && *n == "range")));
         let session = |n: &str| self.names.iter().any(|m| m == n) && headers.contains_key(n) && !stack.iter().any(|(s, _)| s == n);
         let map = header_map::iteration_order(&list)
@@ -1957,6 +1987,8 @@ struct Step<'a> {
     downgraded: bool,
     /// Редиректов не было.
     first: bool,
+    /// `User-Agent` — команды `setUserAgentOverride`: на редиректе остаётся (`navigation_request.cc:6564`).
+    agent_ua: bool,
 }
 
 /// Заголовки сессии отладчика в собранном шаге навигации; порядок один у HTTP/1.1 и HTTP/2 (съёмка Chrome 157).
@@ -1975,7 +2007,7 @@ fn session_navigation(
     extra: &[(String, String)],
     hop: &FrameHop,
     cache_disabled: bool,
-    Step { method, changed, crossed, downgraded, first }: Step<'_>,
+    Step { method, changed, crossed, downgraded, first, agent_ua }: Step<'_>,
 ) -> Arc<Vec<(HeaderName, String)>> {
     let lower: Vec<(String, String)> = extra.iter().map(|(n, v)| (n.to_ascii_lowercase(), v.clone())).collect();
     let range_tail = subresource::range_after_cache(&lower, method.as_str(), cache_disabled);
@@ -1983,7 +2015,7 @@ fn session_navigation(
     for (n, v) in extra {
         let Some((name, value)) = headers::extra_header(n, v) else { continue };
         let hint = client_hints::index(name.as_str()).is_some();
-        if !first && (hint || name == COOKIE || name == USER_AGENT) || downgraded && sec_header(name.as_str()) {
+        if !first && (hint || name == COOKIE || name == USER_AGENT && !agent_ua) || downgraded && sec_header(name.as_str()) {
             continue;
         }
         let name_str = name.as_str();
@@ -1993,7 +2025,7 @@ fn session_navigation(
         let in_place = hint
             || matches!(
                 name_str,
-                "upgrade-insecure-requests" | "user-agent" | "content-type" | "origin" | "pragma" | "cache-control"
+                "upgrade-insecure-requests" | "user-agent" | "content-type" | "origin" | "pragma" | "cache-control" | "dnt" | "sec-gpc"
             );
         if !(in_place && h.contains_key(&name)) && !(range_tail && name == http::header::RANGE) {
             names.push((n.clone(), v.clone()));
@@ -3100,14 +3132,14 @@ mod tests {
     #[test]
     fn session_headers_after_navigation_redirect() {
         let extra: Vec<(String, String)> =
-            [("cookie", "k=v"), ("X-Ok", "1"), ("User-Agent", "ua"), ("Via", "v"), ("Content-Language", "l"), ("Origin", "o")]
+            [("Content-Language", "l"), ("Origin", "o"), ("User-Agent", "ua"), ("Via", "v"), ("X-Ok", "1"), ("cookie", "k=v")]
                 .map(|(n, v)| (n.into(), v.into()))
                 .to_vec();
         let hop = FrameHop::new(&Url::parse("https://a.test/"), "none", true, None, None, true);
-        let step = |changed, crossed, first| {
+        let step = |changed, crossed, first, agent_ua| {
             let mut h = HeaderMap::new();
             h.insert(USER_AGENT, HeaderValue::from_static("browser"));
-            let names = session_navigation(&mut h, &extra, &hop, false, Step { method: &Method::GET, changed, crossed, downgraded: false, first });
+            let names = session_navigation(&mut h, &extra, &hop, false, Step { method: &Method::GET, changed, crossed, downgraded: false, first, agent_ua });
             assert!(names.iter().all(|(n, _)| h.contains_key(n)), "{names:?}");
             let origin = h.get("origin").map(|v| v.to_str().unwrap().to_string());
             (names.iter().map(|(_, n)| n.clone()).collect::<Vec<_>>(), h[USER_AGENT].clone(), h.len(), origin)
@@ -3116,13 +3148,15 @@ mod tests {
         for (changed, first, names, ua) in
             [(false, true, all, "ua"), (false, false, &all[..4], "browser"), (true, false, &all[2..4], "browser")]
         {
-            let got = step(changed, false, first);
+            let got = step(changed, false, first, false);
             assert_eq!(got.0, names);
+            // `User-Agent` команды отладчика редирект не снимает.
+            assert_eq!(step(changed, false, first, true).1, "ua");
             assert_eq!((got.1.to_str().unwrap(), got.2), (ua, names.len() + 1));
             assert_eq!(got.3.as_deref(), (!changed).then_some("o"));
         }
-        assert_eq!(step(false, true, false).3.as_deref(), Some("null"));
-        assert_eq!(step(true, true, false).3, None);
+        assert_eq!(step(false, true, false, false).3.as_deref(), Some("null"));
+        assert_eq!(step(true, true, false, false).3, None);
     }
 
     #[test]

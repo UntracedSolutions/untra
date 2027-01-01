@@ -350,7 +350,7 @@ impl Side {
                             _ => None,
                         };
                         let document = document.and_then(|top| Some((Dec::new(&f.body).u32().ok()?, top)));
-                        let awaited = crate::netloader::facts::awaited(&req);
+                        let awaited = crate::netloader::facts::awaited(&req) || self.names(page).is_some_and(|n| n.2.commanded());
                         let facts = journaled.then(|| Arc::new(Facts { side: self.clone(), id: f.id, preflight: false }) as _);
                         loader.start_remote(req, session, Out { side: self.clone(), id: f.id, document, _ticket: ticket }, stop, self.names(page).as_ref(), facts);
                         // Событие запроса ждало этого кадра (`NetFacts::in_flight`).
@@ -1062,6 +1062,7 @@ pub(crate) mod tests {
             origin: "http://127.0.0.1:1".into(),
             top_frame: None,
             protocols: vec!["chat".into()],
+            agent: None,
         };
         let mut body = Enc::new().u32(0).done();
         body.extend_from_slice(&frame::enc_ws_request(&req));

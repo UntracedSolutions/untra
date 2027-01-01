@@ -19,10 +19,6 @@ inherit	0	native	v	#e::first-letter	буква внутри ::before насле�
 inherit	0	native	v	mi	атрибут mathcolor не поддержан
 inherit	0	native	v	s1	css не разбирает значение свойства
 inherit	0	native	v	s3	css не разбирает значение свойства
-ld	0	light	v	-webkit-text-stroke cur	css не разбирает значение свойства
-ld	0	light	v	-webkit-text-stroke ld	css не разбирает значение свойства
-ld	0	light	v	-webkit-text-stroke mix	css не разбирает значение свойства
-ld	0	light	v	-webkit-text-stroke sys	css не разбирает значение свойства
 ld	0	light	v	accent-color cur	css не разбирает значение свойства
 ld	0	light	v	accent-color ld	css не разбирает значение свойства
 ld	0	light	v	accent-color mix	css не разбирает значение свойства
@@ -31,10 +27,6 @@ ld	0	light	v	caret-color cur	css не разбирает значение сво
 ld	0	light	v	caret-color ld	css не разбирает значение свойства
 ld	0	light	v	caret-color mix	css не разбирает значение свойства
 ld	0	light	v	caret-color sys	css не разбирает значение свойства
-ld	0	light	v	fill cur	css не разбирает значение свойства
-ld	0	light	v	fill ld	css не разбирает значение свойства
-ld	0	light	v	fill mix	css не разбирает значение свойства
-ld	0	light	v	fill sys	css не разбирает значение свойства
 ld	0	light	v	image shape-outside grad	css не разбирает значение свойства
 ld	0	light	v	image shape-outside img	css не разбирает значение свойства
 ld	0	light	v	image shape-outside img2	css не разбирает значение свойства
@@ -46,18 +38,6 @@ ld	0	light	v	shape-outside cur	css не разбирает значение св
 ld	0	light	v	shape-outside ld	css не разбирает значение свойства
 ld	0	light	v	shape-outside mix	css не разбирает значение свойства
 ld	0	light	v	shape-outside sys	css не разбирает значение свойства
-ld	0	light	v	stroke cur	css не разбирает значение свойства
-ld	0	light	v	stroke ld	css не разбирает значение свойства
-ld	0	light	v	stroke mix	css не разбирает значение свойства
-ld	0	light	v	stroke sys	css не разбирает значение свойства
-ld	0	light	v	text-emphasis cur	css не разбирает значение свойства
-ld	0	light	v	text-emphasis ld	css не разбирает значение свойства
-ld	0	light	v	text-emphasis mix	css не разбирает значение свойства
-ld	0	light	v	text-emphasis sys	css не разбирает значение свойства
-ld	0	native	v	-webkit-text-stroke cur	css не разбирает значение свойства
-ld	0	native	v	-webkit-text-stroke ld	css не разбирает значение свойства
-ld	0	native	v	-webkit-text-stroke mix	css не разбирает значение свойства
-ld	0	native	v	-webkit-text-stroke sys	css не разбирает значение свойства
 ld	0	native	v	accent-color cur	css не разбирает значение свойства
 ld	0	native	v	accent-color ld	css не разбирает значение свойства
 ld	0	native	v	accent-color mix	css не разбирает значение свойства
@@ -66,10 +46,6 @@ ld	0	native	v	caret-color cur	css не разбирает значение св�
 ld	0	native	v	caret-color ld	css не разбирает значение свойства
 ld	0	native	v	caret-color mix	css не разбирает значение свойства
 ld	0	native	v	caret-color sys	css не разбирает значение свойства
-ld	0	native	v	fill cur	css не разбирает значение свойства
-ld	0	native	v	fill ld	css не разбирает значение свойства
-ld	0	native	v	fill mix	css не разбирает значение свойства
-ld	0	native	v	fill sys	css не разбирает значение свойства
 ld	0	native	v	image shape-outside grad	css не разбирает значение свойства
 ld	0	native	v	image shape-outside img	css не разбирает значение свойства
 ld	0	native	v	image shape-outside img2	css не разбирает значение свойства
@@ -81,14 +57,6 @@ ld	0	native	v	shape-outside cur	css не разбирает значение с�
 ld	0	native	v	shape-outside ld	css не разбирает значение свойства
 ld	0	native	v	shape-outside mix	css не разбирает значение свойства
 ld	0	native	v	shape-outside sys	css не разбирает значение свойства
-ld	0	native	v	stroke cur	css не разбирает значение свойства
-ld	0	native	v	stroke ld	css не разбирает значение свойства
-ld	0	native	v	stroke mix	css не разбирает значение свойства
-ld	0	native	v	stroke sys	css не разбирает значение свойства
-ld	0	native	v	text-emphasis cur	css не разбирает значение свойства
-ld	0	native	v	text-emphasis ld	css не разбирает значение свойства
-ld	0	native	v	text-emphasis mix	css не разбирает значение свойства
-ld	0	native	v	text-emphasis sys	css не разбирает значение свойства
 meta-bad-first	0	light	p	in.b1 344,54	рисунок темы поля ввода
 meta-bad-first	0	light	p	in.k 300,20	рисунок темы поля ввода
 meta-bad-first	0	light	p	in.l1 301,38	рисунок темы поля ввода

@@ -32,6 +32,9 @@ pub struct Profile {
     /// Цвета темы ОС: необязательное, нет — не известны.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub theme_colors: Option<ThemeColors>,
+    /// Координаты источника геолокации: необязательное, нет — координат нет.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub geolocation: Option<Geolocation>,
     pub audio: Audio,
     pub media: Media,
     pub input: Input,
@@ -59,6 +62,25 @@ pub struct Meta {
     /// Заметки о машине; движок их не читает, сайт не видит.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub machine: Option<MachineNotes>,
+    /// Своя карта (`profile set gpu.custom=…`): откуда взяты значения, кроме строк; движок этого не читает.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gpu_custom: Option<GpuCustom>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GpuCustom {
+    /// `id` модели из `catalog/gpu.json`.
+    pub based_on: String,
+    pub chosen: Chosen,
+}
+
+/// Кто выбрал модель: пользователь или выбор ближайшей.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Chosen {
+    Given,
+    Nearest,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -150,7 +172,7 @@ pub struct Net {
     pub server_padding: Option<u16>,
 }
 
-/// Только непроизводные подсказки; `sec-ch-ua` и `sec-ch-ua-full-version-list` вычисляются.
+/// Метаданные UA. Необязательное поле без значения выводится (`derive::ua_data`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ClientHints {
@@ -161,6 +183,24 @@ pub struct ClientHints {
     pub model: String,
     pub mobile: bool,
     pub wow64: bool,
+    /// `Sec-CH-UA` и `userAgentData.brands`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub brands: Option<Vec<UaBrand>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub full_version_list: Option<Vec<UaBrand>>,
+    /// `Sec-CH-UA-Full-Version` и `uaFullVersion`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub full_version: Option<String>,
+    /// `false` — подсказки `Sec-CH-UA*` не посылаются, `userAgentData` пустой.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sent: Option<bool>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct UaBrand {
+    pub brand: String,
+    pub version: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -172,6 +212,12 @@ pub struct Navigator {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub js_heap_size_limit: Option<u64>,
     pub max_touch_points: u32,
+    /// Нет — из `meta.os` (`derive::platform`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub platform: Option<String>,
+    /// Нет — из `net.user_agent` (`derive::app_version`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub app_version: Option<String>,
     pub vendor: String,
     pub vendor_sub: String,
     pub product_sub: String,
@@ -180,8 +226,24 @@ pub struct Navigator {
     pub webdriver: bool,
     #[serde(deserialize_with = "required_option")]
     pub do_not_track: Option<String>,
+    /// Global Privacy Control: `true` — на странице и в воркере есть `navigator.globalPrivacyControl`, запросы несут `Sec-GPC: 1`. Поля нет или
+    /// `false` — ни члена, ни заголовка, как у Chrome 157 (признак Blink `GlobalPrivacyControl` по умолчанию выключен).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub global_privacy_control: Option<bool>,
     pub plugins: Vec<Plugin>,
     pub mime_types: Vec<MimeType>,
+}
+
+impl Navigator {
+    /// Значение заголовка `DNT`: `1` или `0` поля `do_not_track`; при `null` и прочих строках заголовка нет.
+    pub fn dnt(&self) -> Option<&str> {
+        self.do_not_track.as_deref().filter(|v| matches!(*v, "0" | "1"))
+    }
+
+    /// Включён ли Global Privacy Control.
+    pub fn gpc(&self) -> bool {
+        self.global_privacy_control == Some(true)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -473,7 +535,8 @@ pub fn css_hex(text: &str) -> Option<[u8; 4]> {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct GpuClass {
-    /// Имя класса — как у эталонов (`nvidia-graphite`, `amd-graphite`, `nogpu`).
+    /// Имя класса — как у эталонов (`nvidia-graphite`, `amd-graphite`, `nogpu`) — либо `swiftshader`: основа
+    /// SwiftShader, строку карты которой заменили правкой.
     pub name: String,
     pub backend: CanvasBackend,
     /// Правило карты: запись float в UNORM8 отбрасывает до 12 двоичных разрядов (NVIDIA; микросцена
@@ -613,6 +676,10 @@ pub struct Audio {
 pub struct Media {
     pub codecs: Vec<Codec>,
     pub media_source_types: Vec<String>,
+    /// Типы, которым `MediaSource.isTypeSupported` отвечает `false`, сильнее `media_source_types` и `codecs`.
+    /// Необязательное: нет — таких типов нет.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub media_source_refused: Vec<String>,
     pub devices: MediaDevices,
     pub drm: Drm,
 }
@@ -641,6 +708,30 @@ pub struct MediaDevices {
     pub audio_inputs: u32,
     pub video_inputs: u32,
     pub audio_outputs: u32,
+    /// Устройства по одному; заданы — страница отвечает по ним, а не по счётчикам.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub list: Option<Vec<MediaDevice>>,
+    /// Соль хеша `deviceId` и `groupId` для страницы.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub salt: Option<String>,
+}
+
+/// `device_id` и `group_id` — исходные: странице отдаётся хеш от соли, источника и их.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MediaDevice {
+    pub kind: MediaDeviceKind,
+    pub label: String,
+    pub device_id: String,
+    pub group_id: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum MediaDeviceKind {
+    AudioInput,
+    VideoInput,
+    AudioOutput,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -712,6 +803,18 @@ pub struct Features {
     /// Ответ `navigator.getBattery()`. Нет — не снято: у ноутбука заряд свой у каждой машины.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub battery: Option<Battery>,
+    /// Ответ `speechSynthesis.getVoices()` в его порядке; пустой список — голосов нет. Нет — не снято.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub voices: Option<Vec<Voice>>,
+}
+
+/// `SpeechSynthesisVoice`. `voiceURI` в Chrome равен имени, `default` — у первого голоса списка: полей для них нет.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Voice {
+    pub name: String,
+    pub lang: String,
+    pub local_service: bool,
 }
 
 /// `BatteryManager` профиля. Время — секунды, `null` — `Infinity`; связи полей — правило `battery`.
@@ -837,6 +940,24 @@ pub struct Timing {
 pub struct Storage {
     pub quota_bytes: u64,
     pub usage_bytes: u64,
+}
+
+/// Положение, которое сообщает источник геолокации, единицы — `GeolocationCoordinates`. Необязательных полей нет —
+/// их значение у страницы `null`. Разрешение — отдельно, `features.permissions`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Geolocation {
+    pub latitude: f64,
+    pub longitude: f64,
+    pub accuracy: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub altitude: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub altitude_accuracy: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub heading: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub speed: Option<f64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

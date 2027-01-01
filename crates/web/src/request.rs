@@ -1,6 +1,7 @@
 //! `Request` (Fetch Standard §6.3): URL, метод, заголовки (охранник `request` или
 //! `request-no-cors`), режимы, тело и миксин Body; логика `init` конструктора — [`InitData`].
 
+use crate::blob_url::{Captured, capture};
 use crate::body::{self, Body, Extracted, Kind, Plan, Source};
 use crate::streams::{ReadableStream, abort_signals};
 use crate::fetch::{self, RequestData};
@@ -26,6 +27,9 @@ struct State {
     keepalive: bool,
     /// Blink `kCorsWithForcedPreflight`: режим тела-потока; наружу виден как `cors`.
     preflight: bool,
+    /// Запись хранилища у URL `blob:` (Blink `PublicURLManager::Resolve`, `core/fetch/request.cc:413`): берётся конструктором,
+    /// отзыв URL до `fetch()` ей не мешает.
+    blob: Option<Captured>,
     body: Body,
     /// Размер тела по Blink ([`body::BodyInit::extract_sized`]) для квоты keepalive.
     body_size: u64,
@@ -139,6 +143,7 @@ impl Request {
                 if !p.user().is_empty() || !p.pass().is_empty() {
                     return Err(Error::Type(format!("Request cannot be constructed from a URL that includes credentials: {u}")));
                 }
+                let blob = p.protocol_is("blob").then(|| capture(&fetch::security_origin(cx), p.as_str()));
                 let s = State {
                     method: "GET".into(),
                     url: p.as_str().to_string(),
@@ -151,6 +156,7 @@ impl Request {
                     integrity: String::new(),
                     keepalive: false,
                     preflight: false,
+                    blob,
                     body: Body::default(),
                     body_size: 0,
                 };
@@ -176,6 +182,7 @@ impl Request {
                     integrity: s.integrity.clone(),
                     keepalive: s.keepalive,
                     preflight: s.preflight,
+                    blob: s.blob.clone(),
                     body: Body::default(),
                     body_size: 0,
                 });
@@ -323,9 +330,9 @@ impl Request {
         this.state.with(cx, |s| s.body_size)
     }
 
-    /// Запрос как данные и можно ли отправить его тело. Потоковая выгрузка Chrome — только HTTP/2 и
+    /// Запрос как данные, запись хранилища его `blob:` и можно ли отправить его тело. Потоковая выгрузка Chrome — только HTTP/2 и
     /// HTTP/3 (`ERR_H2_OR_QUIC_REQUIRED`), здесь — ошибка сети; она же у непрочитанного файла.
-    pub(crate) fn take_data(this: Gc<'_, Self>, cx: &mut Scope<'_, '_>) -> Fallible<(RequestData, bool)> {
+    pub(crate) fn take_data(this: Gc<'_, Self>, cx: &mut Scope<'_, '_>) -> Fallible<(RequestData, Option<Captured>, bool)> {
         let (locked, disturbed) = body::flags_of(cx, &this.stream);
         let plan = this
             .state
@@ -339,7 +346,7 @@ impl Request {
             Plan::Stream => (None, false),
         };
         let headers = Headers::list(this.headers.get(cx).expect("заголовки запроса"), cx);
-        let data = this.state.with(cx, |s| RequestData {
+        let (data, blob) = this.state.with(cx, |s| (RequestData {
             url: s.url.clone(),
             method: s.method.clone(),
             headers,
@@ -352,8 +359,8 @@ impl Request {
             referrer_policy: s.referrer_policy,
             integrity: s.integrity.clone(),
             keepalive: s.keepalive,
-        });
-        Ok((data, sendable))
+        }, s.blob.clone()));
+        Ok((data, blob, sendable))
     }
 
     fn read<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, kind: Kind) -> Fallible<JsPromise<'s>> {
@@ -491,6 +498,7 @@ impl<D: DomTypes<Request = Request, Headers = Headers, Blob = Blob, FormData = F
                     integrity: s.integrity.clone(),
                     keepalive: s.keepalive,
                     preflight: s.preflight,
+                    blob: s.blob.clone(),
                     body: b,
                     body_size: s.body_size,
                 })

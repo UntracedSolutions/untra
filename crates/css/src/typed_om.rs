@@ -466,6 +466,8 @@ impl Numeric {
     /// `CSSNumericValue::FromCSSValue`: `None` — значение числом Typed OM не выражается.
     pub fn from_value(value: &Value) -> Option<Numeric> {
         match value {
+            // `CSSUnitValue::FromCSSValue`: `IsValidUnit(kUserUnits)` ложно (css_numeric_value.cc:330).
+            Value::Numeric(_, Unit::USER_UNITS) => None,
             Value::Numeric(v, u) => Some(Numeric::Unit(*v, plain_unit(*u))),
             Value::Math(m) if !m.is_opaque() => from_node(m.root()),
             _ => None,

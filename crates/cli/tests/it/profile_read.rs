@@ -27,7 +27,7 @@ const FINDINGS: &[(&str, &str)] = &[
 
 /// Подсказки, которые сервер просит у страницы.
 const ACCEPT_CH: &str = "sec-ch-ua-arch, sec-ch-ua-bitness, sec-ch-ua-model, sec-ch-ua-platform-version, sec-ch-ua-wow64, \
-     sec-ch-ua-full-version-list, device-memory, rtt, downlink, ect";
+     sec-ch-ua-full-version, sec-ch-ua-full-version-list, device-memory, rtt, downlink, ect";
 
 /// Сокращения выражений таблицы.
 const HELPERS: &str = "\
@@ -80,13 +80,17 @@ impl Row {
 }
 
 fn table(base: &Value) -> Vec<Row> {
+    let brands = |brand: &str, version: &str| json!([{ "brand": brand, "version": version }]);
     let mut t = vec![
         row("navigator.cookie_enabled", false, true, "navigator.cookieEnabled"),
         row("navigator.device_memory", 8, 16, "navigator.deviceMemory").header("device-memory", "8", "16"),
-        row("navigator.do_not_track", "1", "0", "navigator.doNotTrack"),
+        row("navigator.do_not_track", "1", "0", "navigator.doNotTrack").header("dnt", "1", "0"),
+        row("navigator.global_privacy_control", true, false, "'globalPrivacyControl' in navigator").header("sec-gpc", "1", ""),
         row("navigator.hardware_concurrency", 4, 20, "navigator.hardwareConcurrency"),
         row("navigator.max_touch_points", 5, 10, "navigator.maxTouchPoints"),
         row("navigator.pdf_viewer_enabled", false, true, "navigator.pdfViewerEnabled"),
+        row("navigator.platform", "MacIntel", "Linux armv81", "navigator.platform"),
+        row("navigator.app_version", "5.0 (One)", "5.0 (Two)", "navigator.appVersion"),
         row("navigator.product_sub", "20100101", "20200202", "navigator.productSub"),
         row("navigator.vendor", "Acme Inc.", "Other Ltd.", "navigator.vendor"),
         row("navigator.vendor_sub", "7.1", "8.2", "navigator.vendorSub"),
@@ -141,12 +145,18 @@ fn table(base: &Value) -> Vec<Row> {
         row("net.user_agent", "Mozilla/5.0 (One)", "Mozilla/5.0 (Two)", "navigator.userAgent").header("user-agent", "Mozilla/5.0 (One)", "Mozilla/5.0 (Two)"),
         row("net.accept_language", "de-DE,de;q=0.9", "fr;q=0.5", "0").want(0, 0).header("accept-language", "de-DE,de;q=0.9", "fr;q=0.5"),
         row("net.client_hints.architecture", "arm", "mips", "H('architecture')").header("sec-ch-ua-arch", "\"arm\"", "\"mips\""),
-        row("net.client_hints.bitness", "32", "64", "H('bitness')").header("sec-ch-ua-bitness", "\"32\"", "\"64\""),
+        row("net.client_hints.bitness", "32", "128", "H('bitness')").header("sec-ch-ua-bitness", "\"32\"", "\"128\""),
         row("net.client_hints.mobile", true, false, "navigator.userAgentData.mobile").header("sec-ch-ua-mobile", "?1", "?0"),
         row("net.client_hints.model", "Pixel 9", "SM-1", "H('model')").header("sec-ch-ua-model", "\"Pixel 9\"", "\"SM-1\""),
         row("net.client_hints.platform", "Linux", "macOS", "navigator.userAgentData.platform").header("sec-ch-ua-platform", "\"Linux\"", "\"macOS\""),
         row("net.client_hints.platform_version", "10.0.0", "13.1.2", "H('platformVersion')").header("sec-ch-ua-platform-version", "\"10.0.0\"", "\"13.1.2\""),
         row("net.client_hints.wow64", true, false, "H('wow64')").header("sec-ch-ua-wow64", "?1", "?0"),
+        row("net.client_hints.brands", brands("One", "1"), brands("Two", "2"), "navigator.userAgentData.brands")
+            .header("sec-ch-ua", "\"One\";v=\"1\"", "\"Two\";v=\"2\""),
+        row("net.client_hints.full_version_list", brands("One", "1.2.3.4"), brands("Two", "5.6.7.8"), "H('fullVersionList')")
+            .header("sec-ch-ua-full-version-list", "\"One\";v=\"1.2.3.4\"", "\"Two\";v=\"5.6.7.8\""),
+        row("net.client_hints.full_version", "1.2.3.4", "5.6.7.8", "H('uaFullVersion')").header("sec-ch-ua-full-version", "\"1.2.3.4\"", "\"5.6.7.8\""),
+        row("net.client_hints.sent", false, true, "navigator.userAgentData.brands.length > 0").header("sec-ch-ua-mobile", "", "?0"),
         // Третья марка списка — GREASE, в её имени всегда есть `Not`.
         row("meta.browser.brand", "Google Chrome", "Acme Browser", "navigator.userAgentData.brands.map(b => b.brand).filter(b => !b.includes('Not')).sort()")
             .want(json!(["Chromium", "Google Chrome"]), json!(["Acme Browser", "Chromium"]))

@@ -367,6 +367,11 @@ impl DeclarationBlock {
                 | Id::GridRow
                 | Id::GridColumn
                 | Id::GridArea
+                | Id::TextEmphasis
+                | Id::TextWrap
+                | Id::WebkitTextStroke
+                | Id::WhiteSpace
+                | Id::Columns
         );
         for v in &vals {
             let initial = **v == Value::Ident(K::Initial);
@@ -382,7 +387,7 @@ impl DeclarationBlock {
         let get = |p: Id| self.get_in(p, with_all).map(|d| &d.value);
         match sh {
             Id::Margin | Id::Padding | Id::Inset | Id::BorderWidth | Id::BorderStyle
-            | Id::BorderColor | Id::ScrollMargin | Id::ScrollPadding => {
+            | Id::BorderColor | Id::ScrollMargin | Id::ScrollPadding | Id::CornerShape => {
                 let [t, r, b, l] = [&vals[0], &vals[1], &vals[2], &vals[3]];
                 let show_left = r != l;
                 let show_bottom = t != b || show_left;
@@ -396,9 +401,7 @@ impl DeclarationBlock {
                 }
                 Some(out)
             }
-            Id::BorderTop | Id::BorderRight | Id::BorderBottom | Id::BorderLeft
-            | Id::BorderBlockStart | Id::BorderBlockEnd | Id::BorderInlineStart
-            | Id::BorderInlineEnd => {
+            Id::BorderTop | Id::BorderRight | Id::BorderBottom | Id::BorderLeft => {
                 let pick = |suffix: &str| {
                     lh.iter()
                         .find(|l| l.name().ends_with(suffix))
@@ -433,7 +436,12 @@ impl DeclarationBlock {
                 Some(border_values([Some(common(w)?), Some(common(st)?), Some(common(c)?)]))
             }
             // `GetShorthandValue`: longhand со значением `initial` пропускается.
-            Id::Outline | Id::ListStyle => Some(
+            Id::Outline
+            | Id::ListStyle
+            | Id::BorderBlockStart
+            | Id::BorderBlockEnd
+            | Id::BorderInlineStart
+            | Id::BorderInlineEnd => Some(
                 vals.iter()
                     .filter(|v| ***v != Value::Ident(K::Initial))
                     .map(|v| v.css_text())
@@ -453,7 +461,11 @@ impl DeclarationBlock {
                     .collect();
                 Some(if parts.is_empty() { "none".to_string() } else { parts.join(" ") })
             }
-            Id::ColumnRule => gap_rule_text(vals[0], vals[1], vals[2]),
+            Id::ColumnRule | Id::RowRule => gap_rule_text(vals[0], vals[1], vals[2]),
+            // Оба направления совпадают — текст одного.
+            Id::Rule => {
+                (vals[..3] == vals[3..]).then(|| gap_rule_text(vals[0], vals[1], vals[2])).flatten()
+            }
             // `GetShorthandValueForColumns`: `auto` не пишется, обе — `auto`; ` / <height>` — если
             // высота не `auto`.
             Id::Columns => {
@@ -474,6 +486,7 @@ impl DeclarationBlock {
                 }
                 Some(out)
             }
+            Id::Marker => vals.iter().all(|v| *v == vals[0]).then(|| vals[0].css_text()),
             Id::BorderImage => {
                 let init = border_image_initial();
                 if vals[1..].iter().zip(&init[1..]).all(|(v, (_, i))| *v == i) {
@@ -514,8 +527,10 @@ impl DeclarationBlock {
             Id::WhiteSpace => {
                 let (c, w) = (vals[0], vals[1]);
                 let (Value::Ident(c), Value::Ident(w)) = (c, w) else { return None };
-                // `StylePropertySerializer::WhiteSpaceValue`.
-                let predefined = match (*c, *w) {
+                // `StylePropertySerializer::WhiteSpaceValue`; `initial` от `text-wrap` — начальное слово.
+                let or = |k: K, initial| if k == K::Initial { initial } else { k };
+                let (c, w) = (or(*c, K::Collapse), or(*w, K::Wrap));
+                let predefined = match (c, w) {
                     (K::Collapse, K::Wrap) => Some(K::Normal),
                     (K::Collapse, K::Nowrap) => Some(K::Nowrap),
                     (K::Preserve, K::Nowrap) => Some(K::Pre),
@@ -528,10 +543,10 @@ impl DeclarationBlock {
                     return Some(k.name().to_string());
                 }
                 let mut parts = Vec::new();
-                if *c != K::Collapse {
+                if c != K::Collapse {
                     parts.push(c.name());
                 }
-                if *w != K::Wrap {
+                if w != K::Wrap {
                     parts.push(w.name());
                 }
                 Some(parts.join(" "))
@@ -615,7 +630,7 @@ impl DeclarationBlock {
                 }
                 Some(out)
             }
-            _ => None,
+            _ => crate::parse::serialize_shorthand(sh, &vals),
         }
     }
 
@@ -690,9 +705,13 @@ impl DeclarationBlock {
             {
                 continue;
             }
+            // Сокращение одного свойства (`page-break-after`) в текст блока не идёт.
             let mut shorthands: Vec<Id> = Id::all()
                 .filter(|s| {
-                    s.is_shorthand() && !s.is_alias() && s.longhands().contains(&d.property)
+                    s.is_shorthand()
+                        && !s.is_alias()
+                        && s.longhands().len() > 1
+                        && s.longhands().contains(&d.property)
                 })
                 .collect();
             shorthands.sort_by_key(|s| std::cmp::Reverse(s.longhands().len()));

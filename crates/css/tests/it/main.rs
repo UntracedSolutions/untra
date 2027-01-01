@@ -2,6 +2,7 @@
 
 mod all_shorthand;
 mod background;
+mod border_image;
 mod border_radius;
 mod calc;
 mod color_values;
@@ -19,6 +20,8 @@ mod scope;
 mod selectors;
 mod shadows;
 mod sheets;
+mod shorthands;
+mod svg_paint;
 mod text;
 mod transforms;
 mod values;

@@ -33,6 +33,7 @@ mod pool;
 mod pool_idle;
 mod post_order;
 mod priority;
+mod privacy;
 mod proxy;
 mod registrable;
 mod session_order;

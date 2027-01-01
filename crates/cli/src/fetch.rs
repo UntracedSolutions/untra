@@ -52,7 +52,7 @@ struct Args {
     local: Option<PathBuf>,
     /// The address was written like a file name, see [`missing_file_name`].
     not_a_file: Option<String>,
-    profile: PathBuf,
+    profile: crate::profile_load::Source,
     ca_file: Option<PathBuf>,
     resolve: Vec<ResolveOverride>,
     allow_private: bool,
@@ -102,11 +102,12 @@ fn time(flag: &str, s: &str) -> Result<Duration, Usage> {
 
 /// The flags of `fetch`, for the "did you mean" of an unknown one.
 pub const FLAGS: &[&str] = &[
-    "--profile", "--identity", "--ca-file", "--resolve", "--allow-private", "--proxy", "--proxy-auth-file", "--proxy-bypass",
+    "--profile", "--user-agent", "--dnt", "--gpc", "--identity", "--ca-file", "--resolve", "--allow-private", "--proxy", "--proxy-auth-file", "--proxy-bypass",
     "--session", "-o", "--headers", "--json", "--dump", "--timeout", "--connect-timeout", "--timeout-ms",
     "--connect-timeout-ms", "--max-body-bytes", "--no-js", "--mode", "--wait-until", "--selector", "--eval", "--file",
     "--concurrency", "--screenshot", "--full-page", "--format", "--fonts-dir", "--show",
     "--net-log", "--net-bodies", "--har", "--console-log", "--save-page",
+    "--timezone", "--tz", "--lang", "--geo",
 ];
 
 /// Schemes written without `//`: such a target is a URL, not a host without a scheme.
@@ -178,7 +179,7 @@ fn parse(args: &[String]) -> Result<(Args, Sources), Usage> {
         url: String::new(),
         local: None,
         not_a_file: None,
-        profile: PathBuf::new(),
+        profile: Default::default(),
         ca_file: None,
         resolve: Vec::new(),
         allow_private: false,
@@ -208,6 +209,8 @@ fn parse(args: &[String]) -> Result<(Args, Sources), Usage> {
         let mut value = || it.next().cloned().ok_or_else(|| usage(&format!("{arg} needs a value")));
         match arg.as_str() {
             "--profile" => profile = Some(PathBuf::from(value()?)),
+            "--user-agent" => a.profile.user_agent = Some(value()?),
+            "--dnt" | "--gpc" => a.profile.sets.push(crate::profile_load::privacy(arg)),
             "--identity" => identity = Some(value()?),
             "--ca-file" => a.ca_file = Some(PathBuf::from(value()?)),
             "--resolve" => {
@@ -250,12 +253,13 @@ fn parse(args: &[String]) -> Result<(Args, Sources), Usage> {
             "--full-page" => full_page = true,
             "--show" => a.show = true,
             "--format" => format = Some(ShotFormat::parse(&value()?).ok_or_else(|| usage("--format: png, jpeg or webp"))?),
-            s if a.collect.take(s, &mut value)? => {}
+            s if a.collect.take(s, &mut value)? || a.profile.region.take(s, &mut value)? => {}
             s if s.starts_with('-') => return Err(crate::unknown_arg("fetch", s, FLAGS)),
             s if url.is_none() => url = Some(s.to_string()),
             s => return Err(usage(&format!("unexpected argument '{}' (one URL or file per run; --file takes a list)", crate::shown(s)))),
         }
     }
+    a.profile.region.check().map_err(|e| usage(&e))?;
     match file {
         Some(src) => {
             if url.is_some() {
@@ -392,7 +396,7 @@ fn resolve_sources(args: &[String], a: &mut Args, from: Sources) -> Result<(), U
         eprintln!("untra fetch: {e}");
         Usage
     })?;
-    a.profile = crate::profile_default::resolve(profile).map_err(|e| {
+    a.profile.path = crate::profile_default::resolve(profile).map_err(|e| {
         eprintln!("untra fetch: {e}");
         Usage
     })?;
@@ -746,11 +750,8 @@ fn setup(a: &Args) -> Result<Setup, String> {
     if a.shot.as_ref().is_some_and(|s| s.format == ShotFormat::Webp) {
         return Err("--screenshot: webp encoding is not supported by this engine (use png or jpeg)".into());
     }
-    let text = String::from_utf8(read(&a.profile)?)
-        .map_err(|e| format!("{}: {e}", a.profile.display()))?;
-    let profile = crate::profile_load::load_for_process(&text, &a.profile.display().to_string())?;
     Ok(Setup {
-        profile,
+        profile: a.profile.load()?.0,
         ca_pem: a.ca_file.as_ref().map(read).transpose()?,
         timeout: a.timeout.unwrap_or(Duration::from_millis(crate::TIMEOUT_MS)),
     })

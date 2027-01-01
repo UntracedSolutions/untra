@@ -504,7 +504,7 @@ fn messages_have_no_userinfo() {
         ),
         (
             "frame blob of the same origin",
-            "frame: blob:http://a.test/x: Network(".into(),
+            "frame: blob:http://a.test/x: net::ERR_FILE_NOT_FOUND".into(),
         ),
         (
             "frame file",

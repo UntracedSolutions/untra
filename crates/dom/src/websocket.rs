@@ -24,7 +24,7 @@ use std::borrow::Cow;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use untra_bindings::{
     AddEventListenerOptionsOrBoolean, BinaryType, BooleanOrEventListenerOptions, EventTargetMethods, WebSocketMethods,
@@ -63,6 +63,8 @@ pub struct WebSocketRequest {
     pub top_frame: Option<String>,
     /// Подпротоколы в порядке аргумента конструктора.
     pub protocols: Vec<String>,
+    /// Команда `setUserAgentOverride` в рукопожатии; ставит загрузчик отладчика.
+    pub agent: Option<Arc<untra_profile::agent::AgentOverride>>,
 }
 
 /// Команда объекта соединению.
@@ -597,7 +599,7 @@ impl WebSocket {
         });
         let hold = remote(cx, TaskSource::Networking, |_cx, _: Option<()>| Ok(()));
         let events = WebSocketEvents { sender, hold: Mutex::new(Some(hold)) };
-        let request = WebSocketRequest { url: url.as_str().to_owned(), origin, top_frame, protocols };
+        let request = WebSocketRequest { url: url.as_str().to_owned(), origin, top_frame, protocols, agent: None };
         let commands = connector.connect(request, events);
         let key = KEYS.fetch_add(1, Ordering::Relaxed);
         COMMANDS.with_borrow_mut(|c| c.insert(key, commands));

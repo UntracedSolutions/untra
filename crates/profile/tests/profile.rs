@@ -56,7 +56,7 @@ fn example_passes_schema_load_and_all_rules() {
     assert_eq!(rule_ids(&r), ["screen-refresh-rate"], "{:?}", r.violations);
     assert!(r.profile.is_some());
     assert!(schema_errors(&example_value()).is_empty());
-    assert_eq!(rules::RULES.len(), 38);
+    assert_eq!(rules::RULES.len(), 45);
 }
 
 #[test]
@@ -1323,7 +1323,7 @@ fn rejects(path: &[&str], value: Value, why: &str) {
 #[test]
 fn schema_rejects_each_rule_kind() {
     rejects(&["meta", "os", "family"], "freebsd".into(), "enum");
-    rejects(&["net", "client_hints", "bitness"], "16".into(), "enum");
+    rejects(&["net", "client_hints", "bitness"], 64.into(), "type");
     rejects(&["schema"], 3.into(), "const");
     rejects(
         &["navigator", "hardware_concurrency"],
@@ -1651,6 +1651,47 @@ fn windows_with(f: impl FnOnce(&mut Value)) -> untra_profile::Report {
     validate(&v.to_string(), None)
 }
 
+/// Правило `media-devices` — совет: профиль со списком, который не сходится, загружается и сохраняется без потерь.
+#[test]
+fn media_device_list_agrees_with_the_counters() {
+    let d = |kind: &str, id: &str| serde_json::json!({ "kind": kind, "label": "L", "device_id": id, "group_id": "g" });
+    let run = |list: Option<Value>, salt: bool, granted: &str| {
+        windows_with(|p| {
+            let m = &mut p["media"]["devices"];
+            (m["audio_inputs"], m["video_inputs"], m["audio_outputs"]) = (1.into(), 0.into(), 2.into());
+            if let Some(list) = list {
+                m["list"] = list;
+            }
+            if salt {
+                m["salt"] = "s".into();
+            }
+            for x in p["features"]["permissions"].as_array_mut().unwrap() {
+                if x["name"] == granted {
+                    x["state"] = "granted".into();
+                }
+            }
+        })
+    };
+    let full = serde_json::json!([d("audioinput", "a"), d("audiooutput", "default"), d("audiooutput", "b")]);
+    for r in [run(Some(full.clone()), true, "microphone"), run(None, false, ""), run(None, false, "camera")] {
+        assert!(!has_rule(&r, "media-devices"), "{:?}", r.violations);
+    }
+    let p = run(Some(full.clone()), true, "").profile.unwrap();
+    assert_eq!(serde_json::to_value(&p.media.devices).unwrap()["list"], full);
+    assert_eq!(p.media.devices.salt.as_deref(), Some("s"));
+    for (r, part) in [
+        (run(Some(serde_json::json!([d("audioinput", "a")])), true, ""), "media.devices.audio_outputs = 2, but media.devices.list has 0"),
+        (run(Some(full), false, ""), "without media.devices.salt"),
+        (run(None, false, "microphone"), "media.devices.audio_inputs = 1, but media.devices.list is not set"),
+    ] {
+        let hit = r.violations.iter().find(|x| x.rule == "media-devices");
+        assert!(hit.is_some_and(|x| x.message.contains(part)), "{part}: {:?}", r.violations);
+        assert!(r.profile.is_some(), "{part}");
+    }
+    let r = run(Some(serde_json::json!([{ "kind": "audioinput", "label": "L", "device_id": "a" }])), true, "");
+    assert!(has_rule(&r, "schema") && has_rule(&r, "load"), "{:?}", r.violations);
+}
+
 /// Правило `battery`: связи полей Windows — `ComputeWebBatteryStatus`; у Linux они не проверяются.
 #[test]
 fn battery_fields_agree_as_on_windows() {
@@ -1781,6 +1822,158 @@ fn system_colors_all_or_nothing() {
     assert_ne!(full.hash(), plain.hash());
     let again = untra_profile::load(&serde_json::to_string(&full).unwrap()).unwrap();
     assert_eq!((again.hash(), again.system_colors), (full.hash(), full.system_colors));
+}
+
+/// Необязательный раздел `geolocation`: три обязательных числа в пределах; профиль без раздела пишется без него.
+#[test]
+fn geolocation_is_optional_and_has_limits() {
+    let with = |v: Value| example_with(|p| p["geolocation"] = v);
+    let good = serde_json::json!({ "latitude": 52.52, "longitude": 13.405, "accuracy": 25.0 });
+    // Советы о самих координатах — `geolocation_advice`.
+    let fits = |r: &untra_profile::Report| rest(r).iter().all(|x| x.rule.starts_with("geolocation-"));
+    assert!(fits(&with(good.clone())), "{:?}", with(good.clone()).violations);
+    for key in ["latitude", "longitude", "accuracy"] {
+        let mut bad = good.clone();
+        bad.as_object_mut().unwrap().remove(key);
+        assert!(!fits(&with(bad)), "без {key}");
+    }
+    let with_field = |key: &str, value: Value| {
+        let mut v = good.clone();
+        v[key] = value;
+        fits(&with(v))
+    };
+    for (key, ok, bad) in [
+        ("latitude", &[-90.0, 90.0][..], &[-90.1, 90.1][..]),
+        ("longitude", &[-180.0, 180.0], &[-180.1, 180.1]),
+        ("accuracy", &[0.0], &[-1.0]),
+        ("altitude", &[-430.0, 8848.0], &[]),
+        ("altitude_accuracy", &[0.0], &[-1.0]),
+        ("heading", &[0.0, 359.9], &[-0.1, 360.0]),
+        ("speed", &[0.0], &[-1.0]),
+    ] {
+        ok.iter().for_each(|x| assert!(with_field(key, (*x).into()), "{key} {x}"));
+        bad.iter().for_each(|x| assert!(!with_field(key, (*x).into()), "{key} {x}"));
+        assert!(!with_field(key, "1".into()) && !with_field(key, Value::Null), "{key}");
+    }
+    assert!(!with_field("city", "Berlin".into()));
+
+    let plain = untra_profile::load(EXAMPLE).unwrap();
+    assert!(plain.geolocation.is_none() && !serde_json::to_string(&plain).unwrap().contains("\"geolocation\":"));
+    let mut v = example_value();
+    v["geolocation"] = good;
+    let full = untra_profile::load(&v.to_string()).unwrap();
+    assert_ne!(full.hash(), plain.hash());
+    let again = untra_profile::load(&serde_json::to_string(&full).unwrap()).unwrap();
+    assert_eq!((again.hash(), again.geolocation), (full.hash(), full.geolocation));
+}
+
+/// Советы о координатах: разрешение не выдано; долгота далека от пояса. Настоящие края поясов совета не дают.
+#[test]
+fn geolocation_advice() {
+    let place = |lon: f64, tz: &str, state: &str| {
+        windows_with(|p| {
+            p["geolocation"] = serde_json::json!({ "latitude": 40.0, "longitude": lon, "accuracy": 25.0 });
+            p["locale"]["timezone"] = tz.into();
+            for e in p["features"]["permissions"].as_array_mut().unwrap() {
+                if e["name"] == "geolocation" {
+                    e["state"] = state.into();
+                }
+            }
+        })
+    };
+    for (state, ok) in [("granted", true), ("prompt", false), ("denied", false)] {
+        let r = place(13.4, "Europe/Berlin", state);
+        assert_eq!(has_rule(&r, "geolocation-permission"), !ok, "{state}: {:?}", r.violations);
+        assert!(!has_rule(&r, "geolocation-timezone"));
+    }
+    for (lon, tz, ok) in [
+        (-74.0, "Europe/Berlin", false),
+        (13.4, "America/New_York", false),
+        (13.4, "Asia/Tokyo", false),
+        (73.5, "Asia/Shanghai", true),
+        (-73.0, "America/Nuuk", true),
+        (172.9, "America/Adak", true),
+        (-169.7, "Asia/Anadyr", true),
+        (-157.4, "Pacific/Kiritimati", true),
+        (88.4, "Asia/Calcutta", true),
+        (13.4, "UTC", true),
+        (13.4, "Etc/GMT+9", true),
+        (13.4, "GMT+09:00", true),
+    ] {
+        let r = place(lon, tz, "granted");
+        assert_eq!(has_rule(&r, "geolocation-timezone"), !ok, "{lon} {tz}: {:?}", r.violations);
+    }
+    // Каждый пояс IANA с местом есть в таблице смещений ровно один раз.
+    let mut have: Vec<&str> = include_str!("../src/iana_offsets.txt").lines().flat_map(|l| l.split(' ').skip(1)).collect();
+    have.sort_unstable();
+    let names = include_str!("../src/iana_zones.txt").lines();
+    let mut want: Vec<&str> = names.filter(|z| z.contains('/') && !z.starts_with("Etc/")).collect();
+    want.sort_unstable();
+    assert_eq!(have, want);
+}
+
+/// Правило `media-source-refused`: отказ закрывает тип по контейнеру и кодекам, как `covers` в `dom`; совет называет оба.
+#[test]
+fn a_refusal_covers_types_by_container_and_codecs() {
+    let vp9 = r#"video/webm; codecs="vp9""#;
+    for (refused, listed, covered) in [
+        (vp9, vp9, true),
+        (vp9, "video/webm; codecs=vp9", true),
+        (vp9, "VIDEO/WebM;codecs=vp9", true),
+        (vp9, r#"video/webm; codecs="opus, vp9""#, true),
+        (r#"video/webm; codecs="vp9,opus""#, r#"video/webm; codecs="opus, vp9""#, true),
+        (r#"video/webm; codecs="vp9,opus""#, vp9, false),
+        (vp9, r#"video/mp4; codecs="vp9""#, false),
+        (vp9, "video/webm", false),
+        ("video/webm", vp9, false),
+        ("audio/mpeg", "Audio/MPEG", true),
+        (vp9, r#"video/webm; codecs="vp09.00.10.08""#, false),
+        (vp9, r#"video/webm; codecs="vp8""#, false),
+    ] {
+        let r = windows_with(|p| {
+            p["media"]["media_source_types"] = serde_json::json!([listed]);
+            p["media"]["media_source_refused"] = serde_json::json!([refused]);
+        });
+        let advice = r.violations.iter().find(|v| v.rule == "media-source-refused");
+        assert_eq!(advice.is_some(), covered, "{refused} | {listed}: {:?}", r.violations);
+        if let Some(v) = advice {
+            assert!(v.message.contains(&format!("refused `{refused}` covers `{listed}`")), "{}", v.message);
+        }
+    }
+}
+
+/// `features.voices`: нет поля — не снято, пустой список — голосов нет; порядок сохраняется, отказ — за формат.
+#[test]
+fn voices_are_optional_and_ordered() {
+    let with = |v: Value| windows_with(|p| p["features"]["voices"] = v);
+    let voice = |name: &str| serde_json::json!({ "name": name, "lang": "en-US", "local_service": true });
+    let absent = windows_with(|_| ()).profile.unwrap();
+    assert!(absent.features.voices.is_none() && !serde_json::to_string(&absent).unwrap().contains("voices"));
+    let empty = with(serde_json::json!([]));
+    assert!(empty.violations.is_empty(), "{:?}", empty.violations);
+    let empty = empty.profile.unwrap();
+    assert_eq!(empty.features.voices.as_deref(), Some(&[][..]));
+    assert_ne!(empty.hash(), absent.hash());
+
+    let r = with(serde_json::json!([voice("b"), voice("a")]));
+    assert!(r.violations.is_empty(), "{:?}", r.violations);
+    let p = r.profile.unwrap();
+    let names = |p: &untra_profile::Profile| p.features.voices.iter().flatten().map(|v| v.name.clone()).collect::<Vec<_>>();
+    assert_eq!(names(&p), ["b", "a"]);
+    let again = untra_profile::load(&serde_json::to_string(&p).unwrap()).unwrap();
+    assert_eq!((names(&again), again.hash()), (names(&p), p.hash()));
+
+    for (key, bad) in [("name", Value::from("")), ("name", 1.into()), ("lang", Value::Null), ("local_service", "yes".into()), ("voice_uri", "a".into()), ("default", true.into())] {
+        let mut v = voice("a");
+        v[key] = bad;
+        assert!(has_rule(&with(serde_json::json!([v])), "schema"), "{key}");
+    }
+    for key in ["name", "lang", "local_service"] {
+        let mut v = voice("a");
+        v.as_object_mut().unwrap().remove(key);
+        assert!(has_rule(&with(serde_json::json!([v])), "schema"), "без {key}");
+    }
+    assert!(has_rule(&with(Value::Null), "schema"));
 }
 
 /// Необязательный раздел `theme_colors` (цвета темы ОС): обе схемы и все пять слов или ничего, форма цвета —

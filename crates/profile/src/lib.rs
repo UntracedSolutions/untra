@@ -2,6 +2,7 @@
 //! Профиль устройства: схема, загрузка без умолчаний, производные значения и проверка
 //! согласованности (ADR 005). Подробности — `SPEC.md`.
 
+pub mod agent;
 pub mod catalog;
 pub mod corpus;
 pub mod derive;
@@ -9,6 +10,7 @@ pub mod edit;
 pub mod fields;
 pub mod from_ref;
 pub mod r#gen;
+pub mod gpu_custom;
 mod intel_gpu;
 pub mod keyboard;
 pub mod pack;
@@ -18,6 +20,7 @@ pub mod short;
 pub mod types;
 pub mod ui_locale;
 mod unique;
+pub mod user_agent;
 
 use sha2::{Digest, Sha256};
 pub use types::Profile;

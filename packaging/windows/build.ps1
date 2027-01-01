@@ -1,7 +1,9 @@
-﻿# Сборка untra.exe и untra.dll под Windows x64 (ADR 116, ADR 130). V8 — только из кэша v8.ps1.
+﻿# Сборка untra.exe и untra.dll под Windows x64 (ADR 116, ADR 130).
 # Исходники: без -Bundle — репозиторий, в котором лежит скрипт, на месте; с -Bundle — клон <корень>\src. Скрипт из самого
 # <корень>\src или вне репозитория без -Bundle обновляет этот клон из его origin.
 #   -Stage fetch    — клон или его обновление (кроме сборки на месте), тулчейн Rust, крейты из Cargo.lock;
+#   -Stage v8       — библиотека V8 (см. Resolve-V8): RUSTY_V8_ARCHIVE, иначе V8_FROM_SOURCE=1 — сборка v8.ps1, иначе кэш,
+#                     иначе архив из релиза Untra; cli делает то же, если этот шаг пропущен;
 #   -Stage natives  — Skia и BoringSSL один раз (cargo build -p untra-gfx -p untra-net) и укладка в кэш;
 #   -Stage cli      — cargo build --profile dist -p untra-launcher -p untra-engine -> <корень>\out\untra.exe (загрузчик) и
 #                     <корень>\out\untra.dll (движок); нет любого из двух — ошибка, не пропуск;
@@ -10,10 +12,11 @@
 # Каталоги сборки не чистятся: после обрыва cargo/ninja продолжают с места.
 param(
     [string]$Root = $env:UNTRA_WIN_ROOT,
-    [ValidateSet('fetch', 'natives', 'cli', 'check', 'all')] [string]$Stage = 'all',
+    [ValidateSet('fetch', 'v8', 'natives', 'cli', 'check', 'all')] [string]$Stage = 'all',
     [string]$Bundle = $env:UNTRA_BUNDLE,         # git bundle с исходниками Untra; не задан — см. выше
     [string]$Branch = 'main',
-    [string]$CheckUrl = 'https://example.com/'
+    [string]$CheckUrl = 'https://example.com/',
+    [string]$V8ReleaseUrl = $env:UNTRA_V8_RELEASE_URL   # каталог с файлами релиза V8 (зеркало); суммы при скачивании и в кэше — по versions.toml
 )
 $ScriptRepo = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
 $CloneDir = if ($Root) { [IO.Path]::GetFullPath((Join-Path $Root 'src')) } else { $null }   # пустой корень отвергнет env.ps1
@@ -193,7 +196,7 @@ function Step-SkiaSource {
         $url = "https://codeload.github.com/rust-skia/skia/tar.gz/$tag"
         Set-Status 'skia-src' "загрузка $url -> $SkiaSrc"
         $tgz = Join-Path $env:TMP "skia-$tag.tar.gz"
-        Invoke-Logged 'skia-src' (Join-Path $env:WINDIR 'System32\curl.exe') @('-fsSL', '--retry', '3', '-o', $tgz, $url)
+        Invoke-Logged 'skia-src' (Join-Path $env:WINDIR 'System32\curl.exe') ($CurlArgs + @('-o', $tgz, $url))
         New-Item -ItemType Directory -Force -Path $SkiaSrc | Out-Null
         Invoke-Logged 'skia-src' (Join-Path $env:WINDIR 'System32\tar.exe') @('-xzf', $tgz, '-C', $SkiaSrc, '--strip-components=1',
             '--exclude', "skia-$tag/infra", '--exclude', "skia-$tag/src/ports/fontations/Cargo.toml")
@@ -242,10 +245,127 @@ $Shipped = @(
     @{ Built = 'untra_engine.dll';   Name = 'untra.dll' }
 )
 
+# Архив V8 и файл привязок из релиза Untra: версия и суммы — versions.toml [v8.windows].
+function Get-V8Release([string]$Version) {
+    $own = "Собрать V8 самому: packaging\windows\v8.ps1 -Root $Root (или `$env:V8_FROM_SOURCE = '1' и повторить); свой файл — RUSTY_V8_ARCHIVE и RUSTY_V8_SRC_BINDING_PATH"
+    $r = Get-V8ReleaseInfo
+    if ($r.version -ne $Version) { throw "V8: в Cargo.lock крейт v8 $Version, а готовый архив и его суммы в versions.toml [v8.windows] — для '$($r.version)'. $own" }
+    foreach ($k in 'url', 'tag', 'sha256_lib_gz', 'sha256_lib', 'sha256_binding') { if (-not $r[$k]) { throw "V8: в versions.toml [v8.windows] нет $k. $own" } }
+    $base = if ($V8ReleaseUrl) { $V8ReleaseUrl.TrimEnd('/') } else { "$($r.url)/releases/download/$($r.tag)" }
+    $gzPart = "$V8Lib.gz.part"
+    $parts = $gzPart, "$V8Lib.part", "$V8Binding.part"
+    $files = @(
+        @{ Name = (Split-Path -Leaf $V8Binding); Part = "$V8Binding.part"; Sum = $r.sha256_binding },
+        @{ Name = (Split-Path -Leaf $V8Lib) + '.gz'; Part = $gzPart; Sum = $r.sha256_lib_gz }
+    )
+    Set-Status 'v8' "начало: готовый архив V8 $Version из $base"
+    try {
+        foreach ($f in $files) {
+            $url = "$base/$($f.Name)"
+            try { Invoke-Logged 'v8-release' 'curl.exe' ($CurlArgs + @('-o', $f.Part, $url)) }
+            catch { throw "V8: не скачан ${url}: $($_.Exception.Message). $own" }
+            $have = Get-Sha256 $f.Part
+            if ($have -ne $f.Sum) { throw "V8: sha256 $url не совпадает: $have, нужен $($f.Sum). $own" }
+        }
+        $in = [IO.File]::OpenRead($gzPart)
+        try {
+            $gz = New-Object IO.Compression.GZipStream ($in, [IO.Compression.CompressionMode]::Decompress)
+            $out = [IO.File]::Create("$V8Lib.part")
+            try { $gz.CopyTo($out) } finally { $out.Dispose(); $gz.Dispose() }
+        } finally { $in.Dispose() }
+        $have = Get-Sha256 "$V8Lib.part"
+        if ($have -ne $r.sha256_lib) { throw "V8: sha256 распакованного $(Split-Path -Leaf $V8Lib) не совпадает: $have, нужен $($r.sha256_lib). $own" }
+        Save-V8Cache $Version $have $r.sha256_binding $base
+    } finally {
+        foreach ($p in $parts) { if (Test-Path $p) { Remove-Item $p -Force } }
+    }
+    Set-Status 'v8' "готово: $V8Lib (sha256 $have)"
+}
+
+# Локальный файл библиотеки за RUSTY_V8_ARCHIVE пользователя; $null — адрес, его скачает build.rs крейта. Смысл значений —
+# как в build.rs: файл (.lib или .gz), каталог с файлами под именами релиза или http(s)-адрес.
+function Get-V8UserFile {
+    if ($V8UserArchive -cmatch '^https?:') { return $null }
+    # build.rs работает из каталога крейта: относительный путь он понял бы иначе.
+    foreach ($p in $V8UserArchive, $env:RUSTY_V8_SRC_BINDING_PATH) { if ($p -and -not [IO.Path]::IsPathRooted($p)) { throw "V8: нужен полный путь, а не '$p'" } }
+    $file = $V8UserArchive
+    if (Test-Path -LiteralPath $file -PathType Container) {
+        $plain = Join-Path $file (Split-Path -Leaf $V8Lib)
+        $file = if (Test-Path -LiteralPath "$plain.gz" -PathType Leaf) { "$plain.gz" } else { $plain }
+    }
+    if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { throw "V8: нет файла '$file' (RUSTY_V8_ARCHIVE)" }
+    return $file
+}
+
+# Берёт V8 из кэша (-Built — только свою сборку); иначе возвращает, чем кэш не годится. Замок на чтение: сборкам, которым
+# кэш годен, ждать друг друга незачем.
+function Use-V8Ready([switch]$Built) {
+    [void](Lock-V8Cache -Shared)
+    try {
+        $fault = if ($Built) { Get-V8BuiltFault } else { Get-V8CacheFault }
+        if (-not $fault) { Use-V8Cache }
+        return $fault
+    } finally { Unlock-V8Cache }
+}
+
+# Порядок: RUSTY_V8_ARCHIVE, V8_FROM_SOURCE=1, кэш, архив из релиза. Перехода от одного к другому при ошибке нет.
+function Resolve-V8 {
+    if ($V8UserArchive) {
+        [void](Get-V8UserFile)
+        $binding = $env:RUSTY_V8_SRC_BINDING_PATH
+        if ($binding -and -not (Test-Path -LiteralPath $binding -PathType Leaf)) { throw "V8: нет файла '$binding' (RUSTY_V8_SRC_BINDING_PATH)" }
+        # Для этой цели крейт v8 привязок не несёт; в каталоге RUSTY_V8_ARCHIVE его build.rs ищет их сам.
+        if (-not $binding -and -not $env:RUSTY_V8_SRC_BINDING_URL) {
+            $name = Split-Path -Leaf $V8Binding
+            if (Test-Path -LiteralPath $V8UserArchive -PathType Container) {
+                if (-not (Test-Path -LiteralPath (Join-Path $V8UserArchive $name) -PathType Leaf)) { throw "V8: в каталоге '$V8UserArchive' (RUSTY_V8_ARCHIVE) нет файла привязок ${name}: положить его туда или задать RUSTY_V8_SRC_BINDING_PATH" }
+            } elseif (-not $env:RUSTY_V8_MIRROR) { throw 'V8: к RUSTY_V8_ARCHIVE нужен файл привязок той же сборки: RUSTY_V8_SRC_BINDING_PATH' }
+        }
+        Set-Status 'v8' "RUSTY_V8_ARCHIVE пользователя: $V8UserArchive"
+        return
+    }
+    $version = Get-LockVersion 'v8'
+    if (-not $version) { throw "Нет крейта v8 в $SrcDir\Cargo.lock" }
+    if ($V8FromSource) {
+        # На время сборки замок отпущен: его берёт сам v8.ps1 и под ним снова решает, нужна ли она.
+        $fault = Use-V8Ready -Built
+        if ($fault) {
+            Set-Status 'v8' "V8_FROM_SOURCE: сборка из исходников (v8.ps1): $fault"
+            # Отдельный процесс: v8.ps1 меняет под себя CARGO_TARGET_DIR, LIBCLANG_PATH и другие переменные.
+            & { $ErrorActionPreference = 'Continue'
+                & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'v8.ps1') -Root $Root -Version $version -Toolchain (Get-ToolchainVersion) | Out-Host }
+            if ($LASTEXITCODE -ne 0) { throw "v8.ps1 завершился с кодом $LASTEXITCODE (журналы: $Root\logs)" }
+            $fault = Use-V8Ready -Built
+            if ($fault) { throw "v8.ps1 прошёл, а годного кэша V8 нет: $fault" }
+        }
+    } elseif (Use-V8Ready) {
+        # Чтение отпущено, запись берётся заново; пока её ждали, кэш могла наполнить другая сборка — проверка повторяется.
+        [void](Lock-V8Cache)
+        try {
+            $fault = Get-V8CacheFault
+            if ($fault) {
+                Set-Status 'v8' "кэш не используется: $fault"
+                Get-V8Release $version
+            }
+            Use-V8Cache
+        } finally { Unlock-V8Cache }
+    }
+    Set-Status 'v8' "кэш: $V8Lib"
+}
+
 function Step-Cli {
-    if (-not $env:RUSTY_V8_ARCHIVE) { throw "Нет V8 в кэше ($V8Lib): сначала v8.ps1" }
+    Resolve-V8
     Assert-SkiaLocal
     Assert-BoringSource
+    # Skia взята из кэша, а исходников sk нет или их метка чужая. До замка: загрузка долгая и заново подключает env.ps1.
+    if (-not $env:UNTRA_ICU_DATA) { Step-SkiaSource }
+    if (-not $V8UserArchive) {
+        # До конца сборки кэш держится на чтение: другая сборка его не заменит. Замена до этого места видна по суммам.
+        [void](Lock-V8Cache -Shared)
+        $fault = Get-V8CacheFault
+        if ($fault) { throw "V8: кэш изменился во время сборки: $fault" }
+        Use-V8Cache
+    }
     Set-Status 'cli' "начало: V8 $env:RUSTY_V8_ARCHIVE"
     if (-not (Select-String -Path (Join-Path $SrcDir 'Cargo.lock') -Pattern ('^name = "' + [regex]::Escape($EnginePackage) + '"$') -Quiet)) {
         throw "В клоне нет пакета $EnginePackage (cdylib движка, untra.dll): поставка Windows без движка невозможна (ADR 130)"
@@ -253,11 +373,12 @@ function Step-Cli {
     # Одна и та же строка версии сборки в обоих модулях: загрузчик сверяет её с DLL до передачи управления.
     $env:UNTRA_BUILD_ID = (& $git -C $SrcDir rev-parse --short=12 HEAD)
     if ($LASTEXITCODE -ne 0 -or -not $env:UNTRA_BUILD_ID) { throw "Не получен хеш коммита клона $SrcDir для UNTRA_BUILD_ID" }
-    Assert-V8Icu $env:RUSTY_V8_ARCHIVE
-    if (-not $env:UNTRA_ICU_DATA) { Step-SkiaSource }   # Skia взята из кэша, а исходников sk нет или их метка чужая
+    $v8File = if ($V8UserArchive) { Get-V8UserFile } else { $V8Lib }
+    if ($v8File) { Assert-V8Icu $v8File }
     Assert-IcuData $env:UNTRA_ICU_DATA
     Invoke-Cargo 'cli' @('-p', 'untra-launcher', '-p', $EnginePackage)
     $dist = Join-Path $env:CARGO_TARGET_DIR "$Triple\dist"
+    if (-not $v8File) { Assert-V8Icu (Join-Path $dist 'gn_out\obj\rusty_v8.lib') }   # RUSTY_V8_ARCHIVE — адрес: файл есть только после сборки
     $outDir = Join-Path $Root 'out'
     New-Item -ItemType Directory -Force -Path $outDir | Out-Null
     # Оба файла обязательны: старый untra.dll рядом с новым untra.exe — отказ загрузчика по версии.
@@ -447,7 +568,12 @@ $SkiaIcu = '78'
 function Assert-V8Icu([string]$Lib) {
     if (-not $Lib -or -not (Test-Path -LiteralPath $Lib -PathType Leaf)) { throw "ICU: нет библиотеки V8 '$Lib' (RUSTY_V8_ARCHIVE)" }
     $latin = [Text.Encoding]::GetEncoding(28591)
-    $reader = New-Object IO.BinaryReader ([IO.File]::OpenRead($Lib)) -ErrorAction Stop
+    $stream = [IO.File]::OpenRead($Lib)
+    if ($stream.ReadByte() -eq 0x1f -and $stream.ReadByte() -eq 0x8b) {
+        $stream.Position = 0
+        $stream = New-Object IO.Compression.GZipStream ($stream, [IO.Compression.CompressionMode]::Decompress)
+    } else { $stream.Position = 0 }
+    $reader = New-Object IO.BinaryReader ($stream) -ErrorAction Stop
     try {
         $head = [regex]::Match($latin.GetString($reader.ReadBytes(68)), '\A!<arch>\n/ {15}[\s\S]{32}([0-9]+) *`\n\z')
         if (-not $head.Success) { throw "ICU: $Lib — не архив с таблицей символов" }
@@ -477,15 +603,23 @@ function Assert-IcuData([string]$Path) {
     Set-Status 'cli' 'ICU: пакет данных как у Chrome 157'
 }
 
+# V8_FROM_SOURCE — как env_bool в build.rs крейта. На время сборки снимается: V8 собирает v8.ps1, а не build.rs из реестра.
+$v8SourceEnv = $env:V8_FROM_SOURCE
+$V8FromSource = $v8SourceEnv -cin 'true', '1', 'yes'
 try {
+    Remove-Item Env:V8_FROM_SOURCE -ErrorAction SilentlyContinue
     switch ($Stage) {
         'fetch'   { Step-Fetch }
+        'v8'      { Resolve-V8 }
         'natives' { Step-Natives }
         'cli'     { Step-Cli }
         'check'   { Step-Check }
-        'all'     { Step-Fetch; . $EnvPs1 -Root $Root -Repo $SrcDir; Step-Natives; . $EnvPs1 -Root $Root -Repo $SrcDir; Step-Cli; Step-Check }
+        'all'     { Step-Fetch; . $EnvPs1 -Root $Root -Repo $SrcDir; Resolve-V8; Step-Natives; . $EnvPs1 -Root $Root -Repo $SrcDir; Step-Cli; Step-Check }
     }
 } catch {
-    Set-Status $Stage ('ошибка: ' + $_.Exception.Message)
+    Set-Failure $Stage $_
     throw
+} finally {
+    Unlock-V8Cache -All
+    if ($v8SourceEnv) { $env:V8_FROM_SOURCE = $v8SourceEnv }
 }

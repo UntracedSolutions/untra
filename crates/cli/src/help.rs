@@ -19,12 +19,13 @@ examples:
   untra profile new -o my.json
 help: untra <command> --help, untra help <command>, untra --help-all; untra --version";
 
-const FETCH: &str = "usage: untra fetch <url|file> | --file <list|-> [--concurrency <n>] [--profile <file> | --identity <name>] [--ca-file <pem>]
+const FETCH: &str = "usage: untra fetch <url|file> | --file <list|-> [--concurrency <n>] [--profile <file> | --identity <name>] [--user-agent <string>] [--dnt] [--gpc] [--ca-file <pem>]
              [--resolve host:port:addr]... [--allow-private] [--proxy <url> [--proxy-auth-file <file>] [--proxy-bypass <rules>]]
              [--session <dir>] [-o <file>] [--headers] [--json] [--dump html|text|markdown|links|original|cookies|assets]
              [--no-js] [--wait-until domcontentloaded|load|networkidle2|networkidle0] [--selector <css>] [--eval <js>]
              [--screenshot <file> [--full-page] [--format png|jpeg|webp]]
              [--timeout <time>] [--connect-timeout <time>] [--max-body-bytes <bytes>] [--show]
+             [--timezone <zone>] [--lang <list>] [--geo <lat,lon[,meters]>]
              [--net-log <file|-> [--net-bodies]] [--har <file>] [--console-log <file|->] [--save-page <dir>]
          <url|file>           a URL without a scheme is https://; an existing file of that name wins (write https://name
                               for the address); a file is loaded at its file: URL, its local subresources are not loaded
@@ -69,10 +70,11 @@ const FETCH: &str = "usage: untra fetch <url|file> | --file <list|-> [--concurre
          --max-body-bytes     response body limit after decompression (default 67108864)
          exit code            0 done; 1 the load failed, the wait expired or the status is 400 or more; 2 usage error";
 
-const RUN: &str = "usage: untra run <file.html | http(s)-URL> [--url <url>] [--profile <file>] [--eval <expression>]
+const RUN: &str = "usage: untra run <file.html | http(s)-URL> [--url <url>] [--profile <file>] [--user-agent <string>] [--dnt] [--gpc] [--eval <expression>]
              [--idle-ms <ms>] [--idle-from parsed|load] [--after-eval-ms <ms>] [--script-timeout-ms <ms>]
              [--allow-net] [--proxy <url> [--proxy-auth-file <file>] [--proxy-bypass <rules>]] [--ca-file <pem>] [--resolve host:port:addr]... [--allow-private]
              [--timeout <time>] [--connect-timeout <time>] [--max-body-bytes <bytes>] [--show]
+             [--timezone <zone>] [--lang <list>] [--geo <lat,lon[,meters]>]
              [--net-log <file|-> [--net-bodies]] [--har <file>] [--console-log <file|->] [--save-page <dir>]
          URL instead of a file  document and subresources over the network (untra-net)
          --allow-net          subresources of a file over the network; without it a load error
@@ -92,16 +94,18 @@ const RUN: &str = "usage: untra run <file.html | http(s)-URL> [--url <url>] [--p
                               (resources/), manifest.json maps URLs to files; --save-page page/
          --max-body-bytes     response body limit after decompression (default 67108864)";
 
-const MCP: &str = "usage: untra mcp [--profile <file> | --identity <name>] [--session <dir>] [--proxy <url> [--proxy-auth-file <file>] [--proxy-bypass <rules>]] [--allow-private]
+const MCP: &str = "usage: untra mcp [--profile <file> | --identity <name>] [--user-agent <string>] [--dnt] [--gpc] [--session <dir>] [--proxy <url> [--proxy-auth-file <file>] [--proxy-bypass <rules>]] [--allow-private]
              [--handoff [--handoff-port N] [--handoff-bind <ip>] [--handoff-allow-remote]]
              [--ca-file <pem>] [--resolve host:port:addr]... [--script-timeout-ms <ms>] [--engine thread|process] [--show] [--upload-dir <dir>] [--print-config]
+             [--timezone <zone>] [--lang <list>] [--geo <lat,lon[,meters]>]
          --upload-dir <dir>   the only directory the upload tool takes files from (default: the working directory, unless it is / or the home)
          --print-config       print the client configuration block for these flags and exit
          --handoff            a view window for a human (captcha, login)
          --engine process     pages in a child engine process (ADR 008, 070)";
 
-const CDP: &str = "usage: untra cdp [--profile <file> | --identity <name>] [--port <N>] [--bind <ip>] [--session <dir>] [--proxy <url> [--proxy-auth-file <file>] [--proxy-bypass <rules>]] [--allow-private]
+const CDP: &str = "usage: untra cdp [--profile <file> | --identity <name>] [--user-agent <string>] [--dnt] [--gpc] [--port <N>] [--bind <ip>] [--session <dir>] [--proxy <url> [--proxy-auth-file <file>] [--proxy-bypass <rules>]] [--allow-private]
              [--ca-file <pem>] [--resolve host:port:addr]... [--script-timeout-ms <ms>] [--engine thread|process] [--show]
+             [--timezone <zone>] [--lang <list>] [--geo <lat,lon[,meters]>]
              [--human-input --human-seed <N>] [--max-connections <N>] [--ready-file <path>]
              [--token-file <path>] [--remote-allow-origins <origins>]
                             CDP server (ADR 055), 127.0.0.1:9222 by default; the port is open plain HTTP/WebSocket:
@@ -122,18 +126,28 @@ const PROFILE: &str = "usage: untra profile check <file> [--host] [--allow-arch-
        untra profile set <file> key=value...
        untra profile fields [--json]
        untra profile new [--seed N] [--gpu nvidia|amd|intel|any] [--lang ru-RU,ru] [--timezone Europe/Berlin]
-                         [--screen 2560x1440] [--class desktop|laptop] [-o FILE]
+                         [--screen 2560x1440] [--class desktop|laptop] [--geo 52.52,13.405,30] [-o FILE]
   set: any field of the expanded profile, as JSON, text or a comma-separated list
             fonts.families takes a list or +name,-name; gpu=<catalog model id> replaces the card
             with any one of the catalog: WebGL, WebGPU, codecs; goes first, a gpu.<field> in the same command wins;
+            gpu.custom='{\"unmasked_vendor\":\"...\",\"unmasked_renderer\":\"...\"}' is a card with strings of your own; optional:
+            \"webgpu\":{vendor,architecture,device,description}, \"based_on\":\"<catalog model id>\", the card that gives all other
+            values (by default the nearest one of the same vendor); not together with gpu=;
             net.tls_profile, net.http2_profile, net.trust_anchor_ids, net.server_padding and net.header_order are not configurable
             machine.cpu_name is a note: Chrome shows no CPU model to a site, only navigator.hardware_concurrency (1 to 256)
+            net.client_hints.architecture and net.client_hints.bitness are ordinary fields: they change what
+            a site is told, not the engine; so do net.user_agent, navigator.platform, navigator.app_version and
+            net.client_hints.brands, full_version_list, full_version (null: derived from the profile);
+            net.client_hints.sent=false: no Sec-CH-UA headers and an empty navigator.userAgentData
+            ua=<string> sets net.user_agent and the client hints that go with it: of Chrome and Edge they come from
+            the string, any other browser sends none (sent=false); a field given beside it wins
   fields lists every field: type, values, whether a site sees it and where, whether the engine reads it
   check and set refuse only a file the engine cannot use; lint lists the values a real Chrome does not have together
   new writes a short file (seed, GPU, machine, screen, languages, timezone, edits); expand prints every value";
 
 const IDENTITY: &str = "usage: untra identity add <name> [--profile <file>] [--session <dir>] [--proxy <url>] [--proxy-bypass <rules>]
-                                [--timezone <IANA zone>] [--lang <ru-RU,ru>]
+                                [--timezone <IANA zone>] [--lang <ru-RU,ru>] [--geo <lat,lon[,meters]>]
+                                [--user-agent <string>]
        untra identity list [--json]
        untra identity show <name>
        untra identity remove <name> [--delete-session]
@@ -145,6 +159,16 @@ const COMMON: &str = "common options:
          --profile <file>     device profile (navigator, screen, window, bindings platform); network runs, fetch, mcp
                               and cdp without it (and without UNTRA_PROFILE where read) use the default profile file in
                               the user settings directory, created on first use (random seed)
+         --timezone <zone>    time zone of the pages for this run, over the profile or the identity: Europe/Berlin
+         --lang <list>        languages of the pages and Accept-Language, in order: de-DE,de,en
+         --geo <lat,lon[,meters]>  coordinates of the profile: 52.52,13.405,30; without the accuracy 150 m is used and
+                              said so. The permission is a separate field of the profile. Pages do not
+                              read the coordinates yet. The profile file is not changed; there is no auto mode yet
+         --user-agent <string>  this User-Agent over the profile, for this run (profile set <file> ua=... keeps it): in
+                              requests, frames, workers and navigator; the client hints follow it as with ua=
+         --dnt, --gpc         Do Not Track and Global Privacy Control on for this run over the profile: the DNT: 1 and
+                              Sec-GPC: 1 request headers, navigator.doNotTrack and navigator.globalPrivacyControl (off by
+                              default, as in Chrome); profile set <file> privacy.do_not_track=1 keeps it
          --fonts-dir <dir>    fonts only from the directory; otherwise UNTRA_FONTS_DIR; without both the host fonts
          --proxy              http://, https://, socks5:// and socks5h:// (the same: the proxy resolves the name)
                               (login:password in the URL); an unreachable proxy is an error, there is no direct path

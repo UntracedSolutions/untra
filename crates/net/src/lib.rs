@@ -5,6 +5,7 @@
 //! [`Client::fetch`]`(`[`FetchRequest`]`) -> `[`FetchResponse`].
 #![forbid(unsafe_code)]
 
+mod agent;
 mod cache;
 mod chrome;
 mod clear_site_data;
@@ -145,6 +146,10 @@ pub struct FetchRequest {
     /// `Cookie` — до первого редиректа. Пусто — запрос прежний.
     #[serde(default)]
     pub extra_headers: Vec<(String, String)>,
+    /// Команда `setUserAgentOverride` (ADR 161): `User-Agent`, `Accept-Language` и подсказки `Sec-CH-UA*`. `None` —
+    /// значения профиля. Запросам самих service worker не ставится.
+    #[serde(default)]
+    pub agent: Option<Box<untra_profile::agent::AgentOverride>>,
     /// `stale-while-revalidate` подресурса. У навигаций не используется: их так не обслуживает и Chrome.
     #[serde(default)]
     pub stale: StaleMode,
@@ -202,6 +207,7 @@ impl FetchRequest {
             opaque_top_level: None,
             client_hints: None,
             extra_headers: Vec::new(),
+            agent: None,
             stale: StaleMode::Refuse,
         }
     }
@@ -224,6 +230,7 @@ impl FetchRequest {
             opaque_top_level: None,
             client_hints: None,
             extra_headers: Vec::new(),
+            agent: None,
             stale: StaleMode::Refuse,
         }
     }
@@ -246,6 +253,7 @@ impl FetchRequest {
             opaque_top_level: None,
             client_hints: None,
             extra_headers: Vec::new(),
+            agent: None,
             stale: StaleMode::Refuse,
         }
     }

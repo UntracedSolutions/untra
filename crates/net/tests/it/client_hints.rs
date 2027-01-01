@@ -14,7 +14,7 @@ use untra_net::{
 };
 use untra_profile::{
     Profile, derive,
-    types::{Os, OsFamily},
+    types::{Os, OsFamily, UaBrand},
 };
 
 /// Макет профиля Windows 11 x64:
@@ -332,6 +332,30 @@ async fn accept_ch_on_redirect() {
     assert_eq!(get(&h, "sec-ch-ua-arch"), None);
     let h = navigate(&c, &format!("https://a.test:{port}/x")).await;
     assert_eq!(get(&h, "sec-ch-ua-arch"), Some("\"x86\""));
+}
+
+/// Свои User-Agent и бренды по HTTP/2: значения — профиля, порядок заголовков — прежний; `sent = false` убирает только
+/// подсказки UA, прочие по `Accept-CH` остаются.
+#[tokio::test]
+async fn own_user_agent_and_brands_over_http2() {
+    let ask = |p: Profile| async move {
+        let (c, port) = client(p).await;
+        accept_all(&c, port).await;
+        let r = c.fetch(FetchRequest::navigate(format!("https://a.test:{port}/x"))).await.unwrap();
+        let body = String::from_utf8(r.body).unwrap();
+        assert!(body.starts_with("version: HTTP/2.0\n"), "{body}");
+        echoed_headers(&body)
+    };
+    let mut own = windows();
+    own.net.user_agent = "Probe/9.1 (Any; OS)".into();
+    own.net.client_hints.brands = Some(vec![UaBrand { brand: "Q\"u\\o".into(), version: "1\"2".into() }]);
+    let mut off = own.clone();
+    off.net.client_hints.sent = Some(false);
+    let (default, own, off) = (ask(windows()).await, ask(own).await, ask(off).await);
+    assert_eq!(names(&own), names(&default));
+    assert_eq!(get(&own, "user-agent"), Some("Probe/9.1 (Any; OS)"));
+    assert_eq!(get(&own, "sec-ch-ua"), Some(r#""Q\"u\\o";v="1\"2""#));
+    assert_eq!(names(&off), names(&default).into_iter().filter(|n| !n.starts_with("sec-ch-ua")).collect::<Vec<_>>());
 }
 
 /// `Critical-CH`: перезапуск с исходного URL, блок подсказок — после

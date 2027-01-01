@@ -1,0 +1,82 @@
+stroke-width	2	2	2px
+stroke-width	2px	2px	2px
+stroke-width	0	0	0px
+stroke-width	1em	1em	20px
+stroke-width	5%	5%	5%
+stroke-width	-1		1px
+stroke-width	calc(3)	calc(3)	calc(3px)
+stroke-width	calc(3px)	calc(3px)	3px
+stroke-width	calc(0)	calc(0)	0%
+stroke-width	calc(0px)	calc(0px)	0px
+stroke-width	calc(1em)	calc(1em)	20px
+stroke-width	calc(1px + 5%)	calc(5% + 1px)	calc(5% + 1px)
+stroke-width	calc(1 + 5%)		1px
+stroke-width	calc(50% + 0px)	calc(50% + 0px)	50%
+stroke-width	calc(-3)	calc(-3)	calc(-3px)
+stroke-width	calc(20% + 30%)	calc(50%)	50%
+stroke-width	calc(1em - 20px)	calc(1em - 20px)	0px
+stroke-width	2.5	2.5	2.5px
+stroke-dashoffset	3	3	3px
+stroke-dashoffset	calc(3)	calc(3)	calc(3px)
+stroke-dashoffset	calc(-3)	calc(-3)	calc(-3px)
+stroke-dashoffset	calc(0)	calc(0)	0%
+stroke-dashoffset	calc(3px)	calc(3px)	3px
+stroke-dashoffset	-5%	-5%	-5%
+stroke-dasharray	none	none	none
+stroke-dasharray	1 2	1, 2	1px, 2px
+stroke-dasharray	1, 2px 5%	1, 2px, 5%	1px, 2px, 5%
+stroke-dasharray	calc(3) 4	calc(3), 4	calc(3px), 4px
+stroke-dasharray	calc(0) 1em	calc(0), 1em	0%, 20px
+stroke-dasharray	calc(3px) 4	calc(3px), 4	3px, 4px
+stroke-dasharray	0	0	0px
+stroke-dasharray	1,		none
+stroke-dasharray	-1		none
+baseline-shift	3	3	3px
+baseline-shift	calc(3)	calc(3)	calc(3px)
+baseline-shift	calc(0)	calc(0)	0%
+baseline-shift	sub	sub	sub
+baseline-shift	baseline	baseline	0px
+baseline-shift	10%	10%	10%
+cx	5	5	5px
+cx	0	0px	0px
+cx	5px	5px	5px
+cx	calc(5)	calc(5)	calc(5px)
+cx	calc(5px)	calc(5px)	5px
+cx	calc(0px)	calc(0px)	0px
+cx	1em	1em	20px
+cx	calc(1px + 1em)	calc(1em + 1px)	21px
+cx	calc(1px + 5%)	calc(5% + 1px)	calc(5% + 1px)
+r	calc(3px - 5px)	calc(-2px)	0px
+r	5%	5%	5%
+r	-1px		0px
+rx	auto	auto	auto
+rx	calc(0px)	calc(0px)	0px
+x	calc(5px)	calc(5px)	5px
+x	calc(5%)	calc(5%)	5%
+y	-5px	-5px	-5px
+d	none	none	none
+d	path("")	none	none
+d	path("m1 2l3 4h5v6c1 2 3 4 5 6s1 2 3 4q1 2 3 4t5 6a1 2 3 0 1 4 5z")	path("m 1 2 l 3 4 h 5 v 6 c 1 2 3 4 5 6 s 1 2 3 4 q 1 2 3 4 t 5 6 a 1 2 3 0 1 4 5 Z")	path("M 1 2 L 4 6 H 9 V 12 C 10 14 12 16 14 18 S 15 20 17 22 Q 18 24 20 26 T 25 32 A 1 2 3 0 1 29 37 Z")
+d	path("m1 2zl3 4z m 5 6 7 8")	path("m 1 2 Z l 3 4 Z m 5 6 l 7 8")	path("M 1 2 Z L 4 6 Z M 6 8 L 13 16")
+d	path("M0 0")	path("M 0 0")	path("M 0 0")
+d	path(evenodd, "M0 0")		none
+d	path("M10 20 h5 v5 H1 V2 z")	path("M 10 20 h 5 v 5 H 1 V 2 Z")	path("M 10 20 H 15 V 25 H 1 V 2 Z")
+d	path("M.1 .2l.1 .1l.1 .1")	path("M 0.1 0.2 l 0.1 0.1 l 0.1 0.1")	path("M 0.1 0.2 L 0.2 0.3 L 0.3 0.4")
+fill	url(#a)	url("#a")	url("#a")
+fill	url(#a) none	url("#a") none	url("#a") none
+fill	url(#a) currentcolor	url("#a") currentcolor	url("#a") rgb(1, 2, 3)
+fill	context-fill	context-fill	context-fill
+fill	currentcolor	currentcolor	rgb(1, 2, 3)
+fill	red url(#a)		rgb(0, 0, 0)
+stroke	url("#a") blue	url("#a") blue	url("#a") rgb(0, 0, 255)
+marker-start	url(#a)	url("#a")	url("#a")
+marker-start	none	none	none
+marker	url(#a)	url("#a")	url("#a")
+paint-order	stroke	stroke	stroke
+paint-order	markers fill	markers	markers
+paint-order	fill stroke markers	fill	fill
+paint-order	normal	normal	normal
+stroke-miterlimit	calc(3)	calc(3)	3
+stroke-miterlimit	0	0	0
+fill-opacity	50%	0.5	0.5
+fill-opacity	calc(2)	calc(2)	1

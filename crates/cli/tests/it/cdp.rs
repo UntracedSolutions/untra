@@ -1274,7 +1274,7 @@ fn browser_contexts_isolate_cookies_and_storage_and_close_targets(engine: &str) 
     assert_eq!(r["result"]["targetInfos"].as_array().unwrap().len(), 2, "{r}");
 }
 
-fn emulation_overrides_accept_profile_values_only(engine: &str) {
+fn emulation_overrides_locale_timezone_and_place_accept_profile_values_only(engine: &str) {
     let cdp = start_in(engine);
     let mut s = connect(&cdp);
     let (_, sid) = attach(&mut s, 1, None, "about:blank");
@@ -1302,18 +1302,21 @@ fn emulation_overrides_accept_profile_values_only(engine: &str) {
     ok(&mut s, 25, "Emulation.setLocaleOverride", json!({}));
     ok(&mut s, 26, "Emulation.setTimezoneOverride", json!({"timezoneId": tz}));
     ok(&mut s, 27, "Emulation.setTimezoneOverride", json!({"timezoneId": ""}));
+    // UA, язык запросов и платформа — поверх профиля (ADR 161), каждая команда заменяет все
+    ok(&mut s, 30, "Emulation.setUserAgentOverride", json!({"userAgent": "Mozilla/5.0 Other"}));
+    assert_eq!(eval(&mut s, 45, sid, "navigator.userAgent"), "Mozilla/5.0 Other");
+    ok(&mut s, 31, "Network.setUserAgentOverride", json!({"userAgent": ua, "acceptLanguage": "xx-YY"}));
+    assert_eq!(eval(&mut s, 46, sid, "[navigator.userAgent, navigator.language]"), json!([ua, "xx-YY"]));
+    ok(&mut s, 32, "Emulation.setUserAgentOverride", json!({"userAgent": ua, "platform": "Nope"}));
+    assert_eq!(eval(&mut s, 47, sid, "[navigator.platform, navigator.language]"), json!(["Nope", lang]));
     // отличное от профиля — явная ошибка
-    bad(&mut s, 30, "Emulation.setUserAgentOverride", json!({"userAgent": "Mozilla/5.0 Other"}));
-    bad(&mut s, 31, "Network.setUserAgentOverride", json!({"userAgent": ua, "acceptLanguage": "xx-YY"}));
-    bad(&mut s, 32, "Emulation.setUserAgentOverride", json!({"userAgent": ua, "platform": "Nope"}));
     bad(&mut s, 33, "Emulation.setLocaleOverride", json!({"locale": "xx-YY"}));
     bad(&mut s, 34, "Emulation.setTimezoneOverride", json!({"timezoneId": "Pacific/Kiritimati"}));
     bad(&mut s, 35, "Emulation.setGeolocationOverride", json!({"latitude": 1.0, "longitude": 2.0, "accuracy": 1.0}));
-    // частичное совпадение Accept-Language — отказ (если в профиле больше одного языка)
-    if al_list.contains(',') {
-        bad(&mut s, 36, "Network.setUserAgentOverride", json!({"userAgent": ua, "acceptLanguage": lang}));
-    }
-    // userAgentMetadata: обязательные поля, значения профиля
+    // один язык из списка профиля — тоже команда
+    ok(&mut s, 36, "Network.setUserAgentOverride", json!({"userAgent": ua, "acceptLanguage": lang}));
+    assert_eq!(eval(&mut s, 48, sid, "[...navigator.languages]"), json!([lang]));
+    // userAgentMetadata: обязательные поля, значения профиля и свои
     let ch = &profile["net"]["client_hints"];
     let meta = json!({"platform": ch["platform"], "platformVersion": ch["platform_version"], "architecture": ch["architecture"], "model": ch["model"], "mobile": ch["mobile"]});
     ok(&mut s, 37, "Emulation.setUserAgentOverride", json!({"userAgent": ua, "userAgentMetadata": meta}));
@@ -1326,13 +1329,14 @@ fn emulation_overrides_accept_profile_values_only(engine: &str) {
     assert_eq!(r["error"]["code"], json!(-32602), "{r}");
     let mut m = meta.clone();
     m["fullVersion"] = json!("1.2.3.4");
-    bad(&mut s, 42, "Emulation.setUserAgentOverride", json!({"userAgent": ua, "userAgentMetadata": m}));
+    ok(&mut s, 42, "Emulation.setUserAgentOverride", json!({"userAgent": ua, "userAgentMetadata": m}));
     let mut m = meta.clone();
     m["formFactors"] = json!(["Mobile"]);
-    bad(&mut s, 43, "Emulation.setUserAgentOverride", json!({"userAgent": ua, "userAgentMetadata": m}));
+    ok(&mut s, 43, "Emulation.setUserAgentOverride", json!({"userAgent": ua, "userAgentMetadata": m}));
     let mut m = meta.clone();
     m["fullVersionList"] = json!([{"brand": "Chromium", "version": "1.0.0.0"}]);
-    bad(&mut s, 44, "Emulation.setUserAgentOverride", json!({"userAgent": ua, "userAgentMetadata": m}));
+    ok(&mut s, 44, "Emulation.setUserAgentOverride", json!({"userAgent": ua, "userAgentMetadata": m}));
+    ok(&mut s, 49, "Emulation.setUserAgentOverride", json!({"userAgent": ""}));
     // страница по-прежнему видит профиль
     assert_eq!(eval(&mut s, 40, sid, "navigator.userAgent"), ua);
 }
@@ -1630,7 +1634,7 @@ both_engines!(
     capture_screenshot_formats_clip_and_background,
     cookies_network_and_storage_methods,
     browser_contexts_isolate_cookies_and_storage_and_close_targets,
-    emulation_overrides_accept_profile_values_only,
+    emulation_overrides_locale_timezone_and_place_accept_profile_values_only,
     cookie_leading_dot_is_domain_cookie_and_bypass_list_is_accepted,
     storage_set_cookies_host_prefix_and_scope_reach_the_wire,
     browser_contexts_listed_in_creation_order_and_download_behavior_checks_id,

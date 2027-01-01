@@ -1254,7 +1254,7 @@ members = ["href", "toString", "origin", "protocol", "host", "hostname", "port",
 members = [
     "userAgent", "appVersion", "platform", "appName", "appCodeName", "product", "language", "languages",
     "onLine", "hardwareConcurrency", "deviceMemory", "userAgentData", "connection", "storage",
-    "permissions",
+    "permissions", "globalPrivacyControl",
 ]
 
 [Location]
@@ -1496,7 +1496,7 @@ members = [
     "userAgent", "appVersion", "platform", "appName", "appCodeName", "product", "productSub",
     "vendor", "vendorSub", "language", "languages", "onLine", "hardwareConcurrency",
     "deviceMemory", "maxTouchPoints", "cookieEnabled", "webdriver", "pdfViewerEnabled",
-    "doNotTrack", "javaEnabled", "userAgentData", "userActivation", "plugins", "mimeTypes", "sendBeacon",
+    "doNotTrack", "globalPrivacyControl", "javaEnabled", "userAgentData", "userActivation", "plugins", "mimeTypes", "sendBeacon",
     "permissions", "gpu", "bluetooth", "connection", "scheduling", "storage", "webkitTemporaryStorage",
     "webkitPersistentStorage", "clipboard", "serviceWorker", "mediaDevices", "getBattery",
 ]

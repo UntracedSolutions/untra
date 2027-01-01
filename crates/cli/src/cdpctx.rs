@@ -1,5 +1,7 @@
-//! Cookies (`Network.*Cookies`, `Storage.*Cookies`) и подтверждение значений профиля для `Emulation.set*Override`
-//! (`untra cdp`): подмены мимо профиля нет — всё, что видит сайт, берётся из профиля.
+//! Cookies (`Network.*Cookies`, `Storage.*Cookies`), разбор `setUserAgentOverride` (ADR 161) и подтверждение значений
+//! профиля для остальных `Emulation.set*Override` (`untra cdp`): язык, пояс и место берутся только из профиля.
+
+use std::sync::Arc;
 
 use serde_json::{Value, json};
 use untra_cdp::CdpError;
@@ -8,7 +10,8 @@ use untra_net::cookies::{
     PORT_UNSPECIFIED, default_cookie_path,
 };
 use untra_profile::Profile;
-use untra_profile::derive;
+use untra_profile::agent::AgentOverride;
+use untra_profile::derive::{self, UaData};
 use untra_url::Url;
 
 /// `Network.Cookie` по сведениям хранилища: область (`host_only` → домен без точки), источник, приоритет и
@@ -366,98 +369,100 @@ fn differs(what: &str) -> CdpError {
     CdpError::server(format!("{what} differs from the profile: overriding what the page sees outside the profile is not supported"))
 }
 
-/// `Emulation.setUserAgentOverride` / `Network.setUserAgentOverride`: пустая строка снимает подмену (её нет),
-/// значение профиля принимается, иное — явная ошибка.
-pub fn check_user_agent(profile: &Profile, p: &Value) -> Result<(), CdpError> {
-    let ua = string(p, "userAgent")?.ok_or_else(|| CdpError::invalid_params("Failed to deserialize params.userAgent - BINDINGS: string value expected"))?;
-    if !ua.is_empty() && ua != profile.net.user_agent {
-        return Err(differs("User agent"));
-    }
-    if let Some(l) = string(p, "acceptLanguage")?.filter(|s| !s.is_empty()) {
-        // Chrome кладёт в заголовок `HttpUtil::GenerateAcceptLanguageHeader(список)`: q-веса расставляются заново.
-        if accept_language_header(l) != profile.net.accept_language {
-            return Err(differs("Accept-Language"));
+/// `Emulation.setUserAgentOverride` / `Network.setUserAgentOverride` (ADR 161): команда целиком, `None` — снятие. Чего нет в
+/// `userAgentMetadata` — из профиля. Порядок проверок и тексты — Chrome 157.
+pub fn user_agent_override(profile: &Profile, p: &Value) -> Result<Option<Arc<AgentOverride>>, CdpError> {
+    let ua = string(p, "userAgent")?.ok_or_else(|| CdpError::invalid_params("Failed to deserialize params.userAgent - BINDINGS: mandatory field missing"))?;
+    let language = string(p, "acceptLanguage")?.unwrap_or_default();
+    let platform = string(p, "platform")?.unwrap_or_default();
+    let metadata = p.get("userAgentMetadata").filter(|v| !v.is_null()).map(|m| metadata(profile, m)).transpose()?;
+    // Chrome отказывает только NUL, CR и LF; прочие управляющие наша сеть в заголовок не пишет — отказ честнее.
+    for (k, v) in [("userAgent", ua), ("acceptLanguage", language)] {
+        if v.chars().any(|c| c.is_ascii_control() && c != '\t') {
+            return Err(refused(format!("Invalid characters found in {k}")));
         }
     }
-    if let Some(pl) = string(p, "platform")?.filter(|s| !s.is_empty())
-        && pl != derive::navigator_platform(profile.meta.os.family, profile.meta.os.arch)
-    {
-        return Err(differs("navigator.platform"));
-    }
-    if let Some(m) = p.get("userAgentMetadata").filter(|v| !v.is_null()) {
-        let h = &profile.net.client_hints;
-        let missing = |k: &str, t: &str| CdpError::invalid_params(format!("Failed to deserialize params.userAgentMetadata.{k} - BINDINGS: {t} value expected"));
-        let req_str = |k: &str| m.get(k).and_then(Value::as_str).ok_or_else(|| missing(k, "string"));
-        let opt_str = |k: &str| match m.get(k) {
-            None | Some(Value::Null) => Ok(None),
-            Some(Value::String(s)) => Ok(Some(s.as_str())),
-            Some(_) => Err(missing(k, "string")),
-        };
-        let platform = req_str("platform")?;
-        let platform_version = req_str("platformVersion")?;
-        let architecture = req_str("architecture")?;
-        let model = req_str("model")?;
-        let mobile = m.get("mobile").and_then(Value::as_bool).ok_or_else(|| missing("mobile", "boolean"))?;
-        let bitness = opt_str("bitness")?;
-        let full_version = opt_str("fullVersion")?;
-        let wow64 = match m.get("wow64") {
-            None | Some(Value::Null) => None,
-            Some(Value::Bool(b)) => Some(*b),
-            Some(_) => return Err(missing("wow64", "boolean")),
-        };
-        let pairs = |k: &str| -> Result<Option<Vec<(String, String)>>, CdpError> {
-            match m.get(k) {
-                None | Some(Value::Null) => Ok(None),
-                Some(Value::Array(bs)) => bs
-                    .iter()
-                    .map(|b| match (b.get("brand").and_then(Value::as_str), b.get("version").and_then(Value::as_str)) {
-                        (Some(x), Some(v)) => Ok((x.to_string(), v.to_string())),
-                        _ => Err(missing(&format!("{k}.brand/version"), "string")),
-                    })
-                    .collect::<Result<_, _>>()
-                    .map(Some),
-                Some(_) => Err(missing(k, "array")),
-            }
-        };
-        let (brands, full_list) = (pairs("brands")?, pairs("fullVersionList")?);
-        let form_factors_ok = match m.get("formFactors") {
-            None | Some(Value::Null) => true,
-            Some(Value::Array(a)) => a.is_empty(),
-            Some(_) => return Err(missing("formFactors", "array")),
-        };
-        let major = derive::chrome_major(&profile.meta.chrome_version);
-        let brand = profile.meta.browser.brand.as_deref();
-        let brands_ok = brands.is_none_or(|have| major.is_some_and(|mj| derive::user_agent_data_brands(mj, brand) == have));
-        let full_ok = full_list.is_none_or(|have| {
-            let line = have.iter().map(|(b, v)| format!("\"{b}\";v=\"{v}\"")).collect::<Vec<_>>().join(", ");
-            major.is_some_and(|mj| derive::sec_ch_ua_full_version_list(mj, brand, &profile.meta.chrome_version) == line)
-        });
-        if !(platform == h.platform && platform_version == h.platform_version && architecture == h.architecture && model == h.model
-            && mobile == h.mobile && bitness.is_none_or(|b| b == h.bitness) && wow64.is_none_or(|w| w == h.wow64)
-            && full_version.is_none_or(|f| f == profile.meta.chrome_version)
-            && form_factors_ok && brands_ok && full_ok)
-        {
-            return Err(differs("User agent metadata"));
+    if let Some(m) = &metadata {
+        if ua.is_empty() {
+            return Err(refused("Empty userAgent invalid with userAgentMetadata provided"));
         }
+        printable(m)?;
     }
-    Ok(())
+    let a = AgentOverride { user_agent: ua.into(), accept_language: language.into(), platform: platform.into(), metadata };
+    Ok((!a.is_empty()).then(|| Arc::new(a)))
 }
 
-/// `HttpUtil::GenerateAcceptLanguageHeader` (net/http/http_util.cc): список через запятую -> значение с q-весами.
-fn accept_language_header(list: &str) -> String {
-    let mut out = String::new();
-    let mut q = 10u32;
-    for (i, lang) in list.split(',').enumerate() {
-        if i == 0 {
-            out.push_str(lang);
-        } else {
-            out.push_str(&format!(",{lang};q=0.{q}"));
-        }
-        if q > 1 {
-            q -= 1;
-        }
+/// Отказ обработчика Chrome: `Response::InvalidParams` — текст в `message`, без `data`.
+fn refused(text: impl Into<String>) -> CdpError {
+    CdpError::new(-32602, text)
+}
+
+/// `Emulation.UserAgentMetadata`, дополненные профилем.
+fn metadata(profile: &Profile, m: &Value) -> Result<UaData, CdpError> {
+    const MISSING: &str = "mandatory field missing";
+    let own = derive::ua_data(profile).unwrap_or_default();
+    let bad = |k: &str, t: &str| CdpError::invalid_params(format!("Failed to deserialize params.userAgentMetadata.{k} - BINDINGS: {t}"));
+    let opt_str = |k: &str| match m.get(k) {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::String(s)) => Ok(Some(s.clone())),
+        Some(_) => Err(bad(k, "string value expected")),
+    };
+    let req_str = |k: &str| opt_str(k)?.ok_or_else(|| bad(k, MISSING));
+    let opt_bool = |k: &str| match m.get(k) {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::Bool(b)) => Ok(Some(*b)),
+        Some(_) => Err(bad(k, "boolean value expected")),
+    };
+    let list = |k: &str| match m.get(k) {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::Array(a)) => Ok(Some(a)),
+        Some(_) => Err(bad(k, "array expected")),
+    };
+    let pairs = |k: &str| {
+        let pair = |b: &Value| match (b.get("brand").and_then(Value::as_str), b.get("version").and_then(Value::as_str)) {
+            (Some(x), Some(v)) => Ok((x.to_string(), v.to_string())),
+            _ => Err(bad(k, "string value expected")),
+        };
+        list(k)?.map(|a| a.iter().map(pair).collect::<Result<Vec<_>, _>>()).transpose()
+    };
+    let factor = |f: &Value| f.as_str().map(str::to_string).ok_or_else(|| bad("formFactors", "string value expected"));
+    let form_factors = list("formFactors")?.map(|a| a.iter().map(factor).collect::<Result<Vec<_>, _>>()).transpose()?;
+    Ok(UaData {
+        brands: pairs("brands")?.unwrap_or(own.brands),
+        full_version_list: pairs("fullVersionList")?.unwrap_or(own.full_version_list),
+        full_version: opt_str("fullVersion")?.unwrap_or(own.full_version),
+        platform: req_str("platform")?,
+        platform_version: req_str("platformVersion")?,
+        architecture: req_str("architecture")?,
+        bitness: opt_str("bitness")?.unwrap_or(own.bitness),
+        model: req_str("model")?,
+        mobile: opt_bool("mobile")?.ok_or_else(|| bad("mobile", MISSING))?,
+        wow64: opt_bool("wow64")?.unwrap_or(own.wow64),
+        form_factors: form_factors.unwrap_or(own.form_factors),
+    })
+}
+
+/// Строки метаданных — печатный ASCII (`emulation_handler.cc:116`), `formFactors` — из списка Blink
+/// (`inspector_emulation_agent.cc`).
+fn printable(m: &UaData) -> Result<(), CdpError> {
+    let pairs = m.brands.iter().chain(&m.full_version_list).flat_map(|(b, v)| [("brand", b), ("brand version", v)]);
+    let fields = [
+        ("full version", &m.full_version),
+        ("platform", &m.platform),
+        ("platform version", &m.platform_version),
+        ("architecture", &m.architecture),
+        ("model", &m.model),
+        ("bitness", &m.bitness),
+    ];
+    let factors = m.form_factors.iter().map(|f| ("form factor", f));
+    if let Some((what, _)) = pairs.chain(fields).chain(factors).find(|(_, v)| !v.bytes().all(|b| (0x20..0x7f).contains(&b))) {
+        return Err(refused(format!("Invalid {what} string")));
     }
-    out
+    const FACTORS: [&str; 7] = ["Desktop", "Automotive", "Mobile", "Tablet", "XR", "EInk", "Watch"];
+    if m.form_factors.iter().any(|f| !FACTORS.contains(&f.as_str())) {
+        return Err(refused("Can't specify UserAgentMetadata with invalid form factors."));
+    }
+    Ok(())
 }
 
 /// `Emulation.setLocaleOverride {locale?}`: пусто — снятие; иначе язык профиля.

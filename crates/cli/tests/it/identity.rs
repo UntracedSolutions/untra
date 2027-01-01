@@ -5,7 +5,7 @@ use std::net::TcpListener;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-fn settings(home: &Path) -> PathBuf {
+pub(crate) fn settings(home: &Path) -> PathBuf {
     if cfg!(windows) {
         home.join("appdata")
     } else if cfg!(target_os = "macos") {
@@ -16,7 +16,7 @@ fn settings(home: &Path) -> PathBuf {
     .join("untra")
 }
 
-fn untra(home: &Path) -> Command {
+pub(crate) fn untra(home: &Path) -> Command {
     let mut c = Command::new(env!("CARGO_BIN_EXE_untra"));
     c.env("UNTRA_ALLOW_ARCH_MISMATCH", if option_env!("UNTRA_GATE_PLATFORM").is_some_and(|v| !v.is_empty()) { "1" } else { "0" })
         .env_remove("UNTRA_PROFILE")
@@ -27,13 +27,13 @@ fn untra(home: &Path) -> Command {
     c
 }
 
-fn run(home: &Path, args: &[&str]) -> (i32, String, String) {
+pub(crate) fn run(home: &Path, args: &[&str]) -> (i32, String, String) {
     let o = untra(home).args(args).output().unwrap();
     (o.status.code().unwrap_or(-1), String::from_utf8_lossy(&o.stdout).into_owned(), String::from_utf8_lossy(&o.stderr).into_owned())
 }
 
 /// Сервер, возвращающий заголовки запроса телом.
-fn echo_server() -> u16 {
+pub(crate) fn echo_server() -> u16 {
     let l = TcpListener::bind("127.0.0.1:0").unwrap();
     let port = l.local_addr().unwrap().port();
     std::thread::spawn(move || {

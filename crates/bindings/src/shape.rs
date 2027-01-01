@@ -123,6 +123,8 @@ thread_local! {
     /// Платформа статуса признаков изолята (`install`). На потоке один изолят за раз
     /// (`untra-js`), поэтому — на поток; повторная установка в тот же изолят сверяется.
     static PLATFORM: Cell<Option<Platform>> = const { Cell::new(None) };
+    /// Включён ли признак Blink `GlobalPrivacyControl` ([`set_global_privacy_control`]).
+    static GPC: Cell<bool> = const { Cell::new(false) };
     /// Вид глобального объекта изолята (`GlobalKind::index`, `install`): так же на поток.
     static GLOBAL_KIND: Cell<Option<usize>> = const { Cell::new(None) };
     /// Журнал «вызвано, но не реализовано» изолята (ADR 035): включён ли.
@@ -248,6 +250,8 @@ pub(crate) struct Cond {
     pub id: u16,
     /// Строка `CONDS` контекста с обнаружением касания ([`enable_touch_detection`]).
     pub touch: u16,
+    /// Строка `CONDS` изолята с Global Privacy Control ([`set_global_privacy_control`]).
+    pub gpc: u16,
     pub secure: bool,
 }
 
@@ -493,7 +497,12 @@ impl Stub {
 }
 
 fn on_platform(c: Cond) -> bool {
-    row_on(c.id)
+    row_on(c.id) || gpc_on(c)
+}
+
+/// Выставлено ли изоляту со включённым Global Privacy Control.
+fn gpc_on(c: Cond) -> bool {
+    GPC.get() && row_on(c.gpc)
 }
 
 fn row_on(id: u16) -> bool {
@@ -535,7 +544,7 @@ impl In {
 
 /// Выставленность в контексте с условиями `cx`.
 fn on_in(c: Cond, cx: In) -> bool {
-    row_on(if cx.touch { c.touch } else { c.id }) && (!c.secure || cx.secure)
+    (row_on(if cx.touch { c.touch } else { c.id }) || gpc_on(c)) && (!c.secure || cx.secure)
 }
 
 /// Член шаблона (общего на изолят): выставлен на платформе и не зависит от
@@ -1731,6 +1740,13 @@ pub fn set_unimplemented_log(on: bool) {
     UNIMPL_ON.set(on);
 }
 
+/// Включает (`true`) или выключает признак Blink `GlobalPrivacyControl` изолята текущего потока: член
+/// `globalPrivacyControl` у `Navigator` и `WorkerNavigator`. По умолчанию выключен, как у Chrome. Флаг — потока; ставится
+/// до установки привязок: шаблоны общие на изолят.
+pub fn set_global_privacy_control(on: bool) {
+    GPC.set(on);
+}
+
 /// Журнал изолята текущего потока: `("Интерфейс.член", число)` по убыванию числа
 /// (при равенстве — по имени); журнал очищается. Конструктор — `Интерфейс.constructor`;
 /// геттер и сеттер атрибута, статический член и член прототипа с одним именем —
@@ -2347,7 +2363,8 @@ mod tables {
         let conds = crate::MEMBERS.iter().map(|m| m.cond);
         let conds = conds.chain(crate::GLOBALS.iter().map(|g| g.1)).chain(tags.iter().flat_map(|t| t.iter().map(|x| x.2)));
         for c in conds {
-            assert!(usize::from(c.id.max(c.touch)) < crate::CONDS.len(), "условие {} вне CONDS", c.id.max(c.touch));
+            let last = c.id.max(c.touch).max(c.gpc);
+            assert!(usize::from(last) < crate::CONDS.len(), "условие {last} вне CONDS");
         }
         for g in crate::GLOBAL_IFACES.iter().flatten() {
             assert!(find(g.get()).is_some(), "{}: глобальный интерфейс без таблиц", g.get());

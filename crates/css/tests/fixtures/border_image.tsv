@@ -1,0 +1,276 @@
+border-image	none	1	none	none	100%	1	0	stretch	none	none	100%	1	0	stretch
+border-image	url("data:,a")	1	url("data:,a")	url("data:,a")	100%	1	0	stretch	url("data:,a") 100% / 1 / 0 stretch	url("data:,a")	100%	1	0	stretch
+border-image	url("data:,a") 1	1	url("data:,a") 1 / 1 / 0 stretch	url("data:,a")	1	1	0	stretch	url("data:,a") 1 / 1 / 0 stretch	url("data:,a")	1	1	0	stretch
+border-image	1 url("data:,a")	1	url("data:,a") 1 / 1 / 0 stretch	url("data:,a")	1	1	0	stretch	url("data:,a") 1 / 1 / 0 stretch	url("data:,a")	1	1	0	stretch
+border-image	30%	1	none 30% / 1 / 0 stretch	none	30%	1	0	stretch	none	none	30%	1	0	stretch
+border-image	30% 20 10% 5	1	none 30% 20 10% 5 / 1 / 0 stretch	none	30% 20 10% 5	1	0	stretch	none	none	30% 20 10% 5	1	0	stretch
+border-image	url("data:,a") 30 round	1	url("data:,a") 30 / 1 / 0 round	url("data:,a")	30	1	0	round	url("data:,a") 30 / 1 / 0 round	url("data:,a")	30	1	0	round
+border-image	url("data:,a") 30 30 30 30 round round	1	url("data:,a") 30 / 1 / 0 round	url("data:,a")	30	1	0	round	url("data:,a") 30 / 1 / 0 round	url("data:,a")	30	1	0	round
+border-image	url("data:,a") round 30	1	url("data:,a") 30 / 1 / 0 round	url("data:,a")	30	1	0	round	url("data:,a") 30 / 1 / 0 round	url("data:,a")	30	1	0	round
+border-image	round url("data:,a") 30	1	url("data:,a") 30 / 1 / 0 round	url("data:,a")	30	1	0	round	url("data:,a") 30 / 1 / 0 round	url("data:,a")	30	1	0	round
+border-image	round space	1	none 100% / 1 / 0 round space	none	100%	1	0	round space	none	none	100%	1	0	round space
+border-image	round 30 url("data:,a")	1	url("data:,a") 30 / 1 / 0 round	url("data:,a")	30	1	0	round	url("data:,a") 30 / 1 / 0 round	url("data:,a")	30	1	0	round
+border-image	stretch	1	none	none	100%	1	0	stretch	none	none	100%	1	0	stretch
+border-image	30 round	1	none 30 / 1 / 0 round	none	30	1	0	round	none	none	30	1	0	round
+border-image	url("data:,a") 30 / 10px	1	url("data:,a") 30 / 10px / 0 stretch	url("data:,a")	30	10px	0	stretch	url("data:,a") 30 / 10px / 0 stretch	url("data:,a")	30	10px	0	stretch
+border-image	url("data:,a") 30 / 10px / 5px	1	url("data:,a") 30 / 10px / 5px stretch	url("data:,a")	30	10px	5px	stretch	url("data:,a") 30 / 10px / 5px stretch	url("data:,a")	30	10px	5px	stretch
+border-image	url("data:,a") 30 / 10px 2 auto 20% / 1 2px 3 4px repeat space	1	url("data:,a") 30 / 10px 2 auto 20% / 1 2px 3 4px repeat space	url("data:,a")	30	10px 2 auto 20%	1 2px 3 4px	repeat space	url("data:,a") 30 / 10px 2 auto 20% / 1 2px 3 4px repeat space	url("data:,a")	30	10px 2 auto 20%	1 2px 3 4px	repeat space
+border-image	url("data:,a") 30 / / 5px	1	url("data:,a") 30 / 1 / 5px stretch	url("data:,a")	30	1	5px	stretch	url("data:,a") 30 / 1 / 5px stretch	url("data:,a")	30	1	5px	stretch
+border-image	url("data:,a") 30 / 1	1	url("data:,a") 30 / 1 / 0 stretch	url("data:,a")	30	1	0	stretch	url("data:,a") 30 / 1 / 0 stretch	url("data:,a")	30	1	0	stretch
+border-image	url("data:,a") 30 / auto	1	url("data:,a") 30 / auto / 0 stretch	url("data:,a")	30	auto	0	stretch	url("data:,a") 30 / auto / 0 stretch	url("data:,a")	30	auto	0	stretch
+border-image	url("data:,a") 30 / 1em / 1em	1	url("data:,a") 30 / 1em / 1em stretch	url("data:,a")	30	1em	1em	stretch	url("data:,a") 30 / 20px / 20px stretch	url("data:,a")	30	20px	20px	stretch
+border-image	url("data:,a") 30 / 1 / 0	1	url("data:,a") 30 / 1 / 0 stretch	url("data:,a")	30	1	0	stretch	url("data:,a") 30 / 1 / 0 stretch	url("data:,a")	30	1	0	stretch
+border-image	url("data:,a") 100% / 1 / 0 stretch	1	url("data:,a")	url("data:,a")	100%	1	0	stretch	url("data:,a") 100% / 1 / 0 stretch	url("data:,a")	100%	1	0	stretch
+border-image	url("data:,a") 30 / calc(1px + 10%) / calc(1px + 1em)	1	url("data:,a") 30 / calc(10% + 1px) / calc(1em + 1px) stretch	url("data:,a")	30	calc(10% + 1px)	calc(1em + 1px)	stretch	url("data:,a") 30 / calc(10% + 1px) / 21px stretch	url("data:,a")	30	calc(10% + 1px)	21px	stretch
+border-image	url("data:,a") fill 30	1	url("data:,a") 30 fill / 1 / 0 stretch	url("data:,a")	30 fill	1	0	stretch	url("data:,a") 30 fill / 1 / 0 stretch	url("data:,a")	30 fill	1	0	stretch
+border-image	url("data:,a") 30 fill	1	url("data:,a") 30 fill / 1 / 0 stretch	url("data:,a")	30 fill	1	0	stretch	url("data:,a") 30 fill / 1 / 0 stretch	url("data:,a")	30 fill	1	0	stretch
+border-image	url("data:,a") 30 fill / 10px	1	url("data:,a") 30 fill / 10px / 0 stretch	url("data:,a")	30 fill	10px	0	stretch	url("data:,a") 30 fill / 10px / 0 stretch	url("data:,a")	30 fill	10px	0	stretch
+border-image	url("data:,a") fill 30 / 10px / 2 round	1	url("data:,a") 30 fill / 10px / 2 round	url("data:,a")	30 fill	10px	2	round	url("data:,a") 30 fill / 10px / 2 round	url("data:,a")	30 fill	10px	2	round
+border-image	url("data:,a") calc(10 + 5)	1	url("data:,a") calc(15) / 1 / 0 stretch	url("data:,a")	calc(15)	1	0	stretch	url("data:,a") 15 / 1 / 0 stretch	url("data:,a")	15	1	0	stretch
+border-image	url("data:,a") calc(10% + 5%) / calc(1 + 1)	1	url("data:,a") calc(15%) / calc(2) / 0 stretch	url("data:,a")	calc(15%)	calc(2)	0	stretch	url("data:,a") 15% / 2 / 0 stretch	url("data:,a")	15%	2	0	stretch
+border-image	30 / 10px / 5px url("data:,a") round	1	url("data:,a") 30 / 10px / 5px round	url("data:,a")	30	10px	5px	round	url("data:,a") 30 / 10px / 5px round	url("data:,a")	30	10px	5px	round
+border-image	30 / 10px round url("data:,a")	1	url("data:,a") 30 / 10px / 0 round	url("data:,a")	30	10px	0	round	url("data:,a") 30 / 10px / 0 round	url("data:,a")	30	10px	0	round
+border-image	none 30 round	1	none 30 / 1 / 0 round	none	30	1	0	round	none	none	30	1	0	round
+border-image	none none	0							none	none	100%	1	0	stretch
+border-image	url("data:,a") url("data:,a")	0							none	none	100%	1	0	stretch
+border-image	url("data:,a") none	0							none	none	100%	1	0	stretch
+border-image	round url("data:,a") round	0							none	none	100%	1	0	stretch
+border-image	round round round	0							none	none	100%	1	0	stretch
+border-image	url("data:,a") 30 30	1	url("data:,a") 30 / 1 / 0 stretch	url("data:,a")	30	1	0	stretch	url("data:,a") 30 / 1 / 0 stretch	url("data:,a")	30	1	0	stretch
+border-image	url("data:,a") 30 30 30 30 30	0							none	none	100%	1	0	stretch
+border-image	url("data:,a") 30 round 30	0							none	none	100%	1	0	stretch
+border-image	url("data:,a") fill	0							none	none	100%	1	0	stretch
+border-image	fill	0							none	none	100%	1	0	stretch
+border-image	url("data:,a") fill 30 fill	0							none	none	100%	1	0	stretch
+border-image	url("data:,a") 30 fill 20	0							none	none	100%	1	0	stretch
+border-image	url("data:,a") 30 /	0							none	none	100%	1	0	stretch
+border-image	url("data:,a") 30 / 10px /	0							none	none	100%	1	0	stretch
+border-image	url("data:,a") 30 / /	0							none	none	100%	1	0	stretch
+border-image	url("data:,a") / 10px	0							none	none	100%	1	0	stretch
+border-image	/ 10px	0							none	none	100%	1	0	stretch
+border-image	url("data:,a") 30 10px	0							none	none	100%	1	0	stretch
+border-image	url("data:,a") 30px	0							none	none	100%	1	0	stretch
+border-image	url("data:,a") -1	0							none	none	100%	1	0	stretch
+border-image	url("data:,a") -1%	0							none	none	100%	1	0	stretch
+border-image	url("data:,a") 30 / -1px	0							none	none	100%	1	0	stretch
+border-image	url("data:,a") 30 / 10px / -1px	0							none	none	100%	1	0	stretch
+border-image	url("data:,a") 30 / 10px / 5%	0							none	none	100%	1	0	stretch
+border-image	url("data:,a") 30 / 10px / auto	0							none	none	100%	1	0	stretch
+border-image	url("data:,a") 30 / 10px / 5px / 2px	0							none	none	100%	1	0	stretch
+border-image	url("data:,a") 30, url("data:,a") 30	0							none	none	100%	1	0	stretch
+border-image	url("data:,a") 30 foo	0							none	none	100%	1	0	stretch
+border-image	url("data:,a") 30 / 10px round / 5px	0							none	none	100%	1	0	stretch
+border-image	auto	0							none	none	100%	1	0	stretch
+border-image	initial	1	initial	initial	initial	initial	initial	initial	none	none	100%	1	0	stretch
+border-image	inherit	1	inherit	inherit	inherit	inherit	inherit	inherit	none	none	100%	1	0	stretch
+border-image	unset	1	unset	unset	unset	unset	unset	unset	none	none	100%	1	0	stretch
+border-image	url("data:,a") initial	0							none	none	100%	1	0	stretch
+border-image	linear-gradient(red, blue) 30	1	linear-gradient(red, blue) 30 / 1 / 0 stretch	linear-gradient(red, blue)	30	1	0	stretch	linear-gradient(rgb(255, 0, 0), rgb(0, 0, 255)) 30 / 1 / 0 stretch	linear-gradient(rgb(255, 0, 0), rgb(0, 0, 255))	30	1	0	stretch
+border-image	linear-gradient(currentcolor, rgb(0 0 0 / 50%)) 30 / 10px	1	linear-gradient(currentcolor, rgba(0, 0, 0, 0.5)) 30 / 10px / 0 stretch	linear-gradient(currentcolor, rgba(0, 0, 0, 0.5))	30	10px	0	stretch	linear-gradient(rgb(1, 2, 3), rgba(0, 0, 0, 0.5)) 30 / 10px / 0 stretch	linear-gradient(rgb(1, 2, 3), rgba(0, 0, 0, 0.5))	30	10px	0	stretch
+border-image	image-set(url("data:,a") 1x, "data:,b" 2x) 30	1	image-set(url("data:,a") 1x, url("data:,b") 2x) 30 / 1 / 0 stretch	image-set(url("data:,a") 1x, url("data:,b") 2x)	30	1	0	stretch	image-set(url("data:,a") 1dppx, url("data:,b") 2dppx) 30 / 1 / 0 stretch	image-set(url("data:,a") 1dppx, url("data:,b") 2dppx)	30	1	0	stretch
+border-image	var(--x)	1	var(--x)						none	none	30	1	0	round
+border-image	url("data:,a") var(--x)	1	url("data:,a") var(--x)						url("data:,a") 30 / 1 / 0 round	url("data:,a")	30	1	0	round
+border-image	var(--none)	1	var(--none)						none	none	100%	1	0	stretch
+border-image	url("data:,a") 30 / var(--w) round	1	url("data:,a") 30 / var(--w) round						url("data:,a") 30 / 7px / 0 round	url("data:,a")	30	7px	0	round
+-webkit-mask-box-image	none	1		none	initial	initial	initial	initial	none	none	0 fill	auto	0	stretch
+-webkit-mask-box-image	url("data:,a")	1		url("data:,a")	initial	initial	initial	initial	url("data:,a") 0 fill / auto / 0 stretch	url("data:,a")	0 fill	auto	0	stretch
+-webkit-mask-box-image	url("data:,a") 1	1		url("data:,a")	1 fill	initial	initial	initial	url("data:,a") 1 fill / auto / 0 stretch	url("data:,a")	1 fill	auto	0	stretch
+-webkit-mask-box-image	1 url("data:,a")	1		url("data:,a")	1 fill	initial	initial	initial	url("data:,a") 1 fill / auto / 0 stretch	url("data:,a")	1 fill	auto	0	stretch
+-webkit-mask-box-image	30%	1		initial	30% fill	initial	initial	initial	none	none	30% fill	auto	0	stretch
+-webkit-mask-box-image	30% 20 10% 5	1		initial	30% 20 10% 5 fill	initial	initial	initial	none	none	30% 20 10% 5 fill	auto	0	stretch
+-webkit-mask-box-image	url("data:,a") 30 round	1		url("data:,a")	30 fill	initial	initial	round	url("data:,a") 30 fill / auto / 0 round	url("data:,a")	30 fill	auto	0	round
+-webkit-mask-box-image	url("data:,a") 30 30 30 30 round round	1		url("data:,a")	30 fill	initial	initial	round	url("data:,a") 30 fill / auto / 0 round	url("data:,a")	30 fill	auto	0	round
+-webkit-mask-box-image	url("data:,a") round 30	1		url("data:,a")	30 fill	initial	initial	round	url("data:,a") 30 fill / auto / 0 round	url("data:,a")	30 fill	auto	0	round
+-webkit-mask-box-image	round url("data:,a") 30	1		url("data:,a")	30 fill	initial	initial	round	url("data:,a") 30 fill / auto / 0 round	url("data:,a")	30 fill	auto	0	round
+-webkit-mask-box-image	round space	1		initial	initial	initial	initial	round space	none	none	0 fill	auto	0	round space
+-webkit-mask-box-image	round 30 url("data:,a")	1		url("data:,a")	30 fill	initial	initial	round	url("data:,a") 30 fill / auto / 0 round	url("data:,a")	30 fill	auto	0	round
+-webkit-mask-box-image	stretch	1		initial	initial	initial	initial	stretch	none	none	0 fill	auto	0	stretch
+-webkit-mask-box-image	30 round	1		initial	30 fill	initial	initial	round	none	none	30 fill	auto	0	round
+-webkit-mask-box-image	url("data:,a") 30 / 10px	1		url("data:,a")	30 fill	10px	initial	initial	url("data:,a") 30 fill / 10px / 0 stretch	url("data:,a")	30 fill	10px	0	stretch
+-webkit-mask-box-image	url("data:,a") 30 / 10px / 5px	1		url("data:,a")	30 fill	10px	5px	initial	url("data:,a") 30 fill / 10px / 5px stretch	url("data:,a")	30 fill	10px	5px	stretch
+-webkit-mask-box-image	url("data:,a") 30 / 10px 2 auto 20% / 1 2px 3 4px repeat space	1		url("data:,a")	30 fill	10px 2 auto 20%	1 2px 3 4px	repeat space	url("data:,a") 30 fill / 10px 2 auto 20% / 1 2px 3 4px repeat space	url("data:,a")	30 fill	10px 2 auto 20%	1 2px 3 4px	repeat space
+-webkit-mask-box-image	url("data:,a") 30 / / 5px	1		url("data:,a")	30 fill	initial	5px	initial	url("data:,a") 30 fill / auto / 5px stretch	url("data:,a")	30 fill	auto	5px	stretch
+-webkit-mask-box-image	url("data:,a") 30 / 1	1		url("data:,a")	30 fill	1	initial	initial	url("data:,a") 30 fill / 1 / 0 stretch	url("data:,a")	30 fill	1	0	stretch
+-webkit-mask-box-image	url("data:,a") 30 / auto	1		url("data:,a")	30 fill	auto	initial	initial	url("data:,a") 30 fill / auto / 0 stretch	url("data:,a")	30 fill	auto	0	stretch
+-webkit-mask-box-image	url("data:,a") 30 / 1em / 1em	1		url("data:,a")	30 fill	1em	1em	initial	url("data:,a") 30 fill / 20px / 20px stretch	url("data:,a")	30 fill	20px	20px	stretch
+-webkit-mask-box-image	url("data:,a") 30 / 1 / 0	1		url("data:,a")	30 fill	1	0	initial	url("data:,a") 30 fill / 1 / 0 stretch	url("data:,a")	30 fill	1	0	stretch
+-webkit-mask-box-image	url("data:,a") 100% / 1 / 0 stretch	1		url("data:,a")	100% fill	1	0	stretch	url("data:,a") 100% fill / 1 / 0 stretch	url("data:,a")	100% fill	1	0	stretch
+-webkit-mask-box-image	url("data:,a") 30 / calc(1px + 10%) / calc(1px + 1em)	1		url("data:,a")	30 fill	calc(10% + 1px)	calc(1em + 1px)	initial	url("data:,a") 30 fill / calc(10% + 1px) / 21px stretch	url("data:,a")	30 fill	calc(10% + 1px)	21px	stretch
+-webkit-mask-box-image	url("data:,a") fill 30	1		url("data:,a")	30 fill	initial	initial	initial	url("data:,a") 30 fill / auto / 0 stretch	url("data:,a")	30 fill	auto	0	stretch
+-webkit-mask-box-image	url("data:,a") 30 fill	1		url("data:,a")	30 fill	initial	initial	initial	url("data:,a") 30 fill / auto / 0 stretch	url("data:,a")	30 fill	auto	0	stretch
+-webkit-mask-box-image	url("data:,a") 30 fill / 10px	1		url("data:,a")	30 fill	10px	initial	initial	url("data:,a") 30 fill / 10px / 0 stretch	url("data:,a")	30 fill	10px	0	stretch
+-webkit-mask-box-image	url("data:,a") fill 30 / 10px / 2 round	1		url("data:,a")	30 fill	10px	2	round	url("data:,a") 30 fill / 10px / 2 round	url("data:,a")	30 fill	10px	2	round
+-webkit-mask-box-image	url("data:,a") calc(10 + 5)	1		url("data:,a")	calc(15) fill	initial	initial	initial	url("data:,a") 15 fill / auto / 0 stretch	url("data:,a")	15 fill	auto	0	stretch
+-webkit-mask-box-image	url("data:,a") calc(10% + 5%) / calc(1 + 1)	1		url("data:,a")	calc(15%) fill	calc(2)	initial	initial	url("data:,a") 15% fill / 2 / 0 stretch	url("data:,a")	15% fill	2	0	stretch
+-webkit-mask-box-image	30 / 10px / 5px url("data:,a") round	1		url("data:,a")	30 fill	10px	5px	round	url("data:,a") 30 fill / 10px / 5px round	url("data:,a")	30 fill	10px	5px	round
+-webkit-mask-box-image	30 / 10px round url("data:,a")	1		url("data:,a")	30 fill	10px	initial	round	url("data:,a") 30 fill / 10px / 0 round	url("data:,a")	30 fill	10px	0	round
+-webkit-mask-box-image	none 30 round	1		none	30 fill	initial	initial	round	none	none	30 fill	auto	0	round
+-webkit-mask-box-image	none none	0							none	none	0 fill	auto	0	stretch
+-webkit-mask-box-image	url("data:,a") url("data:,a")	0							none	none	0 fill	auto	0	stretch
+-webkit-mask-box-image	url("data:,a") none	0							none	none	0 fill	auto	0	stretch
+-webkit-mask-box-image	round url("data:,a") round	0							none	none	0 fill	auto	0	stretch
+-webkit-mask-box-image	round round round	0							none	none	0 fill	auto	0	stretch
+-webkit-mask-box-image	url("data:,a") 30 30	1		url("data:,a")	30 fill	initial	initial	initial	url("data:,a") 30 fill / auto / 0 stretch	url("data:,a")	30 fill	auto	0	stretch
+-webkit-mask-box-image	url("data:,a") 30 30 30 30 30	0							none	none	0 fill	auto	0	stretch
+-webkit-mask-box-image	url("data:,a") 30 round 30	0							none	none	0 fill	auto	0	stretch
+-webkit-mask-box-image	url("data:,a") fill	0							none	none	0 fill	auto	0	stretch
+-webkit-mask-box-image	fill	0							none	none	0 fill	auto	0	stretch
+-webkit-mask-box-image	url("data:,a") fill 30 fill	0							none	none	0 fill	auto	0	stretch
+-webkit-mask-box-image	url("data:,a") 30 fill 20	0							none	none	0 fill	auto	0	stretch
+-webkit-mask-box-image	url("data:,a") 30 /	0							none	none	0 fill	auto	0	stretch
+-webkit-mask-box-image	url("data:,a") 30 / 10px /	0							none	none	0 fill	auto	0	stretch
+-webkit-mask-box-image	url("data:,a") 30 / /	0							none	none	0 fill	auto	0	stretch
+-webkit-mask-box-image	url("data:,a") / 10px	0							none	none	0 fill	auto	0	stretch
+-webkit-mask-box-image	/ 10px	0							none	none	0 fill	auto	0	stretch
+-webkit-mask-box-image	url("data:,a") 30 10px	0							none	none	0 fill	auto	0	stretch
+-webkit-mask-box-image	url("data:,a") 30px	0							none	none	0 fill	auto	0	stretch
+-webkit-mask-box-image	url("data:,a") -1	0							none	none	0 fill	auto	0	stretch
+-webkit-mask-box-image	url("data:,a") -1%	0							none	none	0 fill	auto	0	stretch
+-webkit-mask-box-image	url("data:,a") 30 / -1px	0							none	none	0 fill	auto	0	stretch
+-webkit-mask-box-image	url("data:,a") 30 / 10px / -1px	0							none	none	0 fill	auto	0	stretch
+-webkit-mask-box-image	url("data:,a") 30 / 10px / 5%	0							none	none	0 fill	auto	0	stretch
+-webkit-mask-box-image	url("data:,a") 30 / 10px / auto	0							none	none	0 fill	auto	0	stretch
+-webkit-mask-box-image	url("data:,a") 30 / 10px / 5px / 2px	0							none	none	0 fill	auto	0	stretch
+-webkit-mask-box-image	url("data:,a") 30, url("data:,a") 30	0							none	none	0 fill	auto	0	stretch
+-webkit-mask-box-image	url("data:,a") 30 foo	0							none	none	0 fill	auto	0	stretch
+-webkit-mask-box-image	url("data:,a") 30 / 10px round / 5px	0							none	none	0 fill	auto	0	stretch
+-webkit-mask-box-image	auto	0							none	none	0 fill	auto	0	stretch
+-webkit-mask-box-image	initial	1	initial	initial	initial	initial	initial	initial	none	none	0 fill	auto	0	stretch
+-webkit-mask-box-image	inherit	1	inherit	inherit	inherit	inherit	inherit	inherit	none	none	0 fill	auto	0	stretch
+-webkit-mask-box-image	unset	1	unset	unset	unset	unset	unset	unset	none	none	0 fill	auto	0	stretch
+-webkit-mask-box-image	url("data:,a") initial	0							none	none	0 fill	auto	0	stretch
+-webkit-mask-box-image	linear-gradient(red, blue) 30	1		linear-gradient(red, blue)	30 fill	initial	initial	initial	linear-gradient(rgb(255, 0, 0), rgb(0, 0, 255)) 30 fill / auto / 0 stretch	linear-gradient(rgb(255, 0, 0), rgb(0, 0, 255))	30 fill	auto	0	stretch
+-webkit-mask-box-image	linear-gradient(currentcolor, rgb(0 0 0 / 50%)) 30 / 10px	1		linear-gradient(currentcolor, rgba(0, 0, 0, 0.5))	30 fill	10px	initial	initial	linear-gradient(rgb(1, 2, 3), rgba(0, 0, 0, 0.5)) 30 fill / 10px / 0 stretch	linear-gradient(rgb(1, 2, 3), rgba(0, 0, 0, 0.5))	30 fill	10px	0	stretch
+-webkit-mask-box-image	image-set(url("data:,a") 1x, "data:,b" 2x) 30	1		image-set(url("data:,a") 1x, url("data:,b") 2x)	30 fill	initial	initial	initial	image-set(url("data:,a") 1dppx, url("data:,b") 2dppx) 30 fill / auto / 0 stretch	image-set(url("data:,a") 1dppx, url("data:,b") 2dppx)	30 fill	auto	0	stretch
+-webkit-mask-box-image	var(--x)	1	var(--x)						none	none	30 fill	auto	0	round
+-webkit-mask-box-image	url("data:,a") var(--x)	1	url("data:,a") var(--x)						url("data:,a") 30 fill / auto / 0 round	url("data:,a")	30 fill	auto	0	round
+-webkit-mask-box-image	var(--none)	1	var(--none)						none	none	0 fill	auto	0	stretch
+-webkit-mask-box-image	url("data:,a") 30 / var(--w) round	1	url("data:,a") 30 / var(--w) round						url("data:,a") 30 fill / 7px / 0 round	url("data:,a")	30 fill	7px	0	round
+-webkit-border-image	none	1	none	none
+-webkit-border-image	url("data:,a")	1	url("data:,a")	url("data:,a") 100% / 1 / 0 stretch
+-webkit-border-image	url("data:,a") 1	1	url("data:,a") 1 fill	url("data:,a") 1 fill / 1 / 0 stretch
+-webkit-border-image	1 url("data:,a")	1	url("data:,a") 1 fill	url("data:,a") 1 fill / 1 / 0 stretch
+-webkit-border-image	30%	1	30% fill	none
+-webkit-border-image	30% 20 10% 5	1	30% 20 10% 5 fill	none
+-webkit-border-image	url("data:,a") 30 round	1	url("data:,a") 30 fill round	url("data:,a") 30 fill / 1 / 0 round
+-webkit-border-image	url("data:,a") 30 30 30 30 round round	1	url("data:,a") 30 fill round	url("data:,a") 30 fill / 1 / 0 round
+-webkit-border-image	url("data:,a") round 30	1	url("data:,a") 30 fill round	url("data:,a") 30 fill / 1 / 0 round
+-webkit-border-image	round url("data:,a") 30	1	url("data:,a") 30 fill round	url("data:,a") 30 fill / 1 / 0 round
+-webkit-border-image	round space	1	round space	none
+-webkit-border-image	round 30 url("data:,a")	1	url("data:,a") 30 fill round	url("data:,a") 30 fill / 1 / 0 round
+-webkit-border-image	stretch	1	stretch	none
+-webkit-border-image	30 round	1	30 fill round	none
+-webkit-border-image	url("data:,a") 30 / 10px	1	url("data:,a") 30 fill / 10px	url("data:,a") 30 fill / 10px / 0 stretch
+-webkit-border-image	url("data:,a") 30 / 10px / 5px	1	url("data:,a") 30 fill / 10px / 5px	url("data:,a") 30 fill / 10px / 5px stretch
+-webkit-border-image	url("data:,a") 30 / 10px 2 auto 20% / 1 2px 3 4px repeat space	1	url("data:,a") 30 fill / 10px 2 auto 20% / 1 2px 3 4px repeat space	url("data:,a") 30 fill / 10px 2 auto 20% / 1 2px 3 4px repeat space
+-webkit-border-image	url("data:,a") 30 / / 5px	1	url("data:,a") 30 fill / 5px	url("data:,a") 30 fill / 5px / 0 stretch
+-webkit-border-image	url("data:,a") 30 / 1	1	url("data:,a") 30 fill / 1	url("data:,a") 30 fill / 1 / 0 stretch
+-webkit-border-image	url("data:,a") 30 / auto	1	url("data:,a") 30 fill / auto	url("data:,a") 30 fill / auto / 0 stretch
+-webkit-border-image	url("data:,a") 30 / 1em / 1em	1	url("data:,a") 30 fill / 1em / 1em	url("data:,a") 30 fill / 20px / 20px stretch
+-webkit-border-image	url("data:,a") 30 / 1 / 0	1	url("data:,a") 30 fill / 1 / 0	url("data:,a") 30 fill / 1 / 0 stretch
+-webkit-border-image	url("data:,a") 100% / 1 / 0 stretch	1	url("data:,a") 100% fill / 1 / 0 stretch	url("data:,a") 100% fill / 1 / 0 stretch
+-webkit-border-image	url("data:,a") 30 / calc(1px + 10%) / calc(1px + 1em)	1	url("data:,a") 30 fill / calc(10% + 1px) / calc(1em + 1px)	url("data:,a") 30 fill / calc(10% + 1px) / 21px stretch
+-webkit-border-image	url("data:,a") fill 30	1	url("data:,a") 30 fill	url("data:,a") 30 fill / 1 / 0 stretch
+-webkit-border-image	url("data:,a") 30 fill	1	url("data:,a") 30 fill	url("data:,a") 30 fill / 1 / 0 stretch
+-webkit-border-image	url("data:,a") 30 fill / 10px	1	url("data:,a") 30 fill / 10px	url("data:,a") 30 fill / 10px / 0 stretch
+-webkit-border-image	url("data:,a") fill 30 / 10px / 2 round	1	url("data:,a") 30 fill / 10px / 2 round	url("data:,a") 30 fill / 10px / 2 round
+-webkit-border-image	url("data:,a") calc(10 + 5)	1	url("data:,a") calc(15) fill	url("data:,a") 15 fill / 1 / 0 stretch
+-webkit-border-image	url("data:,a") calc(10% + 5%) / calc(1 + 1)	1	url("data:,a") calc(15%) fill / calc(2)	url("data:,a") 15% fill / 2 / 0 stretch
+-webkit-border-image	30 / 10px / 5px url("data:,a") round	1	url("data:,a") 30 fill / 10px / 5px round	url("data:,a") 30 fill / 10px / 5px round
+-webkit-border-image	30 / 10px round url("data:,a")	1	url("data:,a") 30 fill / 10px round	url("data:,a") 30 fill / 10px / 0 round
+-webkit-border-image	none 30 round	1	none 30 fill round	none
+-webkit-border-image	none none	0		none
+-webkit-border-image	url("data:,a") url("data:,a")	0		none
+-webkit-border-image	url("data:,a") none	0		none
+-webkit-border-image	round url("data:,a") round	0		none
+-webkit-border-image	round round round	0		none
+-webkit-border-image	url("data:,a") 30 30	1	url("data:,a") 30 fill	url("data:,a") 30 fill / 1 / 0 stretch
+-webkit-border-image	url("data:,a") 30 30 30 30 30	0		none
+-webkit-border-image	url("data:,a") 30 round 30	0		none
+-webkit-border-image	url("data:,a") fill	0		none
+-webkit-border-image	fill	0		none
+-webkit-border-image	url("data:,a") fill 30 fill	0		none
+-webkit-border-image	url("data:,a") 30 fill 20	0		none
+-webkit-border-image	url("data:,a") 30 /	0		none
+-webkit-border-image	url("data:,a") 30 / 10px /	0		none
+-webkit-border-image	url("data:,a") 30 / /	0		none
+-webkit-border-image	url("data:,a") / 10px	0		none
+-webkit-border-image	/ 10px	0		none
+-webkit-border-image	url("data:,a") 30 10px	0		none
+-webkit-border-image	url("data:,a") 30px	0		none
+-webkit-border-image	url("data:,a") -1	0		none
+-webkit-border-image	url("data:,a") -1%	0		none
+-webkit-border-image	url("data:,a") 30 / -1px	0		none
+-webkit-border-image	url("data:,a") 30 / 10px / -1px	0		none
+-webkit-border-image	url("data:,a") 30 / 10px / 5%	0		none
+-webkit-border-image	url("data:,a") 30 / 10px / auto	0		none
+-webkit-border-image	url("data:,a") 30 / 10px / 5px / 2px	0		none
+-webkit-border-image	url("data:,a") 30, url("data:,a") 30	0		none
+-webkit-border-image	url("data:,a") 30 foo	0		none
+-webkit-border-image	url("data:,a") 30 / 10px round / 5px	0		none
+-webkit-border-image	auto	0		none
+-webkit-border-image	initial	1	initial	none
+-webkit-border-image	inherit	1	inherit	none
+-webkit-border-image	unset	1	unset	none
+-webkit-border-image	url("data:,a") initial	0		none
+-webkit-border-image	linear-gradient(red, blue) 30	1	linear-gradient(red, blue) 30 fill	linear-gradient(rgb(255, 0, 0), rgb(0, 0, 255)) 30 fill / 1 / 0 stretch
+-webkit-border-image	linear-gradient(currentcolor, rgb(0 0 0 / 50%)) 30 / 10px	1	linear-gradient(currentcolor, rgba(0, 0, 0, 0.5)) 30 fill / 10px	linear-gradient(rgb(1, 2, 3), rgba(0, 0, 0, 0.5)) 30 fill / 10px / 0 stretch
+-webkit-border-image	image-set(url("data:,a") 1x, "data:,b" 2x) 30	1	image-set(url("data:,a") 1x, url("data:,b") 2x) 30 fill	image-set(url("data:,a") 1dppx, url("data:,b") 2dppx) 30 fill / 1 / 0 stretch
+-webkit-border-image	var(--x)	1	var(--x)	none
+-webkit-border-image	url("data:,a") var(--x)	1	url("data:,a") var(--x)	url("data:,a") 30 fill / 1 / 0 round
+-webkit-border-image	var(--none)	1	var(--none)	none
+-webkit-border-image	url("data:,a") 30 / var(--w) round	1	url("data:,a") 30 / var(--w) round	url("data:,a") 30 fill / 7px / 0 round
+border-image-source	url("data:,a")	1	url("data:,a")	url("data:,a")
+border-image-source	none	1	none	none
+border-image-source	url("data:,a") url("data:,a")	0		none
+border-image-source	linear-gradient(red, blue)	1	linear-gradient(red, blue)	linear-gradient(rgb(255, 0, 0), rgb(0, 0, 255))
+border-image-slice	1	1	1	1
+border-image-slice	1 2 1 2	1	1 2	1 2
+border-image-slice	fill 1	1	1 fill	1 fill
+border-image-slice	1 fill	1	1 fill	1 fill
+border-image-slice	fill	0		100%
+border-image-slice	1px	0		100%
+border-image-slice	-1	0		100%
+border-image-width	1	1	1	1
+border-image-width	auto	1	auto	auto
+border-image-width	1px 2%	1	1px 2%	1px 2%
+border-image-width	calc(1px + 1%)	1	calc(1% + 1px)	calc(1% + 1px)
+border-image-width	-1	0		1
+border-image-width	1em	1	1em	20px
+border-image-outset	1	1	1	1
+border-image-outset	1px 2	1	1px 2	1px 2
+border-image-outset	1%	0		0
+border-image-outset	auto	0		0
+border-image-outset	1em	1	1em	20px
+border-image-repeat	round	1	round	round
+border-image-repeat	round round	1	round	round
+border-image-repeat	round space	1	round space	round space
+border-image-repeat	foo	0		stretch
+border-image-repeat	round space round	0		stretch
+-webkit-mask-box-image-source	url("data:,a")	1	url("data:,a")	url("data:,a")
+-webkit-mask-box-image-source	none	1	none	none
+-webkit-mask-box-image-source	url("data:,a") url("data:,a")	0		none
+-webkit-mask-box-image-source	linear-gradient(red, blue)	1	linear-gradient(red, blue)	linear-gradient(rgb(255, 0, 0), rgb(0, 0, 255))
+-webkit-mask-box-image-slice	1	1	1	1
+-webkit-mask-box-image-slice	1 2 1 2	1	1 2	1 2
+-webkit-mask-box-image-slice	fill 1	1	1 fill	1 fill
+-webkit-mask-box-image-slice	1 fill	1	1 fill	1 fill
+-webkit-mask-box-image-slice	fill	0		0 fill
+-webkit-mask-box-image-slice	1px	0		0 fill
+-webkit-mask-box-image-slice	-1	0		0 fill
+-webkit-mask-box-image-width	1	1	1	1
+-webkit-mask-box-image-width	auto	1	auto	auto
+-webkit-mask-box-image-width	1px 2%	1	1px 2%	1px 2%
+-webkit-mask-box-image-width	calc(1px + 1%)	1	calc(1% + 1px)	calc(1% + 1px)
+-webkit-mask-box-image-width	-1	0		auto
+-webkit-mask-box-image-width	1em	1	1em	20px
+-webkit-mask-box-image-outset	1	1	1	1
+-webkit-mask-box-image-outset	1px 2	1	1px 2	1px 2
+-webkit-mask-box-image-outset	1%	0		0
+-webkit-mask-box-image-outset	auto	0		0
+-webkit-mask-box-image-outset	1em	1	1em	20px
+-webkit-mask-box-image-repeat	round	1	round	round
+-webkit-mask-box-image-repeat	round round	1	round	round
+-webkit-mask-box-image-repeat	round space	1	round space	round space
+-webkit-mask-box-image-repeat	foo	0		stretch
+-webkit-mask-box-image-repeat	round space round	0		stretch

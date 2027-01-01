@@ -3,6 +3,7 @@
 //! срок, отмена, фильтр заголовков по tainting и промис `fetch`; `Window.fetch`,
 //! `AbortSignal`, события `XMLHttpRequest` — в `untra-dom`.
 
+use crate::blob_url::{Captured, capture};
 use crate::{Request, Response, build_response};
 use crate::fetch::{ResponseData, base_url};
 use crate::streams::{BytesSource, type_error};
@@ -491,7 +492,7 @@ pub fn start(
     progress: Option<OnProgress>,
     done: Done,
 ) -> Handle {
-    start_with(cx, request, timeout, progress, done, None, false)
+    start_with(cx, request, Extra { timeout, progress, blob: None }, done, None, false)
 }
 
 /// Keepalive-запрос без вызывающего (Beacon «sendBeacon», Blink `PingLoader::SendBeacon`):
@@ -500,7 +501,7 @@ pub fn start(
 /// в остаток квоты (Blink `ResourceStatus::kLoadError`), запрос не начат.
 pub fn start_keepalive(cx: &mut Scope<'_, '_>, request: NetRequest, size: u64) -> bool {
     let Some(quota) = KeepaliveQuota::reserve(size) else { return false };
-    drop(start_with(cx, request, None, None, Box::new(|_, _| Ok(())), Some(quota), true));
+    drop(start_with(cx, request, Extra::default(), Box::new(|_, _| Ok(())), Some(quota), true));
     true
 }
 
@@ -530,11 +531,19 @@ pub fn start_stream(cx: &mut Scope<'_, '_>, request: NetRequest, head: Head) -> 
     })
 }
 
+/// Необязательное в запросе [`start_with`].
+#[derive(Default)]
+struct Extra {
+    timeout: Option<Duration>,
+    progress: Option<OnProgress>,
+    /// Запись хранилища `blob:`, взятая раньше начала запроса (конструктор `Request`).
+    blob: Option<Captured>,
+}
+
 fn start_with(
     cx: &mut Scope<'_, '_>,
     request: NetRequest,
-    timeout: Option<Duration>,
-    progress: Option<OnProgress>,
+    Extra { timeout, progress, blob }: Extra,
     done: Done,
     quota: Option<KeepaliveQuota>,
     keepalive: bool,
@@ -558,11 +567,10 @@ fn start_with(
         let head = request.method.eq_ignore_ascii_case("HEAD");
         post_task(cx, TaskSource::Networking, move |cx| deliver(cx, data_response(url, head)));
     } else if request.url.scheme() == "blob" {
-        // Fetch «scheme fetch» для `blob:` — хранилище blob URL, без сети.
-        post_task(cx, TaskSource::Networking, move |cx| {
-            let origin = crate::fetch::security_origin(cx);
-            deliver(cx, crate::blob_url::fetch(&origin, &request))
-        });
+        // Fetch «scheme fetch» для `blob:` — хранилище blob URL, без сети. Записи `blob` от вызывающего
+        // нет — она берётся сейчас: отзыв URL после начала запроса ему не мешает.
+        let blob = blob.unwrap_or_else(|| capture(&crate::fetch::security_origin(cx), request.url.as_str()));
+        post_task(cx, TaskSource::Networking, move |cx| deliver(cx, blob.fetch(&request)));
     } else {
         match FETCHER.with(|f| f.borrow().clone()) {
             Some(f) => {
@@ -679,7 +687,7 @@ pub fn fetch_sync(cx: &mut Scope<'_, '_>, request: NetRequest, timeout: Option<D
         }
         "blob" => {
             let origin = crate::fetch::security_origin(cx);
-            crate::blob_url::fetch(&origin, &request)
+            capture(&origin, request.url.as_str()).fetch(&request)
         }
         _ => match FETCHER.with(|f| f.borrow().clone()) {
             Some(f) => f.fetch_sync(cx, request, timeout),
@@ -837,7 +845,7 @@ pub(crate) fn network_error(cx: &mut Scope<'_, '_>) -> Error {
 /// конструктором): тело запроса забирается (используется), исход — промис: `Response`
 /// или `TypeError: Failed to fetch`. Ошибка — тело уже использовано.
 pub fn fetch<'s>(cx: &mut Scope<'s, '_>, request: Gc<'s, Request>) -> Fallible<(JsPromise<'s>, FetchController)> {
-    let (data, sendable) = Request::take_data(request, cx)?;
+    let (data, blob, sendable) = Request::take_data(request, cx)?;
     let body_size = Request::body_size(request, cx);
     let promise = JsPromise::new(cx).ok_or(Error::Thrown)?;
     let pending = Gc::new(
@@ -921,7 +929,7 @@ pub fn fetch<'s>(cx: &mut Scope<'s, '_>, request: Gc<'s, Request>) -> Fallible<(
         settled
     });
     let handle = if sendable {
-        start_with(cx, request, None, None, done, quota, keepalive)
+        start_with(cx, request, Extra { blob, ..Extra::default() }, done, quota, keepalive)
     } else {
         start_failed(cx, &request, done)
     };

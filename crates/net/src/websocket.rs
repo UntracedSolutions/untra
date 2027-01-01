@@ -123,6 +123,9 @@ pub struct WebSocketRequest {
     /// рукопожатия (`Host`, `Connection`, `Upgrade`, `Sec-WebSocket-*`) не заменяются. Пусто — запрос прежний.
     #[serde(default)]
     pub extra_headers: Vec<(String, String)>,
+    /// Команда `setUserAgentOverride` (ADR 161): `User-Agent` и `Accept-Language` рукопожатия, сильнее [`Self::extra_headers`].
+    #[serde(default)]
+    pub agent: Option<Box<untra_profile::agent::AgentOverride>>,
 }
 
 /// Команда странице → сети.
@@ -287,13 +290,12 @@ pub(crate) struct WsHeaders {
 impl WsHeaders {
     pub(crate) fn new(
         profile: &Profile,
-        major: u32,
         nav: &Navigation,
         sub: &Subresources,
         table: &'static chrome::WebSocket,
     ) -> Result<WsHeaders, NetError> {
         let value = |name: &str| -> Result<Option<HeaderValue>, NetError> {
-            match device_value(profile, major, name).filter(|v| !v.is_empty()) {
+            match device_value(profile, name).filter(|v| !v.is_empty()) {
                 Some(v) => HeaderValue::from_str(&v)
                     .map(Some)
                     .map_err(|_| NetError::Profile(format!("{name} is not a valid header value"))),
@@ -468,7 +470,7 @@ fn session_allowed(name: &str, value: &str) -> bool {
     matches!(lower.as_str(), "user-agent" | "cookie" | "cookie2") || !crate::subresource::author_headers(&[(lower, value.to_string())]).is_empty()
 }
 
-/// Принятые рукопожатием заголовки сессии по байтам имён, в заданном написании. `Pragma` и `Cache-Control` сюда не входят:
+/// Принятые рукопожатием заголовки сессии в порядке `agent::browser`, в заданном написании. `Pragma` и `Cache-Control` сюда не входят:
 /// значение сессии заменяет их на месте сетевого стека.
 fn session_names(extra: &[(String, String)]) -> Arc<Vec<(HeaderName, String)>> {
     let taken: Vec<(String, String)> = extra
@@ -528,11 +530,12 @@ impl Client {
 
     /// [`Client::websocket`], а при отказе после отправки запроса (проверка ответа не прошла) `sent` получает
     /// заголовки запроса и ответа: отладчик показывает запрос рукопожатия и у отказа.
-    pub async fn websocket_traced(&self, req: WebSocketRequest, sent_out: &mut Option<WsSent>) -> Result<WsConnection, NetError> {
+    pub async fn websocket_traced(&self, mut req: WebSocketRequest, sent_out: &mut Option<WsSent>) -> Result<WsConnection, NetError> {
         let ws_url = parse_url(&req.url).ok_or_else(|| NetError::InvalidUrl(req.url.clone()))?;
         let url = http_url(&ws_url)?;
         crate::port_util::check_url(&url)?;
         let key = challenge()?;
+        req.extra_headers = crate::agent::browser(std::mem::take(&mut req.extra_headers), req.agent.as_deref());
         let headers = self.websocket.request(&url, &req.origin, &key, &req.protocols, &req.extra_headers)?;
         let shaken = tokio::time::timeout(HANDSHAKE_TIMEOUT, self.websocket_handshake(&req, &url, headers)).await;
         // `Set-Cookie` рукопожатия — на диск сразу, как после запроса; отказ диска соединение не рвёт.
@@ -1919,9 +1922,9 @@ mod tests {
             let l: Vec<(String, String)> = l.iter().map(|(n, v)| (n.to_string(), v.to_string())).collect();
             session_order(&l).into_iter().map(|(_, n)| n).collect::<Vec<_>>()
         };
-        assert_eq!(order(&[("X-Ok", "1"), ("Cookie", "k=v"), ("Via", "v"), ("Host", "h")]), ["User-Agent", "Cookie", "X-Ok"]);
+        assert_eq!(order(&[("Cookie", "k=v"), ("Host", "h"), ("Via", "v"), ("X-Ok", "1")]), ["User-Agent", "Cookie", "X-Ok"]);
         assert_eq!(
-            order(&[("X-B", "2"), ("accept-language", "xx"), ("x-A", "1"), ("Cookie", "k=v"), ("User-Agent", "ua")]),
+            order(&[("Cookie", "k=v"), ("User-Agent", "ua"), ("X-B", "2"), ("accept-language", "xx"), ("x-A", "1")]),
             ["Cookie", "User-Agent", "X-B", "accept-language", "x-A"]
         );
         // `Pragma` и `Cache-Control` меняют значение на своём месте; без принятых заголовков порядок обычный.

@@ -13,9 +13,9 @@ use crate::fullpage::FullPage;
 use crate::netloader::NetLoader;
 
 const FLAGS: &[&str] = &[
-    "--profile", "--identity", "--ca-file", "--session", "--proxy", "--proxy-auth-file", "--proxy-bypass", "--allow-private",
+    "--profile", "--user-agent", "--dnt", "--gpc", "--identity", "--ca-file", "--session", "--proxy", "--proxy-auth-file", "--proxy-bypass", "--allow-private",
     "--handoff", "--handoff-port", "--handoff-bind", "--handoff-allow-remote", "--engine", "--script-timeout-ms", "--resolve", "--print-config",
-    "--show", "--upload-dir",
+    "--show", "--upload-dir", "--timezone", "--tz", "--lang", "--geo",
 ];
 
 /// Код 0 — ввод закрыт штатно; 1 — ошибка; 2 — неверные аргументы (в том числе нет профиля).
@@ -24,7 +24,9 @@ pub fn main(args: &[String]) -> Result<ExitCode, Usage> {
         .filter(|v| !v.is_empty())
         .map(PathBuf::from);
     let (mut ca, mut session) = (None, None);
-    let mut identity = None;
+    let (mut identity, mut user_agent) = (None, None);
+    let mut region = crate::region::Region::default();
+    let mut sets = Vec::new();
     let mut proxy = crate::proxy::ProxyArgs::default();
     let mut resolve: Vec<ResolveOverride> = Vec::new();
     let mut allow_private = false;
@@ -44,6 +46,8 @@ pub fn main(args: &[String]) -> Result<ExitCode, Usage> {
         };
         match arg.as_str() {
             "--profile" => profile = Some(PathBuf::from(value()?)),
+            "--user-agent" => user_agent = Some(value()?),
+            "--dnt" | "--gpc" => sets.push(crate::profile_load::privacy(arg)),
             "--identity" => identity = Some(value()?),
             "--ca-file" => ca = Some(PathBuf::from(value()?)),
             "--session" => session = Some(PathBuf::from(value()?)),
@@ -101,12 +105,20 @@ pub fn main(args: &[String]) -> Result<ExitCode, Usage> {
             "--print-config" => print = true,
             "--show" => show = true,
             "--upload-dir" => upload_dir = Some(PathBuf::from(value()?)),
-            other => return Err(crate::unknown_arg("mcp", other, FLAGS)),
+            other => {
+                if !region.take(other, &mut value)? {
+                    return Err(crate::unknown_arg("mcp", other, FLAGS));
+                }
+            }
         }
     }
     if show && let Err(e) = crate::show::args::check(process) {
         eprintln!("untra mcp: {e}");
         return Ok(ExitCode::from(2));
+    }
+    if let Err(e) = region.check() {
+        eprintln!("untra mcp: {e}");
+        return Err(Usage);
     }
     let known = identity.as_deref().is_some_and(crate::identity::exists);
     if let Err(e) = crate::identity::apply(args, identity, &mut profile, &mut session, &mut proxy) {
@@ -132,7 +144,7 @@ pub fn main(args: &[String]) -> Result<ExitCode, Usage> {
         };
     }
     let profile = match crate::profile_default::resolve(profile) {
-        Ok(p) => p,
+        Ok(path) => crate::profile_load::Source { path, region, user_agent, sets },
         Err(e) => {
             eprintln!("untra mcp: {e}");
             return Err(Usage);
@@ -183,7 +195,7 @@ fn client_config(args: &[String], proxy: crate::proxy::ProxyArgs) -> Result<Stri
     while let Some(key) = it.next() {
         match key.as_str() {
             "--print-config" => {}
-            "--allow-private" | "--handoff" | "--handoff-allow-remote" | "--show" => out.push(key.clone()),
+            "--allow-private" | "--dnt" | "--gpc" | "--handoff" | "--handoff-allow-remote" | "--show" => out.push(key.clone()),
             _ => {
                 let Some(value) = it.next() else { break };
                 let secret = match key.as_str() {
@@ -267,7 +279,7 @@ struct Pages {
 }
 
 fn run(
-    profile: PathBuf,
+    profile: crate::profile_load::Source,
     ca: Option<PathBuf>,
     session: Option<PathBuf>,
     proxy: crate::proxy::Proxy,
@@ -278,9 +290,7 @@ fn run(
     let Pages { script_timeout, process, handoff, show, uploads } = pages;
     let persistent = session.is_some();
     let read = |p: &PathBuf| std::fs::read(p).map_err(|e| format!("{}: {e}", p.display()));
-    let text =
-        String::from_utf8(read(&profile)?).map_err(|e| format!("{}: {e}", profile.display()))?;
-    let profile = crate::profile_load::load_for_process(&text, &profile.display().to_string())?;
+    let (profile, text) = profile.load()?;
     let ca_pem = ca.as_ref().map(read).transpose()?;
     let full = match untra_page::check_profile(&profile) {
         Ok(_) => Some(Arc::new(profile.clone())),
@@ -327,7 +337,7 @@ fn run(
     };
     // `localStorage` — сессии сервера, как cookies клиента: общее для всех страниц фабрики.
     #[cfg(not(unix))]
-    let _ = process;
+    let _ = (process, text);
     #[cfg(unix)]
     if process {
         if handoff.is_some() {
