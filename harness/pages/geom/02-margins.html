@@ -1,0 +1,29 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>margins</title>
+<style>
+body { margin: 0; font: 15px/20px serif; }
+.p { margin: 30px 0; background: #fee; }
+.p > .c { margin: 40px 0; background: #eef; }
+.neg { margin-top: -15px; background: #efe; }
+.pad { padding-top: 1px; margin: 20px 0; }
+.pad > div { margin: 20px 0; }
+.border { border-top: 1px solid red; }
+.border > div { margin-top: 35px; }
+.auto { width: 200px; margin: 0 auto; }
+.pct { margin: 5% 3%; padding: 2%; background: #ffd; }
+h1, h2, h3 { margin: 0.67em 0; }
+.inline-wrap { margin: 10px; }
+.inline-wrap span { margin: 0 12px; padding: 3px 6px; border: 2px solid #888; }
+</style>
+<div class="p"><div class="c">Parent and child margins collapse through the parent.</div></div>
+<div class="neg">Negative top margin pulls this block up.</div>
+<div class="pad"><div>Padding stops collapse.</div><div>Siblings collapse between themselves.</div></div>
+<div class="border"><div>Border stops collapse.</div></div>
+<div class="auto">Centred with auto margins.</div>
+<div class="pct">Percentage margins and padding resolve against the containing block width.</div>
+<h1>Heading one</h1>
+<h2>Heading two</h2>
+<h3>Heading three</h3>
+<p>Paragraph after headings.</p>
+<div class="inline-wrap">Text with <span>inline margins</span> and <span>borders on spans that</span> may wrap onto the next line when there is not enough room.</div>

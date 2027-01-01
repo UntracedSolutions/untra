@@ -1,0 +1,157 @@
+--- a/src/opts/SkBlitRow_opts.h
++++ b/src/opts/SkBlitRow_opts.h
+@@ -186,7 +186,23 @@
+     }
+ #endif
+ 
+-#if defined(SK_ARM_HAS_NEON)
++#if defined(SKRP_X86_RESULTS)
++    // SkPMSrcOver_SSE2: ((d * (256 - srcA)) >> 8) with saturating "s + "; the tail is SkPMSrcOver().
++    while (len >= 4) {
++        uint8x16_t s = vld1q_u8((const uint8_t*)src),
++                   d = vld1q_u8((const uint8_t*)dst);
++        uint16x8_t scale = vreinterpretq_u16_u32(
++                vsubq_u32(vdupq_n_u32(256), vshrq_n_u32(vreinterpretq_u32_u8(s), 24)));
++        scale = vsliq_n_u32(vreinterpretq_u32_u16(scale), vreinterpretq_u32_u16(scale), 16);
++        uint16x8_t rb = vmulq_u16(vandq_u16(vreinterpretq_u16_u8(d), vdupq_n_u16(0xff)), scale),
++                   ga = vmulq_u16(vshrq_n_u16(vreinterpretq_u16_u8(d), 8), scale);
++        uint8x16_t r = vtrn2q_u8(vreinterpretq_u8_u16(rb), vreinterpretq_u8_u16(ga));
++        vst1q_u8((uint8_t*)dst, vqaddq_u8(s, r));
++        src += 4;
++        dst += 4;
++        len -= 4;
++    }
++#elif defined(SK_ARM_HAS_NEON)
+     while (len >= 8) {
+         vst4_u8((uint8_t*)dst, SkPMSrcOver_neon8(vld4_u8((const uint8_t*)dst),
+                                                  vld4_u8((const uint8_t*)src)));
+--- a/src/opts/SkRasterPipeline_opts.h
++++ b/src/opts/SkRasterPipeline_opts.h
+@@ -212,17 +212,31 @@
+     using U8  = V<uint8_t >;
+ 
+     // We polyfill a few routines that Clang doesn't build into ext_vector_types.
++#if defined(SKRP_X86_RESULTS)
++    SI F   min(F a, F b)     { return untra_x86_math::min_ps(a,b); }
++#else
+     SI F   min(F a, F b)     { return vminq_f32(a,b); }
++#endif
+     SI I32 min(I32 a, I32 b) { return vminq_s32(a,b); }
+     SI U32 min(U32 a, U32 b) { return vminq_u32(a,b); }
++#if defined(SKRP_X86_RESULTS)
++    SI F   max(F a, F b)     { return untra_x86_math::max_ps(a,b); }
++#else
+     SI F   max(F a, F b)     { return vmaxq_f32(a,b); }
++#endif
+     SI I32 max(I32 a, I32 b) { return vmaxq_s32(a,b); }
+     SI U32 max(U32 a, U32 b) { return vmaxq_u32(a,b); }
+ 
+     SI F   abs_  (F v)       { return vabsq_f32(v); }
+     SI I32 abs_  (I32 v)     { return vabsq_s32(v); }
++#if defined(SKRP_X86_RESULTS)
++    // vrcp14ps of the reference CPU, by table: Chrome's reference pixels come from the ml4 (AVX-512) stages.
++    SI F   rcp_approx(F v)   { return untra_x86_math::rcp14_ps(v); }
++    SI F   rcp_precise(F v)  { F e = rcp_approx(v); return vfmsq_f32(vdupq_n_f32(2.0f),v,e) * e; }
++#else
+     SI F   rcp_approx(F v)   { auto e = vrecpeq_f32(v);  return vrecpsq_f32 (v,e  ) * e; }
+     SI F   rcp_precise(F v)  { auto e = rcp_approx(v);   return vrecpsq_f32 (v,e  ) * e; }
++#endif
+     SI F   rsqrt_approx(F v) { auto e = vrsqrteq_f32(v); return vrsqrtsq_f32(v,e*e) * e; }
+ 
+     SI U16 pack(U32 v)       { return __builtin_convertvector(v, U16); }
+@@ -240,8 +254,13 @@
+         SI F  floor_(F v)           { return vrndmq_f32(v); }
+         SI F   ceil_(F v)           { return vrndpq_f32(v); }
+         SI F   sqrt_(F v)           { return vsqrtq_f32(v); }
++#if defined(SKRP_X86_RESULTS)
++        SI I32 iround(F v)          { return untra_x86_math::cvtps_epi32(v); }
++        SI U32 round(F v)           { return (U32)untra_x86_math::cvtps_epi32(v); }
++#else
+         SI I32 iround(F v)          { return vcvtnq_s32_f32(v); }
+         SI U32 round(F v)           { return vcvtnq_u32_f32(v); }
++#endif
+     #else
+         SI bool any(I32 c) { return c[0] | c[1] | c[2] | c[3]; }
+         SI bool all(I32 c) { return c[0] & c[1] & c[2] & c[3]; }
+@@ -1594,7 +1613,11 @@
+ #else
+     SI F   cast  (U32 v) { return      __builtin_convertvector((I32)v,   F); }
+     SI F   cast64(U64 v) { return      __builtin_convertvector(     v,   F); }
++#if defined(SKRP_X86_RESULTS)
++    SI U32 trunc_(F   v) { return (U32)untra_x86_math::cvttps_epi32(v); }
++#else
+     SI U32 trunc_(F   v) { return (U32)__builtin_convertvector(     v, I32); }
++#endif
+     SI U32 expand(U16 v) { return      __builtin_convertvector(     v, U32); }
+     SI U32 expand(U8  v) { return      __builtin_convertvector(     v, U32); }
+ #endif
+@@ -5707,7 +5730,7 @@
+  * as [3]), and uses [3] elsewhere.
+  */
+ SI U16 div255(U16 v) {
+-#if defined(SKRP_CPU_NEON)
++#if defined(SKRP_CPU_NEON) && !defined(SKRP_X86_RESULTS)
+     // With NEON we can compute [2] just as fast as [3], so let's be correct.
+     // First we compute v + ((v+128)>>8), then one more round of (...+128)>>8 to finish up:
+     return vrshrq_n_u16(vrsraq_n_u16(v, v, 8), 8);
+@@ -5721,7 +5744,7 @@
+  * div255_accurate guarantees the right answer on all platforms, at the expense of performance.
+  */
+ SI U16 div255_accurate(U16 v) {
+-#if defined(SKRP_CPU_NEON)
++#if defined(SKRP_CPU_NEON) && !defined(SKRP_X86_RESULTS)
+     // Our NEON implementation of div255 is already correct for all inputs:
+     return div255(v);
+ #else
+@@ -5739,6 +5762,17 @@
+ 
+ template <typename D, typename S>
+ SI D cast(S src) {
++#if defined(SKRP_X86_RESULTS)
++    if constexpr (std::is_same_v<S, F> && std::is_integral_v<std::remove_cvref_t<decltype(D{}[0])>>) {
++        float32x4_t lo, hi;
++        memcpy(&lo, (const char*)&src + 0*sizeof(lo), sizeof(lo));
++        memcpy(&hi, (const char*)&src + 1*sizeof(lo), sizeof(hi));
++        int32x4_t v[2] = { untra_x86_math::cvttps_epi32(lo), untra_x86_math::cvttps_epi32(hi) };
++        I32 i;
++        memcpy(&i, v, sizeof(i));
++        return __builtin_convertvector(i, D);
++    }
++#endif
+     return __builtin_convertvector(src, D);
+ }
+ 
+@@ -5887,13 +5921,21 @@
+     float32x4_t xl, xh, yl, yh;
+     split(x, &xl, &xh);
+     split(y, &yl, &yh);
++#if defined(SKRP_X86_RESULTS)
++    return join<F>(untra_x86_math::max_ps(xl, yl), untra_x86_math::max_ps(xh, yh));
++#else
+     return join<F>(vmaxq_f32(xl, yl), vmaxq_f32(xh, yh));
++#endif
+ }
+ SI F min_intr(F x, F y) {
+     float32x4_t xl, xh, yl, yh;
+     split(x, &xl, &xh);
+     split(y, &yl, &yh);
++#if defined(SKRP_X86_RESULTS)
++    return join<F>(untra_x86_math::min_ps(xl, yl), untra_x86_math::min_ps(xh, yh));
++#else
+     return join<F>(vminq_f32(xl, yl), vminq_f32(xh, yh));
++#endif
+ }
+ SI I32 max_intr(I32 x, I32 y) {
+     int32x4_t xl, xh, yl, yh;
+@@ -6088,9 +6130,9 @@
+     return (I16)_mm256_mulhrs_epi16((__m256i)a, (__m256i)b);
+ #elif defined(SKRP_CPU_SSE41) || defined(SKRP_CPU_AVX)
+     return (I16)_mm_mulhrs_epi16((__m128i)a, (__m128i)b);
+-#elif defined(SK_CPU_ARM64)
++#elif defined(SK_CPU_ARM64) && !defined(SKRP_X86_RESULTS)
+     return vqrdmulhq_s16(a, b);
+-#elif defined(SKRP_CPU_NEON)
++#elif defined(SKRP_CPU_NEON) && !defined(SKRP_X86_RESULTS)
+     return vqrdmulhq_s16(a, b);
+ #elif defined(SKRP_CPU_LASX)
+     I16 res = __lasx_xvmuh_h(a, b);

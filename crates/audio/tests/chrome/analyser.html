@@ -1,0 +1,38 @@
+<!doctype html><html><body><pre id=o>pending</pre><script>
+// Сценарии AnalyserNode: sha256 выгрузок после офлайн-рендера.
+// Один сценарий на загрузку: `analyser.html#<имя>`.
+const hex=async a=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new Uint8Array(a.buffer.slice(0))))].map(x=>x.toString(16).padStart(2,'0')).join('');
+const cases = {
+ // fftSize 512, сглаживание 0, вход — стереобуфер (сведение 2->1) короче
+// рендера, без выхода (автоматическая выборка).
+ stereo_pull: async()=>{
+  const c=new OfflineAudioContext(1,3000,48000);
+  const buf=c.createBuffer(2,2500,48000);
+  for (let ch=0;ch<2;ch++){const d=buf.getChannelData(ch); for(let i=0;i<2500;i++) d[i]=((i*(37+ch*16))%101)/101-0.5;}
+  const src=c.createBufferSource(); src.buffer=buf;
+  const an=c.createAnalyser(); an.fftSize=512; an.smoothingTimeConstant=0; an.minDecibels=-90; an.maxDecibels=-10;
+  src.connect(an); src.start(0);
+  await c.startRendering();
+  const f=new Float32Array(an.frequencyBinCount); an.getFloatFrequencyData(f);
+  const bf=new Uint8Array(an.frequencyBinCount); an.getByteFrequencyData(bf);
+  const t=new Float32Array(an.fftSize); an.getFloatTimeDomainData(t);
+  const bt=new Uint8Array(an.fftSize); an.getByteTimeDomainData(bt);
+  return {f:await hex(f),bf:await hex(bf),t:await hex(t),bt:await hex(bt),ct:c.currentTime};
+ },
+ // fftSize 32768 больше, чем отрендерено; плюс короткий массив назначения.
+ big_fft: async()=>{
+  const c=new OfflineAudioContext(1,1000,44100);
+  const o=c.createOscillator(); o.frequency.value=3000;
+  const an=c.createAnalyser(); an.fftSize=32768;
+  o.connect(an); an.connect(c.destination); o.start(0);
+  await c.startRendering();
+  const f=new Float32Array(100); an.getFloatFrequencyData(f);
+  const bf=new Uint8Array(an.frequencyBinCount); an.getByteFrequencyData(bf);
+  return {f:await hex(f),bf:await hex(bf)};
+ },
+};
+(async()=>{
+ const n=location.hash.slice(1);
+ document.getElementById('o').textContent=JSON.stringify({[n]:await cases[n]()});
+})().catch(e=>document.getElementById('o').textContent='ERR '+e);
+</script></body></html>

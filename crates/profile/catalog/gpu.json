@@ -1,0 +1,1854 @@
+{
+  "vendors": [
+    {
+      "vendor": "nvidia",
+      "angle": "NVIDIA",
+      "pci_vendor": "10de",
+      "webgpu_vendor": "nvidia",
+      "gpu_class": "nvidia-graphite",
+      "snapshot": "reference/windows-x64/chrome-157.0.8103.78/values.json",
+      "weight": 74,
+      "estimate": true,
+      "source": "эталон reference/windows-x64/chrome-157.0.8103.78 (values.json: webgl, webgl2, webgpu, mediaSupport; meta.json gl.GL_RENDERER) — снимок WebGL/WebGPU и медиа класса; вес — оценка (estimate): долей вендоров GPU в steam-hwsurvey-2026-11.md (Steam Hardware & Software Survey, ноябрь 2026, Windows; снято 2026-12-09) нет",
+      "date": "2026-12-08",
+      "unverified": false,
+      "unverified_fields": []
+    },
+    {
+      "vendor": "amd",
+      "angle": "AMD",
+      "pci_vendor": "1002",
+      "webgpu_vendor": "amd",
+      "gpu_class": "amd-graphite",
+      "snapshot": "reference/windows-x64/chrome-157.0.8103.78/gpu/amd-graphite/values.json",
+      "weight": 17,
+      "estimate": true,
+      "source": "эталон reference/windows-x64/chrome-157.0.8103.78/gpu/amd-graphite (meta.json: GL_RENDERER/GL_VENDOR, skia_backend; fp.json — хеши). WebGL, WebGL2, WebGPU и медиа — снимок gpu/amd-graphite/values.json (Windows x64, iGPU 0x13C0, измерено); вес — оценка (estimate): долей вендоров GPU в steam-hwsurvey-2026-11.md (Steam Hardware & Software Survey, ноябрь 2026, Windows; снято 2026-12-09) нет",
+      "date": "2026-12-08",
+      "unverified": false,
+      "unverified_fields": []
+    },
+    {
+      "vendor": "intel",
+      "angle": "Intel",
+      "pci_vendor": "8086",
+      "webgpu_vendor": "intel",
+      "gpu_class": "amd-graphite",
+      "snapshot": "reference/windows-x64/chrome-157.0.8103.78/gpu/amd-graphite/values.json",
+      "derive": "intel-from-amd",
+      "weight": 9,
+      "estimate": true,
+      "source": "токен «Intel» в строке ANGLE — chromium-157.0.8103.78 gpu/config/gpu_control_list_entry_unittest.cc:1200; эталонной машины Intel нет: класс растра — ближайший измеренный iGPU (amd-graphite), снимка Intel нет: WebGL, WebGPU и медиа выводятся из снимка AMD правилом derive intel-from-amd (SPEC.md, gen.rs) только для gen-12lp (intel_gpu::derives_from_amd), остальным Intel — отказ до замера; MSAA Graphite — правило catalog::GpuModel::graphite_single_sample_msaa (gpu_driver_bug_list.json записи 132/398, skia_utils.cc:145-155, gpu_util.cc:1004-1167), не измерено; вес — оценка (estimate): долей вендоров GPU в steam-hwsurvey-2026-11.md (Steam Hardware & Software Survey, ноябрь 2026, Windows; снято 2026-12-09) нет",
+      "date": "2026-12-03",
+      "unverified": true,
+      "unverified_fields": [
+        "gpu_class",
+        "gpu.webgl2.params.MAX_SAMPLES",
+        "gpu.webgpu.adapters.info.subgroup_max_size",
+        "gpu.webgpu.adapters.features",
+        "media"
+      ]
+    }
+  ],
+  "models": [
+    {
+      "id": "nvidia-rtx-5070",
+      "vendor": "nvidia",
+      "pci_device": "2f04",
+      "pci_name": "GB205 [GeForce RTX 5070]",
+      "adapter": "NVIDIA GeForce RTX 5070",
+      "machine_class": "desktop",
+      "integrated": false,
+      "webgpu_architecture": "blackwell",
+      "weight": 39,
+      "estimate": true,
+      "source": "pci.ids 2026.02.12 (/usr/share/misc/pci.ids, Version 2026.02.12): имя и device id; строка рендерера измерена: эталон reference/windows-x64/chrome-157.0.8103.78/values.json webgl.unmasked.renderer «ANGLE (NVIDIA, NVIDIA GeForce RTX 5070 (0x00002F04) Direct3D11 vs_5_0 ps_5_0, D3D11)», webgpu.adapters.default.info.architecture «blackwell»; вес — оценка (estimate): доля строки Steam «NVIDIA GeForce RTX 5070» 3.91 % × доля 1 на этот device id (logs/steam-videocard-2026-11.md; веса — round(доля×10), без поправки на Optimus; ноябрь 2026, снято 2026-12-11), доля между device id и потоки CPU — оценка; источники черновика: pci.ids /usr/share/misc/pci.ids (Version 2026.02.12): 10de:2f04 «GB205 [GeForce RTX 5070]» | https://store.steampowered.com/hwsurvey/videocard/ ноябрь 2026, строка «NVIDIA GeForce RTX 5070» 3.91 % × доля 1 (снято 2026-12-11, steam-videocard-2026-11.md) | reference/windows-x64/chrome-157.0.8103.78/values.json webgl.unmasked.renderer",
+      "date": "2026-12-11",
+      "unverified": false,
+      "unverified_fields": [],
+      "min_device_memory": 16.0,
+      "min_device_memory_source": "оценка (estimate): нижняя граница navigator.device_memory для класса модели: старшие карты (≥12 ГБ видеопамяти, высокая цена) — 16, средние дискретные и ноутбучные с dGPU (RTX 5060/4060/3060 и сопоставимые) и Arc/Iris Xe — 8, начальный уровень и встроенные — 4; источника сочетаний «видеокарта × ОЗУ» нет, значения — суждение о типичной сборке; в Steam-статистике (logs/steam-hwsurvey-2026-11.md) совместного распределения нет"
+    },
+    {
+      "id": "nvidia-rtx-5060",
+      "vendor": "nvidia",
+      "pci_device": "2d05",
+      "pci_name": "GB206 [GeForce RTX 5060]",
+      "adapter": "NVIDIA GeForce RTX 5060",
+      "machine_class": "desktop",
+      "integrated": false,
+      "webgpu_architecture": "blackwell",
+      "weight": 32,
+      "estimate": true,
+      "source": "pci.ids 2026.02.12 (/usr/share/misc/pci.ids, Version 2026.02.12): имя и device id; описание адаптера DXGI выведено по форме измеренных строк («NVIDIA » + имя из скобок pci.ids, как у измеренной RTX 5070), не измерено; вес — оценка (estimate): доля строки Steam «NVIDIA GeForce RTX 5060» 3.2 % × доля 1 на этот device id (logs/steam-videocard-2026-11.md; веса — round(доля×10), без поправки на Optimus; ноябрь 2026, снято 2026-12-11), доля между device id и потоки CPU — оценка; источники черновика: pci.ids /usr/share/misc/pci.ids (Version 2026.02.12): 10de:2d05 «GB206 [GeForce RTX 5060]» | https://store.steampowered.com/hwsurvey/videocard/ ноябрь 2026, строка «NVIDIA GeForce RTX 5060» 3.2 % × доля 1 (снято 2026-12-11, steam-videocard-2026-11.md)",
+      "date": "2026-12-11",
+      "unverified": true,
+      "unverified_fields": [
+        "gpu.unmasked_renderer",
+        "gpu.webgpu"
+      ],
+      "min_device_memory": 8.0,
+      "min_device_memory_source": "оценка (estimate): нижняя граница navigator.device_memory для класса модели: старшие карты (≥12 ГБ видеопамяти, высокая цена) — 16, средние дискретные и ноутбучные с dGPU (RTX 5060/4060/3060 и сопоставимые) и Arc/Iris Xe — 8, начальный уровень и встроенные — 4; источника сочетаний «видеокарта × ОЗУ» нет, значения — суждение о типичной сборке; в Steam-статистике (logs/steam-hwsurvey-2026-11.md) совместного распределения нет"
+    },
+    {
+      "id": "nvidia-rtx-5060-ti",
+      "vendor": "nvidia",
+      "pci_device": "2d04",
+      "pci_name": "GB206 [GeForce RTX 5060 Ti]",
+      "adapter": "NVIDIA GeForce RTX 5060 Ti",
+      "machine_class": "desktop",
+      "integrated": false,
+      "webgpu_architecture": "blackwell",
+      "weight": 27,
+      "estimate": true,
+      "source": "pci.ids 2026.02.12 (/usr/share/misc/pci.ids, Version 2026.02.12): имя и device id; описание адаптера DXGI выведено по форме измеренных строк («NVIDIA » + имя из скобок pci.ids, как у измеренной RTX 5070), не измерено; вес — оценка (estimate): доля строки Steam «NVIDIA GeForce RTX 5060 Ti» 2.74 % × доля 1 на этот device id (logs/steam-videocard-2026-11.md; веса — round(доля×10), без поправки на Optimus; ноябрь 2026, снято 2026-12-11), доля между device id и потоки CPU — оценка; источники черновика: pci.ids /usr/share/misc/pci.ids (Version 2026.02.12): 10de:2d04 «GB206 [GeForce RTX 5060 Ti]» | https://store.steampowered.com/hwsurvey/videocard/ ноябрь 2026, строка «NVIDIA GeForce RTX 5060 Ti» 2.74 % × доля 1 (снято 2026-12-11, steam-videocard-2026-11.md)",
+      "date": "2026-12-11",
+      "unverified": true,
+      "unverified_fields": [
+        "gpu.unmasked_renderer",
+        "gpu.webgpu"
+      ],
+      "min_device_memory": 8.0,
+      "min_device_memory_source": "оценка (estimate): нижняя граница navigator.device_memory для класса модели: старшие карты (≥12 ГБ видеопамяти, высокая цена) — 16, средние дискретные и ноутбучные с dGPU (RTX 5060/4060/3060 и сопоставимые) и Arc/Iris Xe — 8, начальный уровень и встроенные — 4; источника сочетаний «видеокарта × ОЗУ» нет, значения — суждение о типичной сборке; в Steam-статистике (logs/steam-hwsurvey-2026-11.md) совместного распределения нет"
+    },
+    {
+      "id": "nvidia-rtx-5070-ti",
+      "vendor": "nvidia",
+      "pci_device": "2c05",
+      "pci_name": "GB203 [GeForce RTX 5070 Ti]",
+      "adapter": "NVIDIA GeForce RTX 5070 Ti",
+      "machine_class": "desktop",
+      "integrated": false,
+      "webgpu_architecture": "blackwell",
+      "weight": 20,
+      "estimate": true,
+      "source": "pci.ids 2026.02.12 (/usr/share/misc/pci.ids, Version 2026.02.12): имя и device id; описание адаптера DXGI выведено по форме измеренных строк («NVIDIA » + имя из скобок pci.ids, как у измеренной RTX 5070), не измерено; вес — оценка (estimate): доля строки Steam «NVIDIA GeForce RTX 5070 Ti» 1.95 % × доля 1 на этот device id (logs/steam-videocard-2026-11.md; веса — round(доля×10), без поправки на Optimus; ноябрь 2026, снято 2026-12-11), доля между device id и потоки CPU — оценка; источники черновика: pci.ids /usr/share/misc/pci.ids (Version 2026.02.12): 10de:2c05 «GB203 [GeForce RTX 5070 Ti]» | https://store.steampowered.com/hwsurvey/videocard/ ноябрь 2026, строка «NVIDIA GeForce RTX 5070 Ti» 1.95 % × доля 1 (снято 2026-12-11, steam-videocard-2026-11.md)",
+      "date": "2026-12-11",
+      "unverified": true,
+      "unverified_fields": [
+        "gpu.unmasked_renderer",
+        "gpu.webgpu"
+      ],
+      "min_device_memory": 16.0,
+      "min_device_memory_source": "оценка (estimate): нижняя граница navigator.device_memory для класса модели: старшие карты (≥12 ГБ видеопамяти, высокая цена) — 16, средние дискретные и ноутбучные с dGPU (RTX 5060/4060/3060 и сопоставимые) и Arc/Iris Xe — 8, начальный уровень и встроенные — 4; источника сочетаний «видеокарта × ОЗУ» нет, значения — суждение о типичной сборке; в Steam-статистике (logs/steam-hwsurvey-2026-11.md) совместного распределения нет"
+    },
+    {
+      "id": "nvidia-rtx-5080",
+      "vendor": "nvidia",
+      "pci_device": "2c02",
+      "pci_name": "GB203 [GeForce RTX 5080]",
+      "adapter": "NVIDIA GeForce RTX 5080",
+      "machine_class": "desktop",
+      "integrated": false,
+      "webgpu_architecture": "blackwell",
+      "weight": 18,
+      "estimate": true,
+      "source": "pci.ids 2026.02.12 (/usr/share/misc/pci.ids, Version 2026.02.12): имя и device id; описание адаптера DXGI выведено по форме измеренных строк («NVIDIA » + имя из скобок pci.ids, как у измеренной RTX 5070), не измерено; вес — оценка (estimate): доля строки Steam «NVIDIA GeForce RTX 5080» 1.84 % × доля 1 на этот device id (logs/steam-videocard-2026-11.md; веса — round(доля×10), без поправки на Optimus; ноябрь 2026, снято 2026-12-11), доля между device id и потоки CPU — оценка; источники черновика: pci.ids /usr/share/misc/pci.ids (Version 2026.02.12): 10de:2c02 «GB203 [GeForce RTX 5080]» | https://store.steampowered.com/hwsurvey/videocard/ ноябрь 2026, строка «NVIDIA GeForce RTX 5080» 1.84 % × доля 1 (снято 2026-12-11, steam-videocard-2026-11.md)",
+      "date": "2026-12-11",
+      "unverified": true,
+      "unverified_fields": [
+        "gpu.unmasked_renderer",
+        "gpu.webgpu"
+      ],
+      "min_device_memory": 16.0,
+      "min_device_memory_source": "оценка (estimate): нижняя граница navigator.device_memory для класса модели: старшие карты (≥12 ГБ видеопамяти, высокая цена) — 16, средние дискретные и ноутбучные с dGPU (RTX 5060/4060/3060 и сопоставимые) и Arc/Iris Xe — 8, начальный уровень и встроенные — 4; источника сочетаний «видеокарта × ОЗУ» нет, значения — суждение о типичной сборке; в Steam-статистике (logs/steam-hwsurvey-2026-11.md) совместного распределения нет"
+    },
+    {
+      "id": "nvidia-rtx-4060",
+      "vendor": "nvidia",
+      "pci_device": "2882",
+      "pci_name": "AD107 [GeForce RTX 4060]",
+      "adapter": "NVIDIA GeForce RTX 4060",
+      "machine_class": "desktop",
+      "integrated": false,
+      "webgpu_architecture": "lovelace",
+      "weight": 34,
+      "estimate": true,
+      "source": "pci.ids 2026.02.12 (/usr/share/misc/pci.ids, Version 2026.02.12): имя и device id; описание адаптера DXGI выведено по форме измеренных строк («NVIDIA » + имя из скобок pci.ids, как у измеренной RTX 5070), не измерено; вес — оценка (estimate): доля строки Steam «NVIDIA GeForce RTX 4060» 3.44 % × доля 1 на этот device id (logs/steam-videocard-2026-11.md; веса — round(доля×10), без поправки на Optimus; ноябрь 2026, снято 2026-12-11), доля между device id и потоки CPU — оценка; источники черновика: pci.ids /usr/share/misc/pci.ids (Version 2026.02.12): 10de:2882 «AD107 [GeForce RTX 4060]» | https://store.steampowered.com/hwsurvey/videocard/ ноябрь 2026, строка «NVIDIA GeForce RTX 4060» 3.44 % × доля 1 (снято 2026-12-11, steam-videocard-2026-11.md)",
+      "date": "2026-12-11",
+      "unverified": true,
+      "unverified_fields": [
+        "gpu.unmasked_renderer",
+        "gpu.webgpu"
+      ],
+      "min_device_memory": 8.0,
+      "min_device_memory_source": "оценка (estimate): нижняя граница navigator.device_memory для класса модели: старшие карты (≥12 ГБ видеопамяти, высокая цена) — 16, средние дискретные и ноутбучные с dGPU (RTX 5060/4060/3060 и сопоставимые) и Arc/Iris Xe — 8, начальный уровень и встроенные — 4; источника сочетаний «видеокарта × ОЗУ» нет, значения — суждение о типичной сборке; в Steam-статистике (logs/steam-hwsurvey-2026-11.md) совместного распределения нет"
+    },
+    {
+      "id": "nvidia-rtx-4060-ti",
+      "vendor": "nvidia",
+      "pci_device": "2803",
+      "pci_name": "AD106 [GeForce RTX 4060 Ti]",
+      "adapter": "NVIDIA GeForce RTX 4060 Ti",
+      "machine_class": "desktop",
+      "integrated": false,
+      "webgpu_architecture": "lovelace",
+      "weight": 19,
+      "estimate": true,
+      "source": "pci.ids 2026.02.12 (/usr/share/misc/pci.ids, Version 2026.02.12): имя и device id; описание адаптера DXGI выведено по форме измеренных строк («NVIDIA » + имя из скобок pci.ids, как у измеренной RTX 5070), не измерено; вес — оценка (estimate): доля строки Steam «NVIDIA GeForce RTX 4060 Ti» 2.22 % × доля 0.85 на этот device id (logs/steam-videocard-2026-11.md; веса — round(доля×10), без поправки на Optimus; ноябрь 2026, снято 2026-12-11), доля между device id и потоки CPU — оценка; источники черновика: pci.ids /usr/share/misc/pci.ids (Version 2026.02.12): 10de:2803 «AD106 [GeForce RTX 4060 Ti]» | https://store.steampowered.com/hwsurvey/videocard/ ноябрь 2026, строка «NVIDIA GeForce RTX 4060 Ti» 2.22 % × доля 0.85 (снято 2026-12-11, steam-videocard-2026-11.md)",
+      "date": "2026-12-11",
+      "unverified": true,
+      "unverified_fields": [
+        "gpu.unmasked_renderer",
+        "gpu.webgpu"
+      ],
+      "min_device_memory": 8.0,
+      "min_device_memory_source": "оценка (estimate): нижняя граница navigator.device_memory для класса модели: старшие карты (≥12 ГБ видеопамяти, высокая цена) — 16, средние дискретные и ноутбучные с dGPU (RTX 5060/4060/3060 и сопоставимые) и Arc/Iris Xe — 8, начальный уровень и встроенные — 4; источника сочетаний «видеокарта × ОЗУ» нет, значения — суждение о типичной сборке; в Steam-статистике (logs/steam-hwsurvey-2026-11.md) совместного распределения нет"
+    },
+    {
+      "id": "nvidia-rtx-4070",
+      "vendor": "nvidia",
+      "pci_device": "2786",
+      "pci_name": "AD104 [GeForce RTX 4070]",
+      "adapter": "NVIDIA GeForce RTX 4070",
+      "machine_class": "desktop",
+      "integrated": false,
+      "webgpu_architecture": "lovelace",
+      "weight": 15,
+      "estimate": true,
+      "source": "pci.ids 2026.02.12 (/usr/share/misc/pci.ids, Version 2026.02.12): имя и device id; описание адаптера DXGI выведено по форме измеренных строк («NVIDIA » + имя из скобок pci.ids, как у измеренной RTX 5070), не измерено; вес — оценка (estimate): доля строки Steam «NVIDIA GeForce RTX 4070» 1.68 % × доля 0.9 на этот device id (logs/steam-videocard-2026-11.md; веса — round(доля×10), без поправки на Optimus; ноябрь 2026, снято 2026-12-11), доля между device id и потоки CPU — оценка; источники черновика: pci.ids /usr/share/misc/pci.ids (Version 2026.02.12): 10de:2786 «AD104 [GeForce RTX 4070]» | https://store.steampowered.com/hwsurvey/videocard/ ноябрь 2026, строка «NVIDIA GeForce RTX 4070» 1.68 % × доля 0.9 (снято 2026-12-11, steam-videocard-2026-11.md)",
+      "date": "2026-12-11",
+      "unverified": true,
+      "unverified_fields": [
+        "gpu.unmasked_renderer",
+        "gpu.webgpu"
+      ],
+      "min_device_memory": 16.0,
+      "min_device_memory_source": "оценка (estimate): нижняя граница navigator.device_memory для класса модели: старшие карты (≥12 ГБ видеопамяти, высокая цена) — 16, средние дискретные и ноутбучные с dGPU (RTX 5060/4060/3060 и сопоставимые) и Arc/Iris Xe — 8, начальный уровень и встроенные — 4; источника сочетаний «видеокарта × ОЗУ» нет, значения — суждение о типичной сборке; в Steam-статистике (logs/steam-hwsurvey-2026-11.md) совместного распределения нет"
+    },
+    {
+      "id": "nvidia-rtx-4070-super",
+      "vendor": "nvidia",
+      "pci_device": "2783",
+      "pci_name": "AD104 [GeForce RTX 4070 SUPER]",
+      "adapter": "NVIDIA GeForce RTX 4070 SUPER",
+      "machine_class": "desktop",
+      "integrated": false,
+      "webgpu_architecture": "lovelace",
+      "weight": 14,
+      "estimate": true,
+      "source": "pci.ids 2026.02.12 (/usr/share/misc/pci.ids, Version 2026.02.12): имя и device id; описание адаптера DXGI выведено по форме измеренных строк («NVIDIA » + имя из скобок pci.ids, как у измеренной RTX 5070), не измерено; вес — оценка (estimate): доля строки Steam «NVIDIA GeForce RTX 4070 SUPER» 1.42 % × доля 1 на этот device id (logs/steam-videocard-2026-11.md; веса — round(доля×10), без поправки на Optimus; ноябрь 2026, снято 2026-12-11), доля между device id и потоки CPU — оценка; источники черновика: pci.ids /usr/share/misc/pci.ids (Version 2026.02.12): 10de:2783 «AD104 [GeForce RTX 4070 SUPER]» | https://store.steampowered.com/hwsurvey/videocard/ ноябрь 2026, строка «NVIDIA GeForce RTX 4070 SUPER» 1.42 % × доля 1 (снято 2026-12-11, steam-videocard-2026-11.md)",
+      "date": "2026-12-11",
+      "unverified": true,
+      "unverified_fields": [
+        "gpu.unmasked_renderer",
+        "gpu.webgpu"
+      ],
+      "min_device_memory": 16.0,
+      "min_device_memory_source": "оценка (estimate): нижняя граница navigator.device_memory для класса модели: старшие карты (≥12 ГБ видеопамяти, высокая цена) — 16, средние дискретные и ноутбучные с dGPU (RTX 5060/4060/3060 и сопоставимые) и Arc/Iris Xe — 8, начальный уровень и встроенные — 4; источника сочетаний «видеокарта × ОЗУ» нет, значения — суждение о типичной сборке; в Steam-статистике (logs/steam-hwsurvey-2026-11.md) совместного распределения нет"
+    },
+    {
+      "id": "nvidia-rtx-4070-ti",
+      "vendor": "nvidia",
+      "pci_device": "2782",
+      "pci_name": "AD104 [GeForce RTX 4070 Ti]",
+      "adapter": "NVIDIA GeForce RTX 4070 Ti",
+      "machine_class": "desktop",
+      "integrated": false,
+      "webgpu_architecture": "lovelace",
+      "weight": 9,
+      "estimate": true,
+      "source": "pci.ids 2026.02.12 (/usr/share/misc/pci.ids, Version 2026.02.12): имя и device id; описание адаптера DXGI выведено по форме измеренных строк («NVIDIA » + имя из скобок pci.ids, как у измеренной RTX 5070), не измерено; вес — оценка (estimate): доля строки Steam «NVIDIA GeForce RTX 4070 Ti» 0.88 % × доля 1 на этот device id (logs/steam-videocard-2026-11.md; веса — round(доля×10), без поправки на Optimus; ноябрь 2026, снято 2026-12-11), доля между device id и потоки CPU — оценка; источники черновика: pci.ids /usr/share/misc/pci.ids (Version 2026.02.12): 10de:2782 «AD104 [GeForce RTX 4070 Ti]» | https://store.steampowered.com/hwsurvey/videocard/ ноябрь 2026, строка «NVIDIA GeForce RTX 4070 Ti» 0.88 % × доля 1 (снято 2026-12-11, steam-videocard-2026-11.md)",
+      "date": "2026-12-11",
+      "unverified": true,
+      "unverified_fields": [
+        "gpu.unmasked_renderer",
+        "gpu.webgpu"
+      ],
+      "min_device_memory": 16.0,
+      "min_device_memory_source": "оценка (estimate): нижняя граница navigator.device_memory для класса модели: старшие карты (≥12 ГБ видеопамяти, высокая цена) — 16, средние дискретные и ноутбучные с dGPU (RTX 5060/4060/3060 и сопоставимые) и Arc/Iris Xe — 8, начальный уровень и встроенные — 4; источника сочетаний «видеокарта × ОЗУ» нет, значения — суждение о типичной сборке; в Steam-статистике (logs/steam-hwsurvey-2026-11.md) совместного распределения нет"
+    },
+    {
+      "id": "nvidia-rtx-4080-super",
+      "vendor": "nvidia",
+      "pci_device": "2702",
+      "pci_name": "AD103 [GeForce RTX 4080 SUPER]",
+      "adapter": "NVIDIA GeForce RTX 4080 SUPER",
+      "machine_class": "desktop",
+      "integrated": false,
+      "webgpu_architecture": "lovelace",
+      "weight": 6,
+      "estimate": true,
+      "source": "pci.ids 2026.02.12 (/usr/share/misc/pci.ids, Version 2026.02.12): имя и device id; описание адаптера DXGI выведено по форме измеренных строк («NVIDIA » + имя из скобок pci.ids, как у измеренной RTX 5070), не измерено; вес — оценка (estimate): доля строки Steam «NVIDIA GeForce RTX 4080 SUPER» 0.62 % × доля 1 на этот device id (logs/steam-videocard-2026-11.md; веса — round(доля×10), без поправки на Optimus; ноябрь 2026, снято 2026-12-11), доля между device id и потоки CPU — оценка; источники черновика: pci.ids /usr/share/misc/pci.ids (Version 2026.02.12): 10de:2702 «AD103 [GeForce RTX 4080 SUPER]» | https://store.steampowered.com/hwsurvey/videocard/ ноябрь 2026, строка «NVIDIA GeForce RTX 4080 SUPER» 0.62 % × доля 1 (снято 2026-12-11, steam-videocard-2026-11.md)",
+      "date": "2026-12-11",
+      "unverified": true,
+      "unverified_fields": [
+        "gpu.unmasked_renderer",
+        "gpu.webgpu"
+      ],
+      "min_device_memory": 16.0,
+      "min_device_memory_source": "оценка (estimate): нижняя граница navigator.device_memory для класса модели: старшие карты (≥12 ГБ видеопамяти, высокая цена) — 16, средние дискретные и ноутбучные с dGPU (RTX 5060/4060/3060 и сопоставимые) и Arc/Iris Xe — 8, начальный уровень и встроенные — 4; источника сочетаний «видеокарта × ОЗУ» нет, значения — суждение о типичной сборке; в Steam-статистике (logs/steam-hwsurvey-2026-11.md) совместного распределения нет"
+    },
+    {
+      "id": "nvidia-rtx-4090",
+      "vendor": "nvidia",
+      "pci_device": "2684",
+      "pci_name": "AD102 [GeForce RTX 4090]",
+      "adapter": "NVIDIA GeForce RTX 4090",
+      "machine_class": "desktop",
+      "integrated": false,
+      "webgpu_architecture": "lovelace",
+      "weight": 7,
+      "estimate": true,
+      "source": "pci.ids 2026.02.12 (/usr/share/misc/pci.ids, Version 2026.02.12): имя и device id; описание адаптера DXGI выведено по форме измеренных строк («NVIDIA » + имя из скобок pci.ids, как у измеренной RTX 5070), не измерено; вес — оценка (estimate): доля строки Steam «NVIDIA GeForce RTX 4090» 0.71 % × доля 1 на этот device id (logs/steam-videocard-2026-11.md; веса — round(доля×10), без поправки на Optimus; ноябрь 2026, снято 2026-12-11), доля между device id и потоки CPU — оценка; источники черновика: pci.ids /usr/share/misc/pci.ids (Version 2026.02.12): 10de:2684 «AD102 [GeForce RTX 4090]» | https://store.steampowered.com/hwsurvey/videocard/ ноябрь 2026, строка «NVIDIA GeForce RTX 4090» 0.71 % × доля 1 (снято 2026-12-11, steam-videocard-2026-11.md)",
+      "date": "2026-12-11",
+      "unverified": true,
+      "unverified_fields": [
+        "gpu.unmasked_renderer",
+        "gpu.webgpu"
+      ],
+      "min_device_memory": 16.0,
+      "min_device_memory_source": "оценка (estimate): нижняя граница navigator.device_memory для класса модели: старшие карты (≥12 ГБ видеопамяти, высокая цена) — 16, средние дискретные и ноутбучные с dGPU (RTX 5060/4060/3060 и сопоставимые) и Arc/Iris Xe — 8, начальный уровень и встроенные — 4; источника сочетаний «видеокарта × ОЗУ» нет, значения — суждение о типичной сборке; в Steam-статистике (logs/steam-hwsurvey-2026-11.md) совместного распределения нет"
+    },
+    {
+      "id": "nvidia-rtx-3060",
+      "vendor": "nvidia",
+      "pci_device": "2503",
+      "pci_name": "GA106 [GeForce RTX 3060]",
+      "adapter": "NVIDIA GeForce RTX 3060",
+      "machine_class": "desktop",
+      "integrated": false,
+      "webgpu_architecture": "ampere",
+      "weight": 22,
+      "estimate": true,
+      "source": "pci.ids 2026.02.12 (/usr/share/misc/pci.ids, Version 2026.02.12): имя и device id; описание адаптера DXGI выведено по форме измеренных строк («NVIDIA » + имя из скобок pci.ids, как у измеренной RTX 5070), не измерено; вес — оценка (estimate): доля строки Steam «NVIDIA GeForce RTX 3060» 3.74 % × доля 0.6 на этот device id (logs/steam-videocard-2026-11.md; веса — round(доля×10), без поправки на Optimus; ноябрь 2026, снято 2026-12-11), доля между device id и потоки CPU — оценка; источники черновика: pci.ids /usr/share/misc/pci.ids (Version 2026.02.12): 10de:2503 «GA106 [GeForce RTX 3060]» | https://store.steampowered.com/hwsurvey/videocard/ ноябрь 2026, строка «NVIDIA GeForce RTX 3060» 3.74 % × доля 0.6 (снято 2026-12-11, steam-videocard-2026-11.md)",
+      "date": "2026-12-11",
+      "unverified": true,
+      "unverified_fields": [
+        "gpu.unmasked_renderer",
+        "gpu.webgpu"
+      ],
+      "min_device_memory": 8.0,
+      "min_device_memory_source": "оценка (estimate): нижняя граница navigator.device_memory для класса модели: старшие карты (≥12 ГБ видеопамяти, высокая цена) — 16, средние дискретные и ноутбучные с dGPU (RTX 5060/4060/3060 и сопоставимые) и Arc/Iris Xe — 8, начальный уровень и встроенные — 4; источника сочетаний «видеокарта × ОЗУ» нет, значения — суждение о типичной сборке; в Steam-статистике (logs/steam-hwsurvey-2026-11.md) совместного распределения нет"
+    },
+    {
+      "id": "nvidia-rtx-3060-ti",
+      "vendor": "nvidia",
+      "pci_device": "2486",
+      "pci_name": "GA104 [GeForce RTX 3060 Ti]",
+      "adapter": "NVIDIA GeForce RTX 3060 Ti",
+      "machine_class": "desktop",
+      "integrated": false,
+      "webgpu_architecture": "ampere",
+      "weight": 13,
+      "estimate": true,
+      "source": "pci.ids 2026.02.12 (/usr/share/misc/pci.ids, Version 2026.02.12): имя и device id; описание адаптера DXGI выведено по форме измеренных строк («NVIDIA » + имя из скобок pci.ids, как у измеренной RTX 5070), не измерено; вес — оценка (estimate): доля строки Steam «NVIDIA GeForce RTX 3060 Ti» 2.1 % × доля 0.6 на этот device id (logs/steam-videocard-2026-11.md; веса — round(доля×10), без поправки на Optimus; ноябрь 2026, снято 2026-12-11), доля между device id и потоки CPU — оценка; источники черновика: pci.ids /usr/share/misc/pci.ids (Version 2026.02.12): 10de:2486 «GA104 [GeForce RTX 3060 Ti]» | https://store.steampowered.com/hwsurvey/videocard/ ноябрь 2026, строка «NVIDIA GeForce RTX 3060 Ti» 2.1 % × доля 0.6 (снято 2026-12-11, steam-videocard-2026-11.md)",
+      "date": "2026-12-11",
+      "unverified": true,
+      "unverified_fields": [
+        "gpu.unmasked_renderer",
+        "gpu.webgpu"
+      ],
+      "min_device_memory": 8.0,
+      "min_device_memory_source": "оценка (estimate): нижняя граница navigator.device_memory для класса модели: старшие карты (≥12 ГБ видеопамяти, высокая цена) — 16, средние дискретные и ноутбучные с dGPU (RTX 5060/4060/3060 и сопоставимые) и Arc/Iris Xe — 8, начальный уровень и встроенные — 4; источника сочетаний «видеокарта × ОЗУ» нет, значения — суждение о типичной сборке; в Steam-статистике (logs/steam-hwsurvey-2026-11.md) совместного распределения нет"
+    },
+    {
+      "id": "nvidia-rtx-3070",
+      "vendor": "nvidia",
+      "pci_device": "2484",
+      "pci_name": "GA104 [GeForce RTX 3070]",
+      "adapter": "NVIDIA GeForce RTX 3070",
+      "machine_class": "desktop",
+      "integrated": false,
+      "webgpu_architecture": "ampere",
+      "weight": 14,
+      "estimate": true,
+      "source": "pci.ids 2026.02.12 (/usr/share/misc/pci.ids, Version 2026.02.12): имя и device id; описание адаптера DXGI выведено по форме измеренных строк («NVIDIA » + имя из скобок pci.ids, как у измеренной RTX 5070), не измерено; вес — оценка (estimate): доля строки Steam «NVIDIA GeForce RTX 3070» 1.96 % × доля 0.7 на этот device id (logs/steam-videocard-2026-11.md; веса — round(доля×10), без поправки на Optimus; ноябрь 2026, снято 2026-12-11), доля между device id и потоки CPU — оценка; источники черновика: pci.ids /usr/share/misc/pci.ids (Version 2026.02.12): 10de:2484 «GA104 [GeForce RTX 3070]» | https://store.steampowered.com/hwsurvey/videocard/ ноябрь 2026, строка «NVIDIA GeForce RTX 3070» 1.96 % × доля 0.7 (снято 2026-12-11, steam-videocard-2026-11.md)",
+      "date": "2026-12-11",
+      "unverified": true,
+      "unverified_fields": [
+        "gpu.unmasked_renderer",
+        "gpu.webgpu"
+      ],
+      "min_device_memory": 8.0,
+      "min_device_memory_source": "оценка (estimate): нижняя граница navigator.device_memory для класса модели: старшие карты (≥12 ГБ видеопамяти, высокая цена) — 16, средние дискретные и ноутбучные с dGPU (RTX 5060/4060/3060 и сопоставимые) и Arc/Iris Xe — 8, начальный уровень и встроенные — 4; источника сочетаний «видеокарта × ОЗУ» нет, значения — суждение о типичной сборке; в Steam-статистике (logs/steam-hwsurvey-2026-11.md) совместного распределения нет"
+    },
+    {
+      "id": "nvidia-rtx-3080",
+      "vendor": "nvidia",
+      "pci_device": "2206",
+      "pci_name": "GA102 [GeForce RTX 3080]",
+      "adapter": "NVIDIA GeForce RTX 3080",
+      "machine_class": "desktop",
+      "integrated": false,
+      "webgpu_architecture": "ampere",
+      "weight": 11,
+      "estimate": true,
+      "source": "pci.ids 2026.02.12 (/usr/share/misc/pci.ids, Version 2026.02.12): имя и device id; описание адаптера DXGI выведено по форме измеренных строк («NVIDIA » + имя из скобок pci.ids, как у измеренной RTX 5070), не измерено; вес — оценка (estimate): доля строки Steam «NVIDIA GeForce RTX 3080» 1.37 % × доля 0.8 на этот device id (logs/steam-videocard-2026-11.md; веса — round(доля×10), без поправки на Optimus; ноябрь 2026, снято 2026-12-11), доля между device id и потоки CPU — оценка; источники черновика: pci.ids /usr/share/misc/pci.ids (Version 2026.02.12): 10de:2206 «GA102 [GeForce RTX 3080]» | https://store.steampowered.com/hwsurvey/videocard/ ноябрь 2026, строка «NVIDIA GeForce RTX 3080» 1.37 % × доля 0.8 (снято 2026-12-11, steam-videocard-2026-11.md)",
+      "date": "2026-12-11",
+      "unverified": true,
+      "unverified_fields": [
+        "gpu.unmasked_renderer",
+        "gpu.webgpu"
+      ],
+      "min_device_memory": 16.0,
+      "min_device_memory_source": "оценка (estimate): нижняя граница navigator.device_memory для класса модели: старшие карты (≥12 ГБ видеопамяти, высокая цена) — 16, средние дискретные и ноутбучные с dGPU (RTX 5060/4060/3060 и сопоставимые) и Arc/Iris Xe — 8, начальный уровень и встроенные — 4; источника сочетаний «видеокарта × ОЗУ» нет, значения — суждение о типичной сборке; в Steam-статистике (logs/steam-hwsurvey-2026-11.md) совместного распределения нет"
+    },
+    {
+      "id": "nvidia-rtx-3050",
+      "vendor": "nvidia",
+      "pci_device": "2507",
+      "pci_name": "GA106 [Geforce RTX 3050]",
+      "adapter": "NVIDIA GeForce RTX 3050",
+      "machine_class": "desktop",
+      "integrated": false,
+      "webgpu_architecture": "ampere",
+      "weight": 20,
+      "estimate": true,
+      "source": "pci.ids 2026.02.12 (/usr/share/misc/pci.ids, Version 2026.02.12): имя и device id; описание адаптера DXGI выведено по форме измеренных строк («NVIDIA » + имя из скобок pci.ids, как у измеренной RTX 5070 (регистр «GeForce» — как у остальных моделей)), не измерено; вес — оценка (estimate): доля строки Steam «NVIDIA GeForce RTX 3050» 3.26 % × доля 0.6 на этот device id (logs/steam-videocard-2026-11.md; веса — round(доля×10), без поправки на Optimus; ноябрь 2026, снято 2026-12-11), доля между device id и потоки CPU — оценка; источники черновика: pci.ids /usr/share/misc/pci.ids (Version 2026.02.12): 10de:2507 «GA106 [Geforce RTX 3050]» | https://store.steampowered.com/hwsurvey/videocard/ ноябрь 2026, строка «NVIDIA GeForce RTX 3050» 3.26 % × доля 0.6 (снято 2026-12-11, steam-videocard-2026-11.md)",
+      "date": "2026-12-11",
+      "unverified": true,
+      "unverified_fields": [
+        "gpu.unmasked_renderer",
+        "gpu.webgpu"
+      ],
+      "min_device_memory": 8.0,
+      "min_device_memory_source": "оценка (estimate): нижняя граница navigator.device_memory для класса модели: старшие карты (≥12 ГБ видеопамяти, высокая цена) — 16, средние дискретные и ноутбучные с dGPU (RTX 5060/4060/3060 и сопоставимые) и Arc/Iris Xe — 8, начальный уровень и встроенные — 4; источника сочетаний «видеокарта × ОЗУ» нет, значения — суждение о типичной сборке; в Steam-статистике (logs/steam-hwsurvey-2026-11.md) совместного распределения нет"
+    },
+    {
+      "id": "nvidia-rtx-2060-super",
+      "vendor": "nvidia",
+      "pci_device": "1f06",
+      "pci_name": "TU106 [GeForce RTX 2060 SUPER]",
+      "adapter": "NVIDIA GeForce RTX 2060 SUPER",
+      "machine_class": "desktop",
+      "integrated": false,
+      "webgpu_architecture": "turing",
+      "weight": 7,
+      "estimate": true,
+      "source": "pci.ids 2026.02.12 (/usr/share/misc/pci.ids, Version 2026.02.12): имя и device id; описание адаптера DXGI выведено по форме измеренных строк («NVIDIA » + имя из скобок pci.ids, как у измеренной RTX 5070), не измерено; вес — оценка (estimate): доля строки Steam «NVIDIA GeForce RTX 2060 SUPER» 0.73 % × доля 0.9 на этот device id (logs/steam-videocard-2026-11.md; веса — round(доля×10), без поправки на Optimus; ноябрь 2026, снято 2026-12-11), доля между device id и потоки CPU — оценка; источники черновика: pci.ids /usr/share/misc/pci.ids (Version 2026.02.12): 10de:1f06 «TU106 [GeForce RTX 2060 SUPER]» | https://store.steampowered.com/hwsurvey/videocard/ ноябрь 2026, строка «NVIDIA GeForce RTX 2060 SUPER» 0.73 % × доля 0.9 (снято 2026-12-11, steam-videocard-2026-11.md)",
+      "date": "2026-12-11",
+      "unverified": true,
+      "unverified_fields": [
+        "gpu.unmasked_renderer",
+        "gpu.webgpu"
+      ],
+      "min_device_memory": 8.0,
+      "min_device_memory_source": "оценка (estimate): нижняя граница navigator.device_memory для класса модели: старшие карты (≥12 ГБ видеопамяти, высокая цена) — 16, средние дискретные и ноутбучные с dGPU (RTX 5060/4060/3060 и сопоставимые) и Arc/Iris Xe — 8, начальный уровень и встроенные — 4; источника сочетаний «видеокарта × ОЗУ» нет, значения — суждение о типичной сборке; в Steam-статистике (logs/steam-hwsurvey-2026-11.md) совместного распределения нет"
+    },
+    {
+      "id": "nvidia-gtx-1660-super",
+      "vendor": "nvidia",
+      "pci_device": "21c4",
+      "pci_name": "TU116 [GeForce GTX 1660 SUPER]",
+      "adapter": "NVIDIA GeForce GTX 1660 SUPER",
+      "machine_class": "desktop",
+      "integrated": false,
+      "webgpu_architecture": "turing",
+      "weight": 14,
+      "estimate": true,
+      "source": "pci.ids 2026.02.12 (/usr/share/misc/pci.ids, Version 2026.02.12): имя и device id; описание адаптера DXGI выведено по форме измеренных строк («NVIDIA » + имя из скобок pci.ids, как у измеренной RTX 5070), не измерено; вес — оценка (estimate): доля строки Steam «NVIDIA GeForce GTX 1660 SUPER» 1.36 % × доля 1 на этот device id (logs/steam-videocard-2026-11.md; веса — round(доля×10), без поправки на Optimus; ноябрь 2026, снято 2026-12-11), доля между device id и потоки CPU — оценка; источники черновика: pci.ids /usr/share/misc/pci.ids (Version 2026.02.12): 10de:21c4 «TU116 [GeForce GTX 1660 SUPER]» | https://store.steampowered.com/hwsurvey/videocard/ ноябрь 2026, строка «NVIDIA GeForce GTX 1660 SUPER» 1.36 % × доля 1 (снято 2026-12-11, steam-videocard-2026-11.md)",
+      "date": "2026-12-11",
+      "unverified": true,
+      "unverified_fields": [
+        "gpu.unmasked_renderer",
+        "gpu.webgpu"
+      ],
+      "min_device_memory": 8.0,
+      "min_device_memory_source": "оценка (estimate): нижняя граница navigator.device_memory для класса модели: старшие карты (≥12 ГБ видеопамяти, высокая цена) — 16, средние дискретные и ноутбучные с dGPU (RTX 5060/4060/3060 и сопоставимые) и Arc/Iris Xe — 8, начальный уровень и встроенные — 4; источника сочетаний «видеокарта × ОЗУ» нет, значения — суждение о типичной сборке; в Steam-статистике (logs/steam-hwsurvey-2026-11.md) совместного распределения нет"
+    },
+    {
+      "id": "nvidia-gtx-1650",
+      "vendor": "nvidia",
+      "pci_device": "1f82",
+      "pci_name": "TU117 [GeForce GTX 1650]",
+      "adapter": "NVIDIA GeForce GTX 1650",
+      "machine_class": "desktop",
+      "integrated": false,
+      "webgpu_architecture": "turing",
+      "weight": 14,
+      "estimate": true,
+      "source": "pci.ids 2026.02.12 (/usr/share/misc/pci.ids, Version 2026.02.12): имя и device id; описание адаптера DXGI выведено по форме измеренных строк («NVIDIA » + имя из скобок pci.ids, как у измеренной RTX 5070), не измерено; вес — оценка (estimate): доля строки Steam «NVIDIA GeForce GTX 1650» 2.41 % × доля 0.6 на этот device id (logs/steam-videocard-2026-11.md; веса — round(доля×10), без поправки на Optimus; ноябрь 2026, снято 2026-12-11), доля между device id и потоки CPU — оценка; источники черновика: pci.ids /usr/share/misc/pci.ids (Version 2026.02.12): 10de:1f82 «TU117 [GeForce GTX 1650]» | https://store.steampowered.com/hwsurvey/videocard/ ноябрь 2026, строка «NVIDIA GeForce GTX 1650» 2.41 % × доля 0.6 (снято 2026-12-11, steam-videocard-2026-11.md)",
+      "date": "2026-12-11",
+      "unverified": true,
+      "unverified_fields": [
+        "gpu.unmasked_renderer",
+        "gpu.webgpu"
+      ],
+      "min_device_memory": 4.0,
+      "min_device_memory_source": "оценка (estimate): нижняя граница navigator.device_memory для класса модели: старшие карты (≥12 ГБ видеопамяти, высокая цена) — 16, средние дискретные и ноутбучные с dGPU (RTX 5060/4060/3060 и сопоставимые) и Arc/Iris Xe — 8, начальный уровень и встроенные — 4; источника сочетаний «видеокарта × ОЗУ» нет, значения — суждение о типичной сборке; в Steam-статистике (logs/steam-hwsurvey-2026-11.md) совместного распределения нет"
+    },
+    {
+      "id": "nvidia-gtx-1060-6gb",
+      "vendor": "nvidia",
+      "pci_device": "1c03",
+      "pci_name": "GP106 [GeForce GTX 1060 6GB]",
+      "adapter": "NVIDIA GeForce GTX 1060 6GB",
+      "machine_class": "desktop",
+      "integrated": false,
+      "webgpu_architecture": "pascal",
+      "weight": 9,
+      "estimate": true,
+      "source": "pci.ids 2026.02.12 (/usr/share/misc/pci.ids, Version 2026.02.12): имя и device id; описание адаптера DXGI выведено по форме измеренных строк («NVIDIA » + имя из скобок pci.ids, как у измеренной RTX 5070), не измерено; вес — оценка (estimate): доля строки Steam «NVIDIA GeForce GTX 1060» 1.43 % × доля 0.6 на этот device id (logs/steam-videocard-2026-11.md; веса — round(доля×10), без поправки на Optimus; ноябрь 2026, снято 2026-12-11), доля между device id и потоки CPU — оценка; источники черновика: pci.ids /usr/share/misc/pci.ids (Version 2026.02.12): 10de:1c03 «GP106 [GeForce GTX 1060 6GB]» | https://store.steampowered.com/hwsurvey/videocard/ ноябрь 2026, строка «NVIDIA GeForce GTX 1060» 1.43 % × доля 0.6 (снято 2026-12-11, steam-videocard-2026-11.md)",
+      "date": "2026-12-11",
+      "unverified": true,
+      "unverified_fields": [
+        "gpu.unmasked_renderer",
+        "gpu.webgpu"
+      ],
+      "min_device_memory": 4.0,
+      "min_device_memory_source": "оценка (estimate): нижняя граница navigator.device_memory для класса модели: старшие карты (≥12 ГБ видеопамяти, высокая цена) — 16, средние дискретные и ноутбучные с dGPU (RTX 5060/4060/3060 и сопоставимые) и Arc/Iris Xe — 8, начальный уровень и встроенные — 4; источника сочетаний «видеокарта × ОЗУ» нет, значения — суждение о типичной сборке; в Steam-статистике (logs/steam-hwsurvey-2026-11.md) совместного распределения нет"
+    },
+    {
+      "id": "nvidia-rtx-5060-laptop",
+      "vendor": "nvidia",
+      "pci_device": "2d59",
+      "pci_name": "GB206M [GeForce RTX 5060 Max-Q / Mobile]",
+      "adapter": "NVIDIA GeForce RTX 5060 Laptop GPU",
+      "machine_class": "laptop",
+      "integrated": false,
+      "webgpu_architecture": "blackwell",
+      "weight": 27,
+      "estimate": true,
+      "source": "pci.ids 2026.02.12 (/usr/share/misc/pci.ids, Version 2026.02.12): имя и device id; описание адаптера DXGI выведено по форме измеренных строк («NVIDIA » + имя из скобок pci.ids, как у измеренной RTX 5070; у ноутбучных — суффикс «Laptop GPU», как в pci.ids 10de:2521, 2561, 25ab, 2717), не измерено; вес — оценка (estimate): доля строки Steam «NVIDIA GeForce RTX 5060 Laptop GPU» 2.7 % × доля 1 на этот device id (logs/steam-videocard-2026-11.md; веса — round(доля×10), без поправки на Optimus; ноябрь 2026, снято 2026-12-11), доля между device id и потоки CPU — оценка; источники черновика: pci.ids /usr/share/misc/pci.ids (Version 2026.02.12): 10de:2d59 «GB206M [GeForce RTX 5060 Max-Q / Mobile]» | https://store.steampowered.com/hwsurvey/videocard/ ноябрь 2026, строка «NVIDIA GeForce RTX 5060 Laptop GPU» 2.7 % × доля 1 (снято 2026-12-11, steam-videocard-2026-11.md)",
+      "date": "2026-12-11",
+      "unverified": true,
+      "unverified_fields": [
+        "gpu.unmasked_renderer",
+        "gpu.webgpu"
+      ],
+      "min_device_memory": 8.0,
+      "min_device_memory_source": "оценка (estimate): нижняя граница navigator.device_memory для класса модели: старшие карты (≥12 ГБ видеопамяти, высокая цена) — 16, средние дискретные и ноутбучные с dGPU (RTX 5060/4060/3060 и сопоставимые) и Arc/Iris Xe — 8, начальный уровень и встроенные — 4; источника сочетаний «видеокарта × ОЗУ» нет, значения — суждение о типичной сборке; в Steam-статистике (logs/steam-hwsurvey-2026-11.md) совместного распределения нет"
+    },
+    {
+      "id": "nvidia-rtx-4070-laptop",
+      "vendor": "nvidia",
+      "pci_device": "2860",
+      "pci_name": "AD106M [GeForce RTX 4070 Max-Q / Mobile]",
+      "adapter": "NVIDIA GeForce RTX 4070 Laptop GPU",
+      "machine_class": "laptop",
+      "integrated": false,
+      "webgpu_architecture": "lovelace",
+      "weight": 8,
+      "estimate": true,
+      "source": "pci.ids 2026.02.12 (/usr/share/misc/pci.ids, Version 2026.02.12): имя и device id; описание адаптера DXGI выведено по форме измеренных строк («NVIDIA » + имя из скобок pci.ids, как у измеренной RTX 5070; у ноутбучных — суффикс «Laptop GPU», как в pci.ids 10de:2521, 2561, 25ab, 2717), не измерено; вес — оценка (estimate): доля строки Steam «NVIDIA GeForce RTX 4070 Laptop GPU» 0.93 % × доля 0.9 на этот device id (logs/steam-videocard-2026-11.md; веса — round(доля×10), без поправки на Optimus; ноябрь 2026, снято 2026-12-11), доля между device id и потоки CPU — оценка; источники черновика: pci.ids /usr/share/misc/pci.ids (Version 2026.02.12): 10de:2860 «AD106M [GeForce RTX 4070 Max-Q / Mobile]» | https://store.steampowered.com/hwsurvey/videocard/ ноябрь 2026, строка «NVIDIA GeForce RTX 4070 Laptop GPU» 0.93 % × доля 0.9 (снято 2026-12-11, steam-videocard-2026-11.md)",
+      "date": "2026-12-11",
+      "unverified": true,
+      "unverified_fields": [
+        "gpu.unmasked_renderer",
+        "gpu.webgpu"
+      ],
+      "min_device_memory": 16.0,
+      "min_device_memory_source": "оценка (estimate): нижняя граница navigator.device_memory для класса модели: старшие карты (≥12 ГБ видеопамяти, высокая цена) — 16, средние дискретные и ноутбучные с dGPU (RTX 5060/4060/3060 и сопоставимые) и Arc/Iris Xe — 8, начальный уровень и встроенные — 4; источника сочетаний «видеокарта × ОЗУ» нет, значения — суждение о типичной сборке; в Steam-статистике (logs/steam-hwsurvey-2026-11.md) совместного распределения нет"
+    },
+    {
+      "id": "nvidia-rtx-4060-laptop",
+      "vendor": "nvidia",
+      "pci_device": "28e0",
+      "pci_name": "AD107M [GeForce RTX 4060 Max-Q / Mobile]",
+      "adapter": "NVIDIA GeForce RTX 4060 Laptop GPU",
+      "machine_class": "laptop",
+      "integrated": false,
+      "webgpu_architecture": "lovelace",
+      "weight": 32,
+      "estimate": true,
+      "source": "pci.ids 2026.02.12 (/usr/share/misc/pci.ids, Version 2026.02.12): имя и device id; описание адаптера DXGI выведено по форме измеренных строк («NVIDIA » + имя из скобок pci.ids, как у измеренной RTX 5070; у ноутбучных — суффикс «Laptop GPU», как в pci.ids 10de:2521, 2561, 25ab, 2717), не измерено; вес — оценка (estimate): доля строки Steam «NVIDIA GeForce RTX 4060 Laptop GPU» 3.61 % × доля 0.9 на этот device id (logs/steam-videocard-2026-11.md; веса — round(доля×10), без поправки на Optimus; ноябрь 2026, снято 2026-12-11), доля между device id и потоки CPU — оценка; источники черновика: pci.ids /usr/share/misc/pci.ids (Version 2026.02.12): 10de:28e0 «AD107M [GeForce RTX 4060 Max-Q / Mobile]» | https://store.steampowered.com/hwsurvey/videocard/ ноябрь 2026, строка «NVIDIA GeForce RTX 4060 Laptop GPU» 3.61 % × доля 0.9 (снято 2026-12-11, steam-videocard-2026-11.md)",
+      "date": "2026-12-11",
+      "unverified": true,
+      "unverified_fields": [
+        "gpu.unmasked_renderer",
+        "gpu.webgpu"
+      ],
+      "min_device_memory": 8.0,
+      "min_device_memory_source": "оценка (estimate): нижняя граница navigator.device_memory для класса модели: старшие карты (≥12 ГБ видеопамяти, высокая цена) — 16, средние дискретные и ноутбучные с dGPU (RTX 5060/4060/3060 и сопоставимые) и Arc/Iris Xe — 8, начальный уровень и встроенные — 4; источника сочетаний «видеокарта × ОЗУ» нет, значения — суждение о типичной сборке; в Steam-статистике (logs/steam-hwsurvey-2026-11.md) совместного распределения нет"
+    },
+    {
+      "id": "nvidia-rtx-4050-laptop",
+      "vendor": "nvidia",
+      "pci_device": "28e1",
+      "pci_name": "AD107M [GeForce RTX 4050 Max-Q / Mobile]",
+      "adapter": "NVIDIA GeForce RTX 4050 Laptop GPU",
+      "machine_class": "laptop",
+      "integrated": false,
+      "webgpu_architecture": "lovelace",
+      "weight": 18,
+      "estimate": true,
+      "source": "pci.ids 2026.02.12 (/usr/share/misc/pci.ids, Version 2026.02.12): имя и device id; описание адаптера DXGI выведено по форме измеренных строк («NVIDIA » + имя из скобок pci.ids, как у измеренной RTX 5070; у ноутбучных — суффикс «Laptop GPU», как в pci.ids 10de:2521, 2561, 25ab, 2717), не измерено; вес — оценка (estimate): доля строки Steam «NVIDIA GeForce RTX 4050 Laptop GPU» 1.81 % × доля 1 на этот device id (logs/steam-videocard-2026-11.md; веса — round(доля×10), без поправки на Optimus; ноябрь 2026, снято 2026-12-11), доля между device id и потоки CPU — оценка; источники черновика: pci.ids /usr/share/misc/pci.ids (Version 2026.02.12): 10de:28e1 «AD107M [GeForce RTX 4050 Max-Q / Mobile]» | https://store.steampowered.com/hwsurvey/videocard/ ноябрь 2026, строка «NVIDIA GeForce RTX 4050 Laptop GPU» 1.81 % × доля 1 (снято 2026-12-11, steam-videocard-2026-11.md)",
+      "date": "2026-12-11",
+      "unverified": true,
+      "unverified_fields": [
+        "gpu.unmasked_renderer",
+        "gpu.webgpu"
+      ],
+      "min_device_memory": 8.0,
+      "min_device_memory_source": "оценка (estimate): нижняя граница navigator.device_memory для класса модели: старшие карты (≥12 ГБ видеопамяти, высокая цена) — 16, средние дискретные и ноутбучные с dGPU (RTX 5060/4060/3060 и сопоставимые) и Arc/Iris Xe — 8, начальный уровень и встроенные — 4; источника сочетаний «видеокарта × ОЗУ» нет, значения — суждение о типичной сборке; в Steam-статистике (logs/steam-hwsurvey-2026-11.md) совместного распределения нет"
+    },
+    {
+      "id": "nvidia-rtx-3060-laptop",
+      "vendor": "nvidia",
+      "pci_device": "2560",
+      "pci_name": "GA106M [GeForce RTX 3060 Mobile / Max-Q]",
+      "adapter": "NVIDIA GeForce RTX 3060 Laptop GPU",
+      "machine_class": "laptop",
+      "integrated": false,
+      "webgpu_architecture": "ampere",
+      "weight": 12,
+      "estimate": true,
+      "source": "pci.ids 2026.02.12 (/usr/share/misc/pci.ids, Version 2026.02.12): имя и device id; описание адаптера DXGI выведено по форме измеренных строк («NVIDIA » + имя из скобок pci.ids, как у измеренной RTX 5070; у ноутбучных — суффикс «Laptop GPU», как в pci.ids 10de:2521, 2561, 25ab, 2717), не измерено; вес — оценка (estimate): доля строки Steam «NVIDIA GeForce RTX 3060 Laptop GPU» 1.75 % × доля 0.7 на этот device id (logs/steam-videocard-2026-11.md; веса — round(доля×10), без поправки на Optimus; ноябрь 2026, снято 2026-12-11), доля между device id и потоки CPU — оценка; источники черновика: pci.ids /usr/share/misc/pci.ids (Version 2026.02.12): 10de:2560 «GA106M [GeForce RTX 3060 Mobile / Max-Q]» | https://store.steampowered.com/hwsurvey/videocard/ ноябрь 2026, строка «NVIDIA GeForce RTX 3060 Laptop GPU» 1.75 % × доля 0.7 (снято 2026-12-11, steam-videocard-2026-11.md)",
+      "date": "2026-12-11",
+      "unverified": true,
+      "unverified_fields": [
+        "gpu.unmasked_renderer",
+        "gpu.webgpu"
+      ],
+      "min_device_memory": 8.0,
+      "min_device_memory_source": "оценка (estimate): нижняя граница navigator.device_memory для класса модели: старшие карты (≥12 ГБ видеопамяти, высокая цена) — 16, средние дискретные и ноутбучные с dGPU (RTX 5060/4060/3060 и сопоставимые) и Arc/Iris Xe — 8, начальный уровень и встроенные — 4; источника сочетаний «видеокарта × ОЗУ» нет, значения — суждение о типичной сборке; в Steam-статистике (logs/steam-hwsurvey-2026-11.md) совместного распределения нет"
+    },
+    {
+      "id": "nvidia-rtx-3050-ti-laptop",
+      "vendor": "nvidia",
+      "pci_device": "25a0",
+      "pci_name": "GA107M [GeForce RTX 3050 Ti Mobile]",
+      "adapter": "NVIDIA GeForce RTX 3050 Ti Laptop GPU",
+      "machine_class": "laptop",
+      "integrated": false,
+      "webgpu_architecture": "ampere",
+      "weight": 4,
+      "estimate": true,
+      "source": "pci.ids 2026.02.12 (/usr/share/misc/pci.ids, Version 2026.02.12): имя и device id; описание адаптера DXGI выведено по форме измеренных строк («NVIDIA » + имя из скобок pci.ids, как у измеренной RTX 5070; у ноутбучных — суффикс «Laptop GPU», как в pci.ids 10de:2521, 2561, 25ab, 2717), не измерено; вес — оценка (estimate): доля строки Steam «NVIDIA GeForce RTX 3050 Ti Laptop GPU» 0.61 % × доля 0.7 на этот device id (logs/steam-videocard-2026-11.md; веса — round(доля×10), без поправки на Optimus; ноябрь 2026, снято 2026-12-11), доля между device id и потоки CPU — оценка; источники черновика: pci.ids /usr/share/misc/pci.ids (Version 2026.02.12): 10de:25a0 «GA107M [GeForce RTX 3050 Ti Mobile]» | https://store.steampowered.com/hwsurvey/videocard/ ноябрь 2026, строка «NVIDIA GeForce RTX 3050 Ti Laptop GPU» 0.61 % × доля 0.7 (снято 2026-12-11, steam-videocard-2026-11.md); device id исправлен 2563 → 25a0 (основной — GA107M по pci.ids 10de:25a0; 2563 — редкий GA106M)",
+      "date": "2026-12-11",
+      "unverified": true,
+      "unverified_fields": [
+        "gpu.unmasked_renderer",
+        "gpu.webgpu"
+      ],
+      "min_device_memory": 8.0,
+      "min_device_memory_source": "оценка (estimate): нижняя граница navigator.device_memory для класса модели: старшие карты (≥12 ГБ видеопамяти, высокая цена) — 16, средние дискретные и ноутбучные с dGPU (RTX 5060/4060/3060 и сопоставимые) и Arc/Iris Xe — 8, начальный уровень и встроенные — 4; источника сочетаний «видеокарта × ОЗУ» нет, значения — суждение о типичной сборке; в Steam-статистике (logs/steam-hwsurvey-2026-11.md) совместного распределения нет"
+    },
+    {
+      "id": "nvidia-rtx-3050-laptop",
+      "vendor": "nvidia",
+      "pci_device": "25a2",
+      "pci_name": "GA107M [GeForce RTX 3050 Mobile]",
+      "adapter": "NVIDIA GeForce RTX 3050 Laptop GPU",
+      "machine_class": "laptop",
+      "integrated": false,
+      "webgpu_architecture": "ampere",
+      "weight": 3,
+      "estimate": true,
+      "source": "pci.ids 2026.02.12 (/usr/share/misc/pci.ids, Version 2026.02.12): имя и device id; описание адаптера DXGI выведено по форме измеренных строк («NVIDIA » + имя из скобок pci.ids, как у измеренной RTX 5070; у ноутбучных — суффикс «Laptop GPU», как в pci.ids 10de:2521, 2561, 25ab, 2717), не измерено; вес — оценка (estimate): 0.34 % (Steam), шкала round(доля×10), не ниже 1; модель вне черновика каталога (logs/steam-videocard-2026-11.md)",
+      "date": "2026-02-12",
+      "unverified": true,
+      "unverified_fields": [
+        "gpu.unmasked_renderer",
+        "gpu.webgpu"
+      ],
+      "min_device_memory": 4.0,
+      "min_device_memory_source": "оценка (estimate): нижняя граница navigator.device_memory для класса модели: старшие карты (≥12 ГБ видеопамяти, высокая цена) — 16, средние дискретные и ноутбучные с dGPU (RTX 5060/4060/3060 и сопоставимые) и Arc/Iris Xe — 8, начальный уровень и встроенные — 4; источника сочетаний «видеокарта × ОЗУ» нет, значения — суждение о типичной сборке; в Steam-статистике (logs/steam-hwsurvey-2026-11.md) совместного распределения нет"
+    },
+    {
+      "id": "amd-radeon-graphics-granite-ridge",
+      "vendor": "amd",
+      "pci_device": "13c0",
+      "pci_name": "Granite Ridge [Radeon Graphics]",
+      "adapter": "AMD Radeon(TM) Graphics",
+      "machine_class": "desktop",
+      "integrated": true,
+      "webgpu_architecture": "rdna-2",
+      "weight": 5,
+      "estimate": true,
+      "threads": [
+        {
+          "value": 12,
+          "weight": 45
+        },
+        {
+          "value": 16,
+          "weight": 35
+        },
+        {
+          "value": 24,
+          "weight": 10
+        },
+        {
+          "value": 32,
+          "weight": 10
+        }
+      ],
+      "threads_source": "потоки CPU типичных сборок с этим iGPU (hc_preset «amd-desk-apu» черновика каталога logs/catalog-draft.json; Steam даёт только физические ядра) — не сверено (unverified); веса долей — оценка (estimate)",
+      "source": "pci.ids 2026.02.12 (/usr/share/misc/pci.ids, Version 2026.02.12): имя и device id; строка рендерера измерена: эталон reference/windows-x64/chrome-157.0.8103.78/gpu/amd-graphite/meta.json gl.GL_RENDERER «ANGLE (AMD, AMD Radeon(TM) Graphics (0x000013C0) Direct3D11 vs_5_0 ps_5_0, D3D11)»; машина эталона — 12 потоков; архитектура WebGPU измерена: gpu/amd-graphite/values.json webgpu.adapters.*.info.architecture «rdna-2»; вес — оценка (estimate): доля строки Steam «AMD Radeon(TM) Graphics (+ варианты)» 3.18 % × доля 0.15 на этот device id (logs/steam-videocard-2026-11.md; веса — round(доля×10), без поправки на Optimus; ноябрь 2026, снято 2026-12-11), доля между device id и потоки CPU — оценка; источники черновика: pci.ids /usr/share/misc/pci.ids (Version 2026.02.12): 1002:13c0 «Granite Ridge [Radeon Graphics]» | https://store.steampowered.com/hwsurvey/videocard/ ноябрь 2026, строка «AMD Radeon(TM) Graphics (+ варианты)» 3.18 % × доля 0.15 (снято 2026-12-11, steam-videocard-2026-11.md) | reference/windows-x64/chrome-157.0.8103.78/gpu/amd-graphite/meta.json GL_RENDERER",
+      "date": "2026-12-11",
+      "unverified": true,
+      "unverified_fields": [
+        "navigator.hardware_concurrency"
+      ],
+      "min_device_memory": 8.0,
+      "min_device_memory_source": "оценка (estimate): нижняя граница navigator.device_memory для класса модели: старшие карты (≥12 ГБ видеопамяти, высокая цена) — 16, средние дискретные и ноутбучные с dGPU (RTX 5060/4060/3060 и сопоставимые) и Arc/Iris Xe — 8, начальный уровень и встроенные — 4; источника сочетаний «видеокарта × ОЗУ» нет, значения — суждение о типичной сборке; в Steam-статистике (logs/steam-hwsurvey-2026-11.md) совместного распределения нет"
+    },
+    {
+      "id": "amd-radeon-graphics-raphael",
+      "vendor": "amd",
+      "pci_device": "164e",
+      "pci_name": "Raphael",
+      "adapter": "AMD Radeon(TM) Graphics",
+      "machine_class": "desktop",
+      "integrated": true,
+      "webgpu_architecture": "rdna-2",
+      "weight": 8,
+      "estimate": true,
+      "threads": [
+        {
+          "value": 12,
+          "weight": 45
+        },
+        {
+          "value": 16,
+          "weight": 35
+        },
+        {
+          "value": 24,
+          "weight": 10
+        },
+        {
+          "value": 32,
+          "weight": 10
+        }
+      ],
+      "threads_source": "потоки CPU типичных сборок с этим iGPU (hc_preset «amd-desk-apu» черновика каталога logs/catalog-draft.json; Steam даёт только физические ядра) — не сверено (unverified); веса долей — оценка (estimate)",
+      "source": "pci.ids 2026.02.12 (/usr/share/misc/pci.ids, Version 2026.02.12): имя и device id; описание адаптера DXGI выведено по форме измеренных строк («AMD Radeon(TM) Graphics» — измерена у 0x13C0; у мобильного Ryzen 7 Pro 4750U (Renoir) та же форма в комментарии chromium-157.0.8103.78 media/gpu/windows/mf_video_encoder_util.cc:565), не измерено; архитектура WebGPU (GPUAdapterInfo.architecture) — по поколению GPU, как у остальных моделей каталога, не измерена; WebGL/WebGPU-пределы — снимка iGPU 0x13C0 (amd-graphite), у этой модели не измерены (unverified); вес — оценка (estimate): доля строки Steam «AMD Radeon(TM) Graphics (+ варианты)» 3.18 % × доля 0.25 на этот device id (logs/steam-videocard-2026-11.md; веса — round(доля×10), без поправки на Optimus; ноябрь 2026, снято 2026-12-11), доля между device id и потоки CPU — оценка; источники черновика: pci.ids /usr/share/misc/pci.ids (Version 2026.02.12): 1002:164e «Raphael» | https://store.steampowered.com/hwsurvey/videocard/ ноябрь 2026, строка «AMD Radeon(TM) Graphics (+ варианты)» 3.18 % × доля 0.25 (снято 2026-12-11, steam-videocard-2026-11.md)",
+      "date": "2026-12-11",
+      "unverified": true,
+      "unverified_fields": [
+        "gpu.params",
+        "gpu.unmasked_renderer",
+        "gpu.webgpu",
+        "navigator.hardware_concurrency",
+        "gpu.webgl",
+        "gpu.webgl2",
+        "media"
+      ],
+      "min_device_memory": 8.0,
+      "min_device_memory_source": "оценка (estimate): нижняя граница navigator.device_memory для класса модели: старшие карты (≥12 ГБ видеопамяти, высокая цена) — 16, средние дискретные и ноутбучные с dGPU (RTX 5060/4060/3060 и сопоставимые) и Arc/Iris Xe — 8, начальный уровень и встроенные — 4; источника сочетаний «видеокарта × ОЗУ» нет, значения — суждение о типичной сборке; в Steam-статистике (logs/steam-hwsurvey-2026-11.md) совместного распределения нет"
+    },
+    {
+      "id": "amd-rx-5700-xt",
+      "vendor": "amd",
+      "pci_device": "731f",
+      "pci_name": "Navi 10 [Radeon RX 5600 OEM/5600 XT / 5700/5700 XT]",
+      "adapter": "AMD Radeon RX 5700 XT",
+      "machine_class": "desktop",
+      "integrated": false,
+      "webgpu_architecture": "rdna-1",
+      "weight": 6,
+      "estimate": true,
+      "source": "pci.ids 2026.02.12 (/usr/share/misc/pci.ids, Version 2026.02.12): имя и device id; описание адаптера DXGI выведено по форме измеренных строк («AMD Radeon » + модель, по форме chromium-157.0.8103.78 media/gpu/windows/mf_video_encoder_util.cc:565 (неформальный комментарий)), не измерено; архитектура WebGPU (GPUAdapterInfo.architecture) — по поколению GPU, как у остальных моделей каталога, не измерена; WebGL/WebGPU-пределы — снимка iGPU 0x13C0 (amd-graphite), у этой модели не измерены (unverified); вес — оценка (estimate): доля строки Steam «AMD Radeon RX 5700 XT» 0.55 % × доля 1 на этот device id (logs/steam-videocard-2026-11.md; веса — round(доля×10), без поправки на Optimus; ноябрь 2026, снято 2026-12-11), доля между device id и потоки CPU — оценка; источники черновика: pci.ids /usr/share/misc/pci.ids (Version 2026.02.12): 1002:731f «Navi 10 [Radeon RX 5600 OEM/5600 XT / 5700/5700 XT]» | https://store.steampowered.com/hwsurvey/videocard/ ноябрь 2026, строка «AMD Radeon RX 5700 XT» 0.55 % × доля 1 (снято 2026-12-11, steam-videocard-2026-11.md)",
+      "date": "2026-12-11",
+      "unverified": true,
+      "unverified_fields": [
+        "gpu.params",
+        "gpu.unmasked_renderer",
+        "gpu.webgpu",
+        "gpu.webgl",
+        "gpu.webgl2",
+        "media"
+      ],
+      "min_device_memory": 8.0,
+      "min_device_memory_source": "оценка (estimate): нижняя граница navigator.device_memory для класса модели: старшие карты (≥12 ГБ видеопамяти, высокая цена) — 16, средние дискретные и ноутбучные с dGPU (RTX 5060/4060/3060 и сопоставимые) и Arc/Iris Xe — 8, начальный уровень и встроенные — 4; источника сочетаний «видеокарта × ОЗУ» нет, значения — суждение о типичной сборке; в Steam-статистике (logs/steam-hwsurvey-2026-11.md) совместного распределения нет"
+    },
+    {
+      "id": "amd-rx-6600",
+      "vendor": "amd",
+      "pci_device": "73ff",
+      "pci_name": "Navi 23 [Radeon RX 6600/6600 XT/6600M]",
+      "adapter": "AMD Radeon RX 6600",
+      "machine_class": "desktop",
+      "integrated": false,
+      "webgpu_architecture": "rdna-2",
+      "weight": 8,
+      "estimate": true,
+      "source": "pci.ids 2026.02.12 (/usr/share/misc/pci.ids, Version 2026.02.12): имя и device id; описание адаптера DXGI выведено по форме измеренных строк («AMD Radeon » + модель, по форме chromium-157.0.8103.78 media/gpu/windows/mf_video_encoder_util.cc:565 (неформальный комментарий)), не измерено; архитектура WebGPU (GPUAdapterInfo.architecture) — по поколению GPU, как у остальных моделей каталога, не измерена; WebGL/WebGPU-пределы — снимка iGPU 0x13C0 (amd-graphite), у этой модели не измерены (unverified); вес — оценка (estimate): доля строки Steam «AMD Radeon RX 6600» 0.84 % × доля 1 на этот device id (logs/steam-videocard-2026-11.md; веса — round(доля×10), без поправки на Optimus; ноябрь 2026, снято 2026-12-11), доля между device id и потоки CPU — оценка; источники черновика: pci.ids /usr/share/misc/pci.ids (Version 2026.02.12): 1002:73ff «Navi 23 [Radeon RX 6600/6600 XT/6600M]» | https://store.steampowered.com/hwsurvey/videocard/ ноябрь 2026, строка «AMD Radeon RX 6600» 0.84 % × доля 1 (снято 2026-12-11, steam-videocard-2026-11.md)",
+      "date": "2026-12-11",
+      "unverified": true,
+      "unverified_fields": [
+        "gpu.params",
+        "gpu.unmasked_renderer",
+        "gpu.webgpu",
+        "gpu.webgl",
+        "gpu.webgl2",
+        "media"
+      ],
+      "min_device_memory": 8.0,
+      "min_device_memory_source": "оценка (estimate): нижняя граница navigator.device_memory для класса модели: старшие карты (≥12 ГБ видеопамяти, высокая цена) — 16, средние дискретные и ноутбучные с dGPU (RTX 5060/4060/3060 и сопоставимые) и Arc/Iris Xe — 8, начальный уровень и встроенные — 4; источника сочетаний «видеокарта × ОЗУ» нет, значения — суждение о типичной сборке; в Steam-статистике (logs/steam-hwsurvey-2026-11.md) совместного распределения нет"
+    },
+    {
+      "id": "amd-rx-6700-xt",
+      "vendor": "amd",
+      "pci_device": "73df",
+      "pci_name": "Navi 22 [Radeon RX 6700/6700 XT/6750 XT / 6800M/6850M XT]",
+      "adapter": "AMD Radeon RX 6700 XT",
+      "machine_class": "desktop",
+      "integrated": false,
+      "webgpu_architecture": "rdna-2",
+      "weight": 6,
+      "estimate": true,
+      "source": "pci.ids 2026.02.12 (/usr/share/misc/pci.ids, Version 2026.02.12): имя и device id; описание адаптера DXGI выведено по форме измеренных строк («AMD Radeon » + модель, по форме chromium-157.0.8103.78 media/gpu/windows/mf_video_encoder_util.cc:565 (неформальный комментарий)), не измерено; архитектура WebGPU (GPUAdapterInfo.architecture) — по поколению GPU, как у остальных моделей каталога, не измерена; WebGL/WebGPU-пределы — снимка iGPU 0x13C0 (amd-graphite), у этой модели не измерены (unverified); вес — оценка (estimate): доля строки Steam «AMD Radeon RX 6700 XT» 0.56 % × доля 1 на этот device id (logs/steam-videocard-2026-11.md; веса — round(доля×10), без поправки на Optimus; ноябрь 2026, снято 2026-12-11), доля между device id и потоки CPU — оценка; источники черновика: pci.ids /usr/share/misc/pci.ids (Version 2026.02.12): 1002:73df «Navi 22 [Radeon RX 6700/6700 XT/6750 XT / 6800M/6850M XT]» | https://store.steampowered.com/hwsurvey/videocard/ ноябрь 2026, строка «AMD Radeon RX 6700 XT» 0.56 % × доля 1 (снято 2026-12-11, steam-videocard-2026-11.md)",
+      "date": "2026-12-11",
+      "unverified": true,
+      "unverified_fields": [
+        "gpu.params",
+        "gpu.unmasked_renderer",
+        "gpu.webgpu",
+        "gpu.webgl",
+        "gpu.webgl2",
+        "media"
+      ],
+      "min_device_memory": 16.0,
+      "min_device_memory_source": "оценка (estimate): нижняя граница navigator.device_memory для класса модели: старшие карты (≥12 ГБ видеопамяти, высокая цена) — 16, средние дискретные и ноутбучные с dGPU (RTX 5060/4060/3060 и сопоставимые) и Arc/Iris Xe — 8, начальный уровень и встроенные — 4; источника сочетаний «видеокарта × ОЗУ» нет, значения — суждение о типичной сборке; в Steam-статистике (logs/steam-hwsurvey-2026-11.md) совместного распределения нет"
+    },
+    {
+      "id": "amd-rx-6800-xt",
+      "vendor": "amd",
+      "pci_device": "73bf",
+      "pci_name": "Navi 21 [Radeon RX 6800/6800 XT / 6900 XT]",
+      "adapter": "AMD Radeon RX 6800 XT",
+      "machine_class": "desktop",
+      "integrated": false,
+      "webgpu_architecture": "rdna-2",
+      "weight": 2,
+      "estimate": true,
+      "source": "pci.ids 2026.02.12 (/usr/share/misc/pci.ids, Version 2026.02.12): имя и device id; описание адаптера DXGI выведено по форме измеренных строк («AMD Radeon » + модель, по форме chromium-157.0.8103.78 media/gpu/windows/mf_video_encoder_util.cc:565 (неформальный комментарий)), не измерено; архитектура WebGPU (GPUAdapterInfo.architecture) — по поколению GPU, как у остальных моделей каталога, не измерена; WebGL/WebGPU-пределы — снимка iGPU 0x13C0 (amd-graphite), у этой модели не измерены (unverified); вес — оценка (estimate): 0.24 % (Steam), шкала round(доля×10), не ниже 1; модель вне черновика каталога (logs/steam-videocard-2026-11.md)",
+      "date": "2026-02-12",
+      "unverified": true,
+      "unverified_fields": [
+        "gpu.params",
+        "gpu.unmasked_renderer",
+        "gpu.webgpu",
+        "gpu.webgl",
+        "gpu.webgl2",
+        "media"
+      ],
+      "min_device_memory": 16.0,
+      "min_device_memory_source": "оценка (estimate): нижняя граница navigator.device_memory для класса модели: старшие карты (≥12 ГБ видеопамяти, высокая цена) — 16, средние дискретные и ноутбучные с dGPU (RTX 5060/4060/3060 и сопоставимые) и Arc/Iris Xe — 8, начальный уровень и встроенные — 4; источника сочетаний «видеокарта × ОЗУ» нет, значения — суждение о типичной сборке; в Steam-статистике (logs/steam-hwsurvey-2026-11.md) совместного распределения нет"
+    },
+    {
+      "id": "amd-rx-7600",
+      "vendor": "amd",
+      "pci_device": "7480",
+      "pci_name": "Navi 33 [Radeon RX 7600/7600 XT/7600M XT/7600S/7700S / PRO W7600]",
+      "adapter": "AMD Radeon RX 7600",
+      "machine_class": "desktop",
+      "integrated": false,
+      "webgpu_architecture": "rdna-3",
+      "weight": 5,
+      "estimate": true,
+      "source": "pci.ids 2026.02.12 (/usr/share/misc/pci.ids, Version 2026.02.12): имя и device id; описание адаптера DXGI выведено по форме измеренных строк («AMD Radeon » + модель, по форме chromium-157.0.8103.78 media/gpu/windows/mf_video_encoder_util.cc:565 (неформальный комментарий)), не измерено; архитектура WebGPU (GPUAdapterInfo.architecture) — по поколению GPU, как у остальных моделей каталога, не измерена; WebGL/WebGPU-пределы — снимка iGPU 0x13C0 (amd-graphite), у этой модели не измерены (unverified); вес — оценка (estimate): доля строки Steam «AMD Radeon RX 7600» 0.54 % × доля 1 на этот device id (logs/steam-videocard-2026-11.md; веса — round(доля×10), без поправки на Optimus; ноябрь 2026, снято 2026-12-11), доля между device id и потоки CPU — оценка; источники черновика: pci.ids /usr/share/misc/pci.ids (Version 2026.02.12): 1002:7480 «Navi 33 [Radeon RX 7600/7600 XT/7600M XT/7600S/7700S / PRO W7600]» | https://store.steampowered.com/hwsurvey/videocard/ ноябрь 2026, строка «AMD Radeon RX 7600» 0.54 % × доля 1 (снято 2026-12-11, steam-videocard-2026-11.md)",
+      "date": "2026-12-11",
+      "unverified": true,
+      "unverified_fields": [
+        "gpu.params",
+        "gpu.unmasked_renderer",
+        "gpu.webgpu",
+        "gpu.webgl",
+        "gpu.webgl2",
+        "media"
+      ],
+      "min_device_memory": 8.0,
+      "min_device_memory_source": "оценка (estimate): нижняя граница navigator.device_memory для класса модели: старшие карты (≥12 ГБ видеопамяти, высокая цена) — 16, средние дискретные и ноутбучные с dGPU (RTX 5060/4060/3060 и сопоставимые) и Arc/Iris Xe — 8, начальный уровень и встроенные — 4; источника сочетаний «видеокарта × ОЗУ» нет, значения — суждение о типичной сборке; в Steam-статистике (logs/steam-hwsurvey-2026-11.md) совместного распределения нет"
+    },
+    {
+      "id": "amd-rx-7800-xt",
+      "vendor": "amd",
+      "pci_device": "747e",
+      "pci_name": "Navi 32 [Radeon RX 7700 XT / 7800 XT]",
+      "adapter": "AMD Radeon RX 7800 XT",
+      "machine_class": "desktop",
+      "integrated": false,
+      "webgpu_architecture": "rdna-3",
+      "weight": 6,
+      "estimate": true,
+      "source": "pci.ids 2026.02.12 (/usr/share/misc/pci.ids, Version 2026.02.12): имя и device id; описание адаптера DXGI выведено по форме измеренных строк («AMD Radeon » + модель, по форме chromium-157.0.8103.78 media/gpu/windows/mf_video_encoder_util.cc:565 (неформальный комментарий)), не измерено; архитектура WebGPU (GPUAdapterInfo.architecture) — по поколению GPU, как у остальных моделей каталога, не измерена; WebGL/WebGPU-пределы — снимка iGPU 0x13C0 (amd-graphite), у этой модели не измерены (unverified); вес — оценка (estimate): доля строки Steam «AMD Radeon RX 7800 XT» 0.63 % × доля 1 на этот device id (logs/steam-videocard-2026-11.md; веса — round(доля×10), без поправки на Optimus; ноябрь 2026, снято 2026-12-11), доля между device id и потоки CPU — оценка; источники черновика: pci.ids /usr/share/misc/pci.ids (Version 2026.02.12): 1002:747e «Navi 32 [Radeon RX 7700 XT / 7800 XT]» | https://store.steampowered.com/hwsurvey/videocard/ ноябрь 2026, строка «AMD Radeon RX 7800 XT» 0.63 % × доля 1 (снято 2026-12-11, steam-videocard-2026-11.md)",
+      "date": "2026-12-11",
+      "unverified": true,
+      "unverified_fields": [
+        "gpu.params",
+        "gpu.unmasked_renderer",
+        "gpu.webgpu",
+        "gpu.webgl",
+        "gpu.webgl2",
+        "media"
+      ],
+      "min_device_memory": 16.0,
+      "min_device_memory_source": "оценка (estimate): нижняя граница navigator.device_memory для класса модели: старшие карты (≥12 ГБ видеопамяти, высокая цена) — 16, средние дискретные и ноутбучные с dGPU (RTX 5060/4060/3060 и сопоставимые) и Arc/Iris Xe — 8, начальный уровень и встроенные — 4; источника сочетаний «видеокарта × ОЗУ» нет, значения — суждение о типичной сборке; в Steam-статистике (logs/steam-hwsurvey-2026-11.md) совместного распределения нет"
+    },
+    {
+      "id": "amd-rx-7900-xtx",
+      "vendor": "amd",
+      "pci_device": "744c",
+      "pci_name": "Navi 31 [Radeon RX 7900 XT/7900 XTX/7900 GRE/7900M]",
+      "adapter": "AMD Radeon RX 7900 XTX",
+      "machine_class": "desktop",
+      "integrated": false,
+      "webgpu_architecture": "rdna-3",
+      "weight": 4,
+      "estimate": true,
+      "source": "pci.ids 2026.02.12 (/usr/share/misc/pci.ids, Version 2026.02.12): имя и device id; описание адаптера DXGI выведено по форме измеренных строк («AMD Radeon » + модель, по форме chromium-157.0.8103.78 media/gpu/windows/mf_video_encoder_util.cc:565 (неформальный комментарий)), не измерено; архитектура WebGPU (GPUAdapterInfo.architecture) — по поколению GPU, как у остальных моделей каталога, не измерена; WebGL/WebGPU-пределы — снимка iGPU 0x13C0 (amd-graphite), у этой модели не измерены (unverified); вес — оценка (estimate): 0.42 % (Steam), шкала round(доля×10), не ниже 1; модель вне черновика каталога (logs/steam-videocard-2026-11.md)",
+      "date": "2026-02-12",
+      "unverified": true,
+      "unverified_fields": [
+        "gpu.params",
+        "gpu.unmasked_renderer",
+        "gpu.webgpu",
+        "gpu.webgl",
+        "gpu.webgl2",
+        "media"
+      ],
+      "min_device_memory": 16.0,
+      "min_device_memory_source": "оценка (estimate): нижняя граница navigator.device_memory для класса модели: старшие карты (≥12 ГБ видеопамяти, высокая цена) — 16, средние дискретные и ноутбучные с dGPU (RTX 5060/4060/3060 и сопоставимые) и Arc/Iris Xe — 8, начальный уровень и встроенные — 4; источника сочетаний «видеокарта × ОЗУ» нет, значения — суждение о типичной сборке; в Steam-статистике (logs/steam-hwsurvey-2026-11.md) совместного распределения нет"
+    },
+    {
+      "id": "amd-rx-9070-xt",
+      "vendor": "amd",
+      "pci_device": "7550",
+      "pci_name": "Navi 48 [Radeon RX 9070/9070 XT/9070 GRE]",
+      "adapter": "AMD Radeon RX 9070 XT",
+      "machine_class": "desktop",
+      "integrated": false,
+      "webgpu_architecture": "rdna-4",
+      "weight": 17,
+      "estimate": true,
+      "source": "pci.ids 2026.02.12 (/usr/share/misc/pci.ids, Version 2026.02.12): имя и device id; описание адаптера DXGI выведено по форме измеренных строк («AMD Radeon » + модель, по форме chromium-157.0.8103.78 media/gpu/windows/mf_video_encoder_util.cc:565 (неформальный комментарий)), не измерено; архитектура WebGPU (GPUAdapterInfo.architecture) — по поколению GPU, как у остальных моделей каталога, не измерена; WebGL/WebGPU-пределы — снимка iGPU 0x13C0 (amd-graphite), у этой модели не измерены (unverified); вес — оценка (estimate): доля строки Steam «AMD Radeon RX 9070 XT» 1.68 % × доля 1 на этот device id (logs/steam-videocard-2026-11.md; веса — round(доля×10), без поправки на Optimus; ноябрь 2026, снято 2026-12-11), доля между device id и потоки CPU — оценка; источники черновика: pci.ids /usr/share/misc/pci.ids (Version 2026.02.12): 1002:7550 «Navi 48 [Radeon RX 9070/9070 XT/9070 GRE]» | https://store.steampowered.com/hwsurvey/videocard/ ноябрь 2026, строка «AMD Radeon RX 9070 XT» 1.68 % × доля 1 (снято 2026-12-11, steam-videocard-2026-11.md)",
+      "date": "2026-12-11",
+      "unverified": true,
+      "unverified_fields": [
+        "gpu.params",
+        "gpu.unmasked_renderer",
+        "gpu.webgpu",
+        "gpu.webgl",
+        "gpu.webgl2",
+        "media"
+      ],
+      "min_device_memory": 16.0,
+      "min_device_memory_source": "оценка (estimate): нижняя граница navigator.device_memory для класса модели: старшие карты (≥12 ГБ видеопамяти, высокая цена) — 16, средние дискретные и ноутбучные с dGPU (RTX 5060/4060/3060 и сопоставимые) и Arc/Iris Xe — 8, начальный уровень и встроенные — 4; источника сочетаний «видеокарта × ОЗУ» нет, значения — суждение о типичной сборке; в Steam-статистике (logs/steam-hwsurvey-2026-11.md) совместного распределения нет"
+    },
+    {
+      "id": "amd-radeon-graphics-renoir",
+      "vendor": "amd",
+      "pci_device": "1636",
+      "pci_name": "Renoir [Radeon Vega Series / Radeon Vega Mobile Series]",
+      "adapter": "AMD Radeon(TM) Graphics",
+      "machine_class": "laptop",
+      "integrated": true,
+      "webgpu_architecture": "gcn-5",
+      "weight": 6,
+      "estimate": true,
+      "threads": [
+        {
+          "value": 8,
+          "weight": 15
+        },
+        {
+          "value": 12,
+          "weight": 35
+        },
+        {
+          "value": 16,
+          "weight": 50
+        }
+      ],
+      "threads_source": "потоки CPU типичных сборок с этим iGPU (hc_preset «amd-laptop-apu» черновика каталога logs/catalog-draft.json; Steam даёт только физические ядра) — не сверено (unverified); веса долей — оценка (estimate)",
+      "source": "pci.ids 2026.02.12 (/usr/share/misc/pci.ids, Version 2026.02.12): имя и device id; описание адаптера DXGI выведено по форме измеренных строк («AMD Radeon(TM) Graphics» — измерена у 0x13C0; у мобильного Ryzen 7 Pro 4750U (Renoir) та же форма в комментарии chromium-157.0.8103.78 media/gpu/windows/mf_video_encoder_util.cc:565), не измерено; архитектура WebGPU (GPUAdapterInfo.architecture) — по поколению GPU, как у остальных моделей каталога, не измерена; WebGL/WebGPU-пределы — снимка iGPU 0x13C0 (amd-graphite), у этой модели не измерены (unverified); вес — оценка (estimate): доля строки Steam «AMD Radeon(TM) Graphics (+ варианты)» 3.18 % × доля 0.2 на этот device id (logs/steam-videocard-2026-11.md; веса — round(доля×10), без поправки на Optimus; ноябрь 2026, снято 2026-12-11), доля между device id и потоки CPU — оценка; источники черновика: pci.ids /usr/share/misc/pci.ids (Version 2026.02.12): 1002:1636 «Renoir [Radeon Vega Series / Radeon Vega Mobile Series]» | https://store.steampowered.com/hwsurvey/videocard/ ноябрь 2026, строка «AMD Radeon(TM) Graphics (+ варианты)» 3.18 % × доля 0.2 (снято 2026-12-11, steam-videocard-2026-11.md)",
+      "date": "2026-12-11",
+      "unverified": true,
+      "unverified_fields": [
+        "gpu.params",
+        "gpu.unmasked_renderer",
+        "gpu.webgpu",
+        "navigator.hardware_concurrency",
+        "gpu.webgl",
+        "gpu.webgl2",
+        "media"
+      ],
+      "min_device_memory": 8.0,
+      "min_device_memory_source": "оценка (estimate): нижняя граница navigator.device_memory для класса модели: старшие карты (≥12 ГБ видеопамяти, высокая цена) — 16, средние дискретные и ноутбучные с dGPU (RTX 5060/4060/3060 и сопоставимые) и Arc/Iris Xe — 8, начальный уровень и встроенные — 4; источника сочетаний «видеокарта × ОЗУ» нет, значения — суждение о типичной сборке; в Steam-статистике (logs/steam-hwsurvey-2026-11.md) совместного распределения нет"
+    },
+    {
+      "id": "amd-radeon-graphics-cezanne",
+      "vendor": "amd",
+      "pci_device": "1638",
+      "pci_name": "Cezanne [Radeon Vega Series / Radeon Vega Mobile Series]",
+      "adapter": "AMD Radeon(TM) Graphics",
+      "machine_class": "laptop",
+      "integrated": true,
+      "webgpu_architecture": "gcn-5",
+      "weight": 10,
+      "estimate": true,
+      "threads": [
+        {
+          "value": 8,
+          "weight": 15
+        },
+        {
+          "value": 12,
+          "weight": 35
+        },
+        {
+          "value": 16,
+          "weight": 50
+        }
+      ],
+      "threads_source": "потоки CPU типичных сборок с этим iGPU (hc_preset «amd-laptop-apu» черновика каталога logs/catalog-draft.json; Steam даёт только физические ядра) — не сверено (unverified); веса долей — оценка (estimate)",
+      "source": "pci.ids 2026.02.12 (/usr/share/misc/pci.ids, Version 2026.02.12): имя и device id; описание адаптера DXGI выведено по форме измеренных строк («AMD Radeon(TM) Graphics» — измерена у 0x13C0; у мобильного Ryzen 7 Pro 4750U (Renoir) та же форма в комментарии chromium-157.0.8103.78 media/gpu/windows/mf_video_encoder_util.cc:565), не измерено; архитектура WebGPU (GPUAdapterInfo.architecture) — по поколению GPU, как у остальных моделей каталога, не измерена; WebGL/WebGPU-пределы — снимка iGPU 0x13C0 (amd-graphite), у этой модели не измерены (unverified); вес — оценка (estimate): доля строки Steam «AMD Radeon(TM) Graphics (+ варианты)» 3.18 % × доля 0.3 на этот device id (logs/steam-videocard-2026-11.md; веса — round(доля×10), без поправки на Optimus; ноябрь 2026, снято 2026-12-11), доля между device id и потоки CPU — оценка; источники черновика: pci.ids /usr/share/misc/pci.ids (Version 2026.02.12): 1002:1638 «Cezanne [Radeon Vega Series / Radeon Vega Mobile Series]» | https://store.steampowered.com/hwsurvey/videocard/ ноябрь 2026, строка «AMD Radeon(TM) Graphics (+ варианты)» 3.18 % × доля 0.3 (снято 2026-12-11, steam-videocard-2026-11.md)",
+      "date": "2026-12-11",
+      "unverified": true,
+      "unverified_fields": [
+        "gpu.params",
+        "gpu.unmasked_renderer",
+        "gpu.webgpu",
+        "navigator.hardware_concurrency",
+        "gpu.webgl",
+        "gpu.webgl2",
+        "media"
+      ],
+      "min_device_memory": 8.0,
+      "min_device_memory_source": "оценка (estimate): нижняя граница navigator.device_memory для класса модели: старшие карты (≥12 ГБ видеопамяти, высокая цена) — 16, средние дискретные и ноутбучные с dGPU (RTX 5060/4060/3060 и сопоставимые) и Arc/Iris Xe — 8, начальный уровень и встроенные — 4; источника сочетаний «видеокарта × ОЗУ» нет, значения — суждение о типичной сборке; в Steam-статистике (logs/steam-hwsurvey-2026-11.md) совместного распределения нет"
+    },
+    {
+      "id": "amd-radeon-780m",
+      "vendor": "amd",
+      "pci_device": "15bf",
+      "pci_name": "Phoenix1",
+      "adapter": "AMD Radeon 780M Graphics",
+      "machine_class": "laptop",
+      "integrated": true,
+      "webgpu_architecture": "rdna-3",
+      "weight": 3,
+      "estimate": true,
+      "threads": [
+        {
+          "value": 8,
+          "weight": 15
+        },
+        {
+          "value": 12,
+          "weight": 35
+        },
+        {
+          "value": 16,
+          "weight": 50
+        }
+      ],
+      "threads_source": "потоки CPU типичных сборок с этим iGPU (hc_preset «amd-laptop-apu» черновика каталога logs/catalog-draft.json; Steam даёт только физические ядра) — не сверено (unverified); веса долей — оценка (estimate)",
+      "source": "pci.ids 2026.02.12 (/usr/share/misc/pci.ids, Version 2026.02.12): имя и device id; описание адаптера DXGI выведено по форме измеренных строк («AMD Radeon » + модель, по форме chromium-157.0.8103.78 media/gpu/windows/mf_video_encoder_util.cc:565 (неформальный комментарий)), не измерено; архитектура WebGPU (GPUAdapterInfo.architecture) — по поколению GPU, как у остальных моделей каталога, не измерена; WebGL/WebGPU-пределы — снимка iGPU 0x13C0 (amd-graphite), у этой модели не измерены (unverified); вес — оценка (estimate): доля строки Steam «AMD Radeon 780M Graphics» 0.33 % × доля 1 на этот device id (logs/steam-videocard-2026-11.md; веса — round(доля×10), без поправки на Optimus; ноябрь 2026, снято 2026-12-11), доля между device id и потоки CPU — оценка; источники черновика: pci.ids /usr/share/misc/pci.ids (Version 2026.02.12): 1002:15bf «Phoenix1» | https://store.steampowered.com/hwsurvey/videocard/ ноябрь 2026, строка «AMD Radeon 780M Graphics» 0.33 % × доля 1 (снято 2026-12-11, steam-videocard-2026-11.md)",
+      "date": "2026-12-11",
+      "unverified": true,
+      "unverified_fields": [
+        "gpu.params",
+        "gpu.unmasked_renderer",
+        "gpu.webgpu",
+        "navigator.hardware_concurrency",
+        "gpu.webgl",
+        "gpu.webgl2",
+        "media"
+      ],
+      "min_device_memory": 16.0,
+      "min_device_memory_source": "оценка (estimate): нижняя граница navigator.device_memory для класса модели: старшие карты (≥12 ГБ видеопамяти, высокая цена) — 16, средние дискретные и ноутбучные с dGPU (RTX 5060/4060/3060 и сопоставимые) и Arc/Iris Xe — 8, начальный уровень и встроенные — 4; источника сочетаний «видеокарта × ОЗУ» нет, значения — суждение о типичной сборке; в Steam-статистике (logs/steam-hwsurvey-2026-11.md) совместного распределения нет"
+    },
+    {
+      "id": "intel-uhd-770",
+      "vendor": "intel",
+      "pci_device": "4680",
+      "pci_name": "Alder Lake-S GT1 [UHD Graphics 770]",
+      "adapter": "Intel(R) UHD Graphics 770",
+      "machine_class": "desktop",
+      "integrated": true,
+      "webgpu_architecture": "gen-12lp",
+      "weight": 3,
+      "estimate": true,
+      "threads": [
+        {
+          "value": 16,
+          "weight": 3
+        },
+        {
+          "value": 20,
+          "weight": 3
+        },
+        {
+          "value": 24,
+          "weight": 2
+        },
+        {
+          "value": 32,
+          "weight": 1
+        }
+      ],
+      "threads_source": "потоки CPU семейства, с которым поставляется iGPU (спецификации Intel ARK / AMD) — не сверено (unverified): спецификаций производителя в проекте нет; веса долей — оценка (estimate)",
+      "source": "pci.ids 2026.02.12 (/usr/share/misc/pci.ids, Version 2026.02.12): имя и device id; описание адаптера DXGI выведено по форме измеренных строк («Intel(R) UHD Graphics 630» — chromium-157.0.8103.78 gpu/config/gpu_control_list_entry_unittest.cc:1104; Iris(R)/Arc(TM) — mf_video_encoder_util.cc:569), не измерено; вес — оценка (estimate): строки нет, оценка 0.3, шкала round(доля×10), не ниже 1; модель вне черновика каталога (logs/steam-videocard-2026-11.md)",
+      "date": "2026-02-12",
+      "unverified": true,
+      "unverified_fields": [
+        "gpu.unmasked_renderer",
+        "navigator.hardware_concurrency"
+      ],
+      "min_device_memory": 4.0,
+      "min_device_memory_source": "оценка (estimate): нижняя граница navigator.device_memory для класса модели: старшие карты (≥12 ГБ видеопамяти, высокая цена) — 16, средние дискретные и ноутбучные с dGPU (RTX 5060/4060/3060 и сопоставимые) и Arc/Iris Xe — 8, начальный уровень и встроенные — 4; источника сочетаний «видеокарта × ОЗУ» нет, значения — суждение о типичной сборке; в Steam-статистике (logs/steam-hwsurvey-2026-11.md) совместного распределения нет"
+    },
+    {
+      "id": "intel-uhd-730",
+      "vendor": "intel",
+      "pci_device": "4692",
+      "pci_name": "Alder Lake-S GT1 [UHD Graphics 730]",
+      "adapter": "Intel(R) UHD Graphics 730",
+      "machine_class": "desktop",
+      "integrated": true,
+      "webgpu_architecture": "gen-12lp",
+      "weight": 3,
+      "estimate": true,
+      "threads": [
+        {
+          "value": 8,
+          "weight": 2
+        },
+        {
+          "value": 12,
+          "weight": 3
+        },
+        {
+          "value": 16,
+          "weight": 2
+        }
+      ],
+      "threads_source": "потоки CPU семейства, с которым поставляется iGPU (спецификации Intel ARK / AMD) — не сверено (unverified): спецификаций производителя в проекте нет; веса долей — оценка (estimate)",
+      "source": "pci.ids 2026.02.12 (/usr/share/misc/pci.ids, Version 2026.02.12): имя и device id; описание адаптера DXGI выведено по форме измеренных строк («Intel(R) UHD Graphics 630» — chromium-157.0.8103.78 gpu/config/gpu_control_list_entry_unittest.cc:1104; Iris(R)/Arc(TM) — mf_video_encoder_util.cc:569), не измерено; вес — оценка (estimate): строки нет, оценка, шкала round(доля×10), не ниже 1; модель вне черновика каталога (logs/steam-videocard-2026-11.md)",
+      "date": "2026-02-12",
+      "unverified": true,
+      "unverified_fields": [
+        "gpu.unmasked_renderer",
+        "navigator.hardware_concurrency"
+      ],
+      "min_device_memory": 4.0,
+      "min_device_memory_source": "оценка (estimate): нижняя граница navigator.device_memory для класса модели: старшие карты (≥12 ГБ видеопамяти, высокая цена) — 16, средние дискретные и ноутбучные с dGPU (RTX 5060/4060/3060 и сопоставимые) и Arc/Iris Xe — 8, начальный уровень и встроенные — 4; источника сочетаний «видеокарта × ОЗУ» нет, значения — суждение о типичной сборке; в Steam-статистике (logs/steam-hwsurvey-2026-11.md) совместного распределения нет"
+    },
+    {
+      "id": "intel-uhd-630-cfl",
+      "vendor": "intel",
+      "pci_device": "3e92",
+      "pci_name": "CoffeeLake-S GT2 [UHD Graphics 630]",
+      "adapter": "Intel(R) UHD Graphics 630",
+      "machine_class": "desktop",
+      "integrated": true,
+      "webgpu_architecture": "gen-9",
+      "weight": 2,
+      "estimate": true,
+      "threads": [
+        {
+          "value": 6,
+          "weight": 40
+        },
+        {
+          "value": 8,
+          "weight": 20
+        },
+        {
+          "value": 12,
+          "weight": 30
+        },
+        {
+          "value": 16,
+          "weight": 10
+        }
+      ],
+      "threads_source": "потоки CPU типичных сборок с этим iGPU (hc_preset «intel-desk-old» черновика каталога logs/catalog-draft.json; Steam даёт только физические ядра) — не сверено (unverified); веса долей — оценка (estimate)",
+      "source": "pci.ids 2026.02.12 (/usr/share/misc/pci.ids, Version 2026.02.12): имя и device id; описание адаптера DXGI выведено по форме измеренных строк («Intel(R) UHD Graphics 630» — chromium-157.0.8103.78 gpu/config/gpu_control_list_entry_unittest.cc:1104; Iris(R)/Arc(TM) — mf_video_encoder_util.cc:569), не измерено; вес — оценка (estimate): доля строки Steam «Intel UHD Graphics 630» 0.26 % × доля 0.6 на этот device id (logs/steam-videocard-2026-11.md; веса — round(доля×10), без поправки на Optimus; ноябрь 2026, снято 2026-12-11), доля между device id и потоки CPU — оценка; источники черновика: pci.ids /usr/share/misc/pci.ids (Version 2026.02.12): 8086:3e92 «CoffeeLake-S GT2 [UHD Graphics 630]» | https://store.steampowered.com/hwsurvey/videocard/ ноябрь 2026, строка «Intel UHD Graphics 630» 0.26 % × доля 0.6 (снято 2026-12-11, steam-videocard-2026-11.md)",
+      "date": "2026-12-11",
+      "unverified": true,
+      "unverified_fields": [
+        "gpu.unmasked_renderer",
+        "navigator.hardware_concurrency"
+      ],
+      "min_device_memory": 8.0,
+      "min_device_memory_source": "оценка (estimate): нижняя граница navigator.device_memory для класса модели: старшие карты (≥12 ГБ видеопамяти, высокая цена) — 16, средние дискретные и ноутбучные с dGPU (RTX 5060/4060/3060 и сопоставимые) и Arc/Iris Xe — 8, начальный уровень и встроенные — 4; источника сочетаний «видеокарта × ОЗУ» нет, значения — суждение о типичной сборке; в Steam-статистике (logs/steam-hwsurvey-2026-11.md) совместного распределения нет"
+    },
+    {
+      "id": "intel-uhd-630-cml",
+      "vendor": "intel",
+      "pci_device": "9bc5",
+      "pci_name": "CometLake-S GT2 [UHD Graphics 630]",
+      "adapter": "Intel(R) UHD Graphics 630",
+      "machine_class": "desktop",
+      "integrated": true,
+      "webgpu_architecture": "gen-9",
+      "weight": 1,
+      "estimate": true,
+      "threads": [
+        {
+          "value": 8,
+          "weight": 2
+        },
+        {
+          "value": 12,
+          "weight": 3
+        },
+        {
+          "value": 16,
+          "weight": 2
+        },
+        {
+          "value": 20,
+          "weight": 1
+        }
+      ],
+      "threads_source": "потоки CPU семейства, с которым поставляется iGPU (спецификации Intel ARK / AMD) — не сверено (unverified): спецификаций производителя в проекте нет; веса долей — оценка (estimate)",
+      "source": "pci.ids 2026.02.12 (/usr/share/misc/pci.ids, Version 2026.02.12): имя и device id; описание адаптера DXGI выведено по форме измеренных строк («Intel(R) UHD Graphics 630» — chromium-157.0.8103.78 gpu/config/gpu_control_list_entry_unittest.cc:1104; Iris(R)/Arc(TM) — mf_video_encoder_util.cc:569), не измерено; вес — оценка (estimate): 0.26 % × 0.4 (Steam), шкала round(доля×10), не ниже 1; модель вне черновика каталога (logs/steam-videocard-2026-11.md)",
+      "date": "2026-02-12",
+      "unverified": true,
+      "unverified_fields": [
+        "gpu.unmasked_renderer",
+        "navigator.hardware_concurrency"
+      ],
+      "min_device_memory": 4.0,
+      "min_device_memory_source": "оценка (estimate): нижняя граница navigator.device_memory для класса модели: старшие карты (≥12 ГБ видеопамяти, высокая цена) — 16, средние дискретные и ноутбучные с dGPU (RTX 5060/4060/3060 и сопоставимые) и Arc/Iris Xe — 8, начальный уровень и встроенные — 4; источника сочетаний «видеокарта × ОЗУ» нет, значения — суждение о типичной сборке; в Steam-статистике (logs/steam-hwsurvey-2026-11.md) совместного распределения нет"
+    },
+    {
+      "id": "intel-arc-a770",
+      "vendor": "intel",
+      "pci_device": "56a0",
+      "pci_name": "DG2 [Arc A770]",
+      "adapter": "Intel(R) Arc(TM) A770 Graphics",
+      "machine_class": "desktop",
+      "integrated": false,
+      "webgpu_architecture": "gen-12hp",
+      "weight": 1,
+      "estimate": true,
+      "source": "pci.ids 2026.02.12 (/usr/share/misc/pci.ids, Version 2026.02.12): имя и device id; описание адаптера DXGI выведено по форме измеренных строк («Intel(R) UHD Graphics 630» — chromium-157.0.8103.78 gpu/config/gpu_control_list_entry_unittest.cc:1104; Iris(R)/Arc(TM) — mf_video_encoder_util.cc:569), не измерено; вес — оценка (estimate): < 0.16 % (Steam), шкала round(доля×10), не ниже 1; модель вне черновика каталога (logs/steam-videocard-2026-11.md)",
+      "date": "2026-02-12",
+      "unverified": true,
+      "unverified_fields": [
+        "gpu.unmasked_renderer"
+      ],
+      "min_device_memory": 16.0,
+      "min_device_memory_source": "оценка (estimate): нижняя граница navigator.device_memory для класса модели: старшие карты (≥12 ГБ видеопамяти, высокая цена) — 16, средние дискретные и ноутбучные с dGPU (RTX 5060/4060/3060 и сопоставимые) и Arc/Iris Xe — 8, начальный уровень и встроенные — 4; источника сочетаний «видеокарта × ОЗУ» нет, значения — суждение о типичной сборке; в Steam-статистике (logs/steam-hwsurvey-2026-11.md) совместного распределения нет"
+    },
+    {
+      "id": "intel-arc-b580",
+      "vendor": "intel",
+      "pci_device": "e20b",
+      "pci_name": "Battlemage G21 [Arc B580]",
+      "adapter": "Intel(R) Arc(TM) B580 Graphics",
+      "machine_class": "desktop",
+      "integrated": false,
+      "webgpu_architecture": "xe-2hpg",
+      "weight": 1,
+      "estimate": true,
+      "source": "pci.ids 2026.02.12 (/usr/share/misc/pci.ids, Version 2026.02.12): имя и device id; описание адаптера DXGI выведено по форме измеренных строк («Intel(R) UHD Graphics 630» — chromium-157.0.8103.78 gpu/config/gpu_control_list_entry_unittest.cc:1104; Iris(R)/Arc(TM) — mf_video_encoder_util.cc:569), не измерено; вес — оценка (estimate): < 0.16 % (Steam), шкала round(доля×10), не ниже 1; модель вне черновика каталога (logs/steam-videocard-2026-11.md)",
+      "date": "2026-02-12",
+      "unverified": true,
+      "unverified_fields": [
+        "gpu.unmasked_renderer"
+      ],
+      "min_device_memory": 8.0,
+      "min_device_memory_source": "оценка (estimate): нижняя граница navigator.device_memory для класса модели: старшие карты (≥12 ГБ видеопамяти, высокая цена) — 16, средние дискретные и ноутбучные с dGPU (RTX 5060/4060/3060 и сопоставимые) и Arc/Iris Xe — 8, начальный уровень и встроенные — 4; источника сочетаний «видеокарта × ОЗУ» нет, значения — суждение о типичной сборке; в Steam-статистике (logs/steam-hwsurvey-2026-11.md) совместного распределения нет"
+    },
+    {
+      "id": "intel-iris-xe-tgl",
+      "vendor": "intel",
+      "pci_device": "9a49",
+      "pci_name": "TigerLake-LP GT2 [Iris Xe Graphics]",
+      "adapter": "Intel(R) Iris(R) Xe Graphics",
+      "machine_class": "laptop",
+      "integrated": true,
+      "webgpu_architecture": "gen-12lp",
+      "weight": 6,
+      "estimate": true,
+      "threads": [
+        {
+          "value": 8,
+          "weight": 100
+        }
+      ],
+      "threads_source": "потоки CPU типичных сборок с этим iGPU (hc_preset «laptop-thin-old» черновика каталога logs/catalog-draft.json; Steam даёт только физические ядра) — не сверено (unverified); веса долей — оценка (estimate)",
+      "source": "pci.ids 2026.02.12 (/usr/share/misc/pci.ids, Version 2026.02.12): имя и device id; описание адаптера DXGI выведено по форме измеренных строк («Intel(R) UHD Graphics 630» — chromium-157.0.8103.78 gpu/config/gpu_control_list_entry_unittest.cc:1104; Iris(R)/Arc(TM) — mf_video_encoder_util.cc:569), не измерено; вес — оценка (estimate): доля строки Steam «Intel Iris Xe Graphics» 1.77 % × доля 0.35 на этот device id (logs/steam-videocard-2026-11.md; веса — round(доля×10), без поправки на Optimus; ноябрь 2026, снято 2026-12-11), доля между device id и потоки CPU — оценка; источники черновика: pci.ids /usr/share/misc/pci.ids (Version 2026.02.12): 8086:9a49 «TigerLake-LP GT2 [Iris Xe Graphics]» | https://store.steampowered.com/hwsurvey/videocard/ ноябрь 2026, строка «Intel Iris Xe Graphics» 1.77 % × доля 0.35 (снято 2026-12-11, steam-videocard-2026-11.md)",
+      "date": "2026-12-11",
+      "unverified": true,
+      "unverified_fields": [
+        "gpu.unmasked_renderer",
+        "navigator.hardware_concurrency"
+      ],
+      "min_device_memory": 8.0,
+      "min_device_memory_source": "оценка (estimate): нижняя граница navigator.device_memory для класса модели: старшие карты (≥12 ГБ видеопамяти, высокая цена) — 16, средние дискретные и ноутбучные с dGPU (RTX 5060/4060/3060 и сопоставимые) и Arc/Iris Xe — 8, начальный уровень и встроенные — 4; источника сочетаний «видеокарта × ОЗУ» нет, значения — суждение о типичной сборке; в Steam-статистике (logs/steam-hwsurvey-2026-11.md) совместного распределения нет"
+    },
+    {
+      "id": "intel-iris-xe-adl",
+      "vendor": "intel",
+      "pci_device": "46a6",
+      "pci_name": "Alder Lake-P GT2 [Iris Xe Graphics]",
+      "adapter": "Intel(R) Iris(R) Xe Graphics",
+      "machine_class": "laptop",
+      "integrated": true,
+      "webgpu_architecture": "gen-12lp",
+      "weight": 6,
+      "estimate": true,
+      "threads": [
+        {
+          "value": 8,
+          "weight": 10
+        },
+        {
+          "value": 12,
+          "weight": 45
+        },
+        {
+          "value": 16,
+          "weight": 35
+        },
+        {
+          "value": 20,
+          "weight": 10
+        }
+      ],
+      "threads_source": "потоки CPU типичных сборок с этим iGPU (hc_preset «laptop-thin» черновика каталога logs/catalog-draft.json; Steam даёт только физические ядра) — не сверено (unverified); веса долей — оценка (estimate)",
+      "source": "pci.ids 2026.02.12 (/usr/share/misc/pci.ids, Version 2026.02.12): имя и device id; описание адаптера DXGI выведено по форме измеренных строк («Intel(R) UHD Graphics 630» — chromium-157.0.8103.78 gpu/config/gpu_control_list_entry_unittest.cc:1104; Iris(R)/Arc(TM) — mf_video_encoder_util.cc:569), не измерено; вес — оценка (estimate): доля строки Steam «Intel Iris Xe Graphics» 1.77 % × доля 0.35 на этот device id (logs/steam-videocard-2026-11.md; веса — round(доля×10), без поправки на Optimus; ноябрь 2026, снято 2026-12-11), доля между device id и потоки CPU — оценка; источники черновика: pci.ids /usr/share/misc/pci.ids (Version 2026.02.12): 8086:46a6 «Alder Lake-P GT2 [Iris Xe Graphics]» | https://store.steampowered.com/hwsurvey/videocard/ ноябрь 2026, строка «Intel Iris Xe Graphics» 1.77 % × доля 0.35 (снято 2026-12-11, steam-videocard-2026-11.md)",
+      "date": "2026-12-11",
+      "unverified": true,
+      "unverified_fields": [
+        "gpu.unmasked_renderer",
+        "navigator.hardware_concurrency"
+      ],
+      "min_device_memory": 8.0,
+      "min_device_memory_source": "оценка (estimate): нижняя граница navigator.device_memory для класса модели: старшие карты (≥12 ГБ видеопамяти, высокая цена) — 16, средние дискретные и ноутбучные с dGPU (RTX 5060/4060/3060 и сопоставимые) и Arc/Iris Xe — 8, начальный уровень и встроенные — 4; источника сочетаний «видеокарта × ОЗУ» нет, значения — суждение о типичной сборке; в Steam-статистике (logs/steam-hwsurvey-2026-11.md) совместного распределения нет"
+    },
+    {
+      "id": "intel-iris-xe-rpl",
+      "vendor": "intel",
+      "pci_device": "a7a0",
+      "pci_name": "Raptor Lake-P [Iris Xe Graphics]",
+      "adapter": "Intel(R) Iris(R) Xe Graphics",
+      "machine_class": "laptop",
+      "integrated": true,
+      "webgpu_architecture": "gen-12lp",
+      "weight": 5,
+      "estimate": true,
+      "threads": [
+        {
+          "value": 8,
+          "weight": 10
+        },
+        {
+          "value": 12,
+          "weight": 45
+        },
+        {
+          "value": 16,
+          "weight": 35
+        },
+        {
+          "value": 20,
+          "weight": 10
+        }
+      ],
+      "threads_source": "потоки CPU типичных сборок с этим iGPU (hc_preset «laptop-thin» черновика каталога logs/catalog-draft.json; Steam даёт только физические ядра) — не сверено (unverified); веса долей — оценка (estimate)",
+      "source": "pci.ids 2026.02.12 (/usr/share/misc/pci.ids, Version 2026.02.12): имя и device id; описание адаптера DXGI выведено по форме измеренных строк («Intel(R) UHD Graphics 630» — chromium-157.0.8103.78 gpu/config/gpu_control_list_entry_unittest.cc:1104; Iris(R)/Arc(TM) — mf_video_encoder_util.cc:569), не измерено; вес — оценка (estimate): доля строки Steam «Intel Iris Xe Graphics» 1.77 % × доля 0.3 на этот device id (logs/steam-videocard-2026-11.md; веса — round(доля×10), без поправки на Optimus; ноябрь 2026, снято 2026-12-11), доля между device id и потоки CPU — оценка; источники черновика: pci.ids /usr/share/misc/pci.ids (Version 2026.02.12): 8086:a7a0 «Raptor Lake-P [Iris Xe Graphics]» | https://store.steampowered.com/hwsurvey/videocard/ ноябрь 2026, строка «Intel Iris Xe Graphics» 1.77 % × доля 0.3 (снято 2026-12-11, steam-videocard-2026-11.md)",
+      "date": "2026-12-11",
+      "unverified": true,
+      "unverified_fields": [
+        "gpu.unmasked_renderer",
+        "navigator.hardware_concurrency"
+      ],
+      "min_device_memory": 8.0,
+      "min_device_memory_source": "оценка (estimate): нижняя граница navigator.device_memory для класса модели: старшие карты (≥12 ГБ видеопамяти, высокая цена) — 16, средние дискретные и ноутбучные с dGPU (RTX 5060/4060/3060 и сопоставимые) и Arc/Iris Xe — 8, начальный уровень и встроенные — 4; источника сочетаний «видеокарта × ОЗУ» нет, значения — суждение о типичной сборке; в Steam-статистике (logs/steam-hwsurvey-2026-11.md) совместного распределения нет"
+    },
+    {
+      "id": "intel-uhd-620",
+      "vendor": "intel",
+      "pci_device": "5917",
+      "pci_name": "Kaby Lake-R GT2 [UHD Graphics 620]",
+      "adapter": "Intel(R) UHD Graphics 620",
+      "machine_class": "laptop",
+      "integrated": true,
+      "webgpu_architecture": "gen-9",
+      "weight": 3,
+      "estimate": true,
+      "threads": [
+        {
+          "value": 8,
+          "weight": 100
+        }
+      ],
+      "threads_source": "потоки CPU типичных сборок с этим iGPU (hc_preset «laptop-thin-old» черновика каталога logs/catalog-draft.json; Steam даёт только физические ядра) — не сверено (unverified); веса долей — оценка (estimate)",
+      "source": "pci.ids 2026.02.12 (/usr/share/misc/pci.ids, Version 2026.02.12): имя и device id; описание адаптера DXGI выведено по форме измеренных строк («Intel(R) UHD Graphics 630» — chromium-157.0.8103.78 gpu/config/gpu_control_list_entry_unittest.cc:1104; Iris(R)/Arc(TM) — mf_video_encoder_util.cc:569), не измерено; вес — оценка (estimate): доля строки Steam «Intel UHD Graphics 620» 0.43 % × доля 0.6 на этот device id (logs/steam-videocard-2026-11.md; веса — round(доля×10), без поправки на Optimus; ноябрь 2026, снято 2026-12-11), доля между device id и потоки CPU — оценка; источники черновика: pci.ids /usr/share/misc/pci.ids (Version 2026.02.12): 8086:5917 «Kaby Lake-R GT2 [UHD Graphics 620]» | https://store.steampowered.com/hwsurvey/videocard/ ноябрь 2026, строка «Intel UHD Graphics 620» 0.43 % × доля 0.6 (снято 2026-12-11, steam-videocard-2026-11.md)",
+      "date": "2026-12-11",
+      "unverified": true,
+      "unverified_fields": [
+        "gpu.unmasked_renderer",
+        "navigator.hardware_concurrency"
+      ],
+      "min_device_memory": 8.0,
+      "min_device_memory_source": "оценка (estimate): нижняя граница navigator.device_memory для класса модели: старшие карты (≥12 ГБ видеопамяти, высокая цена) — 16, средние дискретные и ноутбучные с dGPU (RTX 5060/4060/3060 и сопоставимые) и Arc/Iris Xe — 8, начальный уровень и встроенные — 4; источника сочетаний «видеокарта × ОЗУ» нет, значения — суждение о типичной сборке; в Steam-статистике (logs/steam-hwsurvey-2026-11.md) совместного распределения нет"
+    },
+    {
+      "id": "intel-arc-mtl",
+      "vendor": "intel",
+      "pci_device": "7d55",
+      "pci_name": "Meteor Lake-P [Intel Arc Graphics]",
+      "adapter": "Intel(R) Arc(TM) Graphics",
+      "machine_class": "laptop",
+      "integrated": true,
+      "webgpu_architecture": "xe-lpg",
+      "weight": 3,
+      "estimate": true,
+      "threads": [
+        {
+          "value": 14,
+          "weight": 20
+        },
+        {
+          "value": 16,
+          "weight": 20
+        },
+        {
+          "value": 18,
+          "weight": 30
+        },
+        {
+          "value": 22,
+          "weight": 30
+        }
+      ],
+      "threads_source": "потоки CPU типичных сборок с этим iGPU (hc_preset «laptop-mtl» черновика каталога logs/catalog-draft.json; Steam даёт только физические ядра) — не сверено (unverified); веса долей — оценка (estimate)",
+      "source": "pci.ids 2026.02.12 (/usr/share/misc/pci.ids, Version 2026.02.12): имя и device id; описание адаптера DXGI выведено по форме измеренных строк («Intel(R) UHD Graphics 630» — chromium-157.0.8103.78 gpu/config/gpu_control_list_entry_unittest.cc:1104; Iris(R)/Arc(TM) — mf_video_encoder_util.cc:569), не измерено; вес — оценка (estimate): доля строки Steam «Intel Arc Graphics» 0.29 % × доля 1 на этот device id (logs/steam-videocard-2026-11.md; веса — round(доля×10), без поправки на Optimus; ноябрь 2026, снято 2026-12-11), доля между device id и потоки CPU — оценка; источники черновика: pci.ids /usr/share/misc/pci.ids (Version 2026.02.12): 8086:7d55 «Meteor Lake-P [Intel Arc Graphics]» | https://store.steampowered.com/hwsurvey/videocard/ ноябрь 2026, строка «Intel Arc Graphics» 0.29 % × доля 1 (снято 2026-12-11, steam-videocard-2026-11.md)",
+      "date": "2026-12-11",
+      "unverified": true,
+      "unverified_fields": [
+        "gpu.unmasked_renderer",
+        "navigator.hardware_concurrency"
+      ],
+      "min_device_memory": 16.0,
+      "min_device_memory_source": "оценка (estimate): нижняя граница navigator.device_memory для класса модели: старшие карты (≥12 ГБ видеопамяти, высокая цена) — 16, средние дискретные и ноутбучные с dGPU (RTX 5060/4060/3060 и сопоставимые) и Arc/Iris Xe — 8, начальный уровень и встроенные — 4; источника сочетаний «видеокарта × ОЗУ» нет, значения — суждение о типичной сборке; в Steam-статистике (logs/steam-hwsurvey-2026-11.md) совместного распределения нет"
+    },
+    {
+      "id": "nvidia-rtx-2060",
+      "vendor": "nvidia",
+      "pci_device": "1f08",
+      "pci_name": "TU106 [GeForce RTX 2060 Rev. A]",
+      "adapter": "NVIDIA GeForce RTX 2060",
+      "machine_class": "desktop",
+      "integrated": false,
+      "webgpu_architecture": "turing",
+      "weight": 8,
+      "estimate": true,
+      "source": "pci.ids 2026.02.12 (/usr/share/misc/pci.ids, Version 2026.02.12): имя и device id; описание адаптера DXGI — steam-name, не измерено; вес — оценка (estimate): доля строки Steam «NVIDIA GeForce RTX 2060» 1.58 % × доля 0.5 на этот device id (logs/steam-videocard-2026-11.md; веса — round(доля×10), без поправки на Optimus; ноябрь 2026, снято 2026-12-11), доля между device id и потоки CPU — оценка; архитектура WebGPU — по поколению GPU, не измерена; источники черновика: pci.ids /usr/share/misc/pci.ids (Version 2026.02.12): 10de:1f08 «TU106 [GeForce RTX 2060 Rev. A]» | https://store.steampowered.com/hwsurvey/videocard/ ноябрь 2026, строка «NVIDIA GeForce RTX 2060» 1.58 % × доля 0.5 (снято 2026-12-11, steam-videocard-2026-11.md)",
+      "date": "2026-12-11",
+      "unverified": true,
+      "unverified_fields": [
+        "gpu.unmasked_renderer",
+        "gpu.webgpu"
+      ],
+      "min_device_memory": 8.0,
+      "min_device_memory_source": "оценка (estimate): нижняя граница navigator.device_memory для класса модели: старшие карты (≥12 ГБ видеопамяти, высокая цена) — 16, средние дискретные и ноутбучные с dGPU (RTX 5060/4060/3060 и сопоставимые) и Arc/Iris Xe — 8, начальный уровень и встроенные — 4; источника сочетаний «видеокарта × ОЗУ» нет, значения — суждение о типичной сборке; в Steam-статистике (logs/steam-hwsurvey-2026-11.md) совместного распределения нет"
+    },
+    {
+      "id": "nvidia-gtx-1050-ti",
+      "vendor": "nvidia",
+      "pci_device": "1c82",
+      "pci_name": "GP107 [GeForce GTX 1050 Ti]",
+      "adapter": "NVIDIA GeForce GTX 1050 Ti",
+      "machine_class": "desktop",
+      "integrated": false,
+      "webgpu_architecture": "pascal",
+      "weight": 9,
+      "estimate": true,
+      "source": "pci.ids 2026.02.12 (/usr/share/misc/pci.ids, Version 2026.02.12): имя и device id; описание адаптера DXGI — steam-name, не измерено; вес — оценка (estimate): доля строки Steam «NVIDIA GeForce GTX 1050 Ti» 1.12 % × доля 0.8 на этот device id (logs/steam-videocard-2026-11.md; веса — round(доля×10), без поправки на Optimus; ноябрь 2026, снято 2026-12-11), доля между device id и потоки CPU — оценка; архитектура WebGPU — по поколению GPU, не измерена; источники черновика: pci.ids /usr/share/misc/pci.ids (Version 2026.02.12): 10de:1c82 «GP107 [GeForce GTX 1050 Ti]» | https://store.steampowered.com/hwsurvey/videocard/ ноябрь 2026, строка «NVIDIA GeForce GTX 1050 Ti» 1.12 % × доля 0.8 (снято 2026-12-11, steam-videocard-2026-11.md)",
+      "date": "2026-12-11",
+      "unverified": true,
+      "unverified_fields": [
+        "gpu.unmasked_renderer",
+        "gpu.webgpu"
+      ],
+      "min_device_memory": 4.0,
+      "min_device_memory_source": "оценка (estimate): нижняя граница navigator.device_memory для класса модели: старшие карты (≥12 ГБ видеопамяти, высокая цена) — 16, средние дискретные и ноутбучные с dGPU (RTX 5060/4060/3060 и сопоставимые) и Arc/Iris Xe — 8, начальный уровень и встроенные — 4; источника сочетаний «видеокарта × ОЗУ» нет, значения — суждение о типичной сборке; в Steam-статистике (logs/steam-hwsurvey-2026-11.md) совместного распределения нет"
+    },
+    {
+      "id": "nvidia-rtx-3070-ti",
+      "vendor": "nvidia",
+      "pci_device": "2482",
+      "pci_name": "GA104 [GeForce RTX 3070 Ti]",
+      "adapter": "NVIDIA GeForce RTX 3070 Ti",
+      "machine_class": "desktop",
+      "integrated": false,
+      "webgpu_architecture": "ampere",
+      "weight": 8,
+      "estimate": true,
+      "source": "pci.ids 2026.02.12 (/usr/share/misc/pci.ids, Version 2026.02.12): имя и device id; описание адаптера DXGI — steam-name, не измерено; вес — оценка (estimate): доля строки Steam «NVIDIA GeForce RTX 3070 Ti» 0.9 % × доля 0.9 на этот device id (logs/steam-videocard-2026-11.md; веса — round(доля×10), без поправки на Optimus; ноябрь 2026, снято 2026-12-11), доля между device id и потоки CPU — оценка; архитектура WebGPU — по поколению GPU, не измерена; источники черновика: pci.ids /usr/share/misc/pci.ids (Version 2026.02.12): 10de:2482 «GA104 [GeForce RTX 3070 Ti]» | https://store.steampowered.com/hwsurvey/videocard/ ноябрь 2026, строка «NVIDIA GeForce RTX 3070 Ti» 0.9 % × доля 0.9 (снято 2026-12-11, steam-videocard-2026-11.md)",
+      "date": "2026-12-11",
+      "unverified": true,
+      "unverified_fields": [
+        "gpu.unmasked_renderer",
+        "gpu.webgpu"
+      ],
+      "min_device_memory": 16.0,
+      "min_device_memory_source": "оценка (estimate): нижняя граница navigator.device_memory для класса модели: старшие карты (≥12 ГБ видеопамяти, высокая цена) — 16, средние дискретные и ноутбучные с dGPU (RTX 5060/4060/3060 и сопоставимые) и Arc/Iris Xe — 8, начальный уровень и встроенные — 4; источника сочетаний «видеокарта × ОЗУ» нет, значения — суждение о типичной сборке; в Steam-статистике (logs/steam-hwsurvey-2026-11.md) совместного распределения нет"
+    },
+    {
+      "id": "nvidia-gtx-1660-ti",
+      "vendor": "nvidia",
+      "pci_device": "2182",
+      "pci_name": "TU116 [GeForce GTX 1660 Ti]",
+      "adapter": "NVIDIA GeForce GTX 1660 Ti",
+      "machine_class": "desktop",
+      "integrated": false,
+      "webgpu_architecture": "turing",
+      "weight": 7,
+      "estimate": true,
+      "source": "pci.ids 2026.02.12 (/usr/share/misc/pci.ids, Version 2026.02.12): имя и device id; описание адаптера DXGI — steam-name, не измерено; вес — оценка (estimate): доля строки Steam «NVIDIA GeForce GTX 1660 Ti» 0.86 % × доля 0.8 на этот device id (logs/steam-videocard-2026-11.md; веса — round(доля×10), без поправки на Optimus; ноябрь 2026, снято 2026-12-11), доля между device id и потоки CPU — оценка; архитектура WebGPU — по поколению GPU, не измерена; источники черновика: pci.ids /usr/share/misc/pci.ids (Version 2026.02.12): 10de:2182 «TU116 [GeForce GTX 1660 Ti]» | https://store.steampowered.com/hwsurvey/videocard/ ноябрь 2026, строка «NVIDIA GeForce GTX 1660 Ti» 0.86 % × доля 0.8 (снято 2026-12-11, steam-videocard-2026-11.md)",
+      "date": "2026-12-11",
+      "unverified": true,
+      "unverified_fields": [
+        "gpu.unmasked_renderer",
+        "gpu.webgpu"
+      ],
+      "min_device_memory": 8.0,
+      "min_device_memory_source": "оценка (estimate): нижняя граница navigator.device_memory для класса модели: старшие карты (≥12 ГБ видеопамяти, высокая цена) — 16, средние дискретные и ноутбучные с dGPU (RTX 5060/4060/3060 и сопоставимые) и Arc/Iris Xe — 8, начальный уровень и встроенные — 4; источника сочетаний «видеокарта × ОЗУ» нет, значения — суждение о типичной сборке; в Steam-статистике (logs/steam-hwsurvey-2026-11.md) совместного распределения нет"
+    },
+    {
+      "id": "nvidia-rtx-4070-ti-super",
+      "vendor": "nvidia",
+      "pci_device": "2705",
+      "pci_name": "AD103 [GeForce RTX 4070 Ti SUPER]",
+      "adapter": "NVIDIA GeForce RTX 4070 Ti SUPER",
+      "machine_class": "desktop",
+      "integrated": false,
+      "webgpu_architecture": "lovelace",
+      "weight": 6,
+      "estimate": true,
+      "source": "pci.ids 2026.02.12 (/usr/share/misc/pci.ids, Version 2026.02.12): имя и device id; описание адаптера DXGI — steam-name, не измерено; вес — оценка (estimate): доля строки Steam «NVIDIA GeForce RTX 4070 Ti SUPER» 0.73 % × доля 0.8 на этот device id (logs/steam-videocard-2026-11.md; веса — round(доля×10), без поправки на Optimus; ноябрь 2026, снято 2026-12-11), доля между device id и потоки CPU — оценка; архитектура WebGPU — по поколению GPU, не измерена; источники черновика: pci.ids /usr/share/misc/pci.ids (Version 2026.02.12): 10de:2705 «AD103 [GeForce RTX 4070 Ti SUPER]» | https://store.steampowered.com/hwsurvey/videocard/ ноябрь 2026, строка «NVIDIA GeForce RTX 4070 Ti SUPER» 0.73 % × доля 0.8 (снято 2026-12-11, steam-videocard-2026-11.md)",
+      "date": "2026-12-11",
+      "unverified": true,
+      "unverified_fields": [
+        "gpu.unmasked_renderer",
+        "gpu.webgpu"
+      ],
+      "min_device_memory": 16.0,
+      "min_device_memory_source": "оценка (estimate): нижняя граница navigator.device_memory для класса модели: старшие карты (≥12 ГБ видеопамяти, высокая цена) — 16, средние дискретные и ноутбучные с dGPU (RTX 5060/4060/3060 и сопоставимые) и Arc/Iris Xe — 8, начальный уровень и встроенные — 4; источника сочетаний «видеокарта × ОЗУ» нет, значения — суждение о типичной сборке; в Steam-статистике (logs/steam-hwsurvey-2026-11.md) совместного распределения нет"
+    },
+    {
+      "id": "nvidia-rtx-4080",
+      "vendor": "nvidia",
+      "pci_device": "2704",
+      "pci_name": "AD103 [GeForce RTX 4080]",
+      "adapter": "NVIDIA GeForce RTX 4080",
+      "machine_class": "desktop",
+      "integrated": false,
+      "webgpu_architecture": "lovelace",
+      "weight": 7,
+      "estimate": true,
+      "source": "pci.ids 2026.02.12 (/usr/share/misc/pci.ids, Version 2026.02.12): имя и device id; описание адаптера DXGI — steam-name, не измерено; вес — оценка (estimate): доля строки Steam «NVIDIA GeForce RTX 4080» 0.67 % × доля 1 на этот device id (logs/steam-videocard-2026-11.md; веса — round(доля×10), без поправки на Optimus; ноябрь 2026, снято 2026-12-11), доля между device id и потоки CPU — оценка; архитектура WebGPU — по поколению GPU, не измерена; источники черновика: pci.ids /usr/share/misc/pci.ids (Version 2026.02.12): 10de:2704 «AD103 [GeForce RTX 4080]» | https://store.steampowered.com/hwsurvey/videocard/ ноябрь 2026, строка «NVIDIA GeForce RTX 4080» 0.67 % × доля 1 (снято 2026-12-11, steam-videocard-2026-11.md)",
+      "date": "2026-12-11",
+      "unverified": true,
+      "unverified_fields": [
+        "gpu.unmasked_renderer",
+        "gpu.webgpu"
+      ],
+      "min_device_memory": 16.0,
+      "min_device_memory_source": "оценка (estimate): нижняя граница navigator.device_memory для класса модели: старшие карты (≥12 ГБ видеопамяти, высокая цена) — 16, средние дискретные и ноутбучные с dGPU (RTX 5060/4060/3060 и сопоставимые) и Arc/Iris Xe — 8, начальный уровень и встроенные — 4; источника сочетаний «видеокарта × ОЗУ» нет, значения — суждение о типичной сборке; в Steam-статистике (logs/steam-hwsurvey-2026-11.md) совместного распределения нет"
+    },
+    {
+      "id": "nvidia-rtx-3050-6gb-laptop",
+      "vendor": "nvidia",
+      "pci_device": "25ec",
+      "pci_name": "GA107BM / GN20-P0-R-K2 [GeForce RTX 3050 6GB Laptop GPU]",
+      "adapter": "NVIDIA GeForce RTX 3050 6GB Laptop GPU",
+      "machine_class": "laptop",
+      "integrated": false,
+      "webgpu_architecture": "ampere",
+      "weight": 5,
+      "estimate": true,
+      "source": "pci.ids 2026.02.12 (/usr/share/misc/pci.ids, Version 2026.02.12): имя и device id; описание адаптера DXGI — steam-name, не измерено; вес — оценка (estimate): доля строки Steam «NVIDIA GeForce RTX 3050 6GB Laptop GPU» 0.77 % × доля 0.6 на этот device id (logs/steam-videocard-2026-11.md; веса — round(доля×10), без поправки на Optimus; ноябрь 2026, снято 2026-12-11), доля между device id и потоки CPU — оценка; архитектура WebGPU — по поколению GPU, не измерена; источники черновика: pci.ids /usr/share/misc/pci.ids (Version 2026.02.12): 10de:25ec «GA107BM / GN20-P0-R-K2 [GeForce RTX 3050 6GB Laptop GPU]» | https://store.steampowered.com/hwsurvey/videocard/ ноябрь 2026, строка «NVIDIA GeForce RTX 3050 6GB Laptop GPU» 0.77 % × доля 0.6 (снято 2026-12-11, steam-videocard-2026-11.md)",
+      "date": "2026-12-11",
+      "unverified": true,
+      "unverified_fields": [
+        "gpu.unmasked_renderer",
+        "gpu.webgpu"
+      ],
+      "min_device_memory": 8.0,
+      "min_device_memory_source": "оценка (estimate): нижняя граница navigator.device_memory для класса модели: старшие карты (≥12 ГБ видеопамяти, высокая цена) — 16, средние дискретные и ноутбучные с dGPU (RTX 5060/4060/3060 и сопоставимые) и Arc/Iris Xe — 8, начальный уровень и встроенные — 4; источника сочетаний «видеокарта × ОЗУ» нет, значения — суждение о типичной сборке; в Steam-статистике (logs/steam-hwsurvey-2026-11.md) совместного распределения нет"
+    },
+    {
+      "id": "nvidia-rtx-5070-laptop",
+      "vendor": "nvidia",
+      "pci_device": "2d58",
+      "pci_name": "GB206M [GeForce RTX 5070 Max-Q / Mobile]",
+      "adapter": "NVIDIA GeForce RTX 5070 Laptop GPU",
+      "machine_class": "laptop",
+      "integrated": false,
+      "webgpu_architecture": "blackwell",
+      "weight": 8,
+      "estimate": true,
+      "source": "pci.ids 2026.02.12 (/usr/share/misc/pci.ids, Version 2026.02.12): имя и device id; описание адаптера DXGI — steam-name, не измерено; вес — оценка (estimate): доля строки Steam «NVIDIA GeForce RTX 5070 Laptop GPU» 0.75 % × доля 1 на этот device id (logs/steam-videocard-2026-11.md; веса — round(доля×10), без поправки на Optimus; ноябрь 2026, снято 2026-12-11), доля между device id и потоки CPU — оценка; архитектура WebGPU — по поколению GPU, не измерена; источники черновика: pci.ids /usr/share/misc/pci.ids (Version 2026.02.12): 10de:2d58 «GB206M [GeForce RTX 5070 Max-Q / Mobile]» | https://store.steampowered.com/hwsurvey/videocard/ ноябрь 2026, строка «NVIDIA GeForce RTX 5070 Laptop GPU» 0.75 % × доля 1 (снято 2026-12-11, steam-videocard-2026-11.md)",
+      "date": "2026-12-11",
+      "unverified": true,
+      "unverified_fields": [
+        "gpu.unmasked_renderer",
+        "gpu.webgpu"
+      ],
+      "min_device_memory": 16.0,
+      "min_device_memory_source": "оценка (estimate): нижняя граница navigator.device_memory для класса модели: старшие карты (≥12 ГБ видеопамяти, высокая цена) — 16, средние дискретные и ноутбучные с dGPU (RTX 5060/4060/3060 и сопоставимые) и Arc/Iris Xe — 8, начальный уровень и встроенные — 4; источника сочетаний «видеокарта × ОЗУ» нет, значения — суждение о типичной сборке; в Steam-статистике (logs/steam-hwsurvey-2026-11.md) совместного распределения нет"
+    },
+    {
+      "id": "nvidia-rtx-5050-laptop",
+      "vendor": "nvidia",
+      "pci_device": "2d98",
+      "pci_name": "GB207M [GeForce RTX 5050 Max-Q / Mobile]",
+      "adapter": "NVIDIA GeForce RTX 5050 Laptop GPU",
+      "machine_class": "laptop",
+      "integrated": false,
+      "webgpu_architecture": "blackwell",
+      "weight": 5,
+      "estimate": true,
+      "source": "pci.ids 2026.02.12 (/usr/share/misc/pci.ids, Version 2026.02.12): имя и device id; описание адаптера DXGI — steam-name, не измерено; вес — оценка (estimate): доля строки Steam «NVIDIA GeForce RTX 5050 Laptop GPU» 0.52 % × доля 1 на этот device id (logs/steam-videocard-2026-11.md; веса — round(доля×10), без поправки на Optimus; ноябрь 2026, снято 2026-12-11), доля между device id и потоки CPU — оценка; архитектура WebGPU — по поколению GPU, не измерена; источники черновика: pci.ids /usr/share/misc/pci.ids (Version 2026.02.12): 10de:2d98 «GB207M [GeForce RTX 5050 Max-Q / Mobile]» | https://store.steampowered.com/hwsurvey/videocard/ ноябрь 2026, строка «NVIDIA GeForce RTX 5050 Laptop GPU» 0.52 % × доля 1 (снято 2026-12-11, steam-videocard-2026-11.md)",
+      "date": "2026-12-11",
+      "unverified": true,
+      "unverified_fields": [
+        "gpu.unmasked_renderer",
+        "gpu.webgpu"
+      ],
+      "min_device_memory": 8.0,
+      "min_device_memory_source": "оценка (estimate): нижняя граница navigator.device_memory для класса модели: старшие карты (≥12 ГБ видеопамяти, высокая цена) — 16, средние дискретные и ноутбучные с dGPU (RTX 5060/4060/3060 и сопоставимые) и Arc/Iris Xe — 8, начальный уровень и встроенные — 4; источника сочетаний «видеокарта × ОЗУ» нет, значения — суждение о типичной сборке; в Steam-статистике (logs/steam-hwsurvey-2026-11.md) совместного распределения нет"
+    },
+    {
+      "id": "amd-rx-9060-xt",
+      "vendor": "amd",
+      "pci_device": "7590",
+      "pci_name": "Navi 44 [Radeon RX 9060 XT]",
+      "adapter": "AMD Radeon RX 9060 XT",
+      "machine_class": "desktop",
+      "integrated": false,
+      "webgpu_architecture": "rdna-4",
+      "weight": 9,
+      "estimate": true,
+      "source": "pci.ids 2026.02.12 (/usr/share/misc/pci.ids, Version 2026.02.12): имя и device id; описание адаптера DXGI — steam-name, не измерено; вес — оценка (estimate): доля строки Steam «AMD Radeon RX 9060 XT» 0.92 % × доля 1 на этот device id (logs/steam-videocard-2026-11.md; веса — round(доля×10), без поправки на Optimus; ноябрь 2026, снято 2026-12-11), доля между device id и потоки CPU — оценка; архитектура WebGPU — по поколению GPU, не измерена; источники черновика: pci.ids /usr/share/misc/pci.ids (Version 2026.02.12): 1002:7590 «Navi 44 [Radeon RX 9060 XT]» | https://store.steampowered.com/hwsurvey/videocard/ ноябрь 2026, строка «AMD Radeon RX 9060 XT» 0.92 % × доля 1 (снято 2026-12-11, steam-videocard-2026-11.md)",
+      "date": "2026-12-11",
+      "unverified": true,
+      "unverified_fields": [
+        "gpu.params",
+        "gpu.unmasked_renderer",
+        "gpu.webgpu",
+        "gpu.webgl",
+        "gpu.webgl2",
+        "media"
+      ],
+      "min_device_memory": 16.0,
+      "min_device_memory_source": "оценка (estimate): нижняя граница navigator.device_memory для класса модели: старшие карты (≥12 ГБ видеопамяти, высокая цена) — 16, средние дискретные и ноутбучные с dGPU (RTX 5060/4060/3060 и сопоставимые) и Arc/Iris Xe — 8, начальный уровень и встроенные — 4; источника сочетаний «видеокарта × ОЗУ» нет, значения — суждение о типичной сборке; в Steam-статистике (logs/steam-hwsurvey-2026-11.md) совместного распределения нет"
+    },
+    {
+      "id": "amd-rx-580",
+      "vendor": "amd",
+      "pci_device": "67df",
+      "pci_name": "Ellesmere [Radeon RX 470/480/570/570X/580/580X/590]",
+      "adapter": "Radeon RX 580 Series",
+      "machine_class": "desktop",
+      "integrated": false,
+      "webgpu_architecture": "gcn-4",
+      "weight": 0,
+      "estimate": true,
+      "source": "pci.ids 2026.02.12 (/usr/share/misc/pci.ids, Version 2026.02.12): имя и device id; описание адаптера DXGI — inferred, не измерено; вес — оценка (estimate): доля строки Steam «AMD Radeon RX 580» 0.56 % × доля 1 на этот device id (logs/steam-videocard-2026-11.md; веса — round(доля×10), без поправки на Optimus; ноябрь 2026, снято 2026-12-11), доля между device id и потоки CPU — оценка; архитектура WebGPU — по поколению GPU, не измерена; источники черновика: pci.ids /usr/share/misc/pci.ids (Version 2026.02.12): 1002:67df «Ellesmere [Radeon RX 470/480/570/570X/580/580X/590]» | https://store.steampowered.com/hwsurvey/videocard/ ноябрь 2026, строка «AMD Radeon RX 580» 0.56 % × доля 1 (снято 2026-12-11, steam-videocard-2026-11.md); имя «Radeon RX 580 Series» без «AMD» не измерено — запись не участвует в выборке (weight 0) до снятия эталона",
+      "date": "2026-12-11",
+      "unverified": true,
+      "unverified_fields": [
+        "gpu.params",
+        "gpu.unmasked_renderer",
+        "gpu.webgpu",
+        "gpu.webgl",
+        "gpu.webgl2",
+        "media"
+      ],
+      "min_device_memory": 8.0,
+      "min_device_memory_source": "оценка (estimate): нижняя граница navigator.device_memory для класса модели: старшие карты (≥12 ГБ видеопамяти, высокая цена) — 16, средние дискретные и ноутбучные с dGPU (RTX 5060/4060/3060 и сопоставимые) и Arc/Iris Xe — 8, начальный уровень и встроенные — 4; источника сочетаний «видеокарта × ОЗУ» нет, значения — суждение о типичной сборке; в Steam-статистике (logs/steam-hwsurvey-2026-11.md) совместного распределения нет"
+    },
+    {
+      "id": "intel-uhd-adl-n",
+      "vendor": "intel",
+      "pci_device": "46d1",
+      "pci_name": "Alder Lake-N [UHD Graphics]",
+      "adapter": "Intel(R) UHD Graphics",
+      "machine_class": "desktop",
+      "integrated": true,
+      "webgpu_architecture": "gen-12lp",
+      "weight": 8,
+      "estimate": true,
+      "threads": [
+        {
+          "value": 4,
+          "weight": 100
+        }
+      ],
+      "threads_source": "потоки CPU типичных сборок с этим iGPU (hc_preset «mini-n» черновика каталога logs/catalog-draft.json; Steam даёт только физические ядра) — не сверено (unverified); веса долей — оценка (estimate)",
+      "source": "pci.ids 2026.02.12 (/usr/share/misc/pci.ids, Version 2026.02.12): имя и device id; описание адаптера DXGI — steam-name, не измерено; вес — оценка (estimate): доля строки Steam «Intel(R) UHD Graphics + Intel UHD Graphics» 1.95 % × доля 0.4 на этот device id (logs/steam-videocard-2026-11.md; веса — round(доля×10), без поправки на Optimus; ноябрь 2026, снято 2026-12-11), доля между device id и потоки CPU — оценка; архитектура WebGPU — по поколению GPU, не измерена; источники черновика: pci.ids /usr/share/misc/pci.ids (Version 2026.02.12): 8086:46d1 «Alder Lake-N [UHD Graphics]» | https://store.steampowered.com/hwsurvey/videocard/ ноябрь 2026, строка «Intel(R) UHD Graphics + Intel UHD Graphics» 1.95 % × доля 0.4 (снято 2026-12-11, steam-videocard-2026-11.md)",
+      "date": "2026-12-11",
+      "unverified": true,
+      "unverified_fields": [
+        "gpu.unmasked_renderer",
+        "navigator.hardware_concurrency"
+      ],
+      "min_device_memory": 8.0,
+      "min_device_memory_source": "оценка (estimate): нижняя граница navigator.device_memory для класса модели: старшие карты (≥12 ГБ видеопамяти, высокая цена) — 16, средние дискретные и ноутбучные с dGPU (RTX 5060/4060/3060 и сопоставимые) и Arc/Iris Xe — 8, начальный уровень и встроенные — 4; источника сочетаний «видеокарта × ОЗУ» нет, значения — суждение о типичной сборке; в Steam-статистике (logs/steam-hwsurvey-2026-11.md) совместного распределения нет"
+    },
+    {
+      "id": "intel-uhd-rpl-p",
+      "vendor": "intel",
+      "pci_device": "a7a8",
+      "pci_name": "Raptor Lake-P [UHD Graphics]",
+      "adapter": "Intel(R) UHD Graphics",
+      "machine_class": "laptop",
+      "integrated": true,
+      "webgpu_architecture": "gen-12lp",
+      "weight": 7,
+      "estimate": true,
+      "threads": [
+        {
+          "value": 8,
+          "weight": 10
+        },
+        {
+          "value": 12,
+          "weight": 45
+        },
+        {
+          "value": 16,
+          "weight": 35
+        },
+        {
+          "value": 20,
+          "weight": 10
+        }
+      ],
+      "threads_source": "потоки CPU типичных сборок с этим iGPU (hc_preset «laptop-thin» черновика каталога logs/catalog-draft.json; Steam даёт только физические ядра) — не сверено (unverified); веса долей — оценка (estimate)",
+      "source": "pci.ids 2026.02.12 (/usr/share/misc/pci.ids, Version 2026.02.12): имя и device id; описание адаптера DXGI — steam-name, не измерено; вес — оценка (estimate): доля строки Steam «Intel(R) UHD Graphics + Intel UHD Graphics» 1.95 % × доля 0.35 на этот device id (logs/steam-videocard-2026-11.md; веса — round(доля×10), без поправки на Optimus; ноябрь 2026, снято 2026-12-11), доля между device id и потоки CPU — оценка; архитектура WebGPU — по поколению GPU, не измерена; источники черновика: pci.ids /usr/share/misc/pci.ids (Version 2026.02.12): 8086:a7a8 «Raptor Lake-P [UHD Graphics]» | https://store.steampowered.com/hwsurvey/videocard/ ноябрь 2026, строка «Intel(R) UHD Graphics + Intel UHD Graphics» 1.95 % × доля 0.35 (снято 2026-12-11, steam-videocard-2026-11.md)",
+      "date": "2026-12-11",
+      "unverified": true,
+      "unverified_fields": [
+        "gpu.unmasked_renderer",
+        "navigator.hardware_concurrency"
+      ],
+      "min_device_memory": 8.0,
+      "min_device_memory_source": "оценка (estimate): нижняя граница navigator.device_memory для класса модели: старшие карты (≥12 ГБ видеопамяти, высокая цена) — 16, средние дискретные и ноутбучные с dGPU (RTX 5060/4060/3060 и сопоставимые) и Arc/Iris Xe — 8, начальный уровень и встроенные — 4; источника сочетаний «видеокарта × ОЗУ» нет, значения — суждение о типичной сборке; в Steam-статистике (logs/steam-hwsurvey-2026-11.md) совместного распределения нет"
+    },
+    {
+      "id": "intel-graphics-arl-s",
+      "vendor": "intel",
+      "pci_device": "7d67",
+      "pci_name": "Arrow Lake-S [Intel Graphics]",
+      "adapter": "Intel(R) Graphics",
+      "machine_class": "desktop",
+      "integrated": true,
+      "webgpu_architecture": "xe-lpg",
+      "weight": 2,
+      "estimate": true,
+      "threads": [
+        {
+          "value": 12,
+          "weight": 20
+        },
+        {
+          "value": 16,
+          "weight": 35
+        },
+        {
+          "value": 20,
+          "weight": 25
+        },
+        {
+          "value": 24,
+          "weight": 10
+        },
+        {
+          "value": 32,
+          "weight": 10
+        }
+      ],
+      "threads_source": "потоки CPU типичных сборок с этим iGPU (hc_preset «intel-desk-igpu» черновика каталога logs/catalog-draft.json; Steam даёт только физические ядра) — не сверено (unverified); веса долей — оценка (estimate)",
+      "source": "pci.ids 2026.02.12 (/usr/share/misc/pci.ids, Version 2026.02.12): имя и device id; описание адаптера DXGI — steam-name, не измерено; вес — оценка (estimate): доля строки Steam «Intel(R) Graphics» 0.61 % × доля 0.35 на этот device id (logs/steam-videocard-2026-11.md; веса — round(доля×10), без поправки на Optimus; ноябрь 2026, снято 2026-12-11), доля между device id и потоки CPU — оценка; архитектура WebGPU — по поколению GPU, не измерена; источники черновика: pci.ids /usr/share/misc/pci.ids (Version 2026.02.12): 8086:7d67 «Arrow Lake-S [Intel Graphics]» | https://store.steampowered.com/hwsurvey/videocard/ ноябрь 2026, строка «Intel(R) Graphics» 0.61 % × доля 0.35 (снято 2026-12-11, steam-videocard-2026-11.md)",
+      "date": "2026-12-11",
+      "unverified": true,
+      "unverified_fields": [
+        "gpu.unmasked_renderer",
+        "navigator.hardware_concurrency"
+      ],
+      "min_device_memory": 16.0,
+      "min_device_memory_source": "оценка (estimate): нижняя граница navigator.device_memory для класса модели: старшие карты (≥12 ГБ видеопамяти, высокая цена) — 16, средние дискретные и ноутбучные с dGPU (RTX 5060/4060/3060 и сопоставимые) и Arc/Iris Xe — 8, начальный уровень и встроенные — 4; источника сочетаний «видеокарта × ОЗУ» нет, значения — суждение о типичной сборке; в Steam-статистике (logs/steam-hwsurvey-2026-11.md) совместного распределения нет"
+    },
+    {
+      "id": "intel-graphics-mtl",
+      "vendor": "intel",
+      "pci_device": "7dd5",
+      "pci_name": "Meteor Lake-P [Intel Graphics]",
+      "adapter": "Intel(R) Graphics",
+      "machine_class": "laptop",
+      "integrated": true,
+      "webgpu_architecture": "xe-lpg",
+      "weight": 4,
+      "estimate": true,
+      "threads": [
+        {
+          "value": 14,
+          "weight": 20
+        },
+        {
+          "value": 16,
+          "weight": 20
+        },
+        {
+          "value": 18,
+          "weight": 30
+        },
+        {
+          "value": 22,
+          "weight": 30
+        }
+      ],
+      "threads_source": "потоки CPU типичных сборок с этим iGPU (hc_preset «laptop-mtl» черновика каталога logs/catalog-draft.json; Steam даёт только физические ядра) — не сверено (unverified); веса долей — оценка (estimate)",
+      "source": "pci.ids 2026.02.12 (/usr/share/misc/pci.ids, Version 2026.02.12): имя и device id; описание адаптера DXGI — steam-name, не измерено; вес — оценка (estimate): доля строки Steam «Intel(R) Graphics» 0.61 % × доля 0.65 на этот device id (logs/steam-videocard-2026-11.md; веса — round(доля×10), без поправки на Optimus; ноябрь 2026, снято 2026-12-11), доля между device id и потоки CPU — оценка; архитектура WebGPU — по поколению GPU, не измерена; источники черновика: pci.ids /usr/share/misc/pci.ids (Version 2026.02.12): 8086:7dd5 «Meteor Lake-P [Intel Graphics]» | https://store.steampowered.com/hwsurvey/videocard/ ноябрь 2026, строка «Intel(R) Graphics» 0.61 % × доля 0.65 (снято 2026-12-11, steam-videocard-2026-11.md)",
+      "date": "2026-12-11",
+      "unverified": true,
+      "unverified_fields": [
+        "gpu.unmasked_renderer",
+        "navigator.hardware_concurrency"
+      ],
+      "min_device_memory": 8.0,
+      "min_device_memory_source": "оценка (estimate): нижняя граница navigator.device_memory для класса модели: старшие карты (≥12 ГБ видеопамяти, высокая цена) — 16, средние дискретные и ноутбучные с dGPU (RTX 5060/4060/3060 и сопоставимые) и Arc/Iris Xe — 8, начальный уровень и встроенные — 4; источника сочетаний «видеокарта × ОЗУ» нет, значения — суждение о типичной сборке; в Steam-статистике (logs/steam-hwsurvey-2026-11.md) совместного распределения нет"
+    },
+    {
+      "id": "intel-uhd-770-rpl",
+      "vendor": "intel",
+      "pci_device": "a780",
+      "pci_name": "Raptor Lake-S GT1 [UHD Graphics 770]",
+      "adapter": "Intel(R) UHD Graphics 770",
+      "machine_class": "desktop",
+      "integrated": true,
+      "webgpu_architecture": "gen-12lp",
+      "weight": 3,
+      "estimate": true,
+      "threads": [
+        {
+          "value": 12,
+          "weight": 20
+        },
+        {
+          "value": 16,
+          "weight": 35
+        },
+        {
+          "value": 20,
+          "weight": 25
+        },
+        {
+          "value": 24,
+          "weight": 10
+        },
+        {
+          "value": 32,
+          "weight": 10
+        }
+      ],
+      "threads_source": "потоки CPU типичных сборок с этим iGPU (hc_preset «intel-desk-igpu» черновика каталога logs/catalog-draft.json; Steam даёт только физические ядра) — не сверено (unverified); веса долей — оценка (estimate)",
+      "source": "pci.ids 2026.02.12 (/usr/share/misc/pci.ids, Version 2026.02.12): имя и device id; описание адаптера DXGI — inferred, не измерено; вес — оценка (estimate): строки в Steam (logs/steam-videocard-2026-11.md) нет, значение 0.3 из черновика каталога; архитектура WebGPU — по поколению GPU, не измерена; источники черновика: pci.ids /usr/share/misc/pci.ids (Version 2026.02.12): 8086:a780 «Raptor Lake-S GT1 [UHD Graphics 770]»",
+      "date": "2026-12-11",
+      "unverified": true,
+      "unverified_fields": [
+        "gpu.unmasked_renderer",
+        "navigator.hardware_concurrency"
+      ],
+      "min_device_memory": 8.0,
+      "min_device_memory_source": "оценка (estimate): нижняя граница navigator.device_memory для класса модели: старшие карты (≥12 ГБ видеопамяти, высокая цена) — 16, средние дискретные и ноутбучные с dGPU (RTX 5060/4060/3060 и сопоставимые) и Arc/Iris Xe — 8, начальный уровень и встроенные — 4; источника сочетаний «видеокарта × ОЗУ» нет, значения — суждение о типичной сборке; в Steam-статистике (logs/steam-hwsurvey-2026-11.md) совместного распределения нет"
+    }
+  ]
+}

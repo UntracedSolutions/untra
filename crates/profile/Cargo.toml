@@ -1,0 +1,17 @@
+[package]
+name = "untra-profile"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+serde = { version = "=1.0.229", features = ["derive"] }
+serde_json = "=1.0.154"
+sha2 = "=0.10.9"
+
+[dev-dependencies]
+workspace-hack = { version = "0.1", path = "../workspace-hack" }

@@ -1,0 +1,43 @@
+<!DOCTYPE html><body><script>
+// Имя поля прочитано у формы из устаревшего кэша, затем поле возвращается к ней в отсоединённом дереве или с уходом соперника по id и снова уходит. Строка: чтения g|k.
+var R = [], n = 0;
+const nm = e => e === undefined ? '-' : e === null ? 'null' : e.dataset && e.dataset.k || e.constructor.name;
+function run(name, at, ...steps) {
+  const c = document.createElement('div'), id = 'd' + ++n; c.innerHTML = `<div id=${id}></div><input data-k=i ${at.replace('ID', id)}>`; const h = c.firstChild, i = c.lastChild;
+  const s = h.attachShadow({ mode: 'open' }); s.innerHTML = '<form id=g data-k=g></form><form id=k data-k=k></form>'; const [g, k] = s.children; s.referenceTarget = 'g';
+  const x = { c, h, s, g, k, i, id }, out = []; document.body.append(c);
+  const read = () => out.push([g, k].map(f => [...f.elements].map(nm).join('+') + ',' + f.length + ',' + nm(f.b) + ('b' in f ? 1 : 0)).join('|'));
+  for (const f of steps) { if (f == 'read') read(); else if (typeof f == 'string') s.referenceTarget = f; else try { f(x); } catch (e) { out.push(e.name); } }
+  c.remove(); R.push(name + ' => ' + out.join(' ; '));
+}
+const at = 'name=b form=ID', stale = ['read', 'k', 'read'], drop = x => x.c.append(document.createElement('b'));
+const into = x => { x.i.removeAttribute('form'); x.g.append(x.i); }, away = x => x.i.remove();
+const rival = (x, p = x.c, id = x.id, t = 'div') => { const e = x.r = document.createElement(t); e.id = id; p.prepend(e); };
+run('nothing', at, ...stale, drop, 'read');
+run('host detached, field into form, away', at, ...stale, x => { x.c.remove(); into(x); }, away, 'read');
+run('host detached, field into form, read, away', at, ...stale, x => { x.c.remove(); into(x); }, 'read', away, 'read');
+run('host detached, field in a box into form, away', at, ...stale, x => { x.c.remove(); x.i.removeAttribute('form'); const b = document.createElement('p'); b.append(x.i); x.g.append(b); b.remove(); }, 'read');
+run('host detached, field with form attribute into form, away', at, ...stale, x => { x.c.remove(); x.g.append(x.i); }, away, 'read');
+run('form detached, field into form, away', at, ...stale, x => { x.g.remove(); into(x); }, away, 'read');
+run('field into form, away', at, ...stale, into, away, 'read');
+run('field into form with form attribute, form detached, away', at, ...stale, x => { x.g.append(x.i); x.g.remove(); }, away, 'read');
+run('field into form with form attribute, host detached, away', at, ...stale, x => { x.g.append(x.i); x.c.remove(); }, away, 'read');
+run('rival removed, away', at, ...stale, x => rival(x), 'g', x => x.r.remove(), away, 'read');
+run('rival removed, stays', at, ...stale, x => rival(x), 'g', x => x.r.remove(), 'read');
+run('rival stays, away', at, ...stale, x => rival(x), 'g', away, 'read');
+run('rival id emptied, away', at, ...stale, x => rival(x), 'g', x => { x.r.id = ''; }, away, 'read');
+run('rival id removed, away', at, ...stale, x => rival(x), 'g', x => { x.r.removeAttribute('id'); }, away, 'read');
+run('rival id changed, away', at, ...stale, x => rival(x), 'g', x => { x.r.id = 'other' + n; }, away, 'read');
+run('rival inside a removed box, away', at, ...stale, x => { const b = document.createElement('p'); x.c.prepend(b); rival(x, b); x.b = b; }, 'g', x => x.b.remove(), away, 'read');
+run('rival box emptied, away', at, ...stale, x => { const b = document.createElement('p'); x.c.prepend(b); rival(x, b); x.b = b; }, 'g', x => { x.b.textContent = ''; }, away, 'read');
+run('rival box replaced, away', at, ...stale, x => { const b = document.createElement('p'); x.c.prepend(b); rival(x, b); x.b = b; }, 'g', x => { x.b.innerHTML = '<i></i>'; }, away, 'read');
+run('rival moved to the end, away', at, ...stale, x => rival(x), 'g', x => x.c.append(x.r), away, 'read');
+run('rival and field removed together', at, ...stale, x => { const b = document.createElement('p'); x.c.prepend(b); rival(x, b); b.append(x.i); x.b = b; }, 'g', x => x.b.remove(), 'read');
+run('rival and field removed together, field first', at, ...stale, x => { const b = document.createElement('p'); x.c.prepend(b); rival(x, b); b.prepend(x.i); x.b = b; }, 'g', x => x.b.remove(), 'read');
+run('rival and field emptied from a box', at, ...stale, x => { const b = document.createElement('p'); x.c.prepend(b); rival(x, b); b.append(x.i); x.b = b; }, 'g', x => { x.b.textContent = ''; }, 'read');
+run('rival and field emptied from a box, field first', at, ...stale, x => { const b = document.createElement('p'); x.c.prepend(b); rival(x, b); b.prepend(x.i); x.b = b; }, 'g', x => { x.b.textContent = ''; }, 'read');
+run('rival, host and field removed together', at, ...stale, x => rival(x), 'g', x => x.c.remove(), 'read');
+run('rival and host removed, field stays, host back', at, ...stale, x => rival(x), 'g', x => { x.r.remove(); x.h.remove(); }, 'read');
+run('rival of the target removed, away', at, ...stale, x => rival(x, x.s, 'g'), 'g', x => x.r.remove(), away, 'read');
+run('rival of the target renamed, away', at, ...stale, x => rival(x, x.s, 'g'), 'g', x => { x.r.id = ''; }, away, 'read');
+</script></body>

@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><title>vue100</title>
+<style>body{font:14px sans-serif;margin:8px}li{display:flex;gap:8px;padding:4px;border-bottom:1px solid #ddd}li b{width:40px}li.odd{background:#f4f4f4}</style></head>
+<body><div id="app"></div>
+<script src="vue.global.prod.js"></script>
+<script>
+const items=Array.from({length:100},(_,i)=>({id:i,title:"Элемент "+i,price:(i*37)%101,odd:i%2===1}));
+const done=()=>setTimeout(()=>{window.__ready=true},0);
+const h=Vue.h;
+const Row={props:["x"],render(){const x=this.x;return h("li",{class:x.odd?"odd":""},[h("b",x.id),h("span",x.title),h("em",x.price+" ₽")])}};
+Vue.createApp({render:()=>h("ul",items.map(x=>h(Row,{key:x.id,x}))),mounted:done}).mount("#app");
+</script></body></html>

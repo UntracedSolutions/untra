@@ -1,0 +1,10 @@
+<!DOCTYPE html><body><iframe id=f srcdoc="<p>1"></iframe><script>
+var result = 'нет load';
+f.onload = () => {
+  var w = f.contentWindow, e = new UIEvent('x', { view: w });
+  f.remove();
+  var v = e.view;
+  var kind = v === null ? 'null' : v === w ? 'contentWindow' : 'другой объект';
+  result = [kind, String(v && v.window), w.closed, w.window === w, 'жив'].join('; ');
+};
+</script>

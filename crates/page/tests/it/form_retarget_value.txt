@@ -1,0 +1,6 @@
+checked => ["","w"]
+value only => ["","w",0,1]
+dialog opened => ["","w",0,1]
+layout forced => ["","w"]
+layout before => ["w",""]
+dialog after layout => ["w",""]

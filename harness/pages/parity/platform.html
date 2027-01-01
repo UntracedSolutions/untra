@@ -1,0 +1,33 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>parity: platform</title>
+<pre id="rows"></pre>
+<form id="f"><textarea name="t"></textarea><input name="p" value="a\b/c d"></form>
+<script src="lib.js"></script>
+<script>
+(async () => {
+  const hex = (b) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
+  await attempt('blob endings native', async () => hex(await new Blob(['a\nb\r\nc\r'], { endings: 'native' }).arrayBuffer()));
+  await attempt('textarea', () => { const t = document.querySelector('textarea'); t.value = 'a\r\nb\rc\n'; return [t.value, t.textLength]; });
+  await attempt('urlencoded', () => new URLSearchParams(new FormData(document.getElementById('f'))).toString());
+  for (const f of ['gzip', 'deflate', 'deflate-raw']) await attempt(`compress ${f}`, async () => hex(await new Response(new Blob(['parity '.repeat(40)]).stream().pipeThrough(new CompressionStream(f))).arrayBuffer()));
+  for (const u of ['file:///C:/a/../b.txt', 'file:///c|/x', 'file://host/share/a.txt', 'http://EXAMPLE.com:80/%7Ea/./b?q=\u0451#x']) await attempt(`url ${u}`, () => new URL(u).href);
+  await attempt('error stack', () => { const f = () => { null.x; }; try { f(); } catch (e) { return e.stack.replaceAll(location.origin, '<origin>'); } });
+  await attempt('File', async () => { const f = new File(['x'], 'dir\\имя.txt', { lastModified: 1e12 }); return [f.name, f.lastModified, f.type]; });
+  await attempt('sha256', async () => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('parity'))));
+  await attempt('hmac', async () => { const k = await crypto.subtle.importKey('raw', new Uint8Array(16), { name: 'HMAC', hash: 'SHA-1' }, false, ['sign']); return hex(await crypto.subtle.sign('HMAC', k, new Uint8Array(9))); });
+  for (const type of ['sine', 'triangle', 'sawtooth', 'square']) await attempt(`audio ${type}`, async () => {
+    const a = new OfflineAudioContext(1, 5000, 44100), o = a.createOscillator(), k = a.createDynamicsCompressor();
+    o.type = type; o.frequency.value = 997; k.threshold.value = -50; o.connect(k); k.connect(a.destination); o.start();
+    const d = (await a.startRendering()).getChannelData(0);
+    return [fnv(new Uint8Array(d.buffer, d.byteOffset, d.byteLength)), bits(d[4500])];
+  });
+  await attempt('worker', () => new Promise((ok, no) => {
+    const w = new Worker(URL.createObjectURL(new Blob(['postMessage([navigator.userAgent, navigator.platform, navigator.hardwareConcurrency, navigator.language])'])));
+    w.onmessage = (e) => ok(e.data); w.onerror = () => no(new Error('worker'));
+  }));
+  await attempt('decode', () => ['windows-1251', 'shift_jis', 'gb18030', 'utf-16le'].map((e) => new TextDecoder(e).decode(new Uint8Array([0xcf, 0xf0, 0x82, 0xa0, 0x41, 0x00]))));
+  await attempt('nan bits', () => { const f = new Float32Array([NaN, -NaN, 0 / 0]); return hex(f.buffer); });
+  await attempt('keys order', () => Object.keys(Object.getOwnPropertyDescriptors(Navigator.prototype)).join());
+})();
+</script>

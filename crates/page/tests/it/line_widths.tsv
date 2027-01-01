@@ -1,0 +1,945 @@
+# 1
+width none	3px | 3px | 3px | 3px | 3px
+inherit none	3px | 3px | 3px | 3px
+no-style none	0px | 3px | 3px
+width 0px	0px | 0px | 0px | 0px | 0px
+inherit 0px	0px | 0px | 0px | 0px
+no-style 0px	0px | 0px | 0px
+width 0.3px	1px | 1px | 1px | 1px | 1px
+inherit 0.3px	1px | 1px | 1px | 1px
+no-style 0.3px	0px | 1px | 1px
+width 1px	1px | 1px | 1px | 1px | 1px
+inherit 1px	1px | 1px | 1px | 1px
+no-style 1px	0px | 1px | 1px
+width 1.5px	1px | 1px | 1px | 1px | 1px
+inherit 1.5px	1px | 1px | 1px | 1px
+no-style 1.5px	0px | 1px | 1px
+width 3px	3px | 3px | 3px | 3px | 3px
+inherit 3px	3px | 3px | 3px | 3px
+no-style 3px	0px | 3px | 3px
+width 5px	5px | 5px | 5px | 5px | 5px
+inherit 5px	5px | 5px | 5px | 5px
+no-style 5px	0px | 5px | 5px
+width 6.99999999px	7px | 7px | 7px | 7px | 7px
+inherit 6.99999999px	7px | 7px | 7px | 7px
+no-style 6.99999999px	0px | 7px | 7px
+width 7.3px	7px | 7px | 7px | 7px | 7px
+inherit 7.3px	7px | 7px | 7px | 7px
+no-style 7.3px	0px | 7px | 7px
+width 0.31em	4px | 4px | 4px | 4px | 4px
+inherit 0.31em	4px | 4px | 4px | 4px
+no-style 0.31em	0px | 4px | 4px
+width calc(1px + 0.1em)	2px | 2px | 2px | 2px | 2px
+inherit calc(1px + 0.1em)	2px | 2px | 2px | 2px
+no-style calc(1px + 0.1em)	0px | 2px | 2px
+width 1e9px	3.35544e+07px | 3.35544e+07px | 3.35544e+07px | 65535px | 65535px
+inherit 1e9px	3.35544e+07px | 3.35544e+07px | 65535px | 65535px
+no-style 1e9px	0px | 3.35544e+07px | 65535px
+width thin	1px | 1px | 1px | 1px | 1px
+inherit thin	1px | 1px | 1px | 1px
+no-style thin	0px | 1px | 1px
+width medium	3px | 3px | 3px | 3px | 3px
+inherit medium	3px | 3px | 3px | 3px
+no-style medium	0px | 3px | 3px
+width thick	5px | 5px | 5px | 5px | 5px
+inherit thick	5px | 5px | 5px | 5px
+no-style thick	0px | 5px | 5px
+width initial	3px | 3px | 3px | 3px | 3px
+inherit initial	3px | 3px | 3px | 3px
+no-style initial	0px | 3px | 3px
+width unset	3px | 3px | 3px | 3px | 3px
+inherit unset	3px | 3px | 3px | 3px
+no-style unset	0px | 3px | 3px
+width revert	3px | 3px | 3px | 3px | 3px
+inherit revert	3px | 3px | 3px | 3px
+no-style revert	0px | 3px | 3px
+rule 1px, 5px	1px, 5px | 1px, 5px
+rule repeat(2, 1.5px), thick	repeat(2, 1px), 5px | repeat(2, 1px), 5px
+rule repeat(auto, 5px)	repeat(auto, 5px) | repeat(auto, 5px)
+rule 3px, repeat(auto, 0.3px, thick), 7.3px	3px, repeat(auto, 1px, 5px), 7px | 3px, repeat(auto, 1px, 5px), 7px
+offset 0px	0px | 0px
+offset 0.3px	1px | 1px
+offset -0.3px	-1px | -1px
+offset 1px	1px | 1px
+offset 1.5px	1px | 1px
+offset -1.5px	-1px | -1px
+offset 3px	3px | 3px
+offset 5px	5px | 5px
+offset -5px	-5px | -5px
+offset 7.3px	7px | 7px
+offset 1e9px	3.35544e+07px | 3.35544e+07px
+offset -1e9px	-3.35544e+07px | -3.35544e+07px
+offset initial	0px | 0px
+animated border-small 0	0px
+animated border-small 0.3	1px
+animated border-small 0.5	1px
+animated border-small 0.9	1px
+animated border-px 0	1px
+animated border-px 0.3	2px
+animated border-px 0.5	3px
+animated border-px 0.9	5px
+animated border-to 0	5px
+animated border-to 0.3	5px
+animated border-to 0.5	5px
+animated border-to 0.9	6px
+animated border-initial 0	3px
+animated border-initial 0.3	4px
+animated border-initial 0.5	4px
+animated border-initial 0.9	6px
+animated border-unset 0	3px
+animated border-unset 0.3	4px
+animated border-unset 0.5	4px
+animated border-unset 0.9	6px
+animated rule-small 0	0px | 0px
+animated rule-small 0.3	0px | 0px
+animated rule-small 0.5	0px | 0px
+animated rule-small 0.9	0px | 0px
+animated rule-px 0	1px | 1px
+animated rule-px 0.3	2px | 2px
+animated rule-px 0.5	3px | 3px
+animated rule-px 0.9	5px | 5px
+animated rule-to 0	5px | 5px
+animated rule-to 0.3	5px | 5px
+animated rule-to 0.5	5px | 5px
+animated rule-to 0.9	6px | 6px
+animated rule-auto 0	repeat(auto, 1px) | repeat(auto, 1px)
+animated rule-auto 0.3	repeat(auto, 2px) | repeat(auto, 2px)
+animated rule-auto 0.5	repeat(auto, 3px) | repeat(auto, 3px)
+animated rule-auto 0.9	repeat(auto, 4px) | repeat(auto, 4px)
+animated rule-auto-to 0	repeat(auto, 1px) | repeat(auto, 1px)
+animated rule-auto-to 0.3	repeat(auto, 2px) | repeat(auto, 2px)
+animated rule-auto-to 0.5	repeat(auto, 3px) | repeat(auto, 3px)
+animated rule-auto-to 0.9	repeat(auto, 4px) | repeat(auto, 4px)
+animated outline-px 0	1px | -1px
+animated outline-px 0.3	2px | 1px
+animated outline-px 0.5	3px | 2px
+animated outline-px 0.9	5px | 5px
+animated outline-small 0	0px | 0px
+animated outline-small 0.3	1px | -1px
+animated outline-small 0.5	1px | -1px
+animated outline-small 0.9	1px | -1px
+box 1px	25 21 80 90 70
+client 1px	1 1 88 90 4 80
+typed 1px	1px
+box 1.5px	25 21 80 90 70
+client 1.5px	1 1 88 90 4 80
+typed 1.5px	1px
+box 3px	27 23 80 94 74
+client 3px	3 3 88 94 4 80
+typed 3px	3px
+box 5px	29 25 80 98 78
+client 5px	5 5 88 98 4 80
+typed 5px	5px
+box thick	29 25 80 98 78
+client thick	5 5 88 98 4 80
+typed thick	5px
+# 1.1
+width none	2.72727px | 2.72727px | 2.72727px | 2.72727px | 2.72727px
+inherit none	2.72727px | 2.72727px | 2.72727px | 2.72727px
+no-style none	0px | 2.72727px | 2.72727px
+width 0px	0px | 0px | 0px | 0px | 0px
+inherit 0px	0px | 0px | 0px | 0px
+no-style 0px	0px | 0px | 0px
+width 0.3px	0.909091px | 0.909091px | 0.909091px | 0.909091px | 0.909091px
+inherit 0.3px	0.909091px | 0.909091px | 0.909091px | 0.909091px
+no-style 0.3px	0px | 0.909091px | 0.909091px
+width 1px	0.909091px | 0.909091px | 0.909091px | 0.909091px | 0.909091px
+inherit 1px	0.909091px | 0.909091px | 0.909091px | 0.909091px
+no-style 1px	0px | 0.909091px | 0.909091px
+width 1.5px	0.909091px | 0.909091px | 0.909091px | 0.909091px | 0.909091px
+inherit 1.5px	0.909091px | 0.909091px | 0.909091px | 0.909091px
+no-style 1.5px	0px | 0.909091px | 0.909091px
+width 3px	2.72727px | 2.72727px | 2.72727px | 2.72727px | 2.72727px
+inherit 3px	2.72727px | 2.72727px | 2.72727px | 2.72727px
+no-style 3px	0px | 2.72727px | 2.72727px
+width 5px	4.54545px | 4.54545px | 4.54545px | 4.54545px | 4.54545px
+inherit 5px	4.54545px | 4.54545px | 4.54545px | 4.54545px
+no-style 5px	0px | 4.54545px | 4.54545px
+width 6.99999999px	6.36364px | 6.36364px | 6.36364px | 6.36364px | 6.36364px
+inherit 6.99999999px	6.36364px | 6.36364px | 6.36364px | 6.36364px
+no-style 6.99999999px	0px | 6.36364px | 6.36364px
+width 7.3px	7.27273px | 7.27273px | 7.27273px | 7.27273px | 7.27273px
+inherit 7.3px	7.27273px | 7.27273px | 7.27273px | 7.27273px
+no-style 7.3px	0px | 7.27273px | 7.27273px
+width 0.31em	4.54545px | 4.54545px | 4.54545px | 4.54545px | 4.54545px
+inherit 0.31em	4.54545px | 4.54545px | 4.54545px | 4.54545px
+no-style 0.31em	0px | 4.54545px | 4.54545px
+width calc(1px + 0.1em)	1.81818px | 1.81818px | 1.81818px | 1.81818px | 1.81818px
+inherit calc(1px + 0.1em)	1.81818px | 1.81818px | 1.81818px | 1.81818px
+no-style calc(1px + 0.1em)	0px | 1.81818px | 1.81818px
+width 1e9px	3.0504e+07px | 3.0504e+07px | 3.0504e+07px | 59577.3px | 59577.3px
+inherit 1e9px	3.0504e+07px | 3.0504e+07px | 59577.3px | 59577.3px
+no-style 1e9px	0px | 3.0504e+07px | 59577.3px
+width thin	0.909091px | 0.909091px | 0.909091px | 0.909091px | 0.909091px
+inherit thin	0.909091px | 0.909091px | 0.909091px | 0.909091px
+no-style thin	0px | 0.909091px | 0.909091px
+width medium	2.72727px | 2.72727px | 2.72727px | 2.72727px | 2.72727px
+inherit medium	2.72727px | 2.72727px | 2.72727px | 2.72727px
+no-style medium	0px | 2.72727px | 2.72727px
+width thick	4.54545px | 4.54545px | 4.54545px | 4.54545px | 4.54545px
+inherit thick	4.54545px | 4.54545px | 4.54545px | 4.54545px
+no-style thick	0px | 4.54545px | 4.54545px
+width initial	2.72727px | 2.72727px | 2.72727px | 2.72727px | 2.72727px
+inherit initial	2.72727px | 2.72727px | 2.72727px | 2.72727px
+no-style initial	0px | 2.72727px | 2.72727px
+width unset	2.72727px | 2.72727px | 2.72727px | 2.72727px | 2.72727px
+inherit unset	2.72727px | 2.72727px | 2.72727px | 2.72727px
+no-style unset	0px | 2.72727px | 2.72727px
+width revert	2.72727px | 2.72727px | 2.72727px | 2.72727px | 2.72727px
+inherit revert	2.72727px | 2.72727px | 2.72727px | 2.72727px
+no-style revert	0px | 2.72727px | 2.72727px
+rule 1px, 5px	0.909091px, 4.54545px | 0.909091px, 4.54545px
+rule repeat(2, 1.5px), thick	repeat(2, 0.909091px), 4.54545px | repeat(2, 0.909091px), 4.54545px
+rule repeat(auto, 5px)	repeat(auto, 4.54545px) | repeat(auto, 4.54545px)
+rule 3px, repeat(auto, 0.3px, thick), 7.3px	2.72727px, repeat(auto, 0.909091px, 4.54545px), 7.27273px | 2.72727px, repeat(auto, 0.909091px, 4.54545px), 7.27273px
+offset 0px	0px | 0px
+offset 0.3px	0.909091px | 0.909091px
+offset -0.3px	-0.909091px | -0.909091px
+offset 1px	0.909091px | 0.909091px
+offset 1.5px	0.909091px | 0.909091px
+offset -1.5px	-0.909091px | -0.909091px
+offset 3px	2.72727px | 2.72727px
+offset 5px	4.54545px | 4.54545px
+offset -5px	-4.54545px | -4.54545px
+offset 7.3px	7.27273px | 7.27273px
+offset 1e9px	3.0504e+07px | 3.0504e+07px
+offset -1e9px	-3.0504e+07px | -3.0504e+07px
+offset initial	0px | 0px
+animated border-small 0	0px
+animated border-small 0.3	0.909091px
+animated border-small 0.5	0.909091px
+animated border-small 0.9	0.909091px
+animated border-px 0	0.909091px
+animated border-px 0.3	1.81818px
+animated border-px 0.5	3.63636px
+animated border-px 0.9	5.45455px
+animated border-to 0	4.54545px
+animated border-to 0.3	4.54545px
+animated border-to 0.5	5.45455px
+animated border-to 0.9	5.45455px
+animated border-initial 0	2.72727px
+animated border-initial 0.3	3.63636px
+animated border-initial 0.5	4.54545px
+animated border-initial 0.9	5.45455px
+animated border-unset 0	2.72727px
+animated border-unset 0.3	3.63636px
+animated border-unset 0.5	4.54545px
+animated border-unset 0.9	5.45455px
+animated rule-small 0	0px | 0px
+animated rule-small 0.3	0px | 0px
+animated rule-small 0.5	0px | 0px
+animated rule-small 0.9	0px | 0px
+animated rule-px 0	0.909091px | 0.909091px
+animated rule-px 0.3	1.81818px | 1.81818px
+animated rule-px 0.5	3.63636px | 3.63636px
+animated rule-px 0.9	5.45455px | 5.45455px
+animated rule-to 0	4.54545px | 4.54545px
+animated rule-to 0.3	4.54545px | 4.54545px
+animated rule-to 0.5	5.45455px | 5.45455px
+animated rule-to 0.9	5.45455px | 5.45455px
+animated rule-auto 0	repeat(auto, 0.909091px) | repeat(auto, 0.909091px)
+animated rule-auto 0.3	repeat(auto, 1.81818px) | repeat(auto, 1.81818px)
+animated rule-auto 0.5	repeat(auto, 2.72727px) | repeat(auto, 2.72727px)
+animated rule-auto 0.9	repeat(auto, 4.54545px) | repeat(auto, 4.54545px)
+animated rule-auto-to 0	repeat(auto, 0.909091px) | repeat(auto, 0.909091px)
+animated rule-auto-to 0.3	repeat(auto, 1.81818px) | repeat(auto, 1.81818px)
+animated rule-auto-to 0.5	repeat(auto, 2.72727px) | repeat(auto, 2.72727px)
+animated rule-auto-to 0.9	repeat(auto, 4.54545px) | repeat(auto, 4.54545px)
+animated outline-px 0	0.909091px | -0.909091px
+animated outline-px 0.3	1.81818px | 0.909091px
+animated outline-px 0.5	3.63636px | 2.72727px
+animated outline-px 0.9	5.45455px | 5.45455px
+animated outline-small 0	0px | 0px
+animated outline-small 0.3	0.909091px | -0.909091px
+animated outline-small 0.5	0.909091px | -0.909091px
+animated outline-small 0.9	0.909091px | -0.909091px
+box 1px	24.90056800842285 20.894886016845703 80 89.80113220214844 69.80113220214844
+client 1px	1 1 88 90 4 80
+typed 1px	0.909091px
+box 1.5px	24.90056800842285 20.894886016845703 80 89.80113220214844 69.80113220214844
+client 1.5px	1 1 88 90 4 80
+typed 1.5px	0.909091px
+box 3px	26.718748092651367 22.71306800842285 80 93.4375 73.4375
+client 3px	3 3 88 93 4 80
+typed 3px	2.72727px
+box 5px	28.536930084228516 24.53125 80 97.07386016845703 77.07386016845703
+client 5px	5 5 88 97 4 80
+typed 5px	4.54545px
+box thick	28.536930084228516 24.53125 80 97.07386016845703 77.07386016845703
+client thick	5 5 88 97 4 80
+typed thick	4.54545px
+# 1.25
+width none	2.4px | 2.4px | 2.4px | 2.4px | 2.4px
+inherit none	2.4px | 2.4px | 2.4px | 2.4px
+no-style none	0px | 2.4px | 2.4px
+width 0px	0px | 0px | 0px | 0px | 0px
+inherit 0px	0px | 0px | 0px | 0px
+no-style 0px	0px | 0px | 0px
+width 0.3px	0.8px | 0.8px | 0.8px | 0.8px | 0.8px
+inherit 0.3px	0.8px | 0.8px | 0.8px | 0.8px
+no-style 0.3px	0px | 0.8px | 0.8px
+width 1px	0.8px | 0.8px | 0.8px | 0.8px | 0.8px
+inherit 1px	0.8px | 0.8px | 0.8px | 0.8px
+no-style 1px	0px | 0.8px | 0.8px
+width 1.5px	0.8px | 0.8px | 0.8px | 0.8px | 0.8px
+inherit 1.5px	0.8px | 0.8px | 0.8px | 0.8px
+no-style 1.5px	0px | 0.8px | 0.8px
+width 3px	2.4px | 2.4px | 2.4px | 2.4px | 2.4px
+inherit 3px	2.4px | 2.4px | 2.4px | 2.4px
+no-style 3px	0px | 2.4px | 2.4px
+width 5px	4.8px | 4.8px | 4.8px | 4.8px | 4.8px
+inherit 5px	4.8px | 4.8px | 4.8px | 4.8px
+no-style 5px	0px | 4.8px | 4.8px
+width 6.99999999px	6.4px | 6.4px | 6.4px | 6.4px | 6.4px
+inherit 6.99999999px	6.4px | 6.4px | 6.4px | 6.4px
+no-style 6.99999999px	0px | 6.4px | 6.4px
+width 7.3px	7.2px | 7.2px | 7.2px | 7.2px | 7.2px
+inherit 7.3px	7.2px | 7.2px | 7.2px | 7.2px
+no-style 7.3px	0px | 7.2px | 7.2px
+width 0.31em	4.8px | 4.8px | 4.8px | 4.8px | 4.8px
+inherit 0.31em	4.8px | 4.8px | 4.8px | 4.8px
+no-style 0.31em	0px | 4.8px | 4.8px
+width calc(1px + 0.1em)	2.4px | 2.4px | 2.4px | 2.4px | 2.4px
+inherit calc(1px + 0.1em)	2.4px | 2.4px | 2.4px | 2.4px
+no-style calc(1px + 0.1em)	0px | 2.4px | 2.4px
+width 1e9px	2.68435e+07px | 2.68435e+07px | 2.68435e+07px | 52428px | 52428px
+inherit 1e9px	2.68435e+07px | 2.68435e+07px | 52428px | 52428px
+no-style 1e9px	0px | 2.68435e+07px | 52428px
+width thin	0.8px | 0.8px | 0.8px | 0.8px | 0.8px
+inherit thin	0.8px | 0.8px | 0.8px | 0.8px
+no-style thin	0px | 0.8px | 0.8px
+width medium	2.4px | 2.4px | 2.4px | 2.4px | 2.4px
+inherit medium	2.4px | 2.4px | 2.4px | 2.4px
+no-style medium	0px | 2.4px | 2.4px
+width thick	4.8px | 4.8px | 4.8px | 4.8px | 4.8px
+inherit thick	4.8px | 4.8px | 4.8px | 4.8px
+no-style thick	0px | 4.8px | 4.8px
+width initial	2.4px | 2.4px | 2.4px | 2.4px | 2.4px
+inherit initial	2.4px | 2.4px | 2.4px | 2.4px
+no-style initial	0px | 2.4px | 2.4px
+width unset	2.4px | 2.4px | 2.4px | 2.4px | 2.4px
+inherit unset	2.4px | 2.4px | 2.4px | 2.4px
+no-style unset	0px | 2.4px | 2.4px
+width revert	2.4px | 2.4px | 2.4px | 2.4px | 2.4px
+inherit revert	2.4px | 2.4px | 2.4px | 2.4px
+no-style revert	0px | 2.4px | 2.4px
+rule 1px, 5px	0.8px, 4.8px | 0.8px, 4.8px
+rule repeat(2, 1.5px), thick	repeat(2, 0.8px), 4.8px | repeat(2, 0.8px), 4.8px
+rule repeat(auto, 5px)	repeat(auto, 4.8px) | repeat(auto, 4.8px)
+rule 3px, repeat(auto, 0.3px, thick), 7.3px	2.4px, repeat(auto, 0.8px, 4.8px), 7.2px | 2.4px, repeat(auto, 0.8px, 4.8px), 7.2px
+offset 0px	0px | 0px
+offset 0.3px	0.8px | 0.8px
+offset -0.3px	-0.8px | -0.8px
+offset 1px	0.8px | 0.8px
+offset 1.5px	0.8px | 0.8px
+offset -1.5px	-0.8px | -0.8px
+offset 3px	2.4px | 2.4px
+offset 5px	4.8px | 4.8px
+offset -5px	-4.8px | -4.8px
+offset 7.3px	7.2px | 7.2px
+offset 1e9px	2.68435e+07px | 2.68435e+07px
+offset -1e9px	-2.68435e+07px | -2.68435e+07px
+offset initial	0px | 0px
+animated border-small 0	0px
+animated border-small 0.3	0.8px
+animated border-small 0.5	0.8px
+animated border-small 0.9	0.8px
+animated border-px 0	0.8px
+animated border-px 0.3	2.4px
+animated border-px 0.5	3.2px
+animated border-px 0.9	5.6px
+animated border-to 0	4.8px
+animated border-to 0.3	4.8px
+animated border-to 0.5	5.6px
+animated border-to 0.9	5.6px
+animated border-initial 0	2.4px
+animated border-initial 0.3	4px
+animated border-initial 0.5	4px
+animated border-initial 0.9	5.6px
+animated border-unset 0	2.4px
+animated border-unset 0.3	4px
+animated border-unset 0.5	4px
+animated border-unset 0.9	5.6px
+animated rule-small 0	0px | 0px
+animated rule-small 0.3	0px | 0px
+animated rule-small 0.5	0px | 0px
+animated rule-small 0.9	0.8px | 0.8px
+animated rule-px 0	0.8px | 0.8px
+animated rule-px 0.3	2.4px | 2.4px
+animated rule-px 0.5	3.2px | 3.2px
+animated rule-px 0.9	5.6px | 5.6px
+animated rule-to 0	4.8px | 4.8px
+animated rule-to 0.3	4.8px | 4.8px
+animated rule-to 0.5	5.6px | 5.6px
+animated rule-to 0.9	5.6px | 5.6px
+animated rule-auto 0	repeat(auto, 0.8px) | repeat(auto, 0.8px)
+animated rule-auto 0.3	repeat(auto, 2.4px) | repeat(auto, 2.4px)
+animated rule-auto 0.5	repeat(auto, 3.2px) | repeat(auto, 3.2px)
+animated rule-auto 0.9	repeat(auto, 4.8px) | repeat(auto, 4.8px)
+animated rule-auto-to 0	repeat(auto, 0.8px) | repeat(auto, 0.8px)
+animated rule-auto-to 0.3	repeat(auto, 1.6px) | repeat(auto, 1.6px)
+animated rule-auto-to 0.5	repeat(auto, 3.2px) | repeat(auto, 3.2px)
+animated rule-auto-to 0.9	repeat(auto, 4.8px) | repeat(auto, 4.8px)
+animated outline-px 0	0.8px | -0.8px
+animated outline-px 0.3	2.4px | 0.8px
+animated outline-px 0.5	3.2px | 2.4px
+animated outline-px 0.9	5.6px | 5.6px
+animated outline-small 0	0px | 0px
+animated outline-small 0.3	0.8px | -0.8px
+animated outline-small 0.5	0.8px | -0.8px
+animated outline-small 0.9	0.8px | -0.8px
+box 1px	24.80000114440918 20.80000114440918 80 89.5999984741211 69.5999984741211
+client 1px	1 1 88 90 4 80
+typed 1px	0.8px
+box 1.5px	24.80000114440918 20.80000114440918 80 89.5999984741211 69.5999984741211
+client 1.5px	1 1 88 90 4 80
+typed 1.5px	0.8px
+box 3px	26.399999618530273 22.399999618530273 80 92.80000305175781 72.80000305175781
+client 3px	2 2 88 93 4 80
+typed 3px	2.4px
+box 5px	28.80000114440918 24.80000114440918 80 97.5999984741211 77.5999984741211
+client 5px	5 5 88 98 4 80
+typed 5px	4.8px
+box thick	28.80000114440918 24.80000114440918 80 97.5999984741211 77.5999984741211
+client thick	5 5 88 98 4 80
+typed thick	4.8px
+# 1.4
+width none	2.85714px | 2.85714px | 2.85714px | 2.85714px | 2.85714px
+inherit none	2.85714px | 2.85714px | 2.85714px | 2.85714px
+no-style none	0px | 2.85714px | 2.85714px
+width 0px	0px | 0px | 0px | 0px | 0px
+inherit 0px	0px | 0px | 0px | 0px
+no-style 0px	0px | 0px | 0px
+width 0.3px	0.714286px | 0.714286px | 0.714286px | 0.714286px | 0.714286px
+inherit 0.3px	0.714286px | 0.714286px | 0.714286px | 0.714286px
+no-style 0.3px	0px | 0.714286px | 0.714286px
+width 1px	0.714286px | 0.714286px | 0.714286px | 0.714286px | 0.714286px
+inherit 1px	0.714286px | 0.714286px | 0.714286px | 0.714286px
+no-style 1px	0px | 0.714286px | 0.714286px
+width 1.5px	1.42857px | 1.42857px | 1.42857px | 1.42857px | 1.42857px
+inherit 1.5px	1.42857px | 1.42857px | 1.42857px | 1.42857px
+no-style 1.5px	0px | 1.42857px | 1.42857px
+width 3px	2.85714px | 2.85714px | 2.85714px | 2.85714px | 2.85714px
+inherit 3px	2.85714px | 2.85714px | 2.85714px | 2.85714px
+no-style 3px	0px | 2.85714px | 2.85714px
+width 5px	5px | 5px | 5px | 5px | 5px
+inherit 5px	5px | 5px | 5px | 5px
+no-style 5px	0px | 5px | 5px
+width 6.99999999px	6.42857px | 6.42857px | 6.42857px | 6.42857px | 6.42857px
+inherit 6.99999999px	6.42857px | 6.42857px | 6.42857px | 6.42857px
+no-style 6.99999999px	0px | 6.42857px | 6.42857px
+width 7.3px	7.14286px | 7.14286px | 7.14286px | 7.14286px | 7.14286px
+inherit 7.3px	7.14286px | 7.14286px | 7.14286px | 7.14286px
+no-style 7.3px	0px | 7.14286px | 7.14286px
+width 0.31em	4.28571px | 4.28571px | 4.28571px | 4.28571px | 4.28571px
+inherit 0.31em	4.28571px | 4.28571px | 4.28571px | 4.28571px
+no-style 0.31em	0px | 4.28571px | 4.28571px
+width calc(1px + 0.1em)	2.14286px | 2.14286px | 2.14286px | 2.14286px | 2.14286px
+inherit calc(1px + 0.1em)	2.14286px | 2.14286px | 2.14286px | 2.14286px
+no-style calc(1px + 0.1em)	0px | 2.14286px | 2.14286px
+width 1e9px	2.39675e+07px | 2.39675e+07px | 2.39675e+07px | 46810.7px | 46810.7px
+inherit 1e9px	2.39675e+07px | 2.39675e+07px | 46810.7px | 46810.7px
+no-style 1e9px	0px | 2.39675e+07px | 46810.7px
+width thin	0.714286px | 0.714286px | 0.714286px | 0.714286px | 0.714286px
+inherit thin	0.714286px | 0.714286px | 0.714286px | 0.714286px
+no-style thin	0px | 0.714286px | 0.714286px
+width medium	2.85714px | 2.85714px | 2.85714px | 2.85714px | 2.85714px
+inherit medium	2.85714px | 2.85714px | 2.85714px | 2.85714px
+no-style medium	0px | 2.85714px | 2.85714px
+width thick	4.28571px | 4.28571px | 4.28571px | 4.28571px | 4.28571px
+inherit thick	4.28571px | 4.28571px | 4.28571px | 4.28571px
+no-style thick	0px | 4.28571px | 4.28571px
+width initial	2.85714px | 2.85714px | 2.85714px | 2.85714px | 2.85714px
+inherit initial	2.85714px | 2.85714px | 2.85714px | 2.85714px
+no-style initial	0px | 2.85714px | 2.85714px
+width unset	2.85714px | 2.85714px | 2.85714px | 2.85714px | 2.85714px
+inherit unset	2.85714px | 2.85714px | 2.85714px | 2.85714px
+no-style unset	0px | 2.85714px | 2.85714px
+width revert	2.85714px | 2.85714px | 2.85714px | 2.85714px | 2.85714px
+inherit revert	2.85714px | 2.85714px | 2.85714px | 2.85714px
+no-style revert	0px | 2.85714px | 2.85714px
+rule 1px, 5px	0.714286px, 5px | 0.714286px, 5px
+rule repeat(2, 1.5px), thick	repeat(2, 1.42857px), 4.28571px | repeat(2, 1.42857px), 4.28571px
+rule repeat(auto, 5px)	repeat(auto, 5px) | repeat(auto, 5px)
+rule 3px, repeat(auto, 0.3px, thick), 7.3px	2.85714px, repeat(auto, 0.714286px, 4.28571px), 7.14286px | 2.85714px, repeat(auto, 0.714286px, 4.28571px), 7.14286px
+offset 0px	0px | 0px
+offset 0.3px	0.714286px | 0.714286px
+offset -0.3px	-0.714286px | -0.714286px
+offset 1px	0.714286px | 0.714286px
+offset 1.5px	1.42857px | 1.42857px
+offset -1.5px	-1.42857px | -1.42857px
+offset 3px	2.85714px | 2.85714px
+offset 5px	4.28571px | 4.28571px
+offset -5px	-4.28571px | -4.28571px
+offset 7.3px	7.14286px | 7.14286px
+offset 1e9px	2.39675e+07px | 2.39675e+07px
+offset -1e9px	-2.39675e+07px | -2.39675e+07px
+offset initial	0px | 0px
+animated border-small 0	0px
+animated border-small 0.3	0.714286px
+animated border-small 0.5	0.714286px
+animated border-small 0.9	0.714286px
+animated border-px 0	0.714286px
+animated border-px 0.3	2.14286px
+animated border-px 0.5	3.57143px
+animated border-px 0.9	5.71429px
+animated border-to 0	5px
+animated border-to 0.3	5px
+animated border-to 0.5	5.71429px
+animated border-to 0.9	5.71429px
+animated border-initial 0	2.85714px
+animated border-initial 0.3	3.57143px
+animated border-initial 0.5	4.28571px
+animated border-initial 0.9	5.71429px
+animated border-unset 0	2.85714px
+animated border-unset 0.3	3.57143px
+animated border-unset 0.5	4.28571px
+animated border-unset 0.9	5.71429px
+animated rule-small 0	0px | 0px
+animated rule-small 0.3	0px | 0px
+animated rule-small 0.5	0px | 0px
+animated rule-small 0.9	0.714286px | 0.714286px
+animated rule-px 0	0.714286px | 0.714286px
+animated rule-px 0.3	2.14286px | 2.14286px
+animated rule-px 0.5	3.57143px | 3.57143px
+animated rule-px 0.9	5.71429px | 5.71429px
+animated rule-to 0	5px | 5px
+animated rule-to 0.3	5px | 5px
+animated rule-to 0.5	5.71429px | 5.71429px
+animated rule-to 0.9	5.71429px | 5.71429px
+animated rule-auto 0	repeat(auto, 1.42857px) | repeat(auto, 1.42857px)
+animated rule-auto 0.3	repeat(auto, 2.85714px) | repeat(auto, 2.85714px)
+animated rule-auto 0.5	repeat(auto, 4.28571px) | repeat(auto, 4.28571px)
+animated rule-auto 0.9	repeat(auto, 6.42857px) | repeat(auto, 6.42857px)
+animated rule-auto-to 0	repeat(auto, 1.42857px) | repeat(auto, 1.42857px)
+animated rule-auto-to 0.3	repeat(auto, 2.85714px) | repeat(auto, 2.85714px)
+animated rule-auto-to 0.5	repeat(auto, 3.57143px) | repeat(auto, 3.57143px)
+animated rule-auto-to 0.9	repeat(auto, 6.42857px) | repeat(auto, 6.42857px)
+animated outline-px 0	0.714286px | -0.714286px
+animated outline-px 0.3	2.14286px | 0.714286px
+animated outline-px 0.5	3.57143px | 2.14286px
+animated outline-px 0.9	5.71429px | 5.71429px
+animated outline-small 0	0px | 0px
+animated outline-small 0.3	0.714286px | -0.714286px
+animated outline-small 0.5	0.714286px | -0.714286px
+animated outline-small 0.9	0.714286px | -0.714286px
+box 1px	24.709821701049805 20.703125 80 89.41964721679688 69.41964721679688
+client 1px	1 1 88 89 4 80
+typed 1px	0.714286px
+box 1.5px	25.424108505249023 21.41741180419922 80 90.84821319580078 70.84821319580078
+client 1.5px	1 1 88 91 4 80
+typed 1.5px	1.42857px
+box 3px	26.852678298950195 22.845983505249023 80 93.70536041259766 73.70536041259766
+client 3px	3 3 88 94 4 80
+typed 3px	2.85714px
+box 5px	28.99553680419922 24.988840103149414 80 97.99107360839844 77.99107360839844
+client 5px	5 5 88 98 4 80
+typed 5px	5px
+box thick	28.28125 24.274553298950195 80 96.5625 76.5625
+client thick	4 4 88 97 4 80
+typed thick	4.28571px
+# 1.5
+width none	2.66667px | 2.66667px | 2.66667px | 2.66667px | 2.66667px
+inherit none	2.66667px | 2.66667px | 2.66667px | 2.66667px
+no-style none	0px | 2.66667px | 2.66667px
+width 0px	0px | 0px | 0px | 0px | 0px
+inherit 0px	0px | 0px | 0px | 0px
+no-style 0px	0px | 0px | 0px
+width 0.3px	0.666667px | 0.666667px | 0.666667px | 0.666667px | 0.666667px
+inherit 0.3px	0.666667px | 0.666667px | 0.666667px | 0.666667px
+no-style 0.3px	0px | 0.666667px | 0.666667px
+width 1px	0.666667px | 0.666667px | 0.666667px | 0.666667px | 0.666667px
+inherit 1px	0.666667px | 0.666667px | 0.666667px | 0.666667px
+no-style 1px	0px | 0.666667px | 0.666667px
+width 1.5px	1.33333px | 1.33333px | 1.33333px | 1.33333px | 1.33333px
+inherit 1.5px	1.33333px | 1.33333px | 1.33333px | 1.33333px
+no-style 1.5px	0px | 1.33333px | 1.33333px
+width 3px	2.66667px | 2.66667px | 2.66667px | 2.66667px | 2.66667px
+inherit 3px	2.66667px | 2.66667px | 2.66667px | 2.66667px
+no-style 3px	0px | 2.66667px | 2.66667px
+width 5px	4.66667px | 4.66667px | 4.66667px | 4.66667px | 4.66667px
+inherit 5px	4.66667px | 4.66667px | 4.66667px | 4.66667px
+no-style 5px	0px | 4.66667px | 4.66667px
+width 6.99999999px	6.66667px | 6.66667px | 6.66667px | 6.66667px | 6.66667px
+inherit 6.99999999px	6.66667px | 6.66667px | 6.66667px | 6.66667px
+no-style 6.99999999px	0px | 6.66667px | 6.66667px
+width 7.3px	6.66667px | 6.66667px | 6.66667px | 6.66667px | 6.66667px
+inherit 7.3px	6.66667px | 6.66667px | 6.66667px | 6.66667px
+no-style 7.3px	0px | 6.66667px | 6.66667px
+width 0.31em	4.66667px | 4.66667px | 4.66667px | 4.66667px | 4.66667px
+inherit 0.31em	4.66667px | 4.66667px | 4.66667px | 4.66667px
+no-style 0.31em	0px | 4.66667px | 4.66667px
+width calc(1px + 0.1em)	2px | 2px | 2px | 2px | 2px
+inherit calc(1px + 0.1em)	2px | 2px | 2px | 2px
+no-style calc(1px + 0.1em)	0px | 2px | 2px
+width 1e9px	2.23696e+07px | 2.23696e+07px | 2.23696e+07px | 43690px | 43690px
+inherit 1e9px	2.23696e+07px | 2.23696e+07px | 43690px | 43690px
+no-style 1e9px	0px | 2.23696e+07px | 43690px
+width thin	0.666667px | 0.666667px | 0.666667px | 0.666667px | 0.666667px
+inherit thin	0.666667px | 0.666667px | 0.666667px | 0.666667px
+no-style thin	0px | 0.666667px | 0.666667px
+width medium	2.66667px | 2.66667px | 2.66667px | 2.66667px | 2.66667px
+inherit medium	2.66667px | 2.66667px | 2.66667px | 2.66667px
+no-style medium	0px | 2.66667px | 2.66667px
+width thick	4.66667px | 4.66667px | 4.66667px | 4.66667px | 4.66667px
+inherit thick	4.66667px | 4.66667px | 4.66667px | 4.66667px
+no-style thick	0px | 4.66667px | 4.66667px
+width initial	2.66667px | 2.66667px | 2.66667px | 2.66667px | 2.66667px
+inherit initial	2.66667px | 2.66667px | 2.66667px | 2.66667px
+no-style initial	0px | 2.66667px | 2.66667px
+width unset	2.66667px | 2.66667px | 2.66667px | 2.66667px | 2.66667px
+inherit unset	2.66667px | 2.66667px | 2.66667px | 2.66667px
+no-style unset	0px | 2.66667px | 2.66667px
+width revert	2.66667px | 2.66667px | 2.66667px | 2.66667px | 2.66667px
+inherit revert	2.66667px | 2.66667px | 2.66667px | 2.66667px
+no-style revert	0px | 2.66667px | 2.66667px
+rule 1px, 5px	0.666667px, 4.66667px | 0.666667px, 4.66667px
+rule repeat(2, 1.5px), thick	repeat(2, 1.33333px), 4.66667px | repeat(2, 1.33333px), 4.66667px
+rule repeat(auto, 5px)	repeat(auto, 4.66667px) | repeat(auto, 4.66667px)
+rule 3px, repeat(auto, 0.3px, thick), 7.3px	2.66667px, repeat(auto, 0.666667px, 4.66667px), 6.66667px | 2.66667px, repeat(auto, 0.666667px, 4.66667px), 6.66667px
+offset 0px	0px | 0px
+offset 0.3px	0.666667px | 0.666667px
+offset -0.3px	-0.666667px | -0.666667px
+offset 1px	0.666667px | 0.666667px
+offset 1.5px	1.33333px | 1.33333px
+offset -1.5px	-1.33333px | -1.33333px
+offset 3px	2.66667px | 2.66667px
+offset 5px	4.66667px | 4.66667px
+offset -5px	-4.66667px | -4.66667px
+offset 7.3px	6.66667px | 6.66667px
+offset 1e9px	2.23696e+07px | 2.23696e+07px
+offset -1e9px	-2.23696e+07px | -2.23696e+07px
+offset initial	0px | 0px
+animated border-small 0	0px
+animated border-small 0.3	0.666667px
+animated border-small 0.5	0.666667px
+animated border-small 0.9	0.666667px
+animated border-px 0	0.666667px
+animated border-px 0.3	2px
+animated border-px 0.5	3.33333px
+animated border-px 0.9	5.33333px
+animated border-to 0	4.66667px
+animated border-to 0.3	4.66667px
+animated border-to 0.5	5.33333px
+animated border-to 0.9	6px
+animated border-initial 0	2.66667px
+animated border-initial 0.3	4px
+animated border-initial 0.5	4.66667px
+animated border-initial 0.9	6px
+animated border-unset 0	2.66667px
+animated border-unset 0.3	4px
+animated border-unset 0.5	4.66667px
+animated border-unset 0.9	6px
+animated rule-small 0	0px | 0px
+animated rule-small 0.3	0px | 0px
+animated rule-small 0.5	0px | 0px
+animated rule-small 0.9	0.666667px | 0.666667px
+animated rule-px 0	0.666667px | 0.666667px
+animated rule-px 0.3	2px | 2px
+animated rule-px 0.5	3.33333px | 3.33333px
+animated rule-px 0.9	5.33333px | 5.33333px
+animated rule-to 0	4.66667px | 4.66667px
+animated rule-to 0.3	4.66667px | 4.66667px
+animated rule-to 0.5	5.33333px | 5.33333px
+animated rule-to 0.9	6px | 6px
+animated rule-auto 0	repeat(auto, 2px) | repeat(auto, 2px)
+animated rule-auto 0.3	repeat(auto, 3.33333px) | repeat(auto, 3.33333px)
+animated rule-auto 0.5	repeat(auto, 4px) | repeat(auto, 4px)
+animated rule-auto 0.9	repeat(auto, 6px) | repeat(auto, 6px)
+animated rule-auto-to 0	repeat(auto, 1.33333px) | repeat(auto, 1.33333px)
+animated rule-auto-to 0.3	repeat(auto, 2.66667px) | repeat(auto, 2.66667px)
+animated rule-auto-to 0.5	repeat(auto, 4px) | repeat(auto, 4px)
+animated rule-auto-to 0.9	repeat(auto, 6px) | repeat(auto, 6px)
+animated outline-px 0	0.666667px | -0.666667px
+animated outline-px 0.3	2px | 0.666667px
+animated outline-px 0.5	3.33333px | 2.66667px
+animated outline-px 0.9	5.33333px | 5.33333px
+animated outline-small 0	0px | 0px
+animated outline-small 0.3	0.666667px | -0.666667px
+animated outline-small 0.5	0.666667px | -0.666667px
+animated outline-small 0.9	0.666667px | -0.666667px
+box 1px	24.666667938232422 20.666667938232422 80 89.33333587646484 69.33333587646484
+client 1px	1 1 88 89 4 80
+typed 1px	0.666667px
+box 1.5px	25.33333396911621 21.33333396911621 80 90.66667175292969 70.66667175292969
+client 1.5px	1 1 88 91 4 80
+typed 1.5px	1.33333px
+box 3px	26.666667938232422 22.666667938232422 80 93.33333587646484 73.33333587646484
+client 3px	3 3 88 93 4 80
+typed 3px	2.66667px
+box 5px	28.666667938232422 24.666667938232422 80 97.33333587646484 77.33333587646484
+client 5px	5 5 88 97 4 80
+typed 5px	4.66667px
+box thick	28.666667938232422 24.666667938232422 80 97.33333587646484 77.33333587646484
+client thick	5 5 88 97 4 80
+typed thick	4.66667px
+# 1.6666667
+width none	3px | 3px | 3px | 3px | 3px
+inherit none	3px | 3px | 3px | 3px
+no-style none	0px | 3px | 3px
+width 0px	0px | 0px | 0px | 0px | 0px
+inherit 0px	0px | 0px | 0px | 0px
+no-style 0px	0px | 0px | 0px
+width 0.3px	0.6px | 0.6px | 0.6px | 0.6px | 0.6px
+inherit 0.3px	0.6px | 0.6px | 0.6px | 0.6px
+no-style 0.3px	0px | 0.6px | 0.6px
+width 1px	0.6px | 0.6px | 0.6px | 0.6px | 0.6px
+inherit 1px	0.6px | 0.6px | 0.6px | 0.6px
+no-style 1px	0px | 0.6px | 0.6px
+width 1.5px	1.2px | 1.2px | 1.2px | 1.2px | 1.2px
+inherit 1.5px	1.2px | 1.2px | 1.2px | 1.2px
+no-style 1.5px	0px | 1.2px | 1.2px
+width 3px	3px | 3px | 3px | 3px | 3px
+inherit 3px	3px | 3px | 3px | 3px
+no-style 3px	0px | 3px | 3px
+width 5px	4.8px | 4.8px | 4.8px | 4.8px | 4.8px
+inherit 5px	4.8px | 4.8px | 4.8px | 4.8px
+no-style 5px	0px | 4.8px | 4.8px
+width 6.99999999px	6.6px | 6.6px | 6.6px | 6.6px | 6.6px
+inherit 6.99999999px	6.6px | 6.6px | 6.6px | 6.6px
+no-style 6.99999999px	0px | 6.6px | 6.6px
+width 7.3px	7.2px | 7.2px | 7.2px | 7.2px | 7.2px
+inherit 7.3px	7.2px | 7.2px | 7.2px | 7.2px
+no-style 7.3px	0px | 7.2px | 7.2px
+width 0.31em	4.8px | 4.8px | 4.8px | 4.8px | 4.8px
+inherit 0.31em	4.8px | 4.8px | 4.8px | 4.8px
+no-style 0.31em	0px | 4.8px | 4.8px
+width calc(1px + 0.1em)	2.4px | 2.4px | 2.4px | 2.4px | 2.4px
+inherit calc(1px + 0.1em)	2.4px | 2.4px | 2.4px | 2.4px
+no-style calc(1px + 0.1em)	0px | 2.4px | 2.4px
+width 1e9px	2.01327e+07px | 2.01327e+07px | 2.01327e+07px | 39321px | 39321px
+inherit 1e9px	2.01327e+07px | 2.01327e+07px | 39321px | 39321px
+no-style 1e9px	0px | 2.01327e+07px | 39321px
+width thin	0.6px | 0.6px | 0.6px | 0.6px | 0.6px
+inherit thin	0.6px | 0.6px | 0.6px | 0.6px
+no-style thin	0px | 0.6px | 0.6px
+width medium	3px | 3px | 3px | 3px | 3px
+inherit medium	3px | 3px | 3px | 3px
+no-style medium	0px | 3px | 3px
+width thick	4.8px | 4.8px | 4.8px | 4.8px | 4.8px
+inherit thick	4.8px | 4.8px | 4.8px | 4.8px
+no-style thick	0px | 4.8px | 4.8px
+width initial	3px | 3px | 3px | 3px | 3px
+inherit initial	3px | 3px | 3px | 3px
+no-style initial	0px | 3px | 3px
+width unset	3px | 3px | 3px | 3px | 3px
+inherit unset	3px | 3px | 3px | 3px
+no-style unset	0px | 3px | 3px
+width revert	3px | 3px | 3px | 3px | 3px
+inherit revert	3px | 3px | 3px | 3px
+no-style revert	0px | 3px | 3px
+rule 1px, 5px	0.6px, 4.8px | 0.6px, 4.8px
+rule repeat(2, 1.5px), thick	repeat(2, 1.2px), 4.8px | repeat(2, 1.2px), 4.8px
+rule repeat(auto, 5px)	repeat(auto, 4.8px) | repeat(auto, 4.8px)
+rule 3px, repeat(auto, 0.3px, thick), 7.3px	3px, repeat(auto, 0.6px, 4.8px), 7.2px | 3px, repeat(auto, 0.6px, 4.8px), 7.2px
+offset 0px	0px | 0px
+offset 0.3px	0.6px | 0.6px
+offset -0.3px	-0.6px | -0.6px
+offset 1px	0.6px | 0.6px
+offset 1.5px	1.2px | 1.2px
+offset -1.5px	-1.2px | -1.2px
+offset 3px	3px | 3px
+offset 5px	4.8px | 4.8px
+offset -5px	-4.8px | -4.8px
+offset 7.3px	7.2px | 7.2px
+offset 1e9px	2.01327e+07px | 2.01327e+07px
+offset -1e9px	-2.01327e+07px | -2.01327e+07px
+offset initial	0px | 0px
+animated border-small 0	0px
+animated border-small 0.3	0.6px
+animated border-small 0.5	0.6px
+animated border-small 0.9	0.6px
+animated border-px 0	0.6px
+animated border-px 0.3	2.4px
+animated border-px 0.5	3.6px
+animated border-px 0.9	5.4px
+animated border-to 0	4.8px
+animated border-to 0.3	4.8px
+animated border-to 0.5	5.4px
+animated border-to 0.9	6px
+animated border-initial 0	3px
+animated border-initial 0.3	3.6px
+animated border-initial 0.5	4.2px
+animated border-initial 0.9	6px
+animated border-unset 0	3px
+animated border-unset 0.3	3.6px
+animated border-unset 0.5	4.2px
+animated border-unset 0.9	6px
+animated rule-small 0	0px | 0px
+animated rule-small 0.3	0px | 0px
+animated rule-small 0.5	0px | 0px
+animated rule-small 0.9	0.6px | 0.6px
+animated rule-px 0	0.6px | 0.6px
+animated rule-px 0.3	2.4px | 2.4px
+animated rule-px 0.5	3.6px | 3.6px
+animated rule-px 0.9	5.4px | 5.4px
+animated rule-to 0	4.8px | 4.8px
+animated rule-to 0.3	4.8px | 4.8px
+animated rule-to 0.5	5.4px | 5.4px
+animated rule-to 0.9	6px | 6px
+animated rule-auto 0	repeat(auto, 1.8px) | repeat(auto, 1.8px)
+animated rule-auto 0.3	repeat(auto, 3.6px) | repeat(auto, 3.6px)
+animated rule-auto 0.5	repeat(auto, 4.8px) | repeat(auto, 4.8px)
+animated rule-auto 0.9	repeat(auto, 7.2px) | repeat(auto, 7.2px)
+animated rule-auto-to 0	repeat(auto, 1.2px) | repeat(auto, 1.2px)
+animated rule-auto-to 0.3	repeat(auto, 3px) | repeat(auto, 3px)
+animated rule-auto-to 0.5	repeat(auto, 4.2px) | repeat(auto, 4.2px)
+animated rule-auto-to 0.9	repeat(auto, 7.2px) | repeat(auto, 7.2px)
+animated outline-px 0	0.6px | -0.6px
+animated outline-px 0.3	2.4px | 1.2px
+animated outline-px 0.5	3.6px | 2.4px
+animated outline-px 0.9	5.4px | 5.4px
+animated outline-small 0	0px | 0px
+animated outline-small 0.3	0.6px | -0.6px
+animated outline-small 0.5	0.6px | -0.6px
+animated outline-small 0.9	0.6px | -0.6px
+box 1px	24.59062385559082 20.587499618530273 79.99687194824219 89.18437194824219 69.18749237060547
+client 1px	1 1 88 89 4 80
+typed 1px	0.6px
+box 1.5px	25.190624237060547 21.187498092651367 79.99687194824219 90.38436889648438 70.38749694824219
+client 1.5px	1 1 88 90 4 80
+typed 1.5px	1.2px
+box 3px	26.990623474121094 22.987499237060547 79.99687194824219 93.98436737060547 73.98749542236328
+client 3px	3 3 88 94 4 80
+typed 3px	3px
+box 5px	28.79062271118164 24.787498474121094 79.99687194824219 97.58436584472656 77.58749389648438
+client 5px	5 5 88 98 4 80
+typed 5px	4.8px
+box thick	28.79062271118164 24.787498474121094 79.99687194824219 97.58436584472656 77.58749389648438
+client thick	5 5 88 98 4 80
+typed thick	4.8px
+# 2
+width none	3px | 3px | 3px | 3px | 3px
+inherit none	3px | 3px | 3px | 3px
+no-style none	0px | 3px | 3px
+width 0px	0px | 0px | 0px | 0px | 0px
+inherit 0px	0px | 0px | 0px | 0px
+no-style 0px	0px | 0px | 0px
+width 0.3px	0.5px | 0.5px | 0.5px | 0.5px | 0.5px
+inherit 0.3px	0.5px | 0.5px | 0.5px | 0.5px
+no-style 0.3px	0px | 0.5px | 0.5px
+width 1px	1px | 1px | 1px | 1px | 1px
+inherit 1px	1px | 1px | 1px | 1px
+no-style 1px	0px | 1px | 1px
+width 1.5px	1.5px | 1.5px | 1.5px | 1.5px | 1.5px
+inherit 1.5px	1.5px | 1.5px | 1.5px | 1.5px
+no-style 1.5px	0px | 1.5px | 1.5px
+width 3px	3px | 3px | 3px | 3px | 3px
+inherit 3px	3px | 3px | 3px | 3px
+no-style 3px	0px | 3px | 3px
+width 5px	5px | 5px | 5px | 5px | 5px
+inherit 5px	5px | 5px | 5px | 5px
+no-style 5px	0px | 5px | 5px
+width 6.99999999px	7px | 7px | 7px | 7px | 7px
+inherit 6.99999999px	7px | 7px | 7px | 7px
+no-style 6.99999999px	0px | 7px | 7px
+width 7.3px	7px | 7px | 7px | 7px | 7px
+inherit 7.3px	7px | 7px | 7px | 7px
+no-style 7.3px	0px | 7px | 7px
+width 0.31em	4.5px | 4.5px | 4.5px | 4.5px | 4.5px
+inherit 0.31em	4.5px | 4.5px | 4.5px | 4.5px
+no-style 0.31em	0px | 4.5px | 4.5px
+width calc(1px + 0.1em)	2.5px | 2.5px | 2.5px | 2.5px | 2.5px
+inherit calc(1px + 0.1em)	2.5px | 2.5px | 2.5px | 2.5px
+no-style calc(1px + 0.1em)	0px | 2.5px | 2.5px
+width 1e9px	1.67772e+07px | 1.67772e+07px | 1.67772e+07px | 32767.5px | 32767.5px
+inherit 1e9px	1.67772e+07px | 1.67772e+07px | 32767.5px | 32767.5px
+no-style 1e9px	0px | 1.67772e+07px | 32767.5px
+width thin	1px | 1px | 1px | 1px | 1px
+inherit thin	1px | 1px | 1px | 1px
+no-style thin	0px | 1px | 1px
+width medium	3px | 3px | 3px | 3px | 3px
+inherit medium	3px | 3px | 3px | 3px
+no-style medium	0px | 3px | 3px
+width thick	5px | 5px | 5px | 5px | 5px
+inherit thick	5px | 5px | 5px | 5px
+no-style thick	0px | 5px | 5px
+width initial	3px | 3px | 3px | 3px | 3px
+inherit initial	3px | 3px | 3px | 3px
+no-style initial	0px | 3px | 3px
+width unset	3px | 3px | 3px | 3px | 3px
+inherit unset	3px | 3px | 3px | 3px
+no-style unset	0px | 3px | 3px
+width revert	3px | 3px | 3px | 3px | 3px
+inherit revert	3px | 3px | 3px | 3px
+no-style revert	0px | 3px | 3px
+rule 1px, 5px	1px, 5px | 1px, 5px
+rule repeat(2, 1.5px), thick	repeat(2, 1.5px), 5px | repeat(2, 1.5px), 5px
+rule repeat(auto, 5px)	repeat(auto, 5px) | repeat(auto, 5px)
+rule 3px, repeat(auto, 0.3px, thick), 7.3px	3px, repeat(auto, 0.5px, 5px), 7px | 3px, repeat(auto, 0.5px, 5px), 7px
+offset 0px	0px | 0px
+offset 0.3px	0.5px | 0.5px
+offset -0.3px	-0.5px | -0.5px
+offset 1px	1px | 1px
+offset 1.5px	1.5px | 1.5px
+offset -1.5px	-1.5px | -1.5px
+offset 3px	3px | 3px
+offset 5px	5px | 5px
+offset -5px	-5px | -5px
+offset 7.3px	7px | 7px
+offset 1e9px	1.67772e+07px | 1.67772e+07px
+offset -1e9px	-1.67772e+07px | -1.67772e+07px
+offset initial	0px | 0px
+animated border-small 0	0px
+animated border-small 0.3	0.5px
+animated border-small 0.5	0.5px
+animated border-small 0.9	0.5px
+animated border-px 0	1px
+animated border-px 0.3	2.5px
+animated border-px 0.5	3.5px
+animated border-px 0.9	5.5px
+animated border-to 0	5px
+animated border-to 0.3	5px
+animated border-to 0.5	5.5px
+animated border-to 0.9	6px
+animated border-initial 0	3px
+animated border-initial 0.3	4px
+animated border-initial 0.5	4.5px
+animated border-initial 0.9	6px
+animated border-unset 0	3px
+animated border-unset 0.3	4px
+animated border-unset 0.5	4.5px
+animated border-unset 0.9	6px
+animated rule-small 0	0px | 0px
+animated rule-small 0.3	0px | 0px
+animated rule-small 0.5	0.5px | 0.5px
+animated rule-small 0.9	0.5px | 0.5px
+animated rule-px 0	1px | 1px
+animated rule-px 0.3	2.5px | 2.5px
+animated rule-px 0.5	3.5px | 3.5px
+animated rule-px 0.9	5.5px | 5.5px
+animated rule-to 0	5px | 5px
+animated rule-to 0.3	5px | 5px
+animated rule-to 0.5	5.5px | 5.5px
+animated rule-to 0.9	6px | 6px
+animated rule-auto 0	repeat(auto, 3px) | repeat(auto, 3px)
+animated rule-auto 0.3	repeat(auto, 5px) | repeat(auto, 5px)
+animated rule-auto 0.5	repeat(auto, 6.5px) | repeat(auto, 6.5px)
+animated rule-auto 0.9	repeat(auto, 9px) | repeat(auto, 9px)
+animated rule-auto-to 0	repeat(auto, 1.5px) | repeat(auto, 1.5px)
+animated rule-auto-to 0.3	repeat(auto, 4px) | repeat(auto, 4px)
+animated rule-auto-to 0.5	repeat(auto, 5.5px) | repeat(auto, 5.5px)
+animated rule-auto-to 0.9	repeat(auto, 9px) | repeat(auto, 9px)
+animated outline-px 0	1px | -1px
+animated outline-px 0.3	2.5px | 1px
+animated outline-px 0.5	3.5px | 2.5px
+animated outline-px 0.9	5.5px | 5.5px
+animated outline-small 0	0px | 0px
+animated outline-small 0.3	0.5px | -0.5px
+animated outline-small 0.5	0.5px | -0.5px
+animated outline-small 0.9	0.5px | -0.5px
+box 1px	25 21 80 90 70
+client 1px	1 1 88 90 4 80
+typed 1px	1px
+box 1.5px	25.5 21.5 80 91 71
+client 1.5px	2 2 88 91 4 80
+typed 1.5px	1.5px
+box 3px	27 23 80 94 74
+client 3px	3 3 88 94 4 80
+typed 3px	3px
+box 5px	29 25 80 98 78
+client 5px	5 5 88 98 4 80
+typed 5px	5px
+box thick	29 25 80 98 78
+client thick	5 5 88 98 4 80
+typed thick	5px

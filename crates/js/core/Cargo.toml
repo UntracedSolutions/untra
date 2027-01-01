@@ -1,0 +1,28 @@
+# Ядро с `unsafe` (ADR 014 п. 4): единственный крейт без `[lints] workspace = true`.
+# Зависеть от него может только клей (`untra-js`, `untra-bindings`, `untra-glue`, `untra-page`).
+[package]
+name = "untra-js-core"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[features]
+# `testing::collect_garbage_precise` — только для тестов: включается из
+# `[dev-dependencies]`, рабочим крейтам (cli, mcp) недоступна.
+testing = []
+
+[dependencies]
+# Сжатие указателей — условие раскладки Smi в `collection::should_throw` (`SMI_SHIFT`).
+v8 = { workspace = true, features = ["v8_enable_pointer_compression"] }
+untra-js-macros.workspace = true
+# Ключ кэша кода модулей — SHA-256 текста; версия — из `Cargo.lock`.
+sha2 = "=0.10.9"
+
+[build-dependencies]
+# Прослойка C++ делегата консоли V8 (ADR 057); версия — уже в `Cargo.lock`.
+cc = "=1.11.2"
+
+[dev-dependencies]
+workspace-hack = { version = "0.1", path = "../../workspace-hack" }
+untra-js-core = { path = ".", features = ["testing"] }

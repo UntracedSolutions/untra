@@ -1,0 +1,105 @@
+[workspace]
+resolver = "3"
+members = [
+  "crates/js",
+  "crates/js/core",
+  "crates/js/macros",
+  "crates/bindings",
+  "crates/css",
+  "crates/style",
+  "crates/layout",
+  "crates/dom",
+  "crates/web",
+  "crates/storage",
+  "crates/input",
+  "crates/gfx",
+  "crates/glue",
+  "crates/page",
+  "crates/profile",
+  "crates/net",
+  "crates/mcp",
+  "crates/cdp",
+  "crates/cli",
+  "crates/launcher",
+  "crates/show-win",
+  "crates/engine",
+  "crates/url",
+  "crates/readable",
+  "crates/crypto",
+  "crates/audio",
+  "crates/webgl",
+  "crates/rasterarch",
+  "crates/workspace-hack",
+  "harness",
+]
+# Вендоренные крейты (ADR 017) — не члены workspace: подключены через [patch.crates-io].
+exclude = ["third_party/btls-sys", "third_party/btls", "third_party/wreq", "third_party/http2", "third_party/wreq-proto", "third_party/taffy"]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+publish = false
+license = "LicenseRef-Untra-Proprietary"
+
+[workspace.dependencies]
+v8 = { version = "=152.2.0", features = ["v8_enable_pointer_compression"] }
+html5ever = "=0.40.1"
+selectors = "=0.43.0"
+cssparser = "=0.38.0"
+taffy = { version = "=0.15.1", default-features = false, features = ["std", "flexbox", "grid", "block_layout", "float_layout", "calc", "content_size"] }
+precomputed-hash = "=0.1.1"
+untra-js = { path = "crates/js" }
+untra-js-core = { path = "crates/js/core" }
+untra-js-macros = { path = "crates/js/macros" }
+untra-bindings = { path = "crates/bindings" }
+untra-css = { path = "crates/css" }
+untra-style = { path = "crates/style" }
+untra-dom = { path = "crates/dom" }
+untra-web = { path = "crates/web" }
+untra-storage = { path = "crates/storage" }
+untra-glue = { path = "crates/glue" }
+untra-page = { path = "crates/page" }
+untra-profile = { path = "crates/profile" }
+untra-net = { path = "crates/net" }
+untra-mcp = { path = "crates/mcp" }
+untra-cdp = { path = "crates/cdp" }
+untra-cli = { path = "crates/cli" }
+untra-launcher = { path = "crates/launcher" }
+untra-show-win = { path = "crates/show-win" }
+untra-url = { path = "crates/url" }
+untra-crypto = { path = "crates/crypto" }
+untra-input = { path = "crates/input" }
+untra-audio = { path = "crates/audio" }
+
+# ADR 014, проход 3: `unsafe` запрещён компилятором во всех крейтах, кроме
+# `untra-js-core` (у него одного нет `[lints] workspace = true`).
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[profile.release]
+debug = false
+
+# Поставка (release-checklist §1, ADR 116): cargo build --profile dist -p untra-cli; Windows — пара из
+# -p untra-launcher -p untra-engine с одним UNTRA_BUILD_ID, через packaging/windows/build.ps1 (ADR 130).
+[profile.dist]
+inherits = "release"
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+
+# Сборка для разработки: только таблицы строк у своих крейтов, без отладочной
+# информации у зависимостей — быстрее линковка, меньше каталог target.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
+# ADR 017: BoringSSL ревизии Chrome 157 (versions.toml [boringssl]).
+[patch.crates-io]
+btls-sys = { path = "third_party/btls-sys" }
+btls = { path = "third_party/btls" }
+wreq = { path = "third_party/wreq" }
+http2 = { path = "third_party/http2" }
+wreq-proto = { path = "third_party/wreq-proto" }
+taffy = { path = "third_party/taffy" }

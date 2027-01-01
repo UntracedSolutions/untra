@@ -1,0 +1,9 @@
+{
+  "name": "untra",
+  "displayName": "Untra",
+  "version": "0.1.0",
+  "description": "Untra MCP server (fetch, navigate, snapshot, evaluate) and a skill for economical web access",
+  "author": { "name": "Untra" },
+  "license": "UNLICENSED",
+  "keywords": ["browser", "fetch", "mcp", "web"]
+}

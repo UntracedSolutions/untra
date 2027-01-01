@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><style>
+html { overflow: hidden }
+body { margin: 0; width: 960px; height: 3000px; padding-top: 500px; background: #ccddee }
+.c { float: left; position: relative; z-index: 0; width: 160px; height: 120px; overflow: hidden }
+iframe { position: absolute; left: 20px; top: 16px; border: 0; width: 100px; height: 80px }
+</style></head><body>
+<div class="c" id="page-scrolled"><iframe src="/solid"></iframe></div>
+<div class="c" id="page-scrolled-cross"><iframe src="%CROSS%/solid"></iframe></div>
+<div class="c" id="page-scrolled-both"><iframe src="/scroll"></iframe></div>
+<div class="c" id="page-scrolled-inner-fixed"><iframe src="/fixed"></iframe></div>
+<div class="c" id="page-scrolled-nested"><iframe src="/nested"></iframe></div>
+<iframe src="/solid" style="position:fixed;left:820px;top:16px"></iframe>
+<div class="c" id="page-scrolled-fixed-owner"></div>
+<script>scrollTo(0, 500)</script>
+</body></html>

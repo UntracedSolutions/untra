@@ -1,0 +1,27 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>transform</title>
+<style>
+body { margin: 20px; font: 14px sans-serif; }
+.t { width: 100px; height: 50px; background: #9cf; margin: 30px; }
+.tr { transform: translate(20px, 10px); } .rot { transform: rotate(45deg); } .sc { transform: scale(1.5); } .sk { transform: skewX(20deg); }
+.orig { transform: rotate(30deg); transform-origin: 0 0; }
+.pct { transform: translate(-50%, -50%); position: relative; left: 50%; }
+.combo { transform: translateX(10px) rotate(-15deg) scale(0.8); }
+.nested { transform: scale(0.5); width: 300px; } .nested > div { width: 200px; height: 40px; background: #fc9; transform: translateY(20px); }
+.persp { perspective: 400px; } .persp > div { transform: rotateY(40deg); }
+.mat { transform: matrix(1, 0.2, 0, 1, 5, 5); }
+.ind { translate: 15px 5px; rotate: 10deg; scale: 1.2; }
+</style>
+<div class="t tr">translate</div>
+<div class="t rot">rotate</div>
+<div class="t sc">scale</div>
+<div class="t sk">skew</div>
+<div class="t orig">origin</div>
+<div class="t pct">percent</div>
+<div class="t combo">combo</div>
+<div class="nested"><div>nested scale</div></div>
+<div class="persp"><div class="t">perspective</div></div>
+<div class="t mat">matrix</div>
+<div class="t ind">individual</div>
+<p>Text <span style="display:inline-block;transform:rotate(90deg)">rotated inline-block</span> after.</p>

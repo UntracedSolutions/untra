@@ -1,0 +1,27 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>parity: paint</title>
+<style>
+body { margin: 10px; font: 15px/1.4 sans-serif; }
+.b { float: left; width: 120px; height: 90px; margin: 8px; }
+</style>
+<div class="b" style="background: linear-gradient(33deg, red, gold 30%, #09c8)"></div>
+<div class="b" style="background: radial-gradient(circle at 30% 40%, white, #63c 60%, #000)"></div>
+<div class="b" style="background: conic-gradient(from 20deg, red, lime, blue, red); border-radius: 50%"></div>
+<div class="b" style="background: linear-gradient(in oklch, oklch(0.7 0.2 20), oklch(0.7 0.2 250))"></div>
+<div class="b" style="background: repeating-linear-gradient(45deg, #ccc 0 7px, #36c 7px 11.5px)"></div>
+<div class="b" style="border: 7px dashed #a33; border-radius: 22px 5px 40px / 10px 30px"></div>
+<div class="b" style="border: 3px dotted #282; outline: 4px double #06c; outline-offset: 3px"></div>
+<div class="b" style="box-shadow: 4px 7px 13px 2px #0007, inset 0 0 9px #c00; border-radius: 14px"></div>
+<div class="b" style="background: #fa0; filter: blur(3px) contrast(1.4)"></div>
+<div class="b" style="background: linear-gradient(#0af, #f0a); filter: hue-rotate(50deg) drop-shadow(5px 5px 4px #0008)"></div>
+<div class="b" style="background: #395; transform: rotate(17deg) skewX(9deg) scale(.8)"></div>
+<div class="b" style="background: #c39; transform: perspective(300px) rotateY(48deg)"></div>
+<div class="b" style="background: #268; clip-path: polygon(50% 0, 100% 38%, 82% 100%, 18% 100%, 0 38%)"></div>
+<div class="b" style="background: #268; mask-image: linear-gradient(90deg, #000, transparent)"></div>
+<div class="b" style="background: linear-gradient(red, blue)"><div style="height: 100%; background: linear-gradient(90deg, #0f0, #ff0); mix-blend-mode: luminosity"></div></div>
+<div class="b" style="background: linear-gradient(red, blue)"><div style="height: 100%; background: linear-gradient(90deg, #0f0, #ff0); mix-blend-mode: color-dodge"></div></div>
+<svg class="b" viewBox="0 0 120 90"><defs><radialGradient id="r"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#d40"/></radialGradient></defs><circle cx="45" cy="45" r="33.3" fill="url(#r)" stroke="#000" stroke-width="2.5"/><path d="M10 80 C40 10 80 95 115 12" fill="none" stroke="#06a" stroke-width="4" stroke-dasharray="9 4"/><text x="20" y="50" font-size="17" transform="rotate(-12 20 50)">SVG text</text></svg>
+<p style="clear: both; letter-spacing: .7px; text-shadow: 2px 2px 3px #0009">Shadowed text, <b>bold</b>, <i>italic</i>, <u style="text-decoration-style: wavy">wavy</u>, <s>strike</s>, <span style="font-size: 41.3px">large</span> <span style="font-size: 9.7px">small print AVAT fi ffl</span></p>
+<p style="font-family: monospace; opacity: .63; transform: rotate(-1.3deg)">fn main() { println!("rotated text"); }</p>
+<form><input value="text field"> <input type="checkbox" checked> <input type="radio" checked> <input type="range" value="37"> <progress value=".6"></progress> <select><option>option</option></select> <button>Button</button> <textarea>text&#10;area</textarea></form>

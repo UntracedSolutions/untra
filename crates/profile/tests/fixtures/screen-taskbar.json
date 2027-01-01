@@ -1,0 +1,3371 @@
+{
+  "audio": {
+    "base_latency": 0.01,
+    "channel_count": 2,
+    "max_channel_count": 2,
+    "output_latency": 0,
+    "sample_rate": 48000
+  },
+  "connection": {
+    "downlink_raw_kbps": 1300,
+    "effective_type": "4g",
+    "rtt_raw_ms": 100,
+    "save_data": false
+  },
+  "features": {
+    "bluetooth": {
+      "availability": false
+    },
+    "media_queries": {
+      "color_gamut": "srgb",
+      "dynamic_range": "standard",
+      "forced_colors": "none",
+      "inverted_colors": null,
+      "prefers_color_scheme": "dark",
+      "prefers_contrast": "no-preference",
+      "prefers_reduced_motion": "no-preference",
+      "prefers_reduced_transparency": "no-preference"
+    },
+    "permissions": [
+      {
+        "name": "accelerometer",
+        "state": "granted"
+      },
+      {
+        "name": "background-fetch",
+        "state": "granted"
+      },
+      {
+        "name": "background-sync",
+        "state": "granted"
+      },
+      {
+        "name": "camera",
+        "state": "prompt"
+      },
+      {
+        "name": "camera-ptz",
+        "state": "prompt"
+      },
+      {
+        "name": "captured-surface-control",
+        "state": "prompt"
+      },
+      {
+        "name": "clipboard-read",
+        "state": "prompt"
+      },
+      {
+        "name": "clipboard-write",
+        "state": "granted"
+      },
+      {
+        "name": "display-capture",
+        "state": "prompt"
+      },
+      {
+        "name": "fullscreen",
+        "state": "denied"
+      },
+      {
+        "name": "geolocation",
+        "state": "prompt"
+      },
+      {
+        "name": "gyroscope",
+        "state": "granted"
+      },
+      {
+        "name": "idle-detection",
+        "state": "prompt"
+      },
+      {
+        "name": "keyboard-lock",
+        "state": "granted"
+      },
+      {
+        "name": "local-fonts",
+        "state": "prompt"
+      },
+      {
+        "name": "local-network",
+        "state": "prompt"
+      },
+      {
+        "name": "local-network-access",
+        "state": "prompt"
+      },
+      {
+        "name": "loopback-network",
+        "state": "prompt"
+      },
+      {
+        "name": "magnetometer",
+        "state": "granted"
+      },
+      {
+        "name": "microphone",
+        "state": "prompt"
+      },
+      {
+        "name": "midi",
+        "state": "prompt"
+      },
+      {
+        "name": "midi-sysex",
+        "state": "prompt"
+      },
+      {
+        "name": "notifications",
+        "state": "prompt"
+      },
+      {
+        "name": "payment-handler",
+        "state": "granted"
+      },
+      {
+        "name": "periodic-background-sync",
+        "state": "denied"
+      },
+      {
+        "name": "persistent-storage",
+        "state": "prompt"
+      },
+      {
+        "name": "pointer-lock",
+        "state": "granted"
+      },
+      {
+        "name": "screen-wake-lock",
+        "state": "granted"
+      },
+      {
+        "name": "storage-access",
+        "state": "granted"
+      },
+      {
+        "name": "top-level-storage-access",
+        "state": "prompt"
+      },
+      {
+        "name": "window-management",
+        "state": "prompt"
+      }
+    ]
+  },
+  "fonts": {
+    "antialiasing": "subpixel",
+    "default_sizes": {
+      "fixed": 13,
+      "standard": 16
+    },
+    "defaults": {
+      "cursive": "Comic Sans MS",
+      "fantasy": "Impact",
+      "monospace": "Consolas",
+      "sans_serif": "Arial",
+      "serif": "Times New Roman",
+      "standard": "Times New Roman",
+      "standard_setting": "Times New Roman"
+    },
+    "fallback": {
+      "cursive": {
+        "Arab": [
+          "Times New Roman"
+        ],
+        "Armn": [
+          "Comic Sans MS"
+        ],
+        "Beng": [
+          "Nirmala UI"
+        ],
+        "Cyrl": [
+          "Comic Sans MS"
+        ],
+        "Deva": [
+          "Nirmala UI"
+        ],
+        "Ethi": [
+          "Ebrima"
+        ],
+        "Geor": [
+          "Sylfaen"
+        ],
+        "Grek": [
+          "Comic Sans MS"
+        ],
+        "Gujr": [
+          "Nirmala UI"
+        ],
+        "Guru": [
+          "Nirmala UI"
+        ],
+        "Hang": [
+          "Malgun Gothic"
+        ],
+        "Hang:Hans": [
+          "Malgun Gothic"
+        ],
+        "Hang:Hant": [
+          "Malgun Gothic"
+        ],
+        "Hang:Jpan": [
+          "Malgun Gothic"
+        ],
+        "Hang:Kore": [
+          "Malgun Gothic"
+        ],
+        "Hani": [
+          "Microsoft YaHei"
+        ],
+        "Hani:Hans": [
+          "Microsoft YaHei"
+        ],
+        "Hani:Hant": [
+          "微軟正黑體"
+        ],
+        "Hani:Jpan": [
+          "Yu Gothic"
+        ],
+        "Hani:Kore": [
+          "Malgun Gothic"
+        ],
+        "Hebr": [
+          "Times New Roman"
+        ],
+        "Hira": [
+          "Yu Gothic"
+        ],
+        "Hira:Hans": [
+          "Microsoft YaHei"
+        ],
+        "Hira:Hant": [
+          "微軟正黑體"
+        ],
+        "Hira:Jpan": [
+          "Yu Gothic"
+        ],
+        "Hira:Kore": [
+          "Malgun Gothic"
+        ],
+        "Khmr": [
+          "Leelawadee UI"
+        ],
+        "Knda": [
+          "Nirmala UI"
+        ],
+        "Laoo": [
+          "Leelawadee UI"
+        ],
+        "Latn": [
+          "Comic Sans MS"
+        ],
+        "Mlym": [
+          "Nirmala UI"
+        ],
+        "Mymr": [
+          "Myanmar Text"
+        ],
+        "Sinh": [
+          "Nirmala UI"
+        ],
+        "Syrc": [
+          "Segoe UI Historic"
+        ],
+        "Taml": [
+          "Nirmala UI"
+        ],
+        "Telu": [
+          "Nirmala UI"
+        ],
+        "Thaa": [
+          "MV Boli"
+        ],
+        "Thai": [
+          "Tahoma"
+        ],
+        "Tibt": [
+          "Microsoft Himalaya"
+        ],
+        "Zsye": [
+          "Segoe UI Emoji"
+        ],
+        "block:Alchemical_Symbols": [
+          "Segoe UI Symbol"
+        ],
+        "block:Arabic_Mathematical_Alphabetic_Symbols": [
+          "Comic Sans MS"
+        ],
+        "block:Arrows": [
+          "Times New Roman"
+        ],
+        "block:Dingbats": [
+          "Segoe UI Symbol"
+        ],
+        "block:Emoticons": [
+          "Segoe UI Symbol"
+        ],
+        "block:Enclosed_Alphanumeric_Supplement": [
+          "Segoe UI Symbol"
+        ],
+        "block:Geometric_Shapes": [
+          "Times New Roman"
+        ],
+        "block:Geometric_Shapes_Extended": [
+          "Segoe UI Symbol"
+        ],
+        "block:Mathematical_Alphanumeric_Symbols": [
+          "Cambria Math"
+        ],
+        "block:Mathematical_Operators": [
+          "Cambria Math"
+        ],
+        "block:Miscellaneous_Mathematical_Symbols_A": [
+          "Cambria Math"
+        ],
+        "block:Miscellaneous_Mathematical_Symbols_B": [
+          "Cambria Math"
+        ],
+        "block:Miscellaneous_Symbols": [
+          "Segoe UI Symbol"
+        ],
+        "block:Miscellaneous_Symbols_And_Arrows": [
+          "Segoe UI Emoji"
+        ],
+        "block:Miscellaneous_Symbols_And_Pictographs": [
+          "Segoe UI Emoji"
+        ],
+        "block:Miscellaneous_Technical": [
+          "Cambria Math"
+        ],
+        "block:Playing_Cards": [
+          "Segoe UI Symbol"
+        ],
+        "block:Supplemental_Arrows_A": [
+          "Cambria Math"
+        ],
+        "block:Supplemental_Arrows_B": [
+          "Cambria Math"
+        ],
+        "block:Supplemental_Mathematical_Operators": [
+          "Cambria Math"
+        ],
+        "block:Transport_And_Map_Symbols": [
+          "Segoe UI Emoji"
+        ],
+        "char:U+263A": [
+          "Times New Roman"
+        ],
+        "char:U+263A+FE0E": [
+          "Times New Roman"
+        ],
+        "plane:U+10330": [
+          "Segoe UI Historic"
+        ],
+        "plane:U+20000": [
+          "SimSun-ExtB"
+        ],
+        "plane:U+30000": [
+          "SimSun-ExtG"
+        ]
+      },
+      "emoji": {
+        "Arab": [
+          "Times New Roman"
+        ],
+        "Armn": [
+          "Times New Roman"
+        ],
+        "Beng": [
+          "Nirmala UI"
+        ],
+        "Cyrl": [
+          "Times New Roman"
+        ],
+        "Deva": [
+          "Nirmala UI"
+        ],
+        "Ethi": [
+          "Ebrima"
+        ],
+        "Geor": [
+          "Sylfaen"
+        ],
+        "Grek": [
+          "Times New Roman"
+        ],
+        "Gujr": [
+          "Nirmala UI"
+        ],
+        "Guru": [
+          "Nirmala UI"
+        ],
+        "Hang": [
+          "Malgun Gothic"
+        ],
+        "Hang:Hans": [
+          "Malgun Gothic"
+        ],
+        "Hang:Hant": [
+          "Malgun Gothic"
+        ],
+        "Hang:Jpan": [
+          "Malgun Gothic"
+        ],
+        "Hang:Kore": [
+          "Malgun Gothic"
+        ],
+        "Hani": [
+          "Microsoft YaHei"
+        ],
+        "Hani:Hans": [
+          "Microsoft YaHei"
+        ],
+        "Hani:Hant": [
+          "微軟正黑體"
+        ],
+        "Hani:Jpan": [
+          "Yu Gothic"
+        ],
+        "Hani:Kore": [
+          "Malgun Gothic"
+        ],
+        "Hebr": [
+          "Times New Roman"
+        ],
+        "Hira": [
+          "Yu Gothic"
+        ],
+        "Hira:Hans": [
+          "Microsoft YaHei"
+        ],
+        "Hira:Hant": [
+          "微軟正黑體"
+        ],
+        "Hira:Jpan": [
+          "Yu Gothic"
+        ],
+        "Hira:Kore": [
+          "Malgun Gothic"
+        ],
+        "Khmr": [
+          "Leelawadee UI"
+        ],
+        "Knda": [
+          "Nirmala UI"
+        ],
+        "Laoo": [
+          "Leelawadee UI"
+        ],
+        "Latn": [
+          "Times New Roman"
+        ],
+        "Mlym": [
+          "Nirmala UI"
+        ],
+        "Mymr": [
+          "Myanmar Text"
+        ],
+        "Sinh": [
+          "Nirmala UI"
+        ],
+        "Syrc": [
+          "Segoe UI Historic"
+        ],
+        "Taml": [
+          "Nirmala UI"
+        ],
+        "Telu": [
+          "Nirmala UI"
+        ],
+        "Thaa": [
+          "MV Boli"
+        ],
+        "Thai": [
+          "Tahoma"
+        ],
+        "Tibt": [
+          "Microsoft Himalaya"
+        ],
+        "Zsye": [
+          "Segoe UI Emoji"
+        ],
+        "block:Alchemical_Symbols": [
+          "Segoe UI Symbol"
+        ],
+        "block:Arabic_Mathematical_Alphabetic_Symbols": [
+          "Times New Roman"
+        ],
+        "block:Arrows": [
+          "Times New Roman"
+        ],
+        "block:Dingbats": [
+          "Segoe UI Symbol"
+        ],
+        "block:Emoticons": [
+          "Segoe UI Symbol"
+        ],
+        "block:Enclosed_Alphanumeric_Supplement": [
+          "Segoe UI Symbol"
+        ],
+        "block:Geometric_Shapes": [
+          "Times New Roman"
+        ],
+        "block:Geometric_Shapes_Extended": [
+          "Segoe UI Symbol"
+        ],
+        "block:Mathematical_Alphanumeric_Symbols": [
+          "Cambria Math"
+        ],
+        "block:Mathematical_Operators": [
+          "Cambria Math"
+        ],
+        "block:Miscellaneous_Mathematical_Symbols_A": [
+          "Cambria Math"
+        ],
+        "block:Miscellaneous_Mathematical_Symbols_B": [
+          "Cambria Math"
+        ],
+        "block:Miscellaneous_Symbols": [
+          "Segoe UI Symbol"
+        ],
+        "block:Miscellaneous_Symbols_And_Arrows": [
+          "Segoe UI Emoji"
+        ],
+        "block:Miscellaneous_Symbols_And_Pictographs": [
+          "Segoe UI Emoji"
+        ],
+        "block:Miscellaneous_Technical": [
+          "Cambria Math"
+        ],
+        "block:Playing_Cards": [
+          "Segoe UI Symbol"
+        ],
+        "block:Supplemental_Arrows_A": [
+          "Cambria Math"
+        ],
+        "block:Supplemental_Arrows_B": [
+          "Cambria Math"
+        ],
+        "block:Supplemental_Mathematical_Operators": [
+          "Cambria Math"
+        ],
+        "block:Transport_And_Map_Symbols": [
+          "Segoe UI Emoji"
+        ],
+        "char:U+263A": [
+          "Times New Roman"
+        ],
+        "char:U+263A+FE0E": [
+          "Times New Roman"
+        ],
+        "plane:U+10330": [
+          "Segoe UI Historic"
+        ],
+        "plane:U+20000": [
+          "SimSun-ExtB"
+        ],
+        "plane:U+30000": [
+          "SimSun-ExtG"
+        ]
+      },
+      "fangsong": {
+        "Arab": [
+          "Times New Roman"
+        ],
+        "Armn": [
+          "Times New Roman"
+        ],
+        "Beng": [
+          "Nirmala UI"
+        ],
+        "Cyrl": [
+          "Times New Roman"
+        ],
+        "Deva": [
+          "Nirmala UI"
+        ],
+        "Ethi": [
+          "Ebrima"
+        ],
+        "Geor": [
+          "Sylfaen"
+        ],
+        "Grek": [
+          "Times New Roman"
+        ],
+        "Gujr": [
+          "Nirmala UI"
+        ],
+        "Guru": [
+          "Nirmala UI"
+        ],
+        "Hang": [
+          "Malgun Gothic"
+        ],
+        "Hang:Hans": [
+          "Malgun Gothic"
+        ],
+        "Hang:Hant": [
+          "Malgun Gothic"
+        ],
+        "Hang:Jpan": [
+          "Malgun Gothic"
+        ],
+        "Hang:Kore": [
+          "Malgun Gothic"
+        ],
+        "Hani": [
+          "Microsoft YaHei"
+        ],
+        "Hani:Hans": [
+          "Microsoft YaHei"
+        ],
+        "Hani:Hant": [
+          "微軟正黑體"
+        ],
+        "Hani:Jpan": [
+          "Yu Gothic"
+        ],
+        "Hani:Kore": [
+          "Malgun Gothic"
+        ],
+        "Hebr": [
+          "Times New Roman"
+        ],
+        "Hira": [
+          "Yu Gothic"
+        ],
+        "Hira:Hans": [
+          "Microsoft YaHei"
+        ],
+        "Hira:Hant": [
+          "微軟正黑體"
+        ],
+        "Hira:Jpan": [
+          "Yu Gothic"
+        ],
+        "Hira:Kore": [
+          "Malgun Gothic"
+        ],
+        "Khmr": [
+          "Leelawadee UI"
+        ],
+        "Knda": [
+          "Nirmala UI"
+        ],
+        "Laoo": [
+          "Leelawadee UI"
+        ],
+        "Latn": [
+          "Times New Roman"
+        ],
+        "Mlym": [
+          "Nirmala UI"
+        ],
+        "Mymr": [
+          "Myanmar Text"
+        ],
+        "Sinh": [
+          "Nirmala UI"
+        ],
+        "Syrc": [
+          "Segoe UI Historic"
+        ],
+        "Taml": [
+          "Nirmala UI"
+        ],
+        "Telu": [
+          "Nirmala UI"
+        ],
+        "Thaa": [
+          "MV Boli"
+        ],
+        "Thai": [
+          "Tahoma"
+        ],
+        "Tibt": [
+          "Microsoft Himalaya"
+        ],
+        "Zsye": [
+          "Segoe UI Emoji"
+        ],
+        "block:Alchemical_Symbols": [
+          "Segoe UI Symbol"
+        ],
+        "block:Arabic_Mathematical_Alphabetic_Symbols": [
+          "Times New Roman"
+        ],
+        "block:Arrows": [
+          "Times New Roman"
+        ],
+        "block:Dingbats": [
+          "Segoe UI Symbol"
+        ],
+        "block:Emoticons": [
+          "Segoe UI Symbol"
+        ],
+        "block:Enclosed_Alphanumeric_Supplement": [
+          "Segoe UI Symbol"
+        ],
+        "block:Geometric_Shapes": [
+          "Times New Roman"
+        ],
+        "block:Geometric_Shapes_Extended": [
+          "Segoe UI Symbol"
+        ],
+        "block:Mathematical_Alphanumeric_Symbols": [
+          "Cambria Math"
+        ],
+        "block:Mathematical_Operators": [
+          "Cambria Math"
+        ],
+        "block:Miscellaneous_Mathematical_Symbols_A": [
+          "Cambria Math"
+        ],
+        "block:Miscellaneous_Mathematical_Symbols_B": [
+          "Cambria Math"
+        ],
+        "block:Miscellaneous_Symbols": [
+          "Segoe UI Symbol"
+        ],
+        "block:Miscellaneous_Symbols_And_Arrows": [
+          "Segoe UI Emoji"
+        ],
+        "block:Miscellaneous_Symbols_And_Pictographs": [
+          "Segoe UI Emoji"
+        ],
+        "block:Miscellaneous_Technical": [
+          "Cambria Math"
+        ],
+        "block:Playing_Cards": [
+          "Segoe UI Symbol"
+        ],
+        "block:Supplemental_Arrows_A": [
+          "Cambria Math"
+        ],
+        "block:Supplemental_Arrows_B": [
+          "Cambria Math"
+        ],
+        "block:Supplemental_Mathematical_Operators": [
+          "Cambria Math"
+        ],
+        "block:Transport_And_Map_Symbols": [
+          "Segoe UI Emoji"
+        ],
+        "char:U+263A": [
+          "Times New Roman"
+        ],
+        "char:U+263A+FE0E": [
+          "Times New Roman"
+        ],
+        "plane:U+10330": [
+          "Segoe UI Historic"
+        ],
+        "plane:U+20000": [
+          "SimSun-ExtB"
+        ],
+        "plane:U+30000": [
+          "SimSun-ExtG"
+        ]
+      },
+      "fantasy": {
+        "Arab": [
+          "Times New Roman"
+        ],
+        "Armn": [
+          "Times New Roman"
+        ],
+        "Beng": [
+          "Nirmala UI"
+        ],
+        "Cyrl": [
+          "Impact"
+        ],
+        "Deva": [
+          "Nirmala UI"
+        ],
+        "Ethi": [
+          "Ebrima"
+        ],
+        "Geor": [
+          "Sylfaen"
+        ],
+        "Grek": [
+          "Impact"
+        ],
+        "Gujr": [
+          "Nirmala UI"
+        ],
+        "Guru": [
+          "Nirmala UI"
+        ],
+        "Hang": [
+          "Malgun Gothic"
+        ],
+        "Hang:Hans": [
+          "Malgun Gothic"
+        ],
+        "Hang:Hant": [
+          "Malgun Gothic"
+        ],
+        "Hang:Jpan": [
+          "Malgun Gothic"
+        ],
+        "Hang:Kore": [
+          "Malgun Gothic"
+        ],
+        "Hani": [
+          "Microsoft YaHei"
+        ],
+        "Hani:Hans": [
+          "Microsoft YaHei"
+        ],
+        "Hani:Hant": [
+          "微軟正黑體"
+        ],
+        "Hani:Jpan": [
+          "Yu Gothic"
+        ],
+        "Hani:Kore": [
+          "Malgun Gothic"
+        ],
+        "Hebr": [
+          "Times New Roman"
+        ],
+        "Hira": [
+          "Yu Gothic"
+        ],
+        "Hira:Hans": [
+          "Microsoft YaHei"
+        ],
+        "Hira:Hant": [
+          "微軟正黑體"
+        ],
+        "Hira:Jpan": [
+          "Yu Gothic"
+        ],
+        "Hira:Kore": [
+          "Malgun Gothic"
+        ],
+        "Khmr": [
+          "Leelawadee UI"
+        ],
+        "Knda": [
+          "Nirmala UI"
+        ],
+        "Laoo": [
+          "Leelawadee UI"
+        ],
+        "Latn": [
+          "Impact"
+        ],
+        "Mlym": [
+          "Nirmala UI"
+        ],
+        "Mymr": [
+          "Myanmar Text"
+        ],
+        "Sinh": [
+          "Nirmala UI"
+        ],
+        "Syrc": [
+          "Segoe UI Historic"
+        ],
+        "Taml": [
+          "Nirmala UI"
+        ],
+        "Telu": [
+          "Nirmala UI"
+        ],
+        "Thaa": [
+          "MV Boli"
+        ],
+        "Thai": [
+          "Tahoma"
+        ],
+        "Tibt": [
+          "Microsoft Himalaya"
+        ],
+        "Zsye": [
+          "Segoe UI Emoji"
+        ],
+        "block:Alchemical_Symbols": [
+          "Segoe UI Symbol"
+        ],
+        "block:Arabic_Mathematical_Alphabetic_Symbols": [
+          "Impact"
+        ],
+        "block:Arrows": [
+          "Impact"
+        ],
+        "block:Dingbats": [
+          "Segoe UI Symbol"
+        ],
+        "block:Emoticons": [
+          "Segoe UI Symbol"
+        ],
+        "block:Enclosed_Alphanumeric_Supplement": [
+          "Segoe UI Symbol"
+        ],
+        "block:Geometric_Shapes": [
+          "Impact"
+        ],
+        "block:Geometric_Shapes_Extended": [
+          "Segoe UI Symbol"
+        ],
+        "block:Mathematical_Alphanumeric_Symbols": [
+          "Cambria Math"
+        ],
+        "block:Mathematical_Operators": [
+          "Cambria Math"
+        ],
+        "block:Miscellaneous_Mathematical_Symbols_A": [
+          "Cambria Math"
+        ],
+        "block:Miscellaneous_Mathematical_Symbols_B": [
+          "Cambria Math"
+        ],
+        "block:Miscellaneous_Symbols": [
+          "Segoe UI Symbol"
+        ],
+        "block:Miscellaneous_Symbols_And_Arrows": [
+          "Segoe UI Emoji"
+        ],
+        "block:Miscellaneous_Symbols_And_Pictographs": [
+          "Segoe UI Emoji"
+        ],
+        "block:Miscellaneous_Technical": [
+          "Cambria Math"
+        ],
+        "block:Playing_Cards": [
+          "Segoe UI Symbol"
+        ],
+        "block:Supplemental_Arrows_A": [
+          "Cambria Math"
+        ],
+        "block:Supplemental_Arrows_B": [
+          "Cambria Math"
+        ],
+        "block:Supplemental_Mathematical_Operators": [
+          "Cambria Math"
+        ],
+        "block:Transport_And_Map_Symbols": [
+          "Segoe UI Emoji"
+        ],
+        "char:U+263A": [
+          "Impact"
+        ],
+        "char:U+263A+FE0E": [
+          "Impact"
+        ],
+        "plane:U+10330": [
+          "Segoe UI Historic"
+        ],
+        "plane:U+20000": [
+          "SimSun-ExtB"
+        ],
+        "plane:U+30000": [
+          "SimSun-ExtG"
+        ]
+      },
+      "math": {
+        "Arab": [
+          "Times New Roman"
+        ],
+        "Armn": [
+          "Cambria Math"
+        ],
+        "Beng": [
+          "Nirmala UI"
+        ],
+        "Cyrl": [
+          "Cambria Math"
+        ],
+        "Deva": [
+          "Nirmala UI"
+        ],
+        "Ethi": [
+          "Ebrima"
+        ],
+        "Geor": [
+          "Sylfaen"
+        ],
+        "Grek": [
+          "Cambria Math"
+        ],
+        "Gujr": [
+          "Nirmala UI"
+        ],
+        "Guru": [
+          "Nirmala UI"
+        ],
+        "Hang": [
+          "Malgun Gothic"
+        ],
+        "Hang:Hans": [
+          "Malgun Gothic"
+        ],
+        "Hang:Hant": [
+          "Malgun Gothic"
+        ],
+        "Hang:Jpan": [
+          "Malgun Gothic"
+        ],
+        "Hang:Kore": [
+          "Malgun Gothic"
+        ],
+        "Hani": [
+          "Microsoft YaHei"
+        ],
+        "Hani:Hans": [
+          "Microsoft YaHei"
+        ],
+        "Hani:Hant": [
+          "微軟正黑體"
+        ],
+        "Hani:Jpan": [
+          "Yu Gothic"
+        ],
+        "Hani:Kore": [
+          "Malgun Gothic"
+        ],
+        "Hebr": [
+          "Times New Roman"
+        ],
+        "Hira": [
+          "Yu Gothic"
+        ],
+        "Hira:Hans": [
+          "Microsoft YaHei"
+        ],
+        "Hira:Hant": [
+          "微軟正黑體"
+        ],
+        "Hira:Jpan": [
+          "Yu Gothic"
+        ],
+        "Hira:Kore": [
+          "Malgun Gothic"
+        ],
+        "Khmr": [
+          "Leelawadee UI"
+        ],
+        "Knda": [
+          "Nirmala UI"
+        ],
+        "Laoo": [
+          "Leelawadee UI"
+        ],
+        "Latn": [
+          "Cambria Math"
+        ],
+        "Mlym": [
+          "Nirmala UI"
+        ],
+        "Mymr": [
+          "Myanmar Text"
+        ],
+        "Sinh": [
+          "Nirmala UI"
+        ],
+        "Syrc": [
+          "Segoe UI Historic"
+        ],
+        "Taml": [
+          "Nirmala UI"
+        ],
+        "Telu": [
+          "Nirmala UI"
+        ],
+        "Thaa": [
+          "MV Boli"
+        ],
+        "Thai": [
+          "Tahoma"
+        ],
+        "Tibt": [
+          "Microsoft Himalaya"
+        ],
+        "Zsye": [
+          "Segoe UI Emoji"
+        ],
+        "block:Alchemical_Symbols": [
+          "Segoe UI Symbol"
+        ],
+        "block:Arabic_Mathematical_Alphabetic_Symbols": [
+          "Cambria Math"
+        ],
+        "block:Arrows": [
+          "Cambria Math"
+        ],
+        "block:Dingbats": [
+          "Segoe UI Symbol"
+        ],
+        "block:Emoticons": [
+          "Segoe UI Symbol"
+        ],
+        "block:Enclosed_Alphanumeric_Supplement": [
+          "Segoe UI Symbol"
+        ],
+        "block:Geometric_Shapes": [
+          "Cambria Math"
+        ],
+        "block:Geometric_Shapes_Extended": [
+          "Segoe UI Symbol"
+        ],
+        "block:Mathematical_Alphanumeric_Symbols": [
+          "Cambria Math"
+        ],
+        "block:Mathematical_Operators": [
+          "Cambria Math"
+        ],
+        "block:Miscellaneous_Mathematical_Symbols_A": [
+          "Cambria Math"
+        ],
+        "block:Miscellaneous_Mathematical_Symbols_B": [
+          "Cambria Math"
+        ],
+        "block:Miscellaneous_Symbols": [
+          "Segoe UI Symbol"
+        ],
+        "block:Miscellaneous_Symbols_And_Arrows": [
+          "Segoe UI Emoji"
+        ],
+        "block:Miscellaneous_Symbols_And_Pictographs": [
+          "Segoe UI Emoji"
+        ],
+        "block:Miscellaneous_Technical": [
+          "Cambria Math"
+        ],
+        "block:Playing_Cards": [
+          "Segoe UI Symbol"
+        ],
+        "block:Supplemental_Arrows_A": [
+          "Cambria Math"
+        ],
+        "block:Supplemental_Arrows_B": [
+          "Cambria Math"
+        ],
+        "block:Supplemental_Mathematical_Operators": [
+          "Cambria Math"
+        ],
+        "block:Transport_And_Map_Symbols": [
+          "Segoe UI Emoji"
+        ],
+        "char:U+263A": [
+          "Times New Roman"
+        ],
+        "char:U+263A+FE0E": [
+          "Times New Roman"
+        ],
+        "plane:U+10330": [
+          "Segoe UI Historic"
+        ],
+        "plane:U+20000": [
+          "SimSun-ExtB"
+        ],
+        "plane:U+30000": [
+          "SimSun-ExtG"
+        ]
+      },
+      "monospace": {
+        "Arab": [
+          "Times New Roman"
+        ],
+        "Armn": [
+          "Consolas"
+        ],
+        "Beng": [
+          "Nirmala UI"
+        ],
+        "Cyrl": [
+          "Consolas"
+        ],
+        "Deva": [
+          "Nirmala UI"
+        ],
+        "Ethi": [
+          "Ebrima"
+        ],
+        "Geor": [
+          "Sylfaen"
+        ],
+        "Grek": [
+          "Consolas"
+        ],
+        "Gujr": [
+          "Nirmala UI"
+        ],
+        "Guru": [
+          "Nirmala UI"
+        ],
+        "Hang": [
+          "Malgun Gothic"
+        ],
+        "Hang:Hans": [
+          "Malgun Gothic"
+        ],
+        "Hang:Hant": [
+          "Malgun Gothic"
+        ],
+        "Hang:Jpan": [
+          "Malgun Gothic"
+        ],
+        "Hang:Kore": [
+          "Malgun Gothic"
+        ],
+        "Hani": [
+          "Microsoft YaHei"
+        ],
+        "Hani:Hans": [
+          "NSimSun"
+        ],
+        "Hani:Hant": [
+          "微軟正黑體"
+        ],
+        "Hani:Jpan": [
+          "MS Gothic"
+        ],
+        "Hani:Kore": [
+          "Malgun Gothic"
+        ],
+        "Hebr": [
+          "Times New Roman"
+        ],
+        "Hira": [
+          "Yu Gothic"
+        ],
+        "Hira:Hans": [
+          "NSimSun"
+        ],
+        "Hira:Hant": [
+          "微軟正黑體"
+        ],
+        "Hira:Jpan": [
+          "MS Gothic"
+        ],
+        "Hira:Kore": [
+          "Malgun Gothic"
+        ],
+        "Khmr": [
+          "Leelawadee UI"
+        ],
+        "Knda": [
+          "Nirmala UI"
+        ],
+        "Laoo": [
+          "Leelawadee UI"
+        ],
+        "Latn": [
+          "Consolas"
+        ],
+        "Mlym": [
+          "Nirmala UI"
+        ],
+        "Mymr": [
+          "Myanmar Text"
+        ],
+        "Sinh": [
+          "Nirmala UI"
+        ],
+        "Syrc": [
+          "Segoe UI Historic"
+        ],
+        "Taml": [
+          "Nirmala UI"
+        ],
+        "Telu": [
+          "Nirmala UI"
+        ],
+        "Thaa": [
+          "MV Boli"
+        ],
+        "Thai": [
+          "Tahoma"
+        ],
+        "Tibt": [
+          "Microsoft Himalaya"
+        ],
+        "Zsye": [
+          "Segoe UI Emoji"
+        ],
+        "block:Alchemical_Symbols": [
+          "Segoe UI Symbol"
+        ],
+        "block:Arabic_Mathematical_Alphabetic_Symbols": [
+          "Consolas"
+        ],
+        "block:Arrows": [
+          "Consolas"
+        ],
+        "block:Dingbats": [
+          "Segoe UI Symbol"
+        ],
+        "block:Emoticons": [
+          "Segoe UI Symbol"
+        ],
+        "block:Enclosed_Alphanumeric_Supplement": [
+          "Segoe UI Symbol"
+        ],
+        "block:Geometric_Shapes": [
+          "Consolas"
+        ],
+        "block:Geometric_Shapes_Extended": [
+          "Segoe UI Symbol"
+        ],
+        "block:Mathematical_Alphanumeric_Symbols": [
+          "Cambria Math"
+        ],
+        "block:Mathematical_Operators": [
+          "Cambria Math"
+        ],
+        "block:Miscellaneous_Mathematical_Symbols_A": [
+          "Cambria Math"
+        ],
+        "block:Miscellaneous_Mathematical_Symbols_B": [
+          "Cambria Math"
+        ],
+        "block:Miscellaneous_Symbols": [
+          "Segoe UI Symbol"
+        ],
+        "block:Miscellaneous_Symbols_And_Arrows": [
+          "Segoe UI Emoji"
+        ],
+        "block:Miscellaneous_Symbols_And_Pictographs": [
+          "Segoe UI Emoji"
+        ],
+        "block:Miscellaneous_Technical": [
+          "Cambria Math"
+        ],
+        "block:Playing_Cards": [
+          "Segoe UI Symbol"
+        ],
+        "block:Supplemental_Arrows_A": [
+          "Cambria Math"
+        ],
+        "block:Supplemental_Arrows_B": [
+          "Cambria Math"
+        ],
+        "block:Supplemental_Mathematical_Operators": [
+          "Cambria Math"
+        ],
+        "block:Transport_And_Map_Symbols": [
+          "Segoe UI Emoji"
+        ],
+        "char:U+263A": [
+          "Consolas"
+        ],
+        "char:U+263A+FE0E": [
+          "Consolas"
+        ],
+        "plane:U+10330": [
+          "Segoe UI Historic"
+        ],
+        "plane:U+20000": [
+          "SimSun-ExtB"
+        ],
+        "plane:U+30000": [
+          "SimSun-ExtG"
+        ]
+      },
+      "sans-serif": {
+        "Arab": [
+          "Arial"
+        ],
+        "Armn": [
+          "Arial"
+        ],
+        "Beng": [
+          "Nirmala UI"
+        ],
+        "Cyrl": [
+          "Arial"
+        ],
+        "Deva": [
+          "Nirmala UI"
+        ],
+        "Ethi": [
+          "Ebrima"
+        ],
+        "Geor": [
+          "Sylfaen"
+        ],
+        "Grek": [
+          "Arial"
+        ],
+        "Gujr": [
+          "Nirmala UI"
+        ],
+        "Guru": [
+          "Nirmala UI"
+        ],
+        "Hang": [
+          "Malgun Gothic"
+        ],
+        "Hang:Hans": [
+          "Malgun Gothic"
+        ],
+        "Hang:Hant": [
+          "Malgun Gothic"
+        ],
+        "Hang:Jpan": [
+          "Malgun Gothic"
+        ],
+        "Hang:Kore": [
+          "Malgun Gothic"
+        ],
+        "Hani": [
+          "Microsoft YaHei"
+        ],
+        "Hani:Hans": [
+          "Microsoft YaHei"
+        ],
+        "Hani:Hant": [
+          "微軟正黑體"
+        ],
+        "Hani:Jpan": [
+          "Yu Gothic"
+        ],
+        "Hani:Kore": [
+          "Malgun Gothic"
+        ],
+        "Hebr": [
+          "Arial"
+        ],
+        "Hira": [
+          "Yu Gothic"
+        ],
+        "Hira:Hans": [
+          "Microsoft YaHei"
+        ],
+        "Hira:Hant": [
+          "微軟正黑體"
+        ],
+        "Hira:Jpan": [
+          "Yu Gothic"
+        ],
+        "Hira:Kore": [
+          "Malgun Gothic"
+        ],
+        "Khmr": [
+          "Leelawadee UI"
+        ],
+        "Knda": [
+          "Nirmala UI"
+        ],
+        "Laoo": [
+          "Leelawadee UI"
+        ],
+        "Latn": [
+          "Arial"
+        ],
+        "Mlym": [
+          "Nirmala UI"
+        ],
+        "Mymr": [
+          "Myanmar Text"
+        ],
+        "Sinh": [
+          "Nirmala UI"
+        ],
+        "Syrc": [
+          "Segoe UI Historic"
+        ],
+        "Taml": [
+          "Nirmala UI"
+        ],
+        "Telu": [
+          "Nirmala UI"
+        ],
+        "Thaa": [
+          "MV Boli"
+        ],
+        "Thai": [
+          "Tahoma"
+        ],
+        "Tibt": [
+          "Microsoft Himalaya"
+        ],
+        "Zsye": [
+          "Segoe UI Emoji"
+        ],
+        "block:Alchemical_Symbols": [
+          "Segoe UI Symbol"
+        ],
+        "block:Arabic_Mathematical_Alphabetic_Symbols": [
+          "Arial"
+        ],
+        "block:Arrows": [
+          "Arial"
+        ],
+        "block:Dingbats": [
+          "Segoe UI Symbol"
+        ],
+        "block:Emoticons": [
+          "Segoe UI Symbol"
+        ],
+        "block:Enclosed_Alphanumeric_Supplement": [
+          "Segoe UI Symbol"
+        ],
+        "block:Geometric_Shapes": [
+          "Arial"
+        ],
+        "block:Geometric_Shapes_Extended": [
+          "Segoe UI Symbol"
+        ],
+        "block:Mathematical_Alphanumeric_Symbols": [
+          "Cambria Math"
+        ],
+        "block:Mathematical_Operators": [
+          "Cambria Math"
+        ],
+        "block:Miscellaneous_Mathematical_Symbols_A": [
+          "Cambria Math"
+        ],
+        "block:Miscellaneous_Mathematical_Symbols_B": [
+          "Cambria Math"
+        ],
+        "block:Miscellaneous_Symbols": [
+          "Segoe UI Symbol"
+        ],
+        "block:Miscellaneous_Symbols_And_Arrows": [
+          "Segoe UI Emoji"
+        ],
+        "block:Miscellaneous_Symbols_And_Pictographs": [
+          "Segoe UI Emoji"
+        ],
+        "block:Miscellaneous_Technical": [
+          "Cambria Math"
+        ],
+        "block:Playing_Cards": [
+          "Segoe UI Symbol"
+        ],
+        "block:Supplemental_Arrows_A": [
+          "Cambria Math"
+        ],
+        "block:Supplemental_Arrows_B": [
+          "Cambria Math"
+        ],
+        "block:Supplemental_Mathematical_Operators": [
+          "Cambria Math"
+        ],
+        "block:Transport_And_Map_Symbols": [
+          "Segoe UI Emoji"
+        ],
+        "char:U+263A": [
+          "Arial"
+        ],
+        "char:U+263A+FE0E": [
+          "Arial"
+        ],
+        "plane:U+10330": [
+          "Segoe UI Historic"
+        ],
+        "plane:U+20000": [
+          "SimSun-ExtB"
+        ],
+        "plane:U+30000": [
+          "SimSun-ExtG"
+        ]
+      },
+      "serif": {
+        "Arab": [
+          "Times New Roman"
+        ],
+        "Armn": [
+          "Times New Roman"
+        ],
+        "Beng": [
+          "Nirmala UI"
+        ],
+        "Cyrl": [
+          "Times New Roman"
+        ],
+        "Deva": [
+          "Nirmala UI"
+        ],
+        "Ethi": [
+          "Ebrima"
+        ],
+        "Geor": [
+          "Sylfaen"
+        ],
+        "Grek": [
+          "Times New Roman"
+        ],
+        "Gujr": [
+          "Nirmala UI"
+        ],
+        "Guru": [
+          "Nirmala UI"
+        ],
+        "Hang": [
+          "Malgun Gothic"
+        ],
+        "Hang:Hans": [
+          "Malgun Gothic"
+        ],
+        "Hang:Hant": [
+          "Malgun Gothic"
+        ],
+        "Hang:Jpan": [
+          "Malgun Gothic"
+        ],
+        "Hang:Kore": [
+          "Malgun Gothic"
+        ],
+        "Hani": [
+          "Microsoft YaHei"
+        ],
+        "Hani:Hans": [
+          "SimSun"
+        ],
+        "Hani:Hant": [
+          "微軟正黑體"
+        ],
+        "Hani:Jpan": [
+          "Yu Gothic"
+        ],
+        "Hani:Kore": [
+          "Malgun Gothic"
+        ],
+        "Hebr": [
+          "Times New Roman"
+        ],
+        "Hira": [
+          "Yu Gothic"
+        ],
+        "Hira:Hans": [
+          "SimSun"
+        ],
+        "Hira:Hant": [
+          "微軟正黑體"
+        ],
+        "Hira:Jpan": [
+          "Yu Gothic"
+        ],
+        "Hira:Kore": [
+          "Malgun Gothic"
+        ],
+        "Khmr": [
+          "Leelawadee UI"
+        ],
+        "Knda": [
+          "Nirmala UI"
+        ],
+        "Laoo": [
+          "Leelawadee UI"
+        ],
+        "Latn": [
+          "Times New Roman"
+        ],
+        "Mlym": [
+          "Nirmala UI"
+        ],
+        "Mymr": [
+          "Myanmar Text"
+        ],
+        "Sinh": [
+          "Nirmala UI"
+        ],
+        "Syrc": [
+          "Segoe UI Historic"
+        ],
+        "Taml": [
+          "Nirmala UI"
+        ],
+        "Telu": [
+          "Nirmala UI"
+        ],
+        "Thaa": [
+          "MV Boli"
+        ],
+        "Thai": [
+          "Tahoma"
+        ],
+        "Tibt": [
+          "Microsoft Himalaya"
+        ],
+        "Zsye": [
+          "Segoe UI Emoji"
+        ],
+        "block:Alchemical_Symbols": [
+          "Segoe UI Symbol"
+        ],
+        "block:Arabic_Mathematical_Alphabetic_Symbols": [
+          "Times New Roman"
+        ],
+        "block:Arrows": [
+          "Times New Roman"
+        ],
+        "block:Dingbats": [
+          "Segoe UI Symbol"
+        ],
+        "block:Emoticons": [
+          "Segoe UI Symbol"
+        ],
+        "block:Enclosed_Alphanumeric_Supplement": [
+          "Segoe UI Symbol"
+        ],
+        "block:Geometric_Shapes": [
+          "Times New Roman"
+        ],
+        "block:Geometric_Shapes_Extended": [
+          "Segoe UI Symbol"
+        ],
+        "block:Mathematical_Alphanumeric_Symbols": [
+          "Cambria Math"
+        ],
+        "block:Mathematical_Operators": [
+          "Cambria Math"
+        ],
+        "block:Miscellaneous_Mathematical_Symbols_A": [
+          "Cambria Math"
+        ],
+        "block:Miscellaneous_Mathematical_Symbols_B": [
+          "Cambria Math"
+        ],
+        "block:Miscellaneous_Symbols": [
+          "Segoe UI Symbol"
+        ],
+        "block:Miscellaneous_Symbols_And_Arrows": [
+          "Segoe UI Emoji"
+        ],
+        "block:Miscellaneous_Symbols_And_Pictographs": [
+          "Segoe UI Emoji"
+        ],
+        "block:Miscellaneous_Technical": [
+          "Cambria Math"
+        ],
+        "block:Playing_Cards": [
+          "Segoe UI Symbol"
+        ],
+        "block:Supplemental_Arrows_A": [
+          "Cambria Math"
+        ],
+        "block:Supplemental_Arrows_B": [
+          "Cambria Math"
+        ],
+        "block:Supplemental_Mathematical_Operators": [
+          "Cambria Math"
+        ],
+        "block:Transport_And_Map_Symbols": [
+          "Segoe UI Emoji"
+        ],
+        "char:U+263A": [
+          "Times New Roman"
+        ],
+        "char:U+263A+FE0E": [
+          "Times New Roman"
+        ],
+        "plane:U+10330": [
+          "Segoe UI Historic"
+        ],
+        "plane:U+20000": [
+          "SimSun-ExtB"
+        ],
+        "plane:U+30000": [
+          "SimSun-ExtG"
+        ]
+      },
+      "standard": {
+        "Arab": [
+          "Times New Roman"
+        ],
+        "Armn": [
+          "Times New Roman"
+        ],
+        "Beng": [
+          "Nirmala UI"
+        ],
+        "Cyrl": [
+          "Times New Roman"
+        ],
+        "Deva": [
+          "Nirmala UI"
+        ],
+        "Ethi": [
+          "Ebrima"
+        ],
+        "Geor": [
+          "Sylfaen"
+        ],
+        "Grek": [
+          "Times New Roman"
+        ],
+        "Gujr": [
+          "Nirmala UI"
+        ],
+        "Guru": [
+          "Nirmala UI"
+        ],
+        "Hang": [
+          "Malgun Gothic"
+        ],
+        "Hang:Hans": [
+          "Malgun Gothic"
+        ],
+        "Hang:Hant": [
+          "Malgun Gothic"
+        ],
+        "Hang:Jpan": [
+          "Malgun Gothic"
+        ],
+        "Hang:Kore": [
+          "Malgun Gothic"
+        ],
+        "Hani": [
+          "Microsoft YaHei"
+        ],
+        "Hani:Hans": [
+          "Microsoft YaHei"
+        ],
+        "Hani:Hant": [
+          "微軟正黑體"
+        ],
+        "Hani:Jpan": [
+          "Yu Gothic"
+        ],
+        "Hani:Kore": [
+          "Malgun Gothic"
+        ],
+        "Hebr": [
+          "Times New Roman"
+        ],
+        "Hira": [
+          "Yu Gothic"
+        ],
+        "Hira:Hans": [
+          "Microsoft YaHei"
+        ],
+        "Hira:Hant": [
+          "微軟正黑體"
+        ],
+        "Hira:Jpan": [
+          "Yu Gothic"
+        ],
+        "Hira:Kore": [
+          "Malgun Gothic"
+        ],
+        "Khmr": [
+          "Leelawadee UI"
+        ],
+        "Knda": [
+          "Nirmala UI"
+        ],
+        "Laoo": [
+          "Leelawadee UI"
+        ],
+        "Latn": [
+          "Times New Roman"
+        ],
+        "Mlym": [
+          "Nirmala UI"
+        ],
+        "Mymr": [
+          "Myanmar Text"
+        ],
+        "Sinh": [
+          "Nirmala UI"
+        ],
+        "Syrc": [
+          "Segoe UI Historic"
+        ],
+        "Taml": [
+          "Nirmala UI"
+        ],
+        "Telu": [
+          "Nirmala UI"
+        ],
+        "Thaa": [
+          "MV Boli"
+        ],
+        "Thai": [
+          "Tahoma"
+        ],
+        "Tibt": [
+          "Microsoft Himalaya"
+        ],
+        "Zsye": [
+          "Segoe UI Emoji"
+        ],
+        "block:Alchemical_Symbols": [
+          "Segoe UI Symbol"
+        ],
+        "block:Arabic_Mathematical_Alphabetic_Symbols": [
+          "Times New Roman"
+        ],
+        "block:Arrows": [
+          "Times New Roman"
+        ],
+        "block:Dingbats": [
+          "Segoe UI Symbol"
+        ],
+        "block:Emoticons": [
+          "Segoe UI Symbol"
+        ],
+        "block:Enclosed_Alphanumeric_Supplement": [
+          "Segoe UI Symbol"
+        ],
+        "block:Geometric_Shapes": [
+          "Times New Roman"
+        ],
+        "block:Geometric_Shapes_Extended": [
+          "Segoe UI Symbol"
+        ],
+        "block:Mathematical_Alphanumeric_Symbols": [
+          "Cambria Math"
+        ],
+        "block:Mathematical_Operators": [
+          "Cambria Math"
+        ],
+        "block:Miscellaneous_Mathematical_Symbols_A": [
+          "Cambria Math"
+        ],
+        "block:Miscellaneous_Mathematical_Symbols_B": [
+          "Cambria Math"
+        ],
+        "block:Miscellaneous_Symbols": [
+          "Segoe UI Symbol"
+        ],
+        "block:Miscellaneous_Symbols_And_Arrows": [
+          "Segoe UI Emoji"
+        ],
+        "block:Miscellaneous_Symbols_And_Pictographs": [
+          "Segoe UI Emoji"
+        ],
+        "block:Miscellaneous_Technical": [
+          "Cambria Math"
+        ],
+        "block:Playing_Cards": [
+          "Segoe UI Symbol"
+        ],
+        "block:Supplemental_Arrows_A": [
+          "Cambria Math"
+        ],
+        "block:Supplemental_Arrows_B": [
+          "Cambria Math"
+        ],
+        "block:Supplemental_Mathematical_Operators": [
+          "Cambria Math"
+        ],
+        "block:Transport_And_Map_Symbols": [
+          "Segoe UI Emoji"
+        ],
+        "char:U+263A": [
+          "Times New Roman"
+        ],
+        "char:U+263A+FE0E": [
+          "Times New Roman"
+        ],
+        "plane:U+10330": [
+          "Segoe UI Historic"
+        ],
+        "plane:U+20000": [
+          "SimSun-ExtB"
+        ],
+        "plane:U+30000": [
+          "SimSun-ExtG"
+        ]
+      },
+      "system-ui": {
+        "Arab": [
+          "Segoe UI"
+        ],
+        "Armn": [
+          "Segoe UI"
+        ],
+        "Beng": [
+          "Nirmala UI"
+        ],
+        "Cyrl": [
+          "Segoe UI"
+        ],
+        "Deva": [
+          "Nirmala UI"
+        ],
+        "Ethi": [
+          "Ebrima"
+        ],
+        "Geor": [
+          "Segoe UI"
+        ],
+        "Grek": [
+          "Segoe UI"
+        ],
+        "Gujr": [
+          "Nirmala UI"
+        ],
+        "Guru": [
+          "Nirmala UI"
+        ],
+        "Hang": [
+          "Malgun Gothic"
+        ],
+        "Hang:Hans": [
+          "Malgun Gothic"
+        ],
+        "Hang:Hant": [
+          "Malgun Gothic"
+        ],
+        "Hang:Jpan": [
+          "Malgun Gothic"
+        ],
+        "Hang:Kore": [
+          "Malgun Gothic"
+        ],
+        "Hani": [
+          "Microsoft YaHei"
+        ],
+        "Hani:Hans": [
+          "Microsoft YaHei"
+        ],
+        "Hani:Hant": [
+          "微軟正黑體"
+        ],
+        "Hani:Jpan": [
+          "Yu Gothic"
+        ],
+        "Hani:Kore": [
+          "Malgun Gothic"
+        ],
+        "Hebr": [
+          "Segoe UI"
+        ],
+        "Hira": [
+          "Yu Gothic"
+        ],
+        "Hira:Hans": [
+          "Microsoft YaHei"
+        ],
+        "Hira:Hant": [
+          "微軟正黑體"
+        ],
+        "Hira:Jpan": [
+          "Yu Gothic"
+        ],
+        "Hira:Kore": [
+          "Malgun Gothic"
+        ],
+        "Khmr": [
+          "Leelawadee UI"
+        ],
+        "Knda": [
+          "Nirmala UI"
+        ],
+        "Laoo": [
+          "Leelawadee UI"
+        ],
+        "Latn": [
+          "Segoe UI"
+        ],
+        "Mlym": [
+          "Nirmala UI"
+        ],
+        "Mymr": [
+          "Myanmar Text"
+        ],
+        "Sinh": [
+          "Nirmala UI"
+        ],
+        "Syrc": [
+          "Segoe UI Historic"
+        ],
+        "Taml": [
+          "Nirmala UI"
+        ],
+        "Telu": [
+          "Nirmala UI"
+        ],
+        "Thaa": [
+          "MV Boli"
+        ],
+        "Thai": [
+          "Tahoma"
+        ],
+        "Tibt": [
+          "Microsoft Himalaya"
+        ],
+        "Zsye": [
+          "Segoe UI Emoji"
+        ],
+        "block:Alchemical_Symbols": [
+          "Segoe UI Symbol"
+        ],
+        "block:Arabic_Mathematical_Alphabetic_Symbols": [
+          "Segoe UI"
+        ],
+        "block:Arrows": [
+          "Segoe UI"
+        ],
+        "block:Dingbats": [
+          "Segoe UI Symbol"
+        ],
+        "block:Emoticons": [
+          "Segoe UI Symbol"
+        ],
+        "block:Enclosed_Alphanumeric_Supplement": [
+          "Segoe UI Symbol"
+        ],
+        "block:Geometric_Shapes": [
+          "Segoe UI"
+        ],
+        "block:Geometric_Shapes_Extended": [
+          "Segoe UI Symbol"
+        ],
+        "block:Mathematical_Alphanumeric_Symbols": [
+          "Cambria Math"
+        ],
+        "block:Mathematical_Operators": [
+          "Cambria Math"
+        ],
+        "block:Miscellaneous_Mathematical_Symbols_A": [
+          "Cambria Math"
+        ],
+        "block:Miscellaneous_Mathematical_Symbols_B": [
+          "Cambria Math"
+        ],
+        "block:Miscellaneous_Symbols": [
+          "Segoe UI Symbol"
+        ],
+        "block:Miscellaneous_Symbols_And_Arrows": [
+          "Segoe UI Emoji"
+        ],
+        "block:Miscellaneous_Symbols_And_Pictographs": [
+          "Segoe UI Emoji"
+        ],
+        "block:Miscellaneous_Technical": [
+          "Cambria Math"
+        ],
+        "block:Playing_Cards": [
+          "Segoe UI Symbol"
+        ],
+        "block:Supplemental_Arrows_A": [
+          "Cambria Math"
+        ],
+        "block:Supplemental_Arrows_B": [
+          "Cambria Math"
+        ],
+        "block:Supplemental_Mathematical_Operators": [
+          "Cambria Math"
+        ],
+        "block:Transport_And_Map_Symbols": [
+          "Segoe UI Emoji"
+        ],
+        "char:U+263A": [
+          "Times New Roman"
+        ],
+        "char:U+263A+FE0E": [
+          "Times New Roman"
+        ],
+        "plane:U+10330": [
+          "Segoe UI Historic"
+        ],
+        "plane:U+20000": [
+          "SimSun-ExtB"
+        ],
+        "plane:U+30000": [
+          "SimSun-ExtG"
+        ]
+      },
+      "ui-monospace": {
+        "Arab": [
+          "Times New Roman"
+        ],
+        "Armn": [
+          "Times New Roman"
+        ],
+        "Beng": [
+          "Nirmala UI"
+        ],
+        "Cyrl": [
+          "Times New Roman"
+        ],
+        "Deva": [
+          "Nirmala UI"
+        ],
+        "Ethi": [
+          "Ebrima"
+        ],
+        "Geor": [
+          "Sylfaen"
+        ],
+        "Grek": [
+          "Times New Roman"
+        ],
+        "Gujr": [
+          "Nirmala UI"
+        ],
+        "Guru": [
+          "Nirmala UI"
+        ],
+        "Hang": [
+          "Malgun Gothic"
+        ],
+        "Hang:Hans": [
+          "Malgun Gothic"
+        ],
+        "Hang:Hant": [
+          "Malgun Gothic"
+        ],
+        "Hang:Jpan": [
+          "Malgun Gothic"
+        ],
+        "Hang:Kore": [
+          "Malgun Gothic"
+        ],
+        "Hani": [
+          "Microsoft YaHei"
+        ],
+        "Hani:Hans": [
+          "Microsoft YaHei"
+        ],
+        "Hani:Hant": [
+          "微軟正黑體"
+        ],
+        "Hani:Jpan": [
+          "Yu Gothic"
+        ],
+        "Hani:Kore": [
+          "Malgun Gothic"
+        ],
+        "Hebr": [
+          "Times New Roman"
+        ],
+        "Hira": [
+          "Yu Gothic"
+        ],
+        "Hira:Hans": [
+          "Microsoft YaHei"
+        ],
+        "Hira:Hant": [
+          "微軟正黑體"
+        ],
+        "Hira:Jpan": [
+          "Yu Gothic"
+        ],
+        "Hira:Kore": [
+          "Malgun Gothic"
+        ],
+        "Khmr": [
+          "Leelawadee UI"
+        ],
+        "Knda": [
+          "Nirmala UI"
+        ],
+        "Laoo": [
+          "Leelawadee UI"
+        ],
+        "Latn": [
+          "Times New Roman"
+        ],
+        "Mlym": [
+          "Nirmala UI"
+        ],
+        "Mymr": [
+          "Myanmar Text"
+        ],
+        "Sinh": [
+          "Nirmala UI"
+        ],
+        "Syrc": [
+          "Segoe UI Historic"
+        ],
+        "Taml": [
+          "Nirmala UI"
+        ],
+        "Telu": [
+          "Nirmala UI"
+        ],
+        "Thaa": [
+          "MV Boli"
+        ],
+        "Thai": [
+          "Tahoma"
+        ],
+        "Tibt": [
+          "Microsoft Himalaya"
+        ],
+        "Zsye": [
+          "Segoe UI Emoji"
+        ],
+        "block:Alchemical_Symbols": [
+          "Segoe UI Symbol"
+        ],
+        "block:Arabic_Mathematical_Alphabetic_Symbols": [
+          "Times New Roman"
+        ],
+        "block:Arrows": [
+          "Times New Roman"
+        ],
+        "block:Dingbats": [
+          "Segoe UI Symbol"
+        ],
+        "block:Emoticons": [
+          "Segoe UI Symbol"
+        ],
+        "block:Enclosed_Alphanumeric_Supplement": [
+          "Segoe UI Symbol"
+        ],
+        "block:Geometric_Shapes": [
+          "Times New Roman"
+        ],
+        "block:Geometric_Shapes_Extended": [
+          "Segoe UI Symbol"
+        ],
+        "block:Mathematical_Alphanumeric_Symbols": [
+          "Cambria Math"
+        ],
+        "block:Mathematical_Operators": [
+          "Cambria Math"
+        ],
+        "block:Miscellaneous_Mathematical_Symbols_A": [
+          "Cambria Math"
+        ],
+        "block:Miscellaneous_Mathematical_Symbols_B": [
+          "Cambria Math"
+        ],
+        "block:Miscellaneous_Symbols": [
+          "Segoe UI Symbol"
+        ],
+        "block:Miscellaneous_Symbols_And_Arrows": [
+          "Segoe UI Emoji"
+        ],
+        "block:Miscellaneous_Symbols_And_Pictographs": [
+          "Segoe UI Emoji"
+        ],
+        "block:Miscellaneous_Technical": [
+          "Cambria Math"
+        ],
+        "block:Playing_Cards": [
+          "Segoe UI Symbol"
+        ],
+        "block:Supplemental_Arrows_A": [
+          "Cambria Math"
+        ],
+        "block:Supplemental_Arrows_B": [
+          "Cambria Math"
+        ],
+        "block:Supplemental_Mathematical_Operators": [
+          "Cambria Math"
+        ],
+        "block:Transport_And_Map_Symbols": [
+          "Segoe UI Emoji"
+        ],
+        "char:U+263A": [
+          "Times New Roman"
+        ],
+        "char:U+263A+FE0E": [
+          "Times New Roman"
+        ],
+        "plane:U+10330": [
+          "Segoe UI Historic"
+        ],
+        "plane:U+20000": [
+          "SimSun-ExtB"
+        ],
+        "plane:U+30000": [
+          "SimSun-ExtG"
+        ]
+      },
+      "ui-rounded": {
+        "Arab": [
+          "Times New Roman"
+        ],
+        "Armn": [
+          "Times New Roman"
+        ],
+        "Beng": [
+          "Nirmala UI"
+        ],
+        "Cyrl": [
+          "Times New Roman"
+        ],
+        "Deva": [
+          "Nirmala UI"
+        ],
+        "Ethi": [
+          "Ebrima"
+        ],
+        "Geor": [
+          "Sylfaen"
+        ],
+        "Grek": [
+          "Times New Roman"
+        ],
+        "Gujr": [
+          "Nirmala UI"
+        ],
+        "Guru": [
+          "Nirmala UI"
+        ],
+        "Hang": [
+          "Malgun Gothic"
+        ],
+        "Hang:Hans": [
+          "Malgun Gothic"
+        ],
+        "Hang:Hant": [
+          "Malgun Gothic"
+        ],
+        "Hang:Jpan": [
+          "Malgun Gothic"
+        ],
+        "Hang:Kore": [
+          "Malgun Gothic"
+        ],
+        "Hani": [
+          "Microsoft YaHei"
+        ],
+        "Hani:Hans": [
+          "Microsoft YaHei"
+        ],
+        "Hani:Hant": [
+          "微軟正黑體"
+        ],
+        "Hani:Jpan": [
+          "Yu Gothic"
+        ],
+        "Hani:Kore": [
+          "Malgun Gothic"
+        ],
+        "Hebr": [
+          "Times New Roman"
+        ],
+        "Hira": [
+          "Yu Gothic"
+        ],
+        "Hira:Hans": [
+          "Microsoft YaHei"
+        ],
+        "Hira:Hant": [
+          "微軟正黑體"
+        ],
+        "Hira:Jpan": [
+          "Yu Gothic"
+        ],
+        "Hira:Kore": [
+          "Malgun Gothic"
+        ],
+        "Khmr": [
+          "Leelawadee UI"
+        ],
+        "Knda": [
+          "Nirmala UI"
+        ],
+        "Laoo": [
+          "Leelawadee UI"
+        ],
+        "Latn": [
+          "Times New Roman"
+        ],
+        "Mlym": [
+          "Nirmala UI"
+        ],
+        "Mymr": [
+          "Myanmar Text"
+        ],
+        "Sinh": [
+          "Nirmala UI"
+        ],
+        "Syrc": [
+          "Segoe UI Historic"
+        ],
+        "Taml": [
+          "Nirmala UI"
+        ],
+        "Telu": [
+          "Nirmala UI"
+        ],
+        "Thaa": [
+          "MV Boli"
+        ],
+        "Thai": [
+          "Tahoma"
+        ],
+        "Tibt": [
+          "Microsoft Himalaya"
+        ],
+        "Zsye": [
+          "Segoe UI Emoji"
+        ],
+        "block:Alchemical_Symbols": [
+          "Segoe UI Symbol"
+        ],
+        "block:Arabic_Mathematical_Alphabetic_Symbols": [
+          "Times New Roman"
+        ],
+        "block:Arrows": [
+          "Times New Roman"
+        ],
+        "block:Dingbats": [
+          "Segoe UI Symbol"
+        ],
+        "block:Emoticons": [
+          "Segoe UI Symbol"
+        ],
+        "block:Enclosed_Alphanumeric_Supplement": [
+          "Segoe UI Symbol"
+        ],
+        "block:Geometric_Shapes": [
+          "Times New Roman"
+        ],
+        "block:Geometric_Shapes_Extended": [
+          "Segoe UI Symbol"
+        ],
+        "block:Mathematical_Alphanumeric_Symbols": [
+          "Cambria Math"
+        ],
+        "block:Mathematical_Operators": [
+          "Cambria Math"
+        ],
+        "block:Miscellaneous_Mathematical_Symbols_A": [
+          "Cambria Math"
+        ],
+        "block:Miscellaneous_Mathematical_Symbols_B": [
+          "Cambria Math"
+        ],
+        "block:Miscellaneous_Symbols": [
+          "Segoe UI Symbol"
+        ],
+        "block:Miscellaneous_Symbols_And_Arrows": [
+          "Segoe UI Emoji"
+        ],
+        "block:Miscellaneous_Symbols_And_Pictographs": [
+          "Segoe UI Emoji"
+        ],
+        "block:Miscellaneous_Technical": [
+          "Cambria Math"
+        ],
+        "block:Playing_Cards": [
+          "Segoe UI Symbol"
+        ],
+        "block:Supplemental_Arrows_A": [
+          "Cambria Math"
+        ],
+        "block:Supplemental_Arrows_B": [
+          "Cambria Math"
+        ],
+        "block:Supplemental_Mathematical_Operators": [
+          "Cambria Math"
+        ],
+        "block:Transport_And_Map_Symbols": [
+          "Segoe UI Emoji"
+        ],
+        "char:U+263A": [
+          "Times New Roman"
+        ],
+        "char:U+263A+FE0E": [
+          "Times New Roman"
+        ],
+        "plane:U+10330": [
+          "Segoe UI Historic"
+        ],
+        "plane:U+20000": [
+          "SimSun-ExtB"
+        ],
+        "plane:U+30000": [
+          "SimSun-ExtG"
+        ]
+      },
+      "ui-sans-serif": {
+        "Arab": [
+          "Times New Roman"
+        ],
+        "Armn": [
+          "Times New Roman"
+        ],
+        "Beng": [
+          "Nirmala UI"
+        ],
+        "Cyrl": [
+          "Times New Roman"
+        ],
+        "Deva": [
+          "Nirmala UI"
+        ],
+        "Ethi": [
+          "Ebrima"
+        ],
+        "Geor": [
+          "Sylfaen"
+        ],
+        "Grek": [
+          "Times New Roman"
+        ],
+        "Gujr": [
+          "Nirmala UI"
+        ],
+        "Guru": [
+          "Nirmala UI"
+        ],
+        "Hang": [
+          "Malgun Gothic"
+        ],
+        "Hang:Hans": [
+          "Malgun Gothic"
+        ],
+        "Hang:Hant": [
+          "Malgun Gothic"
+        ],
+        "Hang:Jpan": [
+          "Malgun Gothic"
+        ],
+        "Hang:Kore": [
+          "Malgun Gothic"
+        ],
+        "Hani": [
+          "Microsoft YaHei"
+        ],
+        "Hani:Hans": [
+          "Microsoft YaHei"
+        ],
+        "Hani:Hant": [
+          "微軟正黑體"
+        ],
+        "Hani:Jpan": [
+          "Yu Gothic"
+        ],
+        "Hani:Kore": [
+          "Malgun Gothic"
+        ],
+        "Hebr": [
+          "Times New Roman"
+        ],
+        "Hira": [
+          "Yu Gothic"
+        ],
+        "Hira:Hans": [
+          "Microsoft YaHei"
+        ],
+        "Hira:Hant": [
+          "微軟正黑體"
+        ],
+        "Hira:Jpan": [
+          "Yu Gothic"
+        ],
+        "Hira:Kore": [
+          "Malgun Gothic"
+        ],
+        "Khmr": [
+          "Leelawadee UI"
+        ],
+        "Knda": [
+          "Nirmala UI"
+        ],
+        "Laoo": [
+          "Leelawadee UI"
+        ],
+        "Latn": [
+          "Times New Roman"
+        ],
+        "Mlym": [
+          "Nirmala UI"
+        ],
+        "Mymr": [
+          "Myanmar Text"
+        ],
+        "Sinh": [
+          "Nirmala UI"
+        ],
+        "Syrc": [
+          "Segoe UI Historic"
+        ],
+        "Taml": [
+          "Nirmala UI"
+        ],
+        "Telu": [
+          "Nirmala UI"
+        ],
+        "Thaa": [
+          "MV Boli"
+        ],
+        "Thai": [
+          "Tahoma"
+        ],
+        "Tibt": [
+          "Microsoft Himalaya"
+        ],
+        "Zsye": [
+          "Segoe UI Emoji"
+        ],
+        "block:Alchemical_Symbols": [
+          "Segoe UI Symbol"
+        ],
+        "block:Arabic_Mathematical_Alphabetic_Symbols": [
+          "Times New Roman"
+        ],
+        "block:Arrows": [
+          "Times New Roman"
+        ],
+        "block:Dingbats": [
+          "Segoe UI Symbol"
+        ],
+        "block:Emoticons": [
+          "Segoe UI Symbol"
+        ],
+        "block:Enclosed_Alphanumeric_Supplement": [
+          "Segoe UI Symbol"
+        ],
+        "block:Geometric_Shapes": [
+          "Times New Roman"
+        ],
+        "block:Geometric_Shapes_Extended": [
+          "Segoe UI Symbol"
+        ],
+        "block:Mathematical_Alphanumeric_Symbols": [
+          "Cambria Math"
+        ],
+        "block:Mathematical_Operators": [
+          "Cambria Math"
+        ],
+        "block:Miscellaneous_Mathematical_Symbols_A": [
+          "Cambria Math"
+        ],
+        "block:Miscellaneous_Mathematical_Symbols_B": [
+          "Cambria Math"
+        ],
+        "block:Miscellaneous_Symbols": [
+          "Segoe UI Symbol"
+        ],
+        "block:Miscellaneous_Symbols_And_Arrows": [
+          "Segoe UI Emoji"
+        ],
+        "block:Miscellaneous_Symbols_And_Pictographs": [
+          "Segoe UI Emoji"
+        ],
+        "block:Miscellaneous_Technical": [
+          "Cambria Math"
+        ],
+        "block:Playing_Cards": [
+          "Segoe UI Symbol"
+        ],
+        "block:Supplemental_Arrows_A": [
+          "Cambria Math"
+        ],
+        "block:Supplemental_Arrows_B": [
+          "Cambria Math"
+        ],
+        "block:Supplemental_Mathematical_Operators": [
+          "Cambria Math"
+        ],
+        "block:Transport_And_Map_Symbols": [
+          "Segoe UI Emoji"
+        ],
+        "char:U+263A": [
+          "Times New Roman"
+        ],
+        "char:U+263A+FE0E": [
+          "Times New Roman"
+        ],
+        "plane:U+10330": [
+          "Segoe UI Historic"
+        ],
+        "plane:U+20000": [
+          "SimSun-ExtB"
+        ],
+        "plane:U+30000": [
+          "SimSun-ExtG"
+        ]
+      },
+      "ui-serif": {
+        "Arab": [
+          "Times New Roman"
+        ],
+        "Armn": [
+          "Times New Roman"
+        ],
+        "Beng": [
+          "Nirmala UI"
+        ],
+        "Cyrl": [
+          "Times New Roman"
+        ],
+        "Deva": [
+          "Nirmala UI"
+        ],
+        "Ethi": [
+          "Ebrima"
+        ],
+        "Geor": [
+          "Sylfaen"
+        ],
+        "Grek": [
+          "Times New Roman"
+        ],
+        "Gujr": [
+          "Nirmala UI"
+        ],
+        "Guru": [
+          "Nirmala UI"
+        ],
+        "Hang": [
+          "Malgun Gothic"
+        ],
+        "Hang:Hans": [
+          "Malgun Gothic"
+        ],
+        "Hang:Hant": [
+          "Malgun Gothic"
+        ],
+        "Hang:Jpan": [
+          "Malgun Gothic"
+        ],
+        "Hang:Kore": [
+          "Malgun Gothic"
+        ],
+        "Hani": [
+          "Microsoft YaHei"
+        ],
+        "Hani:Hans": [
+          "Microsoft YaHei"
+        ],
+        "Hani:Hant": [
+          "微軟正黑體"
+        ],
+        "Hani:Jpan": [
+          "Yu Gothic"
+        ],
+        "Hani:Kore": [
+          "Malgun Gothic"
+        ],
+        "Hebr": [
+          "Times New Roman"
+        ],
+        "Hira": [
+          "Yu Gothic"
+        ],
+        "Hira:Hans": [
+          "Microsoft YaHei"
+        ],
+        "Hira:Hant": [
+          "微軟正黑體"
+        ],
+        "Hira:Jpan": [
+          "Yu Gothic"
+        ],
+        "Hira:Kore": [
+          "Malgun Gothic"
+        ],
+        "Khmr": [
+          "Leelawadee UI"
+        ],
+        "Knda": [
+          "Nirmala UI"
+        ],
+        "Laoo": [
+          "Leelawadee UI"
+        ],
+        "Latn": [
+          "Times New Roman"
+        ],
+        "Mlym": [
+          "Nirmala UI"
+        ],
+        "Mymr": [
+          "Myanmar Text"
+        ],
+        "Sinh": [
+          "Nirmala UI"
+        ],
+        "Syrc": [
+          "Segoe UI Historic"
+        ],
+        "Taml": [
+          "Nirmala UI"
+        ],
+        "Telu": [
+          "Nirmala UI"
+        ],
+        "Thaa": [
+          "MV Boli"
+        ],
+        "Thai": [
+          "Tahoma"
+        ],
+        "Tibt": [
+          "Microsoft Himalaya"
+        ],
+        "Zsye": [
+          "Segoe UI Emoji"
+        ],
+        "block:Alchemical_Symbols": [
+          "Segoe UI Symbol"
+        ],
+        "block:Arabic_Mathematical_Alphabetic_Symbols": [
+          "Times New Roman"
+        ],
+        "block:Arrows": [
+          "Times New Roman"
+        ],
+        "block:Dingbats": [
+          "Segoe UI Symbol"
+        ],
+        "block:Emoticons": [
+          "Segoe UI Symbol"
+        ],
+        "block:Enclosed_Alphanumeric_Supplement": [
+          "Segoe UI Symbol"
+        ],
+        "block:Geometric_Shapes": [
+          "Times New Roman"
+        ],
+        "block:Geometric_Shapes_Extended": [
+          "Segoe UI Symbol"
+        ],
+        "block:Mathematical_Alphanumeric_Symbols": [
+          "Cambria Math"
+        ],
+        "block:Mathematical_Operators": [
+          "Cambria Math"
+        ],
+        "block:Miscellaneous_Mathematical_Symbols_A": [
+          "Cambria Math"
+        ],
+        "block:Miscellaneous_Mathematical_Symbols_B": [
+          "Cambria Math"
+        ],
+        "block:Miscellaneous_Symbols": [
+          "Segoe UI Symbol"
+        ],
+        "block:Miscellaneous_Symbols_And_Arrows": [
+          "Segoe UI Emoji"
+        ],
+        "block:Miscellaneous_Symbols_And_Pictographs": [
+          "Segoe UI Emoji"
+        ],
+        "block:Miscellaneous_Technical": [
+          "Cambria Math"
+        ],
+        "block:Playing_Cards": [
+          "Segoe UI Symbol"
+        ],
+        "block:Supplemental_Arrows_A": [
+          "Cambria Math"
+        ],
+        "block:Supplemental_Arrows_B": [
+          "Cambria Math"
+        ],
+        "block:Supplemental_Mathematical_Operators": [
+          "Cambria Math"
+        ],
+        "block:Transport_And_Map_Symbols": [
+          "Segoe UI Emoji"
+        ],
+        "char:U+263A": [
+          "Times New Roman"
+        ],
+        "char:U+263A+FE0E": [
+          "Times New Roman"
+        ],
+        "plane:U+10330": [
+          "Segoe UI Historic"
+        ],
+        "plane:U+20000": [
+          "SimSun-ExtB"
+        ],
+        "plane:U+30000": [
+          "SimSun-ExtG"
+        ]
+      }
+    },
+    "families": [
+      "Arial",
+      "Bahnschrift",
+      "Calibri",
+      "Cambria",
+      "Cambria Math",
+      "Candara",
+      "Cascadia Code",
+      "Cascadia Mono",
+      "Comic Sans MS",
+      "Consolas",
+      "Constantia",
+      "Corbel",
+      "Courier New",
+      "Ebrima",
+      "Franklin Gothic",
+      "Gabriola",
+      "Gadugi",
+      "Georgia",
+      "Impact",
+      "Ink Free",
+      "Javanese Text",
+      "Leelawadee UI",
+      "Lucida Console",
+      "Lucida Sans Unicode",
+      "MS Gothic",
+      "MS PGothic",
+      "MS UI Gothic",
+      "MV Boli",
+      "Malgun Gothic",
+      "Marlett",
+      "Microsoft Himalaya",
+      "Microsoft JhengHei",
+      "Microsoft JhengHei UI",
+      "Microsoft New Tai Lue",
+      "Microsoft PhagsPa",
+      "Microsoft Sans Serif",
+      "Microsoft Tai Le",
+      "Microsoft YaHei",
+      "Microsoft YaHei UI",
+      "Microsoft Yi Baiti",
+      "MingLiU-ExtB",
+      "MingLiU_HKSCS-ExtB",
+      "MingLiU_MSCS-ExtB",
+      "Mongolian Baiti",
+      "Myanmar Text",
+      "NSimSun",
+      "Nirmala Text",
+      "Nirmala UI",
+      "PMingLiU-ExtB",
+      "Palatino Linotype",
+      "Sans Serif Collection",
+      "Segoe Fluent Icons",
+      "Segoe MDL2 Assets",
+      "Segoe Print",
+      "Segoe Script",
+      "Segoe UI",
+      "Segoe UI Emoji",
+      "Segoe UI Historic",
+      "Segoe UI Symbol",
+      "Segoe UI Variable Display",
+      "Segoe UI Variable Small",
+      "Segoe UI Variable Text",
+      "SimSun",
+      "SimSun-ExtB",
+      "SimSun-ExtG",
+      "Sitka Banner",
+      "Sitka Display",
+      "Sitka Heading",
+      "Sitka Small",
+      "Sitka Subheading",
+      "Sitka Text",
+      "Sylfaen",
+      "Symbol",
+      "Tahoma",
+      "Times New Roman",
+      "Trebuchet MS",
+      "Ubuntu Sans Mono",
+      "Verdana",
+      "Webdings",
+      "Wingdings",
+      "Yu Gothic",
+      "Yu Gothic UI"
+    ],
+    "hinting": "medium",
+    "subpixel_positioning": true
+  },
+  "gpu": {
+    "webgl": null,
+    "webgl2": null,
+    "webgpu": {
+      "adapters": {
+        "compatibility": null,
+        "default": null,
+        "fallback": null,
+        "high_performance": null,
+        "low_power": null
+      },
+      "preferred_canvas_format": "bgra8unorm",
+      "wgsl_language_features": [
+        "buffer_view",
+        "immediate_address_space",
+        "linear_indexing",
+        "packed_4x8_integer_dot_product",
+        "pointer_composite_access",
+        "readonly_and_readwrite_storage_textures",
+        "subgroup_id",
+        "subgroup_uniformity",
+        "swizzle_assignment",
+        "texture_and_sampler_let",
+        "texture_formats_tier1",
+        "uniform_buffer_standard_layout",
+        "unrestricted_pointer_parameters"
+      ]
+    }
+  },
+  "input": {
+    "any_hover": "hover",
+    "any_pointer": "fine",
+    "double_click_interval_ms": 500,
+    "double_click_radius_px": 4,
+    "hover": "hover",
+    "key_repeat_delay_ms": 500,
+    "key_repeat_interval_ms": 33,
+    "pointer": "fine",
+    "pointer_device": "mouse",
+    "poll_hz": 125,
+    "wheel_delta_px": 100
+  },
+  "locale": {
+    "calendar": "gregory",
+    "languages": [
+      "ru-RU",
+      "ru",
+      "en-US",
+      "en"
+    ],
+    "numbering_system": "latn",
+    "timezone": "Europe/Kiev",
+    "ui": "ru"
+  },
+  "media": {
+    "codecs": [
+      {
+        "can_play": "probably",
+        "type": "audio/aac"
+      },
+      {
+        "can_play": "probably",
+        "type": "audio/flac"
+      },
+      {
+        "can_play": "probably",
+        "type": "audio/mp4; codecs=\"mp4a.40.2\""
+      },
+      {
+        "can_play": "probably",
+        "type": "audio/mpeg"
+      },
+      {
+        "can_play": "probably",
+        "type": "audio/ogg; codecs=\"opus\""
+      },
+      {
+        "can_play": "probably",
+        "type": "audio/ogg; codecs=\"vorbis\""
+      },
+      {
+        "can_play": "maybe",
+        "type": "audio/wav"
+      },
+      {
+        "can_play": "probably",
+        "type": "audio/webm; codecs=\"opus\""
+      },
+      {
+        "can_play": "probably",
+        "type": "audio/webm; codecs=\"vorbis\""
+      },
+      {
+        "can_play": "probably",
+        "type": "video/mp4; codecs=\"av01.0.05M.08\""
+      },
+      {
+        "can_play": "probably",
+        "type": "video/mp4; codecs=\"avc1.42E01E\""
+      },
+      {
+        "can_play": "probably",
+        "type": "video/mp4; codecs=\"avc1.64001F\""
+      },
+      {
+        "can_play": "",
+        "type": "video/mp4; codecs=\"hev1.1.6.L93.B0\""
+      },
+      {
+        "can_play": "",
+        "type": "video/ogg; codecs=\"theora\""
+      },
+      {
+        "can_play": "probably",
+        "type": "video/webm; codecs=\"av01.0.05M.08\""
+      },
+      {
+        "can_play": "probably",
+        "type": "video/webm; codecs=\"vp8\""
+      },
+      {
+        "can_play": "probably",
+        "type": "video/webm; codecs=\"vp9\""
+      }
+    ],
+    "devices": {
+      "audio_inputs": 1,
+      "audio_outputs": 1,
+      "video_inputs": 1
+    },
+    "drm": {
+      "key_systems": [
+        "org.w3.clearkey"
+      ],
+      "widevine": false
+    },
+    "media_source_types": [
+      "audio/aac",
+      "audio/mp4; codecs=\"mp4a.40.2\"",
+      "audio/mpeg",
+      "audio/webm; codecs=\"opus\"",
+      "audio/webm; codecs=\"vorbis\"",
+      "video/mp4; codecs=\"av01.0.05M.08\"",
+      "video/mp4; codecs=\"avc1.42E01E\"",
+      "video/mp4; codecs=\"avc1.64001F\"",
+      "video/webm; codecs=\"av01.0.05M.08\"",
+      "video/webm; codecs=\"vp8\"",
+      "video/webm; codecs=\"vp9\""
+    ]
+  },
+  "meta": {
+    "browser": {
+      "brand": null
+    },
+    "chrome_version": "157.0.8103.78",
+    "v8_version": "15.7.112.43",
+    "revision": "@4b3d0dabb8250b6f152d2d85d79e7706e309d087",
+    "id": "windows-x64-chrome-157.0.8103.78-nogpu",
+    "os": {
+      "arch": "x86_64",
+      "family": "windows",
+      "version": "10.0.26200.9974"
+    },
+    "source": "generator"
+  },
+  "navigator": {
+    "cookie_enabled": true,
+    "device_memory": 32,
+    "do_not_track": null,
+    "hardware_concurrency": 12,
+    "max_touch_points": 0,
+    "mime_types": [
+      {
+        "description": "Portable Document Format",
+        "suffixes": "pdf",
+        "type": "application/pdf"
+      },
+      {
+        "description": "Portable Document Format",
+        "suffixes": "pdf",
+        "type": "text/pdf"
+      }
+    ],
+    "pdf_viewer_enabled": true,
+    "plugins": [
+      {
+        "description": "Portable Document Format",
+        "filename": "internal-pdf-viewer",
+        "name": "PDF Viewer"
+      },
+      {
+        "description": "Portable Document Format",
+        "filename": "internal-pdf-viewer",
+        "name": "Chrome PDF Viewer"
+      },
+      {
+        "description": "Portable Document Format",
+        "filename": "internal-pdf-viewer",
+        "name": "Chromium PDF Viewer"
+      },
+      {
+        "description": "Portable Document Format",
+        "filename": "internal-pdf-viewer",
+        "name": "Microsoft Edge PDF Viewer"
+      },
+      {
+        "description": "Portable Document Format",
+        "filename": "internal-pdf-viewer",
+        "name": "WebKit built-in PDF"
+      }
+    ],
+    "product_sub": "20030107",
+    "vendor": "Google Inc.",
+    "vendor_sub": "",
+    "webdriver": false
+  },
+  "net": {
+    "accept_language": "ru-RU,ru;q=0.9,en-US;q=0.8,en;q=0.7",
+    "client_hints": {
+      "architecture": "x86",
+      "bitness": "64",
+      "mobile": false,
+      "model": "",
+      "platform": "Windows",
+      "platform_version": "19.0.0",
+      "wow64": false
+    },
+    "header_order": [
+      "sec-ch-ua",
+      "sec-ch-ua-mobile",
+      "sec-ch-ua-platform",
+      "upgrade-insecure-requests",
+      "user-agent",
+      "accept",
+      "sec-fetch-site",
+      "sec-fetch-mode",
+      "sec-fetch-user",
+      "sec-fetch-dest",
+      "accept-encoding",
+      "accept-language",
+      "priority"
+    ],
+    "http2_profile": "chrome157",
+    "server_padding": 0,
+    "tls_profile": "chrome157",
+    "trust_anchor_ids": [
+      "44947.2.1",
+      "44947.2.6",
+      "44947.2.13",
+      "44947.2.14",
+      "44947.2.15",
+      "44947.2.18",
+      "44947.2.19",
+      "44947.2.20",
+      "52580.200109.1.7",
+      "52580.200109.1.8",
+      "52580.200109.1.9",
+      "52580.200109.1.10",
+      "52580.200109.1.11",
+      "52580.200109.1.12",
+      "52580.200109.1.13",
+      "52580.200109.1.18",
+      "52580.200109.1.19",
+      "11129.9.1",
+      "11129.9.4",
+      "11129.9.5",
+      "11129.9.6",
+      "11129.9.7",
+      "11129.9.8",
+      "11129.9.10",
+      "11129.9.11",
+      "11129.9.12",
+      "11129.9.13",
+      "11129.9.15"
+    ],
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36"
+  },
+  "schema": 4,
+  "screen": {
+    "avail_height": 1080,
+    "avail_left": 0,
+    "avail_top": 0,
+    "avail_width": 1920,
+    "color_depth": 24,
+    "device_pixel_ratio": 1,
+    "height": 1080,
+    "orientation": {
+      "angle": 0,
+      "type": "landscape-primary"
+    },
+    "refresh_rate": 60,
+    "scrollbar_thickness": 15,
+    "width": 1920,
+    "window": {
+      "inner_height": 861,
+      "inner_width": 929,
+      "outer_height": 1012,
+      "outer_width": 945,
+      "screen_x": 10,
+      "screen_y": 10
+    }
+  },
+  "storage": {
+    "quota_bytes": 10737418240,
+    "usage_bytes": 0
+  },
+  "timing": {
+    "date_now_resolution_ms": 1,
+    "performance_now_isolated_resolution_us": 5,
+    "performance_now_resolution_us": 100
+  }
+}

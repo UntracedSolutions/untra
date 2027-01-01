@@ -1,0 +1,30 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>display</title>
+<style>
+body { margin: 10px; font: 15px/1.4 serif; }
+.b { border: 1px solid #888; margin: 4px 0; }
+.contents { display: contents; border: 5px solid red; }
+.none { display: none; }
+.ib { display: inline-block; width: 90px; border: 1px solid #000; }
+.it { display: inline-table; border: 1px solid #000; }
+.flow-root { display: flow-root; }
+.blockspan { display: block; background: #eef; }
+.inline-div { display: inline; background: #efe; }
+.li { display: list-item; margin-left: 2em; }
+.hidden { visibility: hidden; }
+.col { visibility: collapse; }
+.ruby { display: ruby; }
+</style>
+<div class="b">Before <div class="contents"><span>contents child one</span> <span>contents child two</span></div> after.</div>
+<div class="b">Visible <span class="none">not displayed</span> <div class="none"><p>deep none</p></div> end.</div>
+<div class="b"><span class="ib">inline block one</span><span class="ib">two</span> <span class="it"><span style="display:table-cell">inline</span><span style="display:table-cell">table</span></span></div>
+<div class="b flow-root">flow-root</div>
+<div class="b"><span class="blockspan">span displayed as block</span><div class="inline-div">div displayed inline</div> <div class="inline-div">another</div></div>
+<div class="b"><div class="li">list item one</div><div class="li">list item two</div></div>
+<div class="b">visible <span class="hidden">hidden but takes space</span> end</div>
+<div class="b"><table><tr><td>row</td></tr><tr class="col"><td>collapsed row</td></tr><tr><td>row</td></tr></table></div>
+<div class="b">Anonymous block text<p>paragraph splits the anonymous boxes</p>more anonymous text</div>
+<div class="b"><span>inline <div>block inside inline</div> continues inline</span></div>
+<div class="b"><span class="ruby">ruby display</span></div>
+<div class="b" style="display:inline-grid;grid-template-columns:40px 40px"><span>g1</span><span>g2</span><span>g3</span></div>

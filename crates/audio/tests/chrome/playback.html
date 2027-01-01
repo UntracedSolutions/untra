@@ -1,0 +1,28 @@
+<!doctype html><html><body><pre id=o>pending</pre><script>
+// AudioBufferSourceNode: playbackRate, detune, петля, гранулы, частота буфера.
+// Один сценарий на загрузку: `playback.html#<имя>`; sha256 сырых float32.
+const hex=async a=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new Uint8Array(a.buffer.slice(0))))].map(x=>x.toString(16).padStart(2,'0')).join('');
+// Буфер `len` кадров, `ch` каналов: ((i*p)%2001-1000)/1000, p = 7919 + 13*канал.
+function buf(c,ch,len,sr){const b=c.createBuffer(ch,len,sr);
+ for(let k=0;k<ch;k++){const d=b.getChannelData(k); for(let i=0;i<len;i++) d[i]=((i*(7919+13*k))%2001-1000)/1000;} return b;}
+const cases={
+ rate075:(c,s)=>{s.buffer=buf(c,1,700,44100); s.playbackRate.value=0.75; s.start(0);},
+ detune300:(c,s)=>{s.buffer=buf(c,1,700,44100); s.detune.value=300; s.start(0);},
+ loop_points:(c,s)=>{s.buffer=buf(c,2,500,44100); s.loop=true; s.loopStart=0.001; s.loopEnd=0.004; s.start(0);},
+ loop_whole:(c,s)=>{s.buffer=buf(c,1,300,44100); s.loop=true; s.start(0.0001);},
+ loop_rate:(c,s)=>{s.buffer=buf(c,1,400,44100); s.loop=true; s.loopStart=0.002; s.playbackRate.value=1.37; s.start(0);},
+ reverse_loop:(c,s)=>{s.buffer=buf(c,1,400,44100); s.loop=true; s.playbackRate.value=-0.6; s.start(0);},
+ reverse:(c,s)=>{s.buffer=buf(c,1,400,44100); s.playbackRate.value=-1; s.start(0,0.005);},
+ resample:(c,s)=>{s.buffer=buf(c,1,600,22050); s.start(0);},
+ grain:(c,s)=>{s.buffer=buf(c,1,1000,44100); s.start(0.0003,0.002,0.01);},
+ grain_rate:(c,s)=>{s.buffer=buf(c,1,1000,48000); s.playbackRate.value=1.5; s.start(0,0.001,0.005);},
+ rate_change:(c,s)=>{s.buffer=buf(c,1,2000,44100); s.playbackRate.setValueAtTime(2,0.005); s.start(0); s.stop(0.02);},
+};
+(async()=>{
+ const n=location.hash.slice(1);
+ const c=new OfflineAudioContext(2,1200,44100); const s=c.createBufferSource();
+ cases[n](c,s); s.connect(c.destination);
+ const r=await c.startRendering();
+ document.getElementById('o').textContent=JSON.stringify({[n]:[await hex(r.getChannelData(0)),await hex(r.getChannelData(1))]});
+})().catch(e=>document.getElementById('o').textContent='ERR '+e);
+</script></body></html>

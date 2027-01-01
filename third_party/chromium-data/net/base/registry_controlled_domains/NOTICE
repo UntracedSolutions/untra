@@ -1,0 +1,18 @@
+Untra: список публичных суффиксов (Public Suffix List)
+
+Файл effective_tld_names.dat в этом каталоге распространяется по лицензии
+Mozilla Public License 2.0 (текст — LICENSE-MPL-2.0 в этом каталоге; также
+https://mozilla.org/MPL/2.0/). Это не BSD-лицензия Chromium из
+third_party/chromium-data/LICENSE: та к этому файлу не относится.
+
+Источник: Chromium 157.0.8103.78,
+net/base/registry_controlled_domains/effective_tld_names.dat
+(https://chromium.googlesource.com/chromium/src/+/refs/tags/157.0.8103.78/net/base/registry_controlled_domains/effective_tld_names.dat).
+Chromium берёт его из Public Suffix List Mozilla:
+https://publicsuffix.org/list/public_suffix_list.dat
+(https://github.com/publicsuffix/list).
+
+Файл скопирован без изменений (ADR 010 п. 2, ADR 065). Исходный вид формы
+MPL-2.0 — этот же файл в репозитории и по ссылкам выше. Сборка крейта
+untra-net (crates/net/build.rs) выводит из него таблицу правил, которая
+входит в исполняемый файл.

@@ -1,0 +1,14 @@
+.git
+.gitignore
+target
+**/target
+.env
+.env.*
+tmp
+wt
+refs
+*.log
+.claude
+node_modules
+__pycache__
+**/*.pyc

@@ -1,0 +1,52 @@
+type: [object ElementInternals][object CustomStateSet]
+plain: NotSupportedError: Failed to execute 'attachInternals' on 'HTMLElement': Unable to attach ElementInternals to non-custom elements.
+dashUndefined: NotSupportedError: Failed to execute 'attachInternals' on 'HTMLElement': Unable to attach ElementInternals to non-custom elements.
+builtin: NotSupportedError: Failed to execute 'attachInternals' on 'HTMLElement': Unable to attach ElementInternals to a customized built-in element.
+disabled: NotSupportedError: Failed to execute 'attachInternals' on 'HTMLElement': ElementInternals is disabled by disabledFeature static field.
+twice: NotSupportedError: Failed to execute 'attachInternals' on 'HTMLElement': ElementInternals for the specified element was already attached.
+before: NotSupportedError: Failed to execute 'attachInternals' on 'HTMLElement': The attachInternals() function cannot be called prior to the execution of the custom element constructor.
+nf-form: NotSupportedError: Failed to read the 'form' property from 'ElementInternals': The target element is not a form-associated custom element.
+nf-willValidate: NotSupportedError: Failed to read the 'willValidate' property from 'ElementInternals': The target element is not a form-associated custom element.
+nf-validity: NotSupportedError: Failed to read the 'validity' property from 'ElementInternals': The target element is not a form-associated custom element.
+nf-validationMessage: NotSupportedError: Failed to read the 'validationMessage' property from 'ElementInternals': The target element is not a form-associated custom element.
+nf-labels: NotSupportedError: Failed to read the 'labels' property from 'ElementInternals': The target element is not a form-associated custom element.
+nf-set: NotSupportedError: Failed to execute 'setFormValue' on 'ElementInternals': The target element is not a form-associated custom element.
+nf-valid: NotSupportedError: Failed to execute 'setValidity' on 'ElementInternals': The target element is not a form-associated custom element.
+nf-check: NotSupportedError: Failed to execute 'checkValidity' on 'ElementInternals': The target element is not a form-associated custom element.
+nf-report: NotSupportedError: Failed to execute 'reportValidity' on 'ElementInternals': The target element is not a form-associated custom element.
+shadow: ,true
+shadowEarly: null
+parsed: a assoc fm;b assoc fm
+form: true
+elements: a,fs,b 3
+labels: 1,la,true
+will: true,true,"",true
+emptyMsg: TypeError: Failed to execute 'setValidity' on 'ElementInternals': The second argument should not be empty if one or more flags in the first argument are true.
+badAnchor: NotFoundError: Failed to execute 'setValidity' on 'ElementInternals': The Element argument should be a shadow-including inclusive descendant of the target element.
+set: false,true,true,false,bad!,false
+invalidEvent: false,false,2
+readonly: false,bad!,true,false
+crlf: "a\nb\nc"
+custom: true,""
+entries: [["n","va"],["m","vb"]]
+file: n,f.txt,2
+data: [["k1","v1"],["k2","v2"],["m","vb"]]
+null: [["m","vb"]]
+usv: [["n","12"],["m","vb"]]
+noname: [["m","vb"]]
+fsDisable: b disabled true|true|false|true|false|[["n","12"]]
+fsEnable: b disabled false|true
+ownDisable: a disabled true|true|false|a disabled false
+reset: a reset;b reset
+move: a assoc null||a assoc fm|a assoc null|a assoc fm|a assoc null
+remove: b assoc null
+insertDisabled: c assoc fm;c disabled true
+upgradeLate: u assoc lf
+states: 1,true,true,false,on/two,true,false,false,true,0,false
+aria: ,,button,L,"5",,,
+submit: 1,0,true,1,1
+anchor: false,true
+handlerScope: objectsb
+order: insert[conn assoc of] remove[disc assoc null] insertDisabled[conn assoc of dis true] removeDisabled[disc assoc null dis false] formAttr[attr form=of assoc of] formAttrOff[attr form=null assoc null] disabled[attr disabled= dis true] enabled[attr disabled=null dis false] parsed[conn assoc pf dis true] upgrade[attr disabled= attr form=zz conn dis true]
+subtree: insert[s1 assoc sf2 / s1 dis true / s2 conn / s2 assoc sf2 / s2 dis true] remove[s1 assoc null / s1 dis false / s2 disc / s2 assoc null / s2 dis false]
+delegates: internals false true/input, form false true/input, submit undefined true/input, noTarget false false/

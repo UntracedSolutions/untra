@@ -1,0 +1,14 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>multicol</title>
+<style>
+body { margin: 10px; font: 14px/1.4 serif; width: 700px; }
+.mc { column-count: 3; column-gap: 20px; border: 1px solid #000; margin-bottom: 14px; }
+.mw { column-width: 150px; column-rule: 1px solid #999; margin-bottom: 14px; }
+.mc p { margin: 0 0 8px; }
+.span { column-span: all; background: #eee; margin: 6px 0; }
+.avoid { break-inside: avoid; background: #def; height: 60px; margin-bottom: 6px; }
+</style>
+<div class="mc"><p>Multi-column text flows from the bottom of one column to the top of the next one. This first paragraph is moderately long.</p><p>Second paragraph in the columns with more words to fill the space and push content into the next column.</p><h3 class="span">Spanning heading</h3><p>After the spanner the columns start again with fresh content that is balanced across the three columns.</p><p>Final short paragraph.</p></div>
+<div class="mw"><div class="avoid">a</div><div class="avoid">b</div><div class="avoid">c</div><div class="avoid">d</div><div class="avoid">e</div><div class="avoid">f</div><div class="avoid">g</div></div>
+<ul style="columns:2"><li>one</li><li>two</li><li>three</li><li>four</li><li>five</li><li>six</li><li>seven</li></ul>

@@ -1,0 +1,22 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>parity: net</title>
+<link rel="stylesheet" href="net.css">
+<link rel="preload" href="net.svg?preload" as="image">
+<img src="net.svg" alt="svg">
+<picture><source srcset="net.svg?webp" type="image/webp"><img src="net.svg?fallback" alt=""></picture>
+<iframe src="net-frame.html" width="200" height="60"></iframe>
+<pre id="rows"></pre>
+<script src="lib.js"></script>
+<script src="net.js?defer" defer></script>
+<script type="module" src="net-module.js"></script>
+<script>
+(async () => {
+  await attempt('fetch', async () => (await fetch('data.json?get', { headers: { 'X-Parity': '1' } })).json());
+  await attempt('post', async () => (await fetch('echo?post', { method: 'POST', body: 'a=1\r\nb=ё' })).status);
+  await attempt('no-cors', async () => (await fetch('data.json?nocors', { mode: 'no-cors', cache: 'no-store', referrerPolicy: 'no-referrer' })).status);
+  await attempt('xhr', () => new Promise((ok) => { const x = new XMLHttpRequest(); x.open('PUT', 'echo?xhr'); x.setRequestHeader('Content-Type', 'text/plain'); x.onload = () => ok([x.status, x.getAllResponseHeaders()]); x.send('put'); }));
+  await attempt('missing', async () => (await fetch('missing.txt')).status);
+  await attempt('beacon', () => navigator.sendBeacon('echo?beacon', 'x'));
+})();
+</script>

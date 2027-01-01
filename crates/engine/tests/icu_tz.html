@@ -1,0 +1,25 @@
+<!doctype html><meta charset="utf-8">
+<!-- Пояса, где tzdata 2026e (Chrome 157) и 2025c расходятся. Ожидания сняты с Chrome for Testing 157.0.8103.78 (linux). -->
+<script>
+const DATES = ["2026-12-15T12:00:00Z", "2027-07-15T12:00:00Z"];
+const CHROME = [
+  ["Africa/Casablanca", "Dec 15, 2026, 12:00:00 PM GMT+0", "Jul 15, 2027, 12:00:00 PM GMT+0"],
+  ["Africa/El_Aaiun", "Dec 15, 2026, 12:00:00 PM GMT+0", "Jul 15, 2027, 12:00:00 PM GMT+0"],
+  ["America/Edmonton", "Dec 15, 2026, 6:00:00 AM MDT", "Jul 15, 2027, 6:00:00 AM MDT"],
+  ["America/Inuvik", "Dec 15, 2026, 6:00:00 AM MDT", "Jul 15, 2027, 6:00:00 AM MDT"],
+  ["America/Vancouver", "Dec 15, 2026, 5:00:00 AM PDT", "Jul 15, 2027, 5:00:00 AM PDT"],
+  ["America/Winnipeg", "Dec 15, 2026, 7:00:00 AM CDT", "Jul 15, 2027, 7:00:00 AM CDT"]
+];
+function check() {
+  const bad = [];
+  for (const [timeZone, ...want] of CHROME) {
+    const f = new Intl.DateTimeFormat("en-US", { timeZone, dateStyle: "medium", timeStyle: "long" });
+    DATES.forEach((d, i) => {
+      const got = f.format(new Date(d));
+      if (got !== want[i]) bad.push(`${timeZone} ${d}: ${got}, Chrome: ${want[i]}`);
+    });
+  }
+  if (bad.length) throw new Error("icu tz: " + bad.join("; "));
+  return "icu tz ok";
+}
+</script>

@@ -1,0 +1,43 @@
+rows: h,b1,d,f
+same: true,true,true,true
+type: [object HTMLCollection]
+parts: c,h,1,1
+rowIndex: 0/0,1/0,2/2,3/0
+cells: c0,c1|2|0/1
+detached: -1,-1,-1
+insertRow-2: IndexSizeError: Failed to execute 'insertRow' on 'HTMLTableElement': The index provided (-2) is less than -1.
+insertRow9: IndexSizeError: Failed to execute 'insertRow' on 'HTMLTableElement': The index provided (9) is greater than the number of rows in the table (4).
+deleteRow-2: IndexSizeError: Failed to execute 'deleteRow' on 'HTMLTableElement': The index provided (-2) is less than -1.
+deleteRow9: IndexSizeError: Failed to execute 'deleteRow' on 'HTMLTableElement': The index provided (9) is greater than the number of rows in the table (4).
+deleteRow4: IndexSizeError: Failed to execute 'deleteRow' on 'HTMLTableElement': The index provided (4) is greater than the number of rows in the table (4).
+insertRow0: thead n0,h,b1,d,f
+insertRowEnd: tfoot n0,h,b1,d,f,n1
+insertRowLen: tfoot n0,h,b1,d,f,n1,n2
+deleteRow: h,b1,d,f,n1
+empty: <tbody><tr></tr></tbody>
+emptyTbody: <tbody></tbody><tbody><tr></tr></tbody><tfoot></tfoot>
+emptyBad: IndexSizeError: Failed to execute 'insertRow' on 'HTMLTableElement': The index provided (1) is greater than the number of rows in the table (0).
+emptyDel: IndexSizeError: Failed to execute 'deleteRow' on 'HTMLTableElement': The index provided (0) is greater than the number of rows in the table (0).
+sec-rows: b1
+sec-ins9: IndexSizeError: Failed to execute 'insertRow' on 'HTMLTableSectionElement': The provided index (9 is outside the range [-1, 1].
+sec-ins-2: IndexSizeError: Failed to execute 'insertRow' on 'HTMLTableSectionElement': The provided index (-2 is outside the range [-1, 1].
+sec-del9: IndexSizeError: Failed to execute 'deleteRow' on 'HTMLTableSectionElement': The provided index (9 is outside the range [-1, 1].
+sec-ins: s0
+sec-delEmpty: undefined
+sec-delEmpty0: IndexSizeError: Failed to execute 'deleteRow' on 'HTMLTableSectionElement': The provided index (0 is outside the range [-1, 0].
+cell-ins: b,a,c td
+cell-ins9: IndexSizeError: Failed to execute 'insertCell' on 'HTMLTableRowElement': The value provided (9) is outside the range [-1, 3].
+cell-del3: IndexSizeError: Failed to execute 'deleteCell' on 'HTMLTableRowElement': The value provided (3) is outside the range [0, 3).
+cell-del-2: IndexSizeError: Failed to execute 'deleteCell' on 'HTMLTableRowElement': The value provided (-2) is outside the range [0, 3).
+cell-del: a
+cell-delEmpty: undefined
+create: caption#c,colgroup,thead#h,tbody,tbody#b,tfoot#f
+create-same: true,true,true
+set-bad: HierarchyRequestError: Failed to set the 'tHead' property on 'HTMLTableElement': Not a thead element.
+set-bad2: HierarchyRequestError: Failed to set the 'tFoot' property on 'HTMLTableElement': Not a tfoot element.
+set-type: TypeError: Failed to set the 'tHead' property on 'HTMLTableElement': Failed to convert value to 'HTMLTableSectionElement'.
+set-cap-type: TypeError: Failed to set the 'caption' property on 'HTMLTableElement': Failed to convert value to 'HTMLTableCaptionElement'.
+set: caption#c2,colgroup,thead#h2,tbody,tbody#b,tfoot#f2
+delete: colgroup,tbody,tbody#b nullnullnull
+ns: 0
+len: 0,0,1,1

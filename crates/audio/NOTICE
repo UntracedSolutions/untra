@@ -1,0 +1,24 @@
+Untra: заимствованный код fdlibm
+
+src/fdlibm.rs — перенос на Rust функций fdlibm 5.3 (Sun Microsystems,
+http://www.netlib.org/fdlibm/): e_pow.c, e_asin.c, e_exp.c, s_scalbn.c.
+Эти же функции Chromium поставляет как third_party/fdlibm (копия
+src/base/ieee754.cc V8). Порядок операций и константы сохранены; при
+переносе сверялись с переводом FreeBSD msun в крейте libm 0.2.16
+(MIT/Apache-2.0), код из него не копировался.
+
+Лицензия fdlibm (сохраняется и в заголовке src/fdlibm.rs):
+
+  ====================================================
+  Copyright (C) 1993-2004 by Sun Microsystems, Inc. All rights reserved.
+
+  Developed at SunSoft, a Sun Microsystems, Inc. business.
+  Permission to use, copy, modify, and distribute this
+  software is freely granted, provided that this notice
+  is preserved.
+  ====================================================
+
+Изменения Untra: синтаксис Rust; ветки «if (huge + x > one)» (поднятие флага
+inexact) заменены их всегда истинным исходом; NaN из выражений вида
+(x-x)/(x-x) — константой f64::NAN; константы заданы битами (f64::from_bits),
+как шестнадцатеричные значения в комментариях исходника.

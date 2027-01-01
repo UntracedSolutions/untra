@@ -1,0 +1,10 @@
+# Profile::hash примеров: linux-chrome157-draft - pc/main c0db5dbb; прочие пересняты 30.12: к файлам 29.12 (новые
+# media.codecs и media.media_source_types) добавлены navigator.js_heap_size_limit (всем), input.keyboard_layout и
+# features.battery (windows-x64-*). 31.12 у windows-x64-* добавлен theme_colors. Остальное не изменилось: example-rest-hashes.txt.
+linux-chrome157-draft.json 87663e5f3f765c1fb101d7220836198e7b288e941eb258a0cba10666e3cef5d6
+linux-x64-cft157-ref.json c3d0f048a0558efab20f252a73d7e8d80c74d890e2a81c95de92e689059586c2
+windows-x64-cft157-ref-amd-graphite.json 7071bef68eb75e33c44e1b18a974fb18efae6d9438f6b00e18c9e33d12345aa7
+windows-x64-cft157-ref-nvidia-graphite.json 836ada68de609ef97e80c816dc1a5f04f1d828b77c6695a7d1349c4d88490323
+windows-x64-cft157-ref.json 697e82b9cd587d258c2a70113533abda681476cd6e4f4bede722771895246bd6
+windows-x64-chrome157-nogpu.json a44b30843e46d58ff614e6e2726e8f53cd0fca93101e599e9a19ca610cfceae3
+windows-x64-chrome157.json 2d0c21493c858b3099490bafec407c0cb0815f0bfa0976e7f8ed8ffebf28f27d

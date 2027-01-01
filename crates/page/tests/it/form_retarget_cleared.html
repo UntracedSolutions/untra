@@ -1,0 +1,26 @@
+<!DOCTYPE html><body><script>
+// Имя поля прочитано у формы из устаревшего кэша, затем поле возвращается к ней в отсоединённом дереве или с уходом соперника по id и снова уходит. Строка: чтения g|k.
+var R = [], n = 0;
+const nm = e => e === undefined ? '-' : e === null ? 'null' : e.dataset && e.dataset.k || e.constructor.name;
+function run(name, at, ...steps) {
+  const c = document.createElement('div'), id = 'd' + ++n; c.innerHTML = `<div id=${id}></div><input data-k=i ${at.replace('ID', id)}>`; const h = c.firstChild, i = c.lastChild;
+  const s = h.attachShadow({ mode: 'open' }); s.innerHTML = '<form id=g data-k=g></form><form id=k data-k=k></form>'; const [g, k] = s.children; s.referenceTarget = 'g';
+  const x = { c, h, s, g, k, i, id }, out = []; document.body.append(c);
+  const read = () => out.push([g, k].map(f => nm(f.z)).join('') + ' ' + [g, k].map(f => [...f.elements].map(nm).join('+') + ',' + f.length + ',' + nm(f.b) + ('b' in f ? 1 : 0)).join('|'));
+  for (const f of steps) { if (f == 'read') read(); else if (typeof f == 'string') s.referenceTarget = f; else try { f(x); } catch (e) { out.push(e.name); } }
+  c.remove(); R.push(name + ' => ' + out.join(' ; '));
+}
+const at = 'name=b form=ID', stale = ['read', 'k', 'read'];
+const box = f => x => { const b = x.b = document.createElement('p'); x.c.prepend(b); const e = x.r = document.createElement('div'); e.id = x.id; b.append(e); f ? b.prepend(x.i) : b.append(x.i); };
+const ways = { textContent: x => { x.b.textContent = ''; }, innerHTML: x => { x.b.innerHTML = ''; }, replaceChildren: x => x.b.replaceChildren(), 'box.remove': x => x.b.remove(), 'one by one': x => { x.r.remove(); x.i.remove(); }, 'one by one, field first': x => { x.i.remove(); x.r.remove(); } };
+const z = x => { x.i.name = 'z'; };
+const backs = { 'into document': x => x.c.append(x.i), 'without form': x => { x.i.removeAttribute('form'); x.c.append(x.i); }, 'into form': x => { x.i.removeAttribute('form'); x.g.append(x.i); }, 'not back': x => {} };
+for (const w in ways) for (const b in backs) for (const ren of [1, 0]) run([w, b, ren ? 'renamed' : 'same name'].join(', '), at, ...stale, box(0), 'g', ways[w], ...(ren ? [z] : []), backs[b], 'read');
+for (const b in backs) run('field first, textContent, renamed, ' + b, at, ...stale, box(1), 'g', ways.textContent, z, backs[b], 'read');
+for (const b in backs) run('not stale, textContent, renamed, ' + b, at, 'read', box(0), ways.textContent, z, backs[b], 'read');
+for (const b in backs) run('not stale, no rival, textContent, renamed, ' + b, at, 'read', x => { const p = x.b = document.createElement('p'); x.c.prepend(p); p.append(x.i); }, ways.textContent, z, backs[b], 'read');
+const deep = x => { const b = x.b = document.createElement('p'), p = document.createElement('div'), q = document.createElement('div'); x.c.prepend(b); const e = x.r = document.createElement('div'); e.id = x.id; p.append(e); q.append(x.i); b.append(p, q); };
+const more = { 'new child': x => x.b.replaceChildren(document.createElement('u')), 'innerHTML text': x => { x.b.innerHTML = '<u></u>'; }, setHTMLUnsafe: x => x.b.setHTMLUnsafe('<u></u>'), 'range': x => { const r = document.createRange(); r.selectNodeContents(x.b); r.deleteContents(); } };
+for (const w in more) for (const b in backs) run([w, b, 'renamed'].join(', '), at, ...stale, box(0), 'g', more[w], z, backs[b], 'read');
+for (const w of ['textContent', 'box.remove']) for (const b in backs) run(['deep', w, b, 'renamed'].join(', '), at, ...stale, deep, 'g', ways[w], z, backs[b], 'read');
+</script></body>

@@ -1,0 +1,164 @@
+Untra: wreq 6.0.0-rc.31 (crates.io, Apache-2.0, LICENSE), ADR 017.
+
+Изменены src/tls.rs, src/tls/conn.rs, src/tls/compress.rs, src/util.rs:
+1. Удалены параметры TlsOptions, опиравшиеся на патчи btls к BoringSSL:
+   record_size_limit, psk_dhe_ke, delegated_credentials,
+   preserve_tls13_cipher_list, extension_permutation, aes_hw_override,
+   random_aes_hw_override (поля, методы построителя, применение).
+2. Добавлены параметры TlsOptions (штатные функции BoringSSL через btls):
+   verify_algorithm_prefs (коды, SSL_CTX_set_verify_algorithm_prefs),
+   grease_sigalgs, requested_trust_anchors, server_padding_request
+   (на каждое соединение).
+3. zstd в сжатии сертификата — код 3 (RFC 8879) числом.
+4. util::fast_random помечен allow(dead_code): после п. 1 нужен только с
+   функциями multipart/tracing.
+5. Производительность (src/tls/conn.rs, src/tls/conn/ext.rs): корни webpki
+   (webpki-roots) разбираются при первом TLS-соединении, а не при сборке
+   клиента; SslConnector строится лениво (LazySsl), ошибка загрузки корней
+   запоминается и возвращается как ошибка соединения. Набор, порядок корней
+   и параметры рукопожатия не менялись.
+Логика рукопожатия и HTTP не менялась.
+6. src/header.rs: `OrigHeaderMap::call_visit` отдаёт значение как `&[u8]` (вслед за
+   `OnPreserveHeaderCallback` в wreq-proto), чтобы вызывающий мог записать на
+   провод байты, не входящие в `HeaderValue`. Поведение `OrigHeaderMap` не менялось.
+7. src/client/layer/client/pool.rs, src/client/layer/client.rs: пределы сокетов
+   Chrome 157 (`ClientSocketPoolManager`, NORMAL_SOCKET_POOL): не больше 6
+   соединений на группу (`ConnectionId`) и 256 на пул; остальные запросы ждут
+   слот или освободившееся соединение в порядке прихода. Слот держится всю жизнь
+   соединения (`PoolClient::slot`). На пределе пула закрывается простаивающее
+   соединение (`CloseOneIdleSocket`) и не сохраняется новое (`IsStalled`).
+   К серверу, известному как HTTP/2 (`GetSupportsSpdy`, по ALPN прошлого
+   соединения), соединяется один запрос, прочие ждут его сессию до 300 мс
+   (`ShouldThrottleConnectForSpdy`, `kHTTP2ThrottleMs`). Без пула — как было.
+   `Poolable::in_use` (по умолчанию `false`; у `PoolClient` — слот разделён с
+   копиями, выданными запросам): такие сессии `close_one_idle` не закрывает;
+   разделяемая запись при застрявшем пуле сохраняется. Без таймера придержки
+   HTTP/2 нет (`warn!` в журнал). Юнит-тесты пределов в pool.rs; wreq не член
+   рабочего пространства, cargo их не запускает (тесты wreq и до правки не
+   собирались: `start_paused` без `tokio/test-util`).
+8. Журнал сети (crates/net, Network.*): новый модуль src/conn_info.rs
+   (`ConnectionInfo`, `RequestInfo`, `ConnectTimes`, `TlsDetails`); расширения
+   ответа. src/conn.rs: `Conn` считает байты и первое чтение/последнюю запись
+   по сокету (`ConnShared`), `Connected` несёт `ConnectionInfo`;
+   src/conn/http.rs: моменты DNS и TCP; src/tls/conn(/service).rs: моменты
+   рукопожатия и параметры сессии (`conn/tls_info.rs::tls_details`);
+   src/conn/connector.rs: свой `ConnShared` на каждое соединение;
+   src/client/layer/client.rs: `RequestInfo` (переиспользование из пула,
+   границы отправки/получения заголовков) в расширения ответа. Логика
+   рукопожатия, пула и HTTP не менялась.
+   Правка аудита: у HTTP/2 `send_end` и `receive_headers_start` не
+   заполняются (метки сокета общие для потоков, чужих кадров не подставляем).
+9. Сырые байты тела (crates/net, `encodedBodySize`): src/conn_info.rs —
+   `RequestInfo` хранит `Arc<AtomicU64>` (`body_counter`, `encoded_body_bytes`);
+   src/client/layer/client.rs — `res.body_mut().count_raw_bytes(..)` при вставке
+   `RequestInfo` (+1 строка). Счёт ведёт `wreq-proto` (его UNTRA-CHANGES). Поведение
+   сети, распаковка и запросы не менялись.
+10. Голова HTTP/1, оборванная закрытием (crates/net): src/client/layer/client.rs
+   (`connect_to`) — `h1_builder.truncated_head(plain_http)`, где `plain_http` — схема URL
+   запроса http (+4 строки; Chrome смотрит на схему URL, http_stream_parser.cc:883).
+   Провод, пул и запросы не менялись.
+
+11. Прокси как у Chrome 157 (crates/net): src/conn/proxy/tunnel.rs переписан —
+   CONNECT побайтно как `ProxyClientSocket::BuildTunnelRequest` (Host,
+   Proxy-Connection, User-Agent, затем Proxy-Authorization), первый запрос без
+   авторизации, 407 с `Basic` — повтор по тому же соединению (keep-alive и
+   известная длина тела, тело сливается) или по новому, одно переподключение,
+   принимается только чистый 200; состояние упреждающей авторизации общее у
+   соединений прокси (`TunnelAuth` в src/proxy.rs). src/proxy.rs:
+   `Proxy::tunnel_user_agent`; src/proxy/matcher.rs: `Debug` учётных данных —
+   `Sensitive`; src/conn/connector.rs: передача UA и состояния; src/error.rs:
+   `ProxyFailure` и `Error::proxy_failure()` (экспорт в src/lib.rs);
+   src/conn/proxy/socks.rs: `SocksError::source()`, текст без причины.
+   Порция 3: обрыв до ответа на CONNECT — `TunnelEmptyResponse` (свежее
+   соединение), `TunnelConnectionClosed` (повторно используемое),
+   `TunnelHeadersTruncated`, ошибки сокета через `SocketError::from_io`
+   (`HttpStreamParser::HandleReadHeaderResult`); `ProxyFailure` — варианты
+   `Certificate`, `EmptyResponse`, `ConnectionClosed`, `ConnectionReset`,
+   `ConnectionAborted`, `SocketNotConnected`, `HeadersTruncated`.
+   src/tls/conn/service.rs: `CertificateError` (сбой проверки сертификата в
+   рукопожатии, реэкспорт в src/tls.rs). TLS к HTTPS-прокси — дескриптор
+   `for_proxy` (те же параметры TLS, ALPN `http/1.1`), src/tls/conn.rs: ALPS
+   только для протоколов из ALPN. src/proxy.rs: `Proxy::auth_cached`,
+   `set_auth_cached` (кэш `Basic` общий с запросами `http://` без туннеля);
+   автоматический `Proxy-Authorization` у запросов через прокси убран
+   (src/client/layer/client.rs, `Connected::proxy_auth` в src/conn.rs).
+12. Тайминги сокетов и повтор запроса как в Chromium 157 (задача conn-timings).
+   src/client.rs: значения по умолчанию — простой использованного сокета 300 с
+   (client_socket_pool.cc:42), connect 4 мин (tcp_connect_job.cc:192), TCP keepalive
+   45 с и интервал 45 с без числа проб и TCP_USER_TIMEOUT (tcp_socket_win.cc:56,
+   tcp_socket_posix.cc:519); проверка — тесты crates/net/tests/it/conn_timings.rs. src/tls/conn/service.rs:
+   рукопожатие TLS ограничено 30 с (ssl_connect_job.cc:45). src/retry.rs,
+   src/client/layer/retry.rs: классификатор по http_network_transaction.cc:108-127,
+   2124-2152, 2388-2399: RESET/CLOSED/ABORTED/NOT_CONNECTED/EMPTY_RESPONSE — только
+   на переиспользованном соединении, до 50 повторов; h2 REFUSED_STREAM и GOAWAY
+   NO_ERROR — до 2 повторов; любой метод. src/client/layer/client.rs: `Error` несёт
+   признак переиспользования соединения (`is_reused_connection`) — иначе слой
+   повтора его не видит. Не перенесено: простой неиспользованного сокета 60 с
+   (нет preconnect: сокет попадает в пул только после использования), PING_FAILED (нет h2-PING), early data, QUIC.
+13. Долги conn-timings2 (задача wreq-debts). src/conn/http.rs: срок connect
+   (4 мин, tcp_connect_job.cc:113, :192) охватывает разрешение имён и TCP
+   (`connect_with_timeout` из conn/net/tcp.rs), но не TLS и CONNECT; src/conn/proxy/socks.rs:
+   транспорт до SOCKS-прокси — под тем же сроком 4 мин, а 30 с (socks_connect_job.cc:24, :169)
+   взводятся только после него, на рукопожатие (`handshake_with_timeout`), истёкший срок — ERR_TIMED_OUT (connect_job.cc:244); TLS —
+   отдельно 30 с (ssl_connect_job.cc:45, tls/conn/service.rs).
+   src/conn/proxy/tunnel.rs: ответ CONNECT без предела числа заголовков, только буфер
+   256 КиБ (http_stream_parser.cc:947-950), сверх — ошибка как ERR_RESPONSE_HEADERS_TOO_BIG
+   (src/error.rs); обмен CONNECT — 30 с (http_proxy_connect_job.cc:64-66).
+   src/client/layer/client.rs: предел повторов вынесен в `take_retry` — 50, затем
+   ERR_TOO_MANY_RETRIES (http_network_transaction.cc:112, 2195-2207). src/tls.rs: тесты
+   ALPN под текущий `encode_sequence`.
+   src/client/layer/client/pool.rs: тест `stalled_pool_keeps_shared_session` регистрирует
+   `Connecting` через `pool.connecting` (как рабочий код), assert не ослаблен.
+14. src/lib.rs: в `wreq::http2` реэкспортирован `http2::ext::PriorityHandle` (смена приоритета
+   потока HTTP/2 после отправки, s/h2-prio-update).
+15. src/client.rs, src/conn/connector.rs: `connect_total_timeout` — явный срок всего
+   соединения (TCP, прокси, TLS); по умолчанию не задан, действуют сроки Chromium (п. 13).
+16. src/client/layer/client.rs: соединение HTTP/1 возвращается в пул раньше, чем вызывающий видит
+   конец ответа (`Incoming::hold_end` в wreq-proto; http_network_transaction.cc:1811). Раньше
+   следующий запрос мог не застать его в пуле и открыть новое.
+17. src/client/layer/decoder.rs: `Content-Encoding` и `Content-Length` сжатого ответа остаются в
+   заголовках после распаковки (в Chromium `SetUpSourceStream` заголовков не меняет).
+   Распаковка тела отмечается в расширениях ответа: `conn_info::BodyDecoded`.
+18. src/client/layer/decoder.rs, src/client.rs (`MaybeDecompressionBody`): `Content-Encoding` разбирается как в
+   Chromium. `AcceptEncoding::encodings` — `FilterSourceStream::GetContentEncodingTypes` (filter_source_stream.cc:110):
+   все значения всех строк, регистр не важен, `x-gzip` = `gzip`, неизвестное или пустое — тело как есть; снимаются
+   с последнего (`Encoded`). `encodings_valid` — `HttpNetworkTransaction::ContentEncodingsValid`
+   (http_network_transaction.cc:2539): известная кодировка не из `Accept-Encoding` запроса —
+   ERR_CONTENT_DECODING_FAILED. Больше 10 кодировок (url_request_http_job.cc:1514) — ERR_ABORTED, как видно у Chrome 157.
+19. src/client/layer/decoder.rs, Cargo.toml (зависимость tower-http снята, добавлены zlib-rs,
+   brotli-decompressor, zstd-safe): тело распаковывают свои фильтры вместо tower-http — обрыв, лишние байты и
+   контрольные суммы у каждой кодировки как в Chromium: gzip и deflate — gzip_source_stream.cc и gzip_header.cc
+   (zlib-rs: miniz_oxide из flate2 не отвергает ссылку дальше начала потока), br — brotli_source_stream.cc (brotli-decompressor), zstd — zstd_source_stream.cc (zstd-safe, окно до 8 МБ).
+   Вывод — порциями до 32 КБ; каждый шаг расходует бюджет `tokio::task::coop`.
+20. src/client/layer/client.rs, src/conn.rs, src/conn/connector.rs, src/conn/verbose.rs, src/conn/net/tcp/tokio.rs,
+   src/conn/net/uds/tokio.rs, src/tls/conn.rs: перед выдачей HTTP/1-соединения из пула и при возврате в него проверяется сокет, как
+   `IdleSocket::IsUsable` (transport_client_socket_pool.cc:806-826): `recv(MSG_PEEK)` 1 байт на неблокирующем сокете
+   (socket_posix.cc:264-299, tcp_socket_win.cc:680-730) — EOF или ошибка: закрыт; данные: соединение уже использовано —
+   выбросить (kDataReceivedUnexpectedly), не использовано — годно (`IsConnected`); EWOULDBLOCK — годно. TLS: сначала
+   расшифрованное в BoringSSL (`SSL_pending`, ssl_client_socket_impl.cc:456-475), потом TCP. Поток `Conn` под
+   `Arc<Mutex>`, пул держит `Weak` (`IdleProbe`): проверка берёт владеющую ссылку на время `peek`, закрытый поток не
+   проверяется (Closed). HTTP/2 не меняется (у Chrome сессия не идёт через `ReleaseSocket`).
+21. src/tls/conn/service.rs, src/tls/conn.rs, src/tls.rs, src/error.rs: `Error::certificate_name_mismatch` — сертификат
+   сервера выписан на другое имя: единственная ли это ошибка и имена DNS из `subjectAltName`. BoringSSL проверяет имя
+   раньше срока и подписи и на нём останавливается, поэтому после отказа рукопожатия та же цепочка проверяется тем же
+   хранилищем без имени. Соединение остаётся отвергнутым, рукопожатие и проверка не меняются.
+22. src/group.rs, src/conn/descriptor.rs, src/tls/conn.rs, src/client/layer/client.rs, src/client/layer/client/pool.rs: в группе
+   запроса — privacy mode и `NetworkAnonymizationKey`, как в `ClientSocketPool::GroupId` (client_socket_pool.cc:92-104) и
+   `SpdySessionKey`. Знание «сервер говорит HTTP/2» — по группе без privacy mode (`ConnectionId::server_info`,
+   `HttpServerProperties::GetSupportsSpdy`). Ключ билетов TLS — без версии HTTP (`ConnectionId::tls_session`,
+   `SSLClientSessionCache::Key`). Соединение с HTTPS-прокси — `NetworkAnonymizationKey` запроса без privacy mode и отметка
+   `SessionUsage::kProxy` (`Group::for_proxy`; connect_job_params_factory.cc:165-203).
+23. src/tls/session.rs, src/tls/conn.rs, src/client/layer/client/pool.rs: пределы и порядок кэшей как в Chromium. Билеты TLS —
+   `SSLClientSessionCache`: LRU на 1024 ключа (ssl_client_session_cache.h:40), на ключ не больше двух, первым отдаётся
+   новейший, одноразовый (TLS 1.3) изымается (`Entry::Push`/`Pop`); было 8 на ключ, старейший первым, ключей без предела.
+   Просроченный билет отбрасывает BoringSSL. Знание «сервер говорит HTTP/2» — LRU на 500 записей
+   (`kMaxServerInfoEntries`, http_server_properties.h:99). Не сделано: ключ с IP у сессий с обменом RSA
+   (ssl_client_socket_impl.cc:718-732, 1607-1620).
+24. src/client/layer/retry.rs: нет ответа на PING сессии HTTP/2 (`ERR_HTTP2_PING_FAILED`) — повтор вместе с отказом потока,
+   до 2 (`HandleIOError`, http_network_transaction.cc:2286-2301).
+25. src/client/layer/client.rs, client/pool.rs, layer/retry.rs, src/retry.rs, src/conn/descriptor.rs, src/group.rs: сервер
+   HTTP/2 ответил `HTTP_1_1_REQUIRED` — отметка в пуле (LRU на 100, `HttpServerProperties::SetHTTP11Required`), повтор
+   запроса без счётчика (`HandleHttp11Required`), соединения с ним — своя группа с ALPN `http/1.1` (`MaybeForceHTTP11`,
+   connect_job_params_factory.cc:82).
+26. src/tls/conn/service.rs, src/tls/conn.rs, src/conn/connector.rs: вторая попытка рукопожатия TLS с нового TCP или туннеля
+   (`is_retried`; `SSLConnectJob::DoSSLConnectComplete`, ssl_connect_job.cc:483; `MapOpenSSLErrorSSL`, openssl_ssl_util.cc).

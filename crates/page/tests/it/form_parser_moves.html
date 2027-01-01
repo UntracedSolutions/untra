@@ -1,0 +1,26 @@
+<!DOCTYPE html><body><script>
+var R = [];
+const t = v => v === undefined ? 'undefined' : v === null ? 'null' : v instanceof RadioNodeList ? 'RadioNodeList(' + v.length + ')' : v instanceof Element ? '<' + v.localName + '>' : String(v);
+const log = (k, v) => R.push(k + ' => ' + t(v));
+</script>
+<form id=f1><a><div><input name=x><script>
+f1.x; f1.querySelector('input').name = 'y'; log('before move', f1.x); f1.y;
+</script></a></div></form>
+<form id=f2><b><p><input name=x><script>
+f2.x; f2.querySelector('input').name = 'y'; log('before take all', f2.x);
+</script></b>z</p></form>
+<form id=f3><input name=x><a><div>q<script>
+f3.x; f3.querySelector('input').name = 'y';
+</script></a></div></form>
+<form id=g><img name=i><img name=i><img id=one><img id=p name=q><input name=c><img name=c><img name=c></form>
+<script>
+log('moved subtree', f1.x); log('moved subtree in', 'x' in f1); log('moved subtree new name', f1.y);
+log('children taken', f2.x); log('children taken in', 'x' in f2);
+log('not moved', f3.x);
+const e = g.elements;
+log('two img', e.i); log('two img same', e.i === e.i); log('two img namedItem', e.namedItem('i'));
+log('two img value', JSON.stringify(e.i && e.i.value)); log('two img in', 'i' in e); log('two img own', Object.getOwnPropertyNames(e).includes('i'));
+log('two img form', g.i); log('two img form is elements', g.i === e.i);
+log('one img', e.one); log('one img namedItem', e.namedItem('one')); log('one img in', 'one' in e); log('img id and name', e.p);
+log('control and img', e.c); log('control and img form', g.c);
+</script>

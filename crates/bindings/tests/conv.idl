@@ -1,0 +1,731 @@
+// IDL теста преобразований (tests/conv.rs): члены всех типов, которые
+// преобразует генератор. Не Chromium и не в окне страницы: модель тестовых
+// привязок строится только из этого файла и event_handler.idl Chromium
+// (tests/implemented.toml).
+
+// Как `buffer_source_typedefs.idl` Chromium.
+typedef (ArrayBuffer or ArrayBufferView) BufferSource;
+typedef ([AllowShared] ArrayBuffer or [AllowShared] ArrayBufferView) AllowSharedBufferSource;
+typedef (sequence<sequence<ByteString>> or record<ByteString, ByteString>) GenHeadersInit;
+
+// Объект именованных свойств глобального (WebIDL §3.7.4), как `window_properties.idl`.
+[LegacyNoInterfaceObject, Exposed=Window]
+interface WindowProperties {
+    [NotEnumerable] getter object (DOMString name);
+};
+
+[Global=Window, Exposed=Window]
+interface Window : WindowProperties {
+    [Replaceable] readonly attribute long wrep;
+    // Индексный геттер глобального (`window[0]`), как `window.idl` Chromium.
+    [Replaceable] readonly attribute unsigned long length;
+    [NotEnumerable] getter Window (unsigned long index);
+};
+
+// `[CheckSecurity=ReturnValue]` (Blink): исход, недоступный realm вызывающего, — `null`.
+[Exposed=Window]
+interface SecTest {
+    constructor();
+    attribute GenPart? target;
+    [CheckSecurity=ReturnValue] readonly attribute GenPart? secured;
+    [CheckSecurity=ReturnValue] GenPart? securedOp();
+};
+
+enum ConvKind { "alpha", "beta-gamma", "" };
+
+// Словари (WebIDL §3.2.17): предок, значения по умолчанию, `required`,
+// вложенный словарь, `any`, интерфейс среза и вне среза, `Promise<T>`.
+dictionary ConvBase {
+    long zeta = 1;
+    DOMString alpha;
+    [EnforceRange] unsigned short ranged = 3;
+};
+
+dictionary ConvDict : ConvBase {
+    required boolean must;
+    any anything = null;
+    any bare;
+    ConvKind kind = "alpha";
+    ConvBase inner = {};
+    ConvTest? obj;
+    ConvForeign foreign;
+    ConvCallback cb;
+    sequence<long> list;
+    Promise<any> later;
+};
+
+// Интерфейс вне среза (член словаря — объект, проверенный по шаблону).
+[Exposed=Window]
+interface ConvForeign {
+    constructor();
+};
+
+callback ConvCallback = any (any value);
+
+// Словари-исходы (WebIDL «dictionary → JS»): предок, значение по умолчанию,
+// отсутствующие члены, последовательность словарей, `null`.
+dictionary ConvPair {
+    DOMString name;
+    long n = 5;
+};
+
+dictionary ConvOut : ConvPair {
+    sequence<ConvPair> list;
+    boolean flag;
+    DOMString? maybe;
+    ConvKind kind;
+};
+
+[Exposed=Window]
+interface ConvTest {
+    constructor(optional long seed = 0);
+
+    DOMString takeLog();
+
+    attribute byte b;
+    attribute octet o;
+    attribute short s;
+    attribute unsigned short us;
+    attribute long l;
+    attribute unsigned long ul;
+    attribute long long ll;
+    attribute unsigned long long ull;
+    attribute float f;
+    attribute unrestricted float uf;
+    attribute double d;
+    attribute unrestricted double ud;
+    attribute [EnforceRange] long el;
+    attribute [EnforceRange] unsigned long long eull;
+    attribute [Clamp] octet co;
+    attribute [Clamp] long long cll;
+    [EnforceRange] attribute short es;
+
+    DOMString ints(byte b, octet o, short s, unsigned short us, long l, unsigned long ul, long long ll, unsigned long long ull);
+    DOMString floats(float f, unrestricted float uf, double d, unrestricted double ud);
+    DOMString ranges([EnforceRange] long e, [Clamp] unsigned short c, [EnforceRange] unsigned long long big);
+    DOMString order(long a, DOMString b, double c);
+
+    any echo(any v);
+    object echoObject(object o);
+    object? maybeObject(optional object? o = null);
+    undefined nothing(any v);
+    ByteString bytes(ByteString s);
+    DOMString nullEmpty([LegacyNullToEmptyString] DOMString s);
+
+    any call(ConvCallback cb, any v);
+    attribute ConvCallback? callback;
+    attribute EventHandler onfoo;
+    attribute OnErrorEventHandler onerror;
+
+    ConvKind kind(ConvKind k);
+    attribute ConvKind mode;
+    attribute ConvKind? maybeMode;
+
+    DOMString defaults(optional long a = 7, optional DOMString b = "x", optional boolean c = true, optional ConvKind k = "beta-gamma", optional double? d = null, optional unrestricted double e = -Infinity, optional sequence<long> s = []);
+    DOMString optionals(optional long a, optional DOMString? b);
+    DOMString rest(DOMString first, [EnforceRange] long... rest);
+
+    sequence<long> longs(sequence<long> s);
+    sequence<sequence<DOMString>> nested(sequence<sequence<DOMString>> s);
+    DOMString frozen(FrozenArray<DOMString> s);
+    sequence<ConvKind> kinds(sequence<ConvKind> s);
+
+    Promise<long> later(long x);
+    Promise<undefined> fail(boolean typeError);
+    [RaisesException] Promise<DOMString> failRaises();
+    readonly attribute Promise<ConvTest> ready;
+    Promise<undefined> failDom();
+
+    // Аргумент `[LegacyTreatNonObjectAsNull]`; перегрузки «функция / строка»
+    // (как `setTimeout` Chromium) и объединение «строка или функция».
+    DOMString handlerArg(EventHandler h);
+    DOMString pick(ConvCallback handler, optional long n = 0, any... rest);
+    [RaisesException] DOMString pick(DOMString handler, optional long n = 0, any... rest);
+    DOMString either((DOMString or ConvCallback) v);
+
+    // Словари и объединения (WebIDL §3.2.24).
+    DOMString dictArg(ConvDict d);
+    DOMString baseArg(optional ConvBase b = {});
+    DOMString boolOrDict(optional (ConvBase or boolean) v);
+    DOMString reqOrBool((ConvDict or boolean) v);
+    DOMString objOrString((ConvTest or DOMString)? v);
+    DOMString numBoolFn((double or boolean or ConvCallback) v);
+    DOMString objOrLong(([EnforceRange] long or object) v);
+    DOMString objOrFn((ConvTest or ConvCallback) v);
+
+    ConvOut makeOut(boolean full);
+    Promise<ConvOut> laterOut();
+    readonly attribute long sometimes;
+    // `optional` с типом интерфейса среза (`WritableStreamDefaultController.signal`):
+    // `None` — `undefined`, проверки и счётчик заглушки.
+    readonly attribute GenPart peer;
+
+    // Буферные типы: вид, длина, первые байты; `fillBytes` пишет 1, 2, 3… и
+    // возвращает тот же объект.
+    DOMString view(ArrayBufferView v);
+    DOMString bytesOf(BufferSource v);
+    DOMString sharedOk([AllowShared] ArrayBufferView v);
+    DOMString u8(Uint8Array v);
+    ArrayBufferView fillBytes(ArrayBufferView v);
+
+    // `pending`: промис возвращает реализация (исполнен значением `v`, при `v < 0` —
+    // ошибка до промиса).
+    [RaisesException] Promise<long> settleLater(long v);
+
+    // `pending` у атрибута `Promise<T>`: один и тот же промис реализации, ожидает
+    // `settleClosed(v)` (при `v < 0` — отклонён).
+    readonly attribute Promise<long> closed;
+    undefined settleClosed(long v);
+};
+
+// Обработчики событий одной строкой манифеста (`event_handlers = true`): свои
+// атрибуты, миксин и partial; `onexplicit` — отдельным членом манифеста.
+// `[Replaceable]` — заглушка и реализованный геттер.
+[Exposed=Window]
+interface HandlerTest {
+    constructor();
+    DOMString takeLog();
+    attribute EventHandler onalpha;
+    attribute OnErrorEventHandler onbeta;
+    attribute EventHandler onexplicit;
+    attribute DOMString plain;
+    [Replaceable] readonly attribute long rep;
+    [Replaceable] readonly attribute long repImpl;
+    [LegacyLenientThis] attribute EventHandler onlenient;
+    [LegacyLenientThis] readonly attribute long lenientImpl;
+};
+
+interface mixin HandlerMixin {
+    attribute EventHandler ongamma;
+};
+
+HandlerTest includes HandlerMixin;
+
+partial interface HandlerTest {
+    attribute EventHandler ondelta;
+};
+
+// Коллекции (WebIDL §3.9): геттеры-операции, `length`, неперечислимые имена,
+// `@@iterator`; `FrozenArray<T>` исходом (тот же объект — у `[SaveSameObject]` и
+// `[CachedAttribute]` атрибута, у прочих — новый, как у Blink).
+[Exposed=Window, LegacyUnenumerableNamedProperties]
+interface CollTest {
+    constructor(sequence<DOMString> items, optional sequence<DOMString> names = []);
+    readonly attribute unsigned long length;
+    getter DOMString? item(unsigned long index);
+    getter ConvTest? namedItem(DOMString name);
+    [SameObject, SaveSameObject] readonly attribute FrozenArray<DOMString> frozenList;
+    [SameObject, SaveSameObject] readonly attribute FrozenArray<ConvPair> frozenPairs;
+    [CachedAttribute=isMaybeFrozenDirty] readonly attribute FrozenArray<DOMString>? maybeFrozen;
+    readonly attribute FrozenArray<DOMString> freshList;
+    // `frozen_same` манифеста: один `FrozenArray<T>` на получателя (Blink `Member<FrozenArray<T>>`).
+    readonly attribute FrozenArray<DOMString> heldList;
+    undefined renew();
+    FrozenArray<long> freshFrozen();
+    sequence<DOMString> list();
+};
+
+// Безымянные геттеры и значение-итератор (`iterable<V>` с индексным геттером).
+[Exposed=Window]
+interface CollIter {
+    constructor(unsigned long n);
+    readonly attribute unsigned long length;
+    getter long (unsigned long index);
+    getter DOMString (DOMString name);
+    iterable<long>;
+};
+
+// `[LegacyOverrideBuiltIns]`: имена затеняют прототип.
+[Exposed=Window, LegacyOverrideBuiltIns]
+interface CollOver {
+    constructor();
+    getter DOMString (DOMString name);
+    readonly attribute DOMString shadowed;
+};
+
+// Именованные сеттер и удалитель (как `DOMStringMap`), `[LegacyOverrideBuiltIns]`.
+[Exposed=Window, LegacyOverrideBuiltIns]
+interface CollMap {
+    constructor();
+    getter DOMString (DOMString name);
+    [CEReactions, RaisesException] setter undefined (DOMString name, DOMString value);
+    [CEReactions] deleter undefined (DOMString name);
+    readonly attribute DOMString shadowed;
+};
+
+// Сеттер и удалитель-операции без `[LegacyOverrideBuiltIns]` (как `Storage`).
+[Exposed=Window]
+interface CollStore {
+    constructor();
+    getter DOMString? getItem(DOMString key);
+    setter undefined setItem(DOMString key, [EnforceRange] long value);
+    deleter boolean removeItem(DOMString key);
+};
+
+// Бросающие геттеры (`[RaisesException]`, как `Storage.getItem`): метод трейта —
+// `Fallible`, ошибка — с префиксом чтения индексного или именованного свойства.
+[Exposed=Window]
+interface CollRaise {
+    constructor(sequence<DOMString> items);
+    readonly attribute unsigned long length;
+    [RaisesException] getter DOMString (unsigned long index);
+    [RaisesException] getter DOMString? getItem(DOMString key);
+};
+
+// Наследование специальных операций (WebIDL §3.9; `HTMLCollection` и потомки):
+// геттеры, `length` и `[LegacyUnenumerableNamedProperties]` предка.
+[Exposed=Window, LegacyUnenumerableNamedProperties]
+interface CollBase {
+    constructor(sequence<DOMString> items);
+    readonly attribute unsigned long length;
+    getter DOMString? item(unsigned long index);
+    getter DOMString? namedItem(DOMString name);
+};
+
+// Как `HTMLFormControlsCollection`: свои именованный (операция, переопределяет
+// предка) и безымянный индексный геттеры; `length` — предка.
+[Exposed=Window]
+interface CollForm : CollBase {
+    constructor(sequence<DOMString> items);
+    getter (ConvTest or DOMString)? namedItem(DOMString name);
+    getter DOMString (unsigned long index);
+};
+
+// Как `HTMLOptionsCollection`: свой `length` с бросающим сеттером и индексный
+// сеттер (§3.9.2–§3.9.3); геттеры — предка.
+[Exposed=Window]
+interface CollOpts : CollBase {
+    constructor(sequence<DOMString> items);
+    [RaisesException=Setter] attribute unsigned long length;
+    [CEReactions, RaisesException] setter void (unsigned long index, ConvTest? option);
+};
+
+// Без своих специальных операций: всё — предка.
+[Exposed=Window]
+interface CollPlain : CollBase {
+    constructor(sequence<DOMString> items);
+};
+
+// `[NotEnumerable]` у именованного геттера (как `StyleSheetList`): имена не
+// перечисляются, без удалителя `delete` не перехватывается.
+[Exposed=Window]
+interface CollSheets {
+    constructor(sequence<DOMString> items);
+    readonly attribute unsigned long length;
+    getter DOMString? item(unsigned long index);
+    [NotEnumerable] getter ConvTest (DOMString name);
+};
+
+// Унаследованный `[NotEnumerable]` геттер (ADR 032).
+[Exposed=Window]
+interface CollSheetsSub : CollSheets {
+    constructor(sequence<DOMString> items);
+};
+
+// Как `HTMLFormElement`: `[NotEnumerable]` и `[LegacyOverrideBuiltIns]`.
+[Exposed=Window, LegacyOverrideBuiltIns]
+interface CollFormEl {
+    constructor(sequence<DOMString> items);
+    readonly attribute unsigned long length;
+    getter DOMString (unsigned long index);
+    [NotEnumerable] getter (ConvTest or DOMString) (DOMString name);
+    readonly attribute DOMString shadowed;
+};
+
+// `[LegacyFactoryFunction]`: с реализацией (`factory MakeFact`) и заглушка.
+[Exposed=Window, LegacyFactoryFunction=MakeFact(DOMString label, optional unsigned long n = 2), LegacyFactoryFunction=StubFact(long x, optional long y)]
+interface FactTest {
+    readonly attribute DOMString label;
+};
+
+// Итерация без индексного геттера (WebIDL §3.7.9–3.7.10): пары и значения.
+[Exposed=Window]
+interface PairIter {
+    constructor(sequence<DOMString> keys);
+    undefined add(DOMString key);
+    undefined removeFirst();
+    iterable<DOMString, long>;
+};
+
+[Exposed=Window]
+interface ValueIter {
+    constructor(sequence<DOMString> values);
+    iterable<DOMString>;
+};
+
+// Без реализации итерации (не в манифесте): объект-итератор есть, пар нет.
+[Exposed=Window]
+interface StubIter {
+    constructor();
+    iterable<DOMString, DOMString>;
+};
+
+[Exposed=Window]
+interface StubSet {
+    constructor();
+    setlike<DOMString>;
+};
+
+[Exposed=Window]
+interface StubAsync {
+    constructor();
+    [HasAsyncIteratorReturnAlgorithm] async_iterable<DOMString>;
+};
+
+// Реализованная асинхронная итерация (WebIDL §3.7.10) с аргументами, как у
+// `ReadableStream`: значения с `return`, пары с обязательным аргументом.
+dictionary AsyncIterOptions {
+    boolean reverse = false;
+    any gate;
+};
+
+[Exposed=Window]
+interface AsyncValueIter {
+    constructor(sequence<DOMString> values);
+    DOMString takeLog();
+    [HasAsyncIteratorReturnAlgorithm] async_iterable<DOMString>(optional AsyncIterOptions options = {});
+};
+
+[Exposed=Window]
+interface AsyncPairIter {
+    constructor(sequence<DOMString> keys);
+    async_iterable<DOMString, long>(long start);
+};
+
+// Атрибуты-заглушки интерфейсного типа (уточнение ADR 018 п. 1–2): не-nullable
+// интерфейс (в том числе среза) — пустой экземпляр, один на получатель; nullable,
+// примитив, объединение, `Promise<T>` и не выставленный — нет.
+[Exposed=Window]
+interface ObjHolder {
+    constructor();
+    readonly attribute ObjTarget target;
+    readonly attribute ObjTarget other;
+    readonly attribute ObjAlias aliased;
+    readonly attribute ObjNoObject noObject;
+    readonly attribute ObjTarget? maybe;
+    readonly attribute long num;
+    readonly attribute (ObjTarget or long) either;
+    readonly attribute Promise<ObjTarget> later;
+    readonly attribute ConvTest sliced;
+    readonly attribute ObjHidden hidden;
+    static readonly attribute ObjTarget shared;
+};
+
+typedef ObjTarget ObjAlias;
+
+[Exposed=Window]
+interface ObjTarget {
+    readonly attribute ObjTarget next;
+    undefined ping();
+};
+
+[Exposed=Window, LegacyNoInterfaceObject]
+interface ObjNoObject {
+    readonly attribute long x;
+};
+
+// Без `[Exposed]`: в окне не выставлен.
+interface ObjHidden {
+};
+
+[Exposed=Window]
+namespace ObjSpace {
+    readonly attribute ObjTarget shared;
+};
+
+// Генератор: stringifier (атрибут, безымянный), объединения с `sequence`/`record`
+// и `record` сам по себе, значения по умолчанию объединений, имена Rust (ключевые
+// слова, токены клея), `[PassAsSpan]`, создание типизированного массива.
+[Exposed=Window]
+interface GenTest {
+    constructor();
+    stringifier attribute DOMString value;
+    DOMString init(optional (sequence<sequence<USVString>> or record<USVString, USVString> or USVString) init = "");
+    DOMString headers(GenHeadersInit init);
+    DOMString rec(record<DOMString, long> r);
+    record<DOMString, long> recOut();
+    DOMString seqOrLong((sequence<long> or long) v);
+    DOMString boolOrDictFalse(optional (ConvBase or boolean) v = false);
+    DOMString numOrStr(optional (DOMString or long) v = 7);
+    DOMString strOrNum(optional (DOMString or long) v = "s");
+    DOMString dictOrNull(optional (ConvBase or long) v = null);
+    DOMString kw(DOMString where, DOMString type, long in, optional boolean match = false);
+    attribute DOMString data;
+    DOMString getData();
+    DOMString span(optional [PassAsSpan] BufferSource v);
+    DOMString sharedSource(AllowSharedBufferSource v);
+    Uint8Array bytes(DOMString s);
+    Float64Array doubles(unrestricted double x);
+    // `object` вне аргумента — текст Blink без номера (`Failed to convert value to 'object'.`).
+    DOMString objects(sequence<object> list, optional GenObjects d = {});
+    attribute object obj;
+};
+
+dictionary GenObjects {
+    object one;
+    sequence<object> many;
+    sequence<sequence<object>> nested;
+    record<DOMString, object> byName;
+};
+
+[Exposed=Window]
+interface GenAnon {
+    constructor();
+    stringifier;
+};
+
+// Генератор (File API, формы): объединение с буфером и интерфейсом среза (и в
+// последовательности), объединение только в исходах и в паре итератора, перегрузки
+// по числу и виду аргументов (WebIDL §3.6), целые значения по умолчанию на границах.
+typedef (ArrayBuffer or ArrayBufferView or GenPart or USVString) GenPartInit;
+typedef (GenPart or USVString) GenEntry;
+
+[Exposed=Window]
+interface GenPart {
+    constructor(DOMString label);
+    readonly attribute DOMString label;
+};
+
+dictionary GenHolder {
+    GenPart part;
+};
+
+[Exposed=Window]
+interface GenOver {
+    constructor(optional sequence<GenPartInit> parts);
+    // Принадлежность интерфейсу, а не только тип Rust (у теста он общий).
+    attribute GenPart held;
+    DOMString takePart(GenPart p);
+    DOMString holder(optional GenHolder h = {});
+    DOMString parts(sequence<GenPartInit> parts);
+    DOMString part(GenPartInit p);
+    DOMString viewOrPart((Uint8Array or DataView or GenPart) p);
+    undefined add(DOMString name, DOMString value);
+    undefined add(DOMString name, GenPart part, optional DOMString label);
+    DOMString kind(GenPart p);
+    DOMString kind(ArrayBuffer b);
+    DOMString kind(Uint8Array a);
+    DOMString kind(ConvCallback f);
+    DOMString kind(optional ConvBase d = {});
+    DOMString kind(boolean b);
+    DOMString kind(double d);
+    DOMString kind(DOMString s);
+    DOMString shape(long a);
+    DOMString shape(long a, long b, optional long c = 9);
+    DOMString strict(GenPart p);
+    DOMString strict(ArrayBuffer b);
+    // Перегрузка с интерфейсом вне среза (как `texImage2D(…, OffscreenCanvas)`): выбор — по
+    // шаблону интерфейса, аргумент — объект заглушки формы.
+    DOMString src(GenPart p);
+    DOMString src(ConvForeign f);
+    DOMString opt(optional DOMString s = "d");
+    DOMString opt(GenPart p, long n);
+    // Последовательность против словаря/необязательного (как `MessagePort.postMessage`),
+    // в обоих порядках объявления; последовательность в объединении — выбор по умолчанию.
+    DOMString post(any message, sequence<object> transfer);
+    DOMString post(any message, optional ConvBase options = {});
+    DOMString postBack(any message, optional ConvBase options = {});
+    DOMString postBack(any message, sequence<object> transfer);
+    DOMString seqOr(GenPart p);
+    DOMString seqOr((sequence<long> or DOMString) s);
+    DOMString fnOrSeq(ConvCallback f);
+    DOMString fnOrSeq(sequence<long> s);
+    // Перегрузки с `Promise<T>` (как `scrollTo` CSSOM View): любая ошибка — отклонённый
+    // промис; `goToPending` — `pending` (промис реализации).
+    Promise<DOMString> goTo(optional ConvBase options = {});
+    Promise<DOMString> goTo(unrestricted double x, unrestricted double y);
+    [RaisesException] Promise<long> goToPending(optional ConvBase options = {});
+    [RaisesException] Promise<long> goToPending(unrestricted double x, unrestricted double y);
+    GenEntry? first(DOMString name);
+    sequence<GenEntry> all();
+    // `any` как объект платформы интерфейса (`untra_bindings::downcast_interface`).
+    boolean isA(any value, DOMString iface);
+    iterable<DOMString, GenEntry>;
+    DOMString edges(optional long long a = 0x7FFFFFFFFFFFFFFF, optional long long b = -0x8000000000000000,
+        optional unsigned long long c = 0xFFFFFFFFFFFFFFFF, optional long d = -2147483648,
+        optional unsigned long e = 4294967295, optional short f = -32768, optional unsigned short g = 0xFFFF,
+        optional byte h = -128, optional octet i = 0377, optional long j = -0x10);
+};
+
+// Отражённые атрибуты (`reflect = true`, ADR 026): правила HTML «reflect» по
+// расширенным атрибутам Blink; атрибуты содержимого — хук `ContentAttributes`.
+[Exposed=Window]
+interface ReflTest {
+    constructor();
+    // Атрибуты содержимого макета: `имя=значение;` по порядку.
+    DOMString content();
+    undefined put(DOMString name, DOMString? value);
+    [CEReactions, Reflect] attribute DOMString str;
+    [CEReactions, Reflect=class] attribute DOMString className;
+    [Reflect=http_equiv] attribute DOMString httpEquiv;
+    [CEReactions, Reflect] attribute DOMString? maybe;
+    [CEReactions, Reflect] attribute [LegacyNullToEmptyString] DOMString bgColor;
+    [CEReactions, Reflect] attribute USVString usv;
+    [CEReactions, Reflect] attribute ByteString bytes;
+    [CEReactions, Reflect, URL] attribute USVString src;
+    [CEReactions, Reflect, URL] attribute DOMString longDesc;
+    [CEReactions, Reflect] attribute boolean flag;
+    [CEReactions, Reflect] attribute long num;
+    [CEReactions, Reflect] attribute unsigned long count;
+    [CEReactions, Reflect] attribute double ratio;
+    [CEReactions, Reflect] attribute [EnforceRange] long strict;
+    [CEReactions, Reflect, ReflectOnly=("lazy", "eager", "auto"), ReflectMissing="auto", ReflectInvalid="auto"] attribute DOMString loading;
+    [CEReactions, Reflect, ReflectOnly=("enter","done","go")] attribute DOMString enterKeyHint;
+    [CEReactions, Reflect, ReflectOnly=("anonymous","use-credentials"), ReflectEmpty="anonymous", ReflectInvalid="anonymous"] attribute DOMString? crossOrigin;
+    [CEReactions,Reflect,ReflectOnly=("auto","hint","manual"),ReflectEmpty="auto",ReflectInvalid="manual"] attribute DOMString? popover;
+    [CEReactions, Reflect, ReflectOnly=("", "no-referrer", "origin"), ReflectMissing="", ReflectInvalid=""] attribute DOMString? referrerPolicy;
+    [CEReactions, Reflect, ReflectOnly=("a","b")] attribute DOMString? bare;
+    [Reflect] readonly attribute DOMString fixed;
+    // В `members` — реализует `dom`, а не генератор.
+    [CEReactions, Reflect] attribute DOMString manual;
+    // Тип вне правил отражения (не `Element?`) — заглушка.
+    [CEReactions, Reflect=peer] attribute ReflTest? peerElement;
+    // Без `[Reflect]`: правило — `reflect_as` манифеста (Blink пишет такие руками).
+    [CEReactions] attribute long start;
+    [CEReactions, RaisesException=Setter] attribute long maxLength;
+    [CEReactions, RaisesException=Setter] attribute long minLength;
+    [CEReactions, RaisesException=Setter] attribute unsigned long size;
+    [CEReactions] attribute unsigned long cols;
+    [CEReactions] attribute unsigned long span;
+    [CEReactions] attribute unsigned long width;
+    [CEReactions] attribute double max;
+    [CEReactions] attribute DOMString formMethod;
+    [CEReactions] attribute DOMString preload;
+    [CEReactions, RaisesException=Setter] attribute DOMString srcdoc;
+    [CEReactions, RaisesException=Setter, URL] attribute USVString data;
+    // Без `[Reflect]` и правила — заглушка.
+    [CEReactions] attribute DOMString plain;
+};
+
+[Exposed=Window]
+interface ReflChild : ReflTest {
+    constructor();
+    [CEReactions, Reflect] attribute DOMString own;
+};
+
+// Отражённые элементы (HTML «reflect» `Element?`, `FrozenArray<Element>?`): хук
+// `ContentAttributes` (макет: явные ссылки и `self` в атрибуте — сам объект).
+[Exposed=Window]
+interface Element {
+    constructor();
+    DOMString content();
+    undefined put(DOMString name, DOMString? value);
+    [CEReactions, Reflect=peer] attribute Element? peerElement;
+    // Без `[Reflect]`: правило `reflect_as` с именем атрибута содержимого.
+    [CEReactions] attribute FrozenArray<Element>? peersElements;
+};
+
+// Интерфейс среза без `reflect = true`: `[Reflect]` — заглушки (ADR 018).
+[Exposed=Window]
+interface ReflOff {
+    constructor();
+    [CEReactions, Reflect] attribute DOMString str;
+};
+
+// Операции без аргументов: статические и обычные × `[CallWith]`, `[RaisesException]`,
+// исход — интерфейс, промис, `undefined` (клей не должен давать неиспользованных
+// переменных: `-D warnings`). `arm` включает ошибку у `[RaisesException]`.
+[Exposed=Window]
+interface OpsNoArgs {
+    static OpsNoArgs make();
+    [RaisesException] static OpsNoArgs makeOrThrow();
+    [CallWith=ScriptState] static long count();
+    [CallWith=ScriptState, RaisesException] static OpsNoArgs fromState();
+    static undefined poke();
+    [RaisesException] static undefined pokeOrThrow();
+    static Promise<long> later();
+    [CallWith=ScriptState, RaisesException] static Promise<OpsNoArgs> laterOrThrow();
+    static Promise<undefined> laterNothing();
+    static Promise<long> laterPending();
+    static undefined arm(boolean fail);
+    [SaveSameObject, CallWith=ScriptState] static readonly attribute FrozenArray<DOMString> kinds;
+    static readonly attribute long attrHits;
+    OpsNoArgs self();
+    [RaisesException] OpsNoArgs selfOrThrow();
+    [CallWith=ScriptState] long hits();
+    [RaisesException] undefined touch();
+    Promise<OpsNoArgs> selfLater();
+    [CallWith=ScriptState, RaisesException] Promise<undefined> touchLater();
+};
+
+// Статическая и обычная операция с одним именем (`Response.json` и `Body.json`):
+// `static x` и `x` в members — разные методы трейта; перегрузки и `[CallWith]` у обеих.
+// `solo` без `static solo` — вид первого определения (обычная), статическая — заглушка.
+[Exposed=Window]
+interface SameName {
+    constructor();
+    [CallWith=ScriptState] static DOMString pick(long a);
+    static DOMString pick(DOMString a, long b);
+    [CallWith=ScriptState, RaisesException] DOMString pick();
+    DOMString pick(boolean b);
+    static DOMString only();
+    DOMString solo();
+    static DOMString solo(long x);
+};
+
+// Перегрузки конструктора (`overloads = ["constructor"]`, WebIDL §3.6, как `ImageData`):
+// выбор по числу аргументов и по виду первого (последовательность или число).
+[Exposed=Window]
+interface CtorOver {
+    constructor(unsigned long w, unsigned long h, optional DOMString tag = "");
+    [RaisesException] constructor(sequence<long> data, unsigned long w, optional unsigned long h);
+    readonly attribute DOMString made;
+};
+
+// Как `OfflineAudioContext`: числовая (3 аргумента) и словарная (1 аргумент) формы.
+[Exposed=Window]
+interface CtorDict {
+    constructor(unsigned long channels, unsigned long length, float rate);
+    constructor(ConvBase options);
+    readonly attribute DOMString made;
+};
+
+// Перечисление — член объединения (`OfflineAudioContextOptions.renderSizeHint`):
+// поле словаря, аргумент, исход и конструктор со словарной и числовой формами.
+dictionary UnionEnumInit {
+    (unsigned long or ConvKind) renderSizeHint = "alpha";
+};
+
+[Exposed=Window]
+interface UnionEnum {
+    constructor(unsigned long channels, unsigned long length, float rate);
+    constructor(UnionEnumInit options);
+    readonly attribute DOMString made;
+    DOMString hint((unsigned long or ConvKind) v);
+    DOMString hintNullable((unsigned long or ConvKind)? v);
+    (unsigned long or ConvKind) pick(boolean number);
+};
+
+// Члены словаря — объекты интерфейсов (`InputEventInit.targetRanges`,
+// `PointerEventInit.coalescedEvents`, `InputEventInit.dataTransfer`): последовательность
+// интерфейса среза, интерфейс вне среза и последовательность таких.
+[Exposed=Window]
+interface ForeignThing {
+    constructor();
+};
+
+dictionary SeqIfaceInit {
+    sequence<GenPart> parts = [];
+    sequence<ForeignThing> foreigners = [];
+    ForeignThing? one = null;
+};
+
+[Exposed=Window]
+interface SeqIface {
+    constructor();
+    DOMString take(optional SeqIfaceInit init = {});
+    DOMString takeParts(sequence<GenPart> parts);
+    // Исход — последовательность объектов интерфейса среза (`ReadableStream.tee()`):
+    // новые `GenPart` по меткам через `,`; пустая строка у `maybeSplit` — `null`.
+    sequence<GenPart> split(DOMString labels);
+    Promise<sequence<GenPart>> splitLater(DOMString labels);
+    FrozenArray<GenPart>? maybeSplit(DOMString labels);
+};
+
+// `undefined` — член объединения в исходе (`StylePropertyMapReadOnly.get()`).
+[Exposed=Window]
+interface UndefUnion {
+    constructor();
+    (undefined or GenPart) find(DOMString label);
+    [RaisesException] (undefined or GenPart) findOrThrow(DOMString label);
+};

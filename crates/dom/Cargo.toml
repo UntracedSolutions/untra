@@ -1,0 +1,43 @@
+[package]
+name = "untra-dom"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# `fail_webgl_allocation_for_testing` — включается из `[dev-dependencies]` `untra-page`: сборка продукта её не видит.
+testing = ["untra-webgl/testing"]
+
+[dependencies]
+untra-js.workspace = true
+untra-bindings.workspace = true
+untra-web.workspace = true
+untra-crypto.workspace = true
+untra-profile.workspace = true
+untra-audio.workspace = true
+html5ever.workspace = true
+selectors.workspace = true
+cssparser.workspace = true
+untra-css.workspace = true
+untra-style.workspace = true
+# ADR 040: `dom` → `layout` (раскладка документа, прокрутка окна).
+untra-layout = { path = "../layout" }
+# ADR 064: `dom` → `gfx` (растр снимка страницы).
+untra-gfx = { path = "../gfx" }
+# ADR 068, 071, 072: `dom` → `webgl` (контекст WebGL у профиля класса SwiftShader; ANGLE —
+# по первому `getContext('webgl*')`).
+untra-webgl = { path = "../webgl" }
+untra-url.workspace = true
+url = "=2.5.8"
+encoding_rs = "=0.8.35"
+# Категории Unicode для имён лексера XPath (как Blink `CharCat`) и границы слов
+# (`mouse_select/units.rs`).
+icu_properties = "=2.4.0"
+
+[dev-dependencies]
+workspace-hack = { version = "0.1", path = "../workspace-hack" }
+untra-js = { workspace = true, features = ["testing"] }

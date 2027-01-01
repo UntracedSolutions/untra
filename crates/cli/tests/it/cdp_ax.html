@@ -1,0 +1,7 @@
+<!doctype html><html lang="en"><head><title>T</title><style id=st>.a{color:red;width:100px}#btn:hover{color:blue}.unused{top:1px}</style></head><body>
+<h1>Head</h1><label for=i>Name</label><input id=i value=v aria-describedby=d placeholder=ph><p id=d class=a style="margin:1px">Desc <b>bold</b></p>
+<button id=btn aria-expanded=false>Go</button><a href="/x">Link</a><input type=checkbox id=c checked aria-label=Chk><select id=s><option>One<option selected>Two</select>
+<ul><li>L1<li>L2</ul><div aria-hidden=true>hid</div><div id=h style="display:none">none</div><img src="/i.png" alt=Pic width=10 height=10>
+<div id=host></div><iframe id=f src="/frame" title=Fr width=200 height=80></iframe><div id=drag draggable=true>Drag</div><div id=drop>Drop</div><div style="height:3000px">tall</div>
+<script>host.attachShadow({mode:'open'}).innerHTML='<button>InShadow</button>';btn.addEventListener('click',function clk(e){window.clicked=(window.clicked||0)+1});localStorage.setItem('k','v');sessionStorage.setItem('sk','sv');
+window.log=[];for(const t of ['dragstart','dragenter','dragover','drop','dragend'])for(const e of [drag,drop])e.addEventListener(t,x=>{log.push(t+':'+e.id);if(t=='dragstart')x.dataTransfer.setData('text/plain','DD');if(e==drop){x.preventDefault();if(t=='drop')log.push('data='+x.dataTransfer.getData('text/plain'))}})</script></body></html>

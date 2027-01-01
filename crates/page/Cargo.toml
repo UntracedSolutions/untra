@@ -1,0 +1,34 @@
+[package]
+name = "untra-page"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# `Page::collect_garbage_precise` — только для тестов страницы (включается
+# из `[dev-dependencies]`): cli и mcp её не видят.
+testing = ["untra-js/testing", "untra-dom/testing"]
+
+[dependencies]
+untra-js.workspace = true
+untra-js-core.workspace = true
+untra-bindings.workspace = true
+untra-dom.workspace = true
+untra-glue.workspace = true
+# Тип кадра наблюдения (`Watch`, окно `--show`).
+untra-gfx = { path = "../gfx" }
+untra-web.workspace = true
+untra-profile.workspace = true
+untra-input.workspace = true
+untra-url.workspace = true
+untra-readable = { path = "../readable" }
+url = "=2.5.8"
+encoding_rs = "=0.8.35"
+
+[dev-dependencies]
+workspace-hack = { version = "0.1", path = "../workspace-hack" }
+untra-page = { path = ".", features = ["testing"] }

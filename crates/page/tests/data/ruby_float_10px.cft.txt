@@ -1,0 +1,653 @@
+# base_left
+<div id=w><ruby id=r><i id=f class=l></i><b id=b style='font-weight:400'>abcd</b><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,34 block/none; r 0,7,78.65625,24 ruby/none; f 0,14,30,12 inline-block/none; b 30,7,48.65625,24 inline/none; t 0,-1,78.640625,11 ruby-text/none; z 78.65625,7,10.5,24 inline/none
+# base_right
+<div id=w><ruby id=r><i id=f class=r></i><b id=b style='font-weight:400'>abcd</b><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,34 block/none; r 0,7,78.65625,24 ruby/none; f 0,14,30,12 inline-block/none; b 30,7,48.65625,24 inline/none; t 0,-1,78.640625,11 ruby-text/none; z 78.65625,7,10.5,24 inline/none
+# base_after_text
+<div id=w><u id=a>abc </u><ruby id=r><b id=b style='font-weight:400'>abcd</b><i id=f class=l></i><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,34 block/none; a 0,7,42.3125,24 inline/none; r 42.3125,7,78.65625,24 ruby/none; b 42.3125,7,48.65625,24 inline/none; f 90.96875,14,30,12 inline-block/none; t 42.3125,-1,78.640625,11 ruby-text/none; z 120.96875,7,10.5,24 inline/none
+# base_right_after_text
+<div id=w><u id=a>abc </u><ruby id=r><b id=b style='font-weight:400'>abcd</b><i id=f class=r></i><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,34 block/none; a 0,7,42.3125,24 inline/none; r 42.3125,7,78.65625,24 ruby/none; b 42.3125,7,48.65625,24 inline/none; f 90.96875,14,30,12 inline-block/none; t 42.3125,-1,78.640625,11 ruby-text/none; z 120.96875,7,10.5,24 inline/none
+# rt_left
+<div id=w><u id=a>abc </u><ruby id=r><b id=b style='font-weight:400'>abcd</b><rt id=t><i id=f class=l></i>a</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,38 block/none; a 0,11,42.3125,24 inline/none; r 42.3125,11,48.65625,24 ruby/none; b 42.3125,11,48.65625,24 inline/none; t 42.3125,3,48.640625,11 ruby-text/none; f 48.5625,0,30,12 inline-block/none; z 90.96875,11,10.5,24 inline/none
+# rt_right
+<div id=w><u id=a>abc </u><ruby id=r><b id=b style='font-weight:400'>abcd</b><rt id=t><i id=f class=r></i>a</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,38 block/none; a 0,11,42.3125,24 inline/none; r 42.3125,11,48.65625,24 ruby/none; b 42.3125,11,48.65625,24 inline/none; t 42.3125,3,48.640625,11 ruby-text/none; f 48.5625,0,30,12 inline-block/none; z 90.96875,11,10.5,24 inline/none
+# rt_after_text
+<div id=w><u id=a>abc </u><ruby id=r><b id=b style='font-weight:400'>abcd</b><rt id=t>a<i id=f class=l></i></rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,38 block/none; a 0,11,42.3125,24 inline/none; r 42.3125,11,48.65625,24 ruby/none; b 42.3125,11,48.65625,24 inline/none; t 42.3125,3,48.640625,11 ruby-text/none; f 54.703125,0,30,12 inline-block/none; z 90.96875,11,10.5,24 inline/none
+# rt_wider
+<div id=w><u id=a>abc </u><ruby id=r><b id=b style='font-weight:400'>a</b><rt id=t><i id=f class=l></i>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,38 block/none; a 0,11,42.3125,24 inline/none; r 42.3125,11,32.484375,24 ruby/none; b 37.3125,11,42.484375,24 inline/none; t 37.3125,3,42.484375,11 ruby-text/none; f 37.3125,0,30,12 inline-block/none; z 74.796875,11,10.5,24 inline/none
+! w 0,0,400,38 block/none; a 0,11,42.3125,24 inline/none; r 42.3125,11,42.484375,24 ruby/none; b 42.3125,11,42.484375,24 inline/none; t 42.3125,3,42.484375,11 ruby-text/none; f 42.3125,0,30,12 inline-block/none; z 84.796875,11,10.5,24 inline/none
+# nested_base
+<div id=w><u id=a>abc </u><ruby id=r><ruby id=q><b id=b style='font-weight:400'>abcd</b><i id=f class=l></i><rt id=s>a</rt></ruby><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,44 block/none; a 0,17,42.3125,24 inline/none; r 42.3125,17,78.65625,24 ruby/none; q 42.3125,17,78.65625,24 ruby/none; b 42.3125,17,48.65625,24 inline/none; f 90.96875,24,30,12 inline-block/none; s 42.3125,9,78.640625,11 ruby-text/none; t 42.3125,-1,78.640625,11 ruby-text/none; z 120.96875,17,10.5,24 inline/none
+# nested_rt
+<div id=w><u id=a>abc </u><ruby id=r><ruby id=q><b id=b style='font-weight:400'>abcd</b><rt id=s><i id=f class=l></i>a</rt></ruby><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,48 block/none; a 0,21,42.3125,24 inline/none; r 42.3125,21,48.65625,24 ruby/none; q 42.3125,21,48.65625,24 ruby/none; b 42.3125,21,48.65625,24 inline/none; s 42.3125,13,48.640625,11 ruby-text/none; f 48.5625,10,30,12 inline-block/none; t 42.3125,-1,48.640625,11 ruby-text/none; z 90.96875,21,10.5,24 inline/none
+# clear
+<div id=w><i id=g class=l></i><u id=a>abc </u><ruby id=r><b id=b style='font-weight:400'>abcd</b><i id=f class=l style='clear:left'></i><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,34 block/none; g 0,0,30,12 block/left; a 30,7,42.3125,24 inline/none; r 72.3125,7,78.65625,24 ruby/none; b 72.3125,7,48.65625,24 inline/none; f 120.96875,14,30,12 inline-block/none; t 72.3125,-1,78.640625,11 ruby-text/none; z 150.96875,7,10.5,24 inline/none
+# float_after_ruby
+<div id=w><ruby id=r><b id=b style='font-weight:400'>abcd</b><i id=f class=l></i><rt id=t>ab</rt></ruby><i id=g class=l></i><u id=z>z</u></div>
+> 
+= w 0,0,400,34 block/none; r 30,7,78.65625,24 ruby/none; b 30,7,48.65625,24 inline/none; f 78.65625,14,30,12 inline-block/none; t 30,-1,78.640625,11 ruby-text/none; g 0,0,30,12 block/left; z 108.65625,7,10.5,24 inline/none
+# second_line
+<div id=w><u id=a>abc</u><br><u id=c>d</u><ruby id=r><b id=b style='font-weight:400'>abcd</b><i id=f class=l></i><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,61 block/none; a 0,3,35.953125,24 inline/none; c 0,34,12.703125,24 inline/none; r 12.703125,34,78.65625,24 ruby/none; b 12.703125,34,48.65625,24 inline/none; f 61.359375,41,30,12 inline-block/none; t 12.703125,26,78.640625,11 ruby-text/none; z 91.359375,34,10.5,24 inline/none
+# wrap
+<div id=w style="width:110px"><u id=a>abcdefgh</u> <ruby id=r><b id=b style='font-weight:400'>abcd</b><i id=f class=l></i><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,110,61 block/none; a 0,3,93.359375,24 inline/none; r 0,34,78.65625,24 ruby/none; b 0,34,48.65625,24 inline/none; f 48.65625,41,30,12 inline-block/none; t 0,26,78.640625,11 ruby-text/none; z 78.65625,34,10.5,24 inline/none
+# narrow
+<div id=w style="width:85px"><ruby id=r><b id=b style='font-weight:400'>abcd</b><i id=f class=l></i><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,85,64 block/none; r 0,7,78.65625,24 ruby/none; b 0,7,48.65625,24 inline/none; f 48.65625,14,30,12 inline-block/none; t 0,-1,78.640625,11 ruby-text/none; z 0,37,10.5,24 inline/none
+# both
+<div id=w><u id=a>abc </u><ruby id=r><b id=b style='font-weight:400'>abcd</b><i id=f class=l></i><rt id=t><i id=g class=l></i>a</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,38 block/none; a 0,11,42.3125,24 inline/none; r 42.3125,11,78.65625,24 ruby/none; b 42.3125,11,48.65625,24 inline/none; f 90.96875,18,30,12 inline-block/none; t 42.3125,3,78.640625,11 ruby-text/none; g 63.5625,0,30,12 inline-block/none; z 120.96875,11,10.5,24 inline/none
+# tall_flow_root
+<div id=w style="display:flow-root"><u id=a>abc </u><ruby id=r><b id=b style='font-weight:400'>abcd</b><i id=f class=l style='height:90px'></i><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,108 flow-root/none; a 0,81,42.3125,24 inline/none; r 42.3125,81,78.65625,24 ruby/none; b 42.3125,81,48.65625,24 inline/none; f 90.96875,10,30,90 inline-block/none; t 42.3125,-1,78.640625,11 ruby-text/none; z 120.96875,81,10.5,24 inline/none
+# max_content
+<div id=w style="width:max-content"><u id=a>abc </u><ruby id=r><b id=b style='font-weight:400'>abcd</b><i id=f class=l></i><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,131.46875,34 block/none; a 0,7,42.3125,24 inline/none; r 42.3125,7,78.65625,24 ruby/none; b 42.3125,7,48.65625,24 inline/none; f 90.96875,14,30,12 inline-block/none; t 42.3125,-1,78.640625,11 ruby-text/none; z 120.96875,7,10.5,24 inline/none
+# padding
+<div id=w style="padding:7px 9px;border:2px solid"><u id=a>abc </u><ruby id=r><b id=b style='font-weight:400'>abcd</b><i id=f class=l></i><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,422,48 block/none; a 11,12,42.3125,24 inline/none; r 53.3125,12,78.65625,24 ruby/none; b 53.3125,12,48.65625,24 inline/none; f 101.96875,19,30,12 inline-block/none; t 53.3125,4,78.640625,11 ruby-text/none; z 131.96875,12,10.5,24 inline/none
+# tail
+<div id=w><u id=a>abc </u><ruby id=r><b id=b style='font-weight:400'>abcd</b><rt id=t>ab</rt><i id=f class=l></i></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,34 block/none; a 0,7,42.3125,24 inline/none; r 42.3125,7,78.65625,24 ruby/none; b 42.3125,7,48.65625,24 inline/none; t 42.3125,-1,48.640625,11 ruby-text/none; f 90.96875,14,30,12 inline-block/none; z 120.96875,7,10.5,24 inline/none
+# float_only
+<div id=w><u id=a>abc </u><ruby id=r><i id=f class=l></i><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,30 block/none; a 0,3,42.3125,24 inline/none; r 42.3125,3,30,24 ruby/none; f 42.3125,10,30,12 inline-block/none; t 42.3125,-1,29.984375,11 ruby-text/none; z 72.3125,3,10.5,24 inline/none
+# contents_wrapper
+<div id=w><u id=a>abc </u><ruby id=r><span id=c style='display:contents'><i id=f class=l></i>ab</span><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,34 block/none; a 0,7,42.3125,24 inline/none; r 42.3125,7,54.953125,24 ruby/none; c 0,0,0,0 contents/none; f 42.3125,14,30,12 inline-block/none; t 42.3125,-1,54.953125,11 ruby-text/none; z 97.265625,7,10.5,24 inline/none
+# contents_in_rt
+<div id=w><u id=a>abc </u><ruby id=r><b id=b style='font-weight:400'>abcd</b><rt id=t><span id=c style='display:contents'><i id=f class=l></i>a</span></rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,38 block/none; a 0,11,42.3125,24 inline/none; r 42.3125,11,48.65625,24 ruby/none; b 42.3125,11,48.65625,24 inline/none; t 42.3125,3,48.640625,11 ruby-text/none; c 0,0,0,0 contents/none; f 48.5625,0,30,12 inline-block/none; z 90.96875,11,10.5,24 inline/none
+# contents_rt
+<div id=w><u id=a>abc </u><ruby id=r><b id=b style='font-weight:400'>abcd</b><rt id=t style='display:contents'><i id=f class=l></i>a</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,30 block/none; a 0,3,42.3125,24 inline/none; r 42.3125,3,84.796875,24 ruby/none; b 42.3125,3,48.65625,24 inline/none; t 0,0,0,0 contents/none; f 90.96875,10,30,12 inline-block/none; z 127.109375,3,10.5,24 inline/none
+# contents_around_rt
+<div id=w><u id=a>abc </u><ruby id=r><span id=c style='display:contents'><b id=b style='font-weight:400'>abcd</b><i id=f class=l></i><span id=t class=rt>ab</span></span></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,34 block/none; a 0,7,42.3125,24 inline/none; r 42.3125,7,78.65625,24 ruby/none; c 0,0,0,0 contents/none; b 42.3125,7,48.65625,24 inline/none; f 90.96875,14,30,12 inline-block/none; t 42.3125,-1,78.640625,11 ruby-text/none; z 120.96875,7,10.5,24 inline/none
+# contents_ruby
+<div id=w><ruby id=r style='display:contents'><b id=b style='font-weight:400'>abcd</b><i id=f class=l></i><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,40 block/none; r 0,0,0,0 contents/none; b 30,13,48.65625,24 inline/none; f 0,0,30,12 block/left; t 78.65625,-1,12.484375,11 ruby-text/none; z 91.125,13,10.5,24 inline/none
+! w 0,0,400,40 block/none; r 0,0,0,0 contents/none; b 30,13,48.65625,24 inline/none; f 0,0,30,12 block/left; t 78.65625,-1,12.484375,11 ruby-text/none; z 91.140625,13,10.5,24 inline/none
+# inline_chain
+<div id=w><u id=a>abc </u><ruby id=r><span id=c><span id=d><i id=f class=l></i>ab</span></span><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,34 block/none; a 0,7,42.3125,24 inline/none; r 42.3125,7,54.953125,24 ruby/none; c 42.3125,7,54.953125,24 inline/none; d 42.3125,7,54.953125,24 inline/none; f 42.3125,14,30,12 inline-block/none; t 42.3125,-1,54.953125,11 ruby-text/none; z 97.265625,7,10.5,24 inline/none
+# inline_list_item
+<div id=w><u id=a>abc </u><ruby id=r><span id=c style='display:inline list-item;list-style:none'><i id=f class=l></i>ab</span><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,34 block/none; a 0,7,42.3125,24 inline/none; r 42.3125,7,54.953125,24 ruby/none; c 42.3125,7,54.953125,24 inline_list-item/none; f 42.3125,14,30,12 inline-block/none; t 42.3125,-1,54.953125,11 ruby-text/none; z 97.265625,7,10.5,24 inline/none
+# inline_list_item_float
+<div id=w><u id=a>abc </u><ruby id=r><span id=f style='display:list-item;list-style:none;float:left;width:30px;height:12px'></span><b id=b style='font-weight:400'>abcd</b><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,34 block/none; a 0,7,42.3125,24 inline/none; r 42.3125,7,48.65625,24 ruby/none; f 42.3125,7,0,24 inline_list-item/none; b 42.3125,7,48.65625,24 inline/none; t 42.3125,-1,48.640625,11 ruby-text/none; z 90.96875,7,10.5,24 inline/none
+# ruby_before
+<div id=w><style>#r::before{content:'';float:left;width:30px;height:12px}</style><u id=a>abc </u><ruby id=r><b id=b style='font-weight:400'>abcd</b><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,34 block/none; a 0,7,42.3125,24 inline/none; r 42.3125,7,78.65625,24 ruby/none; r::before inline-block/none; b 72.3125,7,48.65625,24 inline/none; t 42.3125,-1,78.640625,11 ruby-text/none; z 120.96875,7,10.5,24 inline/none
+# ruby_after
+<div id=w><style>#r::after{content:'';float:right;width:30px;height:12px}</style><u id=a>abc </u><ruby id=r><b id=b style='font-weight:400'>abcd</b><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,34 block/none; a 0,7,42.3125,24 inline/none; r 42.3125,7,78.65625,24 ruby/none; r::after inline-block/none; b 42.3125,7,48.65625,24 inline/none; t 42.3125,-1,48.640625,11 ruby-text/none; z 120.96875,7,10.5,24 inline/none
+# rt_before
+<div id=w><style>#t::before{content:'';float:left;width:30px;height:12px}</style><u id=a>abc </u><ruby id=r><b id=b style='font-weight:400'>abcd</b><rt id=t>a</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,38 block/none; a 0,11,42.3125,24 inline/none; r 42.3125,11,48.65625,24 ruby/none; b 42.3125,11,48.65625,24 inline/none; t 42.3125,3,48.640625,11 ruby-text/none; t::before inline-block/none; z 90.96875,11,10.5,24 inline/none
+# rt_after
+<div id=w><style>#t::after{content:'';float:left;width:30px;height:12px}</style><u id=a>abc </u><ruby id=r><b id=b style='font-weight:400'>abcd</b><rt id=t>a</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,38 block/none; a 0,11,42.3125,24 inline/none; r 42.3125,11,48.65625,24 ruby/none; b 42.3125,11,48.65625,24 inline/none; t 42.3125,3,48.640625,11 ruby-text/none; t::after inline-block/none; z 90.96875,11,10.5,24 inline/none
+# nested_before
+<div id=w><style>#b::before{content:'x';float:left}</style><u id=a>abc </u><ruby id=r><b id=b style='font-weight:400'>abcd</b><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,40 block/none; a 0,13,42.3125,24 inline/none; r 42.3125,13,60.5,24 ruby/none; b 42.3125,13,60.5,24 inline/none; b::before inline-block/none; t 42.3125,-1,60.484375,11 ruby-text/none; z 102.8125,13,10.5,24 inline/none
+# contents_before
+<div id=w><style>#c::before{content:'x';float:left}</style><u id=a>abc </u><ruby id=r><span id=c style='display:contents'>ab</span><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,40 block/none; a 0,13,42.3125,24 inline/none; r 42.3125,13,36.796875,24 ruby/none; c 0,0,0,0 contents/none; c::before inline-block/none; t 42.3125,-1,36.796875,11 ruby-text/none; z 79.109375,13,10.5,24 inline/none
+# first_letter
+<div id=w><style>#w::first-letter{float:left}</style><ruby id=r><b id=b style='font-weight:400'>abcd</b><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,34 block/none; r 0,7,48.65625,24 ruby/none; b 0,7,48.65625,24 inline/none; t 0,-1,48.640625,11 ruby-text/none; z 48.65625,7,10.5,24 inline/none
+# rt_float
+<div id=w><u id=a>abc </u><ruby id=r><b id=b style='font-weight:400'>abcd</b><rt id=t class=l>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,30 block/none; a 0,3,42.3125,24 inline/none; r 42.3125,3,78.65625,24 ruby/none; b 42.3125,3,48.65625,24 inline/none; t 90.96875,13,30,12 inline-block/none; z 120.96875,3,10.5,24 inline/none
+# ruby_text_span_float
+<div id=w><u id=a>abc </u><ruby id=r><b id=b style='font-weight:400'>abcd</b><span id=t class='rt l'>ab</span></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,30 block/none; a 0,3,42.3125,24 inline/none; r 42.3125,3,78.65625,24 ruby/none; b 42.3125,3,48.65625,24 inline/none; t 90.96875,13,30,12 inline-block/none; z 120.96875,3,10.5,24 inline/none
+# inner_ruby_float
+<div id=w><u id=a>abc </u><ruby id=r><ruby id=q class=l>a<rt id=s>x</rt></ruby><b id=b style='font-weight:400'>abcd</b><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,44 block/none; a 0,17,42.3125,24 inline/none; r 42.3125,17,60.921875,24 ruby/none; q 42.3125,17,12.265625,24 ruby/none; s 42.3125,9,12.265625,11 ruby-text/none; b 54.578125,17,48.65625,24 inline/none; t 42.3125,-1,60.921875,11 ruby-text/none; z 103.234375,17,10.5,24 inline/none
+# ruby_float
+<div id=w><u id=a>abc </u><ruby id=r style='float:left'><b id=b style='font-weight:400'>abcd</b><i id=f class=l></i><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,30 block/none; a 78.65625,3,42.3125,24 inline/none; r 0,0,78.65625,34 block_ruby/left; b 0,7,48.65625,24 inline/none; f 48.65625,14,30,12 inline-block/none; t 0,-1,78.640625,11 ruby-text/none; z 120.96875,3,10.5,24 inline/none
+! w 0,0,400,30 block/none; a 91.140625,3,42.3125,24 inline/none; r 0,0,91.140625,40 block_ruby/left; b 0,13,48.65625,24 inline/none; f 48.65625,20,30,12 inline-block/none; t 78.65625,-1,12.484375,11 ruby-text/none; z 133.453125,3,10.5,24 inline/none
+# lone_ruby_text
+<div id=w><u id=a>abc </u><span id=t class=rt><i id=f class=l></i>ab</span><u id=z>z</u></div>
+> 
+= w 0,0,400,44 block/none; a 0,17,42.3125,24 inline/none; t 42.3125,3,42.484375,11 ruby-text/none; f 42.3125,0,30,12 inline-block/none; z 84.78125,17,10.5,24 inline/none
+! w 0,0,400,44 block/none; a 0,17,42.3125,24 inline/none; t 42.3125,3,42.484375,11 ruby-text/none; f 42.3125,0,30,12 inline-block/none; z 84.796875,17,10.5,24 inline/none
+# lone_ruby_text_float
+<div id=w><u id=a>abc </u><span id=t class='rt l'><i id=f class=l></i>ab</span><u id=z>z</u></div>
+> 
+= w 0,0,400,30 block/none; a 30,3,42.3125,24 inline/none; t 0,0,30,12 block/left; f 0,0,30,12 block/left; z 72.3125,3,10.5,24 inline/none
+# lone_rt
+<div id=w><u id=a>abc </u><rt id=t><i id=f class=l></i>ab</rt><u id=z>z</u></div>
+> 
+= w 0,0,400,30 block/none; a 30,3,42.3125,24 inline/none; t 72.3125,13,12.484375,11 inline/none; f 0,0,30,12 block/left; z 84.796875,3,10.5,24 inline/none
+# absolute
+<div id=w><u id=a>abc </u><ruby id=r><b id=b style='font-weight:400'>abcd</b><i id=f class=l style='position:absolute'></i><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,34 block/none; a 0,7,42.3125,24 inline/none; r 42.3125,7,48.65625,24 ruby/none; b 42.3125,7,48.65625,24 inline/none; f 90.96875,4,30,12 block/none; t 42.3125,-1,48.640625,11 ruby-text/none; z 90.96875,7,10.5,24 inline/none
+# fixed
+<div id=w><u id=a>abc </u><ruby id=r><b id=b style='font-weight:400'>abcd</b><i id=f class=l style='position:fixed'></i><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,34 block/none; a 0,7,42.3125,24 inline/none; r 42.3125,7,48.65625,24 ruby/none; b 42.3125,7,48.65625,24 inline/none; f 90.96875,4,30,12 block/none; t 42.3125,-1,48.640625,11 ruby-text/none; z 90.96875,7,10.5,24 inline/none
+# absolute_inline
+<div id=w><u id=a>abc </u><ruby id=r><b id=b style='font-weight:400'>abcd</b><i id=f style='position:absolute;width:30px;height:12px'></i><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,34 block/none; a 0,7,42.3125,24 inline/none; r 42.3125,7,48.65625,24 ruby/none; b 42.3125,7,48.65625,24 inline/none; f 90.96875,4,30,12 block/none; t 42.3125,-1,48.640625,11 ruby-text/none; z 90.96875,7,10.5,24 inline/none
+# relative
+<div id=w><u id=a>abc </u><ruby id=r><b id=b style='font-weight:400'>abcd</b><i id=f class=l style='position:relative;left:5px;top:3px'></i><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,34 block/none; a 0,7,42.3125,24 inline/none; r 42.3125,7,78.65625,24 ruby/none; b 42.3125,7,48.65625,24 inline/none; f 95.96875,17,30,12 inline-block/none; t 42.3125,-1,78.640625,11 ruby-text/none; z 120.96875,7,10.5,24 inline/none
+# sticky
+<div id=w><u id=a>abc </u><ruby id=r><b id=b style='font-weight:400'>abcd</b><i id=f class=l style='position:sticky'></i><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,34 block/none; a 0,7,42.3125,24 inline/none; r 42.3125,7,78.65625,24 ruby/none; b 42.3125,7,48.65625,24 inline/none; f 90.96875,14,30,12 inline-block/none; t 42.3125,-1,78.640625,11 ruby-text/none; z 120.96875,7,10.5,24 inline/none
+# absolute_in_rt
+<div id=w><u id=a>abc </u><ruby id=r><b id=b style='font-weight:400'>abcd</b><rt id=t><i id=f class=l style='position:absolute'></i>a</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,34 block/none; a 0,7,42.3125,24 inline/none; r 42.3125,7,48.65625,24 ruby/none; b 42.3125,7,48.65625,24 inline/none; t 42.3125,-1,48.640625,11 ruby-text/none; f 42.3125,8,30,12 block/none; z 90.96875,7,10.5,24 inline/none
+# float_in_absolute
+<div id=w><u id=a>abc </u><ruby id=r><b id=b style='font-weight:400'>abcd</b><span id=c style='position:absolute'><i id=f class=l></i>x</span><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,34 block/none; a 0,7,42.3125,24 inline/none; r 42.3125,7,48.65625,24 ruby/none; b 42.3125,7,48.65625,24 inline/none; c 90.96875,4,41.84375,30 block/none; f 90.96875,4,30,12 block/left; t 42.3125,-1,48.640625,11 ruby-text/none; z 90.96875,7,10.5,24 inline/none
+# block_child
+<div id=w><u id=a>abc </u><ruby id=r><div id=c><i id=f class=l></i>ab</div><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,40 block/none; a 0,13,42.3125,24 inline/none; r 42.3125,13,54.953125,24 ruby/none; c 42.3125,10,54.953125,30 inline-block/none; f 42.3125,10,30,12 block/left; t 42.3125,-1,54.953125,11 ruby-text/none; z 97.265625,13,10.5,24 inline/none
+# block_in_span
+<div id=w><u id=a>abc </u><ruby id=r><span id=d>a<div id=c>b</div><i id=f class=l></i></span><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,40 block/none; a 0,13,42.3125,24 inline/none; r 42.3125,13,54.96875,24 ruby/none; d 42.3125,13,54.96875,24 inline/none; c 54.578125,10,12.703125,30 inline-block/none; f 67.28125,20,30,12 inline-block/none; t 42.3125,-1,54.953125,11 ruby-text/none; z 97.28125,13,10.5,24 inline/none
+# inline_block
+<div id=w><u id=a>abc </u><ruby id=r><span id=c style='display:inline-block;width:60px'><i id=f class=l></i>ab</span><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,40 block/none; a 0,13,42.3125,24 inline/none; r 42.3125,13,60,24 ruby/none; c 42.3125,10,60,30 inline-block/none; f 42.3125,10,30,12 block/left; t 42.3125,-1,59.984375,11 ruby-text/none; z 102.3125,13,10.5,24 inline/none
+# table
+<div id=w><u id=a>abc </u><ruby id=r><span id=c style='display:table'><i id=f class=l></i></span><b id=b style='font-weight:400'>abcd</b><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,34 block/none; a 0,7,42.3125,24 inline/none; r 42.3125,7,78.65625,24 ruby/none; c 42.3125,14,30,12 inline-table/none; f 42.3125,14,30,12 block/left; b 72.3125,7,48.65625,24 inline/none; t 42.3125,-1,78.640625,11 ruby-text/none; z 120.96875,7,10.5,24 inline/none
+# table_float
+<div id=w><u id=a>abc </u><ruby id=r><span id=f class=l style='display:table'></span><b id=b style='font-weight:400'>abcd</b><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,34 block/none; a 0,7,42.3125,24 inline/none; r 42.3125,7,78.65625,24 ruby/none; f 42.3125,14,30,12 inline-table/none; b 72.3125,7,48.65625,24 inline/none; t 42.3125,-1,78.640625,11 ruby-text/none; z 120.96875,7,10.5,24 inline/none
+# table_cell
+<div id=w><u id=a>abc </u><ruby id=r><span id=c style='display:table-cell'><i id=f class=l></i>ab</span><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,40 block/none; a 0,13,42.3125,24 inline/none; r 42.3125,13,54.953125,24 ruby/none; c 42.3125,10,54.953125,30 table-cell/none; f 42.3125,10,30,12 block/left; t 42.3125,-1,54.953125,11 ruby-text/none; z 97.265625,13,10.5,24 inline/none
+# table_cell_float
+<div id=w><u id=a>abc </u><ruby id=r><span id=f class=l style='display:table-cell'></span><b id=b style='font-weight:400'>abcd</b><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,34 block/none; a 0,7,42.3125,24 inline/none; r 42.3125,7,78.65625,24 ruby/none; f 42.3125,14,30,12 inline-block/none; b 72.3125,7,48.65625,24 inline/none; t 42.3125,-1,78.640625,11 ruby-text/none; z 120.96875,7,10.5,24 inline/none
+# flex
+<div id=w><u id=a>abc </u><ruby id=r><span id=c style='display:flex;width:60px;height:20px'><i id=f class=l></i></span><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,30 block/none; a 0,3,42.3125,24 inline/none; r 42.3125,3,60,24 ruby/none; c 42.3125,10,60,20 inline-flex/none; f 42.3125,10,30,12 block/left; t 42.3125,-1,59.984375,11 ruby-text/none; z 102.3125,3,10.5,24 inline/none
+# flex_float
+<div id=w><u id=a>abc </u><ruby id=r><span id=f class=l style='display:flex'></span><b id=b style='font-weight:400'>abcd</b><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,34 block/none; a 0,7,42.3125,24 inline/none; r 42.3125,7,78.65625,24 ruby/none; f 42.3125,14,30,12 inline-flex/none; b 72.3125,7,48.65625,24 inline/none; t 42.3125,-1,78.640625,11 ruby-text/none; z 120.96875,7,10.5,24 inline/none
+# grid_float
+<div id=w><u id=a>abc </u><ruby id=r><span id=f class=l style='display:grid'></span><b id=b style='font-weight:400'>abcd</b><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,34 block/none; a 0,7,42.3125,24 inline/none; r 42.3125,7,78.65625,24 ruby/none; f 42.3125,14,30,12 inline-grid/none; b 72.3125,7,48.65625,24 inline/none; t 42.3125,-1,78.640625,11 ruby-text/none; z 120.96875,7,10.5,24 inline/none
+# flow_root
+<div id=w><u id=a>abc </u><ruby id=r><span id=f style='display:flow-root;width:30px;height:12px'></span><b id=b style='font-weight:400'>abcd</b><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,34 block/none; a 0,7,42.3125,24 inline/none; r 42.3125,7,78.65625,24 ruby/none; f 42.3125,14,30,12 inline-block/none; b 72.3125,7,48.65625,24 inline/none; t 42.3125,-1,78.640625,11 ruby-text/none; z 120.96875,7,10.5,24 inline/none
+# ruby_on_span
+<div id=w><u id=a>abc </u><span id=r style='display:ruby'><b id=b style='font-weight:400'>abcd</b><i id=f class=l></i><span id=t class=rt>ab</span></span><u id=z>z</u></div>
+> 
+= w 0,0,400,34 block/none; a 0,7,42.3125,24 inline/none; r 42.3125,7,78.65625,24 ruby/none; b 42.3125,7,48.65625,24 inline/none; f 90.96875,14,30,12 inline-block/none; t 42.3125,-1,78.640625,11 ruby-text/none; z 120.96875,7,10.5,24 inline/none
+# ruby_on_div
+<div id=w><div id=r style='display:ruby'><b id=b style='font-weight:400'>abcd</b><i id=f class=l></i><span id=t class=rt>ab</span></div><u id=z>z</u></div>
+> 
+= w 0,0,400,34 block/none; r 0,7,78.65625,24 ruby/none; b 0,7,48.65625,24 inline/none; f 48.65625,14,30,12 inline-block/none; t 0,-1,78.640625,11 ruby-text/none; z 78.65625,7,10.5,24 inline/none
+# block_ruby
+<div id=w><div id=r style='display:block ruby'><b id=b style='font-weight:400'>abcd</b><i id=f class=l></i><span id=t class=rt>ab</span></div></div>
+> 
+= w 0,0,400,34 block/none; r 0,0,400,34 block_ruby/none; b 0,7,48.65625,24 inline/none; f 48.65625,14,30,12 inline-block/none; t 0,-1,78.640625,11 ruby-text/none
+! w 0,0,400,40 block/none; r 0,0,400,40 block_ruby/none; b 0,13,48.65625,24 inline/none; f 48.65625,20,30,12 inline-block/none; t 78.65625,-1,12.484375,11 ruby-text/none
+# ruby_in_flex
+<div id=w style="display:flex"><ruby id=r><b id=b style='font-weight:400'>abcd</b><i id=f class=l></i><rt id=t>ab</rt></ruby></div>
+> 
+= w 0,0,400,34 flex/none; r 0,0,78.65625,34 block_ruby/none; b 0,7,48.65625,24 inline/none; f 48.65625,14,30,12 inline-block/none; t 0,-1,78.640625,11 ruby-text/none
+! w 0,0,400,40 flex/none; r 0,0,91.140625,40 block_ruby/none; b 0,13,48.65625,24 inline/none; f 48.65625,20,30,12 inline-block/none; t 78.65625,-1,12.484375,11 ruby-text/none
+# fieldset_inline
+<div id=w><u id=a>abc </u><ruby id=r><fieldset id=c style='display:inline;border:0;padding:0;margin:0;min-width:0'><i id=f class=l></i>ab</fieldset><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,40 block/none; a 0,13,42.3125,24 inline/none; r 42.3125,13,54.953125,24 ruby/none; c 42.3125,10,54.953125,30 inline/none; f 42.3125,10,30,12 block/left; t 42.3125,-1,54.953125,11 ruby-text/none; z 97.265625,13,10.5,24 inline/none
+# fieldset_contents
+<div id=w><u id=a>abc </u><ruby id=r><fieldset id=c style='display:contents'><i id=f class=l></i>ab</fieldset><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,34 block/none; a 0,7,42.3125,24 inline/none; r 42.3125,7,54.953125,24 ruby/none; c 0,0,0,0 contents/none; f 42.3125,14,30,12 inline-block/none; t 42.3125,-1,54.953125,11 ruby-text/none; z 97.265625,7,10.5,24 inline/none
+# image
+<div id=w><u id=a>abc </u><ruby id=r><b id=b style='font-weight:400'>abcd</b><img id=f class=l src='data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,34 block/none; a 0,7,42.3125,24 inline/none; r 42.3125,7,78.65625,24 ruby/none; b 42.3125,7,48.65625,24 inline/none; f 90.96875,14,30,12 inline-block/none; t 42.3125,-1,78.640625,11 ruby-text/none; z 120.96875,7,10.5,24 inline/none
+# image_alt
+<div id=w><u id=a>abc </u><ruby id=r><img id=f alt='ab'><b id=b style='font-weight:400'>abcd</b><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,40 block/none; a 0,13,42.3125,24 inline/none; r 42.3125,13,89.609375,24 ruby/none; f 42.3125,10,40.953125,30 inline/none; b 83.265625,13,48.65625,24 inline/none; t 42.3125,-1,89.609375,11 ruby-text/none; z 131.921875,13,10.5,24 inline/none
+# image_alt_sized
+<div id=w><u id=a>abc </u><ruby id=r><img id=f alt='ab' width=60 height=40><b id=b style='font-weight:400'>abcd</b><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,40 block/none; a 0,13,42.3125,24 inline/none; r 42.3125,13,89.609375,24 ruby/none; f 42.3125,10,40.953125,30 inline/none; b 83.265625,13,48.65625,24 inline/none; t 42.3125,-1,89.609375,11 ruby-text/none; z 131.921875,13,10.5,24 inline/none
+# image_alt_in_rt
+<div id=w><u id=a>abc </u><ruby id=r><b id=b style='font-weight:400'>abcd</b><rt id=t><img id=f alt='a'></rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,40 block/none; a 0,13,42.3125,24 inline/none; r 42.3125,13,48.65625,24 ruby/none; b 42.3125,13,48.65625,24 inline/none; t 42.3125,0,48.640625,11 ruby-text/none; f 55.5625,0,22.140625,16 inline/none; z 90.96875,13,10.5,24 inline/none
+# shadow_slot
+<div id=w><u id=a>abc </u><span id=r style='display:ruby'><b id=b style='font-weight:400'>abcd</b><i id=f class=l></i><span id=t class=rt>ab</span></span><u id=z>z</u></div>
+> r.attachShadow({mode:'open'}).innerHTML='<slot></slot>'
+= w 0,0,400,34 block/none; a 0,7,42.3125,24 inline/none; r 42.3125,7,78.65625,24 ruby/none; b 42.3125,7,48.65625,24 inline/none; f 90.96875,14,30,12 inline-block/none; t 42.3125,-1,78.640625,11 ruby-text/none; z 120.96875,7,10.5,24 inline/none
+# live_parent_to_ruby
+<div id=w><u id=a>abc </u><span id=r><b id=b style='font-weight:400'>abcd</b><i id=f class=l></i><span id=t class=rt>ab</span></span><u id=z>z</u></div>
+> r.style.display='ruby'
+= w 0,0,400,34 block/none; a 0,7,42.3125,24 inline/none; r 42.3125,7,78.65625,24 ruby/none; b 42.3125,7,48.65625,24 inline/none; f 90.96875,14,30,12 inline-block/none; t 42.3125,-1,78.640625,11 ruby-text/none; z 120.96875,7,10.5,24 inline/none
+# live_ruby_to_inline
+<div id=w><u id=a>abc </u><span id=r style='display:ruby'><b id=b style='font-weight:400'>abcd</b><i id=f class=l></i>ab</span><u id=z>z</u></div>
+> r.style.display='inline'
+= w 0,0,400,30 block/none; a 30,3,42.3125,24 inline/none; r 72.3125,3,73.609375,24 inline/none; b 72.3125,3,48.65625,24 inline/none; f 0,0,30,12 block/left; z 145.921875,3,10.5,24 inline/none
+# live_deep
+<div id=w><u id=a>abc </u><span id=r><span id=c><b id=b style='font-weight:400'>abcd</b><i id=f class=l></i></span><span id=t class=rt>ab</span></span><u id=z>z</u></div>
+> r.style.display='ruby'
+= w 0,0,400,34 block/none; a 0,7,42.3125,24 inline/none; r 42.3125,7,78.65625,24 ruby/none; c 42.3125,7,78.65625,24 inline/none; b 42.3125,7,48.65625,24 inline/none; f 90.96875,14,30,12 inline-block/none; t 42.3125,-1,78.640625,11 ruby-text/none; z 120.96875,7,10.5,24 inline/none
+# live_child_float
+<div id=w><u id=a>abc </u><ruby id=r><b id=b style='font-weight:400'>abcd</b><i id=f style='display:inline-block;width:30px;height:12px'></i><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> f.style.float='left'
+= w 0,0,400,34 block/none; a 0,7,42.3125,24 inline/none; r 42.3125,7,78.65625,24 ruby/none; b 42.3125,7,48.65625,24 inline/none; f 90.96875,14,30,12 inline-block/none; t 42.3125,-1,78.640625,11 ruby-text/none; z 120.96875,7,10.5,24 inline/none
+# live_insert
+<div id=w><u id=a>abc </u><ruby id=r><b id=b style='font-weight:400'>abcd</b><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> {let e=document.createElement('i');e.id='f';e.className='l';b.after(e)}
+= w 0,0,400,34 block/none; a 0,7,42.3125,24 inline/none; r 42.3125,7,78.65625,24 ruby/none; b 42.3125,7,48.65625,24 inline/none; f 90.96875,14,30,12 inline-block/none; t 42.3125,-1,78.640625,11 ruby-text/none; z 120.96875,7,10.5,24 inline/none
+# live_insert_rt
+<div id=w><u id=a>abc </u><ruby id=r><b id=b style='font-weight:400'>abcd</b><rt id=t>a</rt></ruby><u id=z>z</u></div>
+> {let e=document.createElement('i');e.id='f';e.className='l';t.prepend(e)}
+= w 0,0,400,38 block/none; a 0,11,42.3125,24 inline/none; r 42.3125,11,48.65625,24 ruby/none; b 42.3125,11,48.65625,24 inline/none; t 42.3125,3,48.640625,11 ruby-text/none; f 48.5625,0,30,12 inline-block/none; z 90.96875,11,10.5,24 inline/none
+# live_move_out
+<div id=w><u id=a>abc </u><ruby id=r><b id=b style='font-weight:400'>abcd</b><i id=f class=l></i><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> w.prepend(f)
+= w 0,0,400,34 block/none; f 0,0,30,12 block/left; a 30,7,42.3125,24 inline/none; r 72.3125,7,48.65625,24 ruby/none; b 72.3125,7,48.65625,24 inline/none; t 72.3125,-1,48.640625,11 ruby-text/none; z 120.96875,7,10.5,24 inline/none
+# live_rule
+<div id=w><u id=a>abc </u><ruby id=r><b id=b style='font-weight:400'>abcd</b><span id=c><i id=f class=l></i></span><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> c.style.display='inline-block'
+= w 0,0,400,34 block/none; a 0,7,42.3125,24 inline/none; r 42.3125,7,78.65625,24 ruby/none; b 42.3125,7,48.65625,24 inline/none; c 90.96875,14,30,12 inline-block/none; f 90.96875,14,30,12 block/left; t 42.3125,-1,78.640625,11 ruby-text/none; z 120.96875,7,10.5,24 inline/none
+# input_image
+<div id=w><u id=a>abc </u><ruby id=r><input id=f type=image alt='ab'><b id=b style='font-weight:400'>abcd</b><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,34 block/none; a 0,7,42.3125,24 inline/none; r 42.3125,7,81.296875,24 ruby/none; f 42.3125,14,32.640625,16 inline-block/none; b 74.953125,7,48.65625,24 inline/none; t 42.3125,-1,81.296875,11 ruby-text/none; z 123.609375,7,10.5,24 inline/none
+# input_image_after
+<div id=w><u id=a>abc </u><ruby id=r><b id=b style='font-weight:400'>abcd</b><input id=f type=image alt='ab'><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,34 block/none; a 0,7,42.3125,24 inline/none; r 42.3125,7,81.296875,24 ruby/none; b 42.3125,7,48.65625,24 inline/none; f 90.96875,14,32.640625,16 inline-block/none; t 42.3125,-1,81.296875,11 ruby-text/none; z 123.609375,7,10.5,24 inline/none
+# input_image_float
+<div id=w><u id=a>abc </u><ruby id=r><b id=b style='font-weight:400'>abcd</b><input id=f type=image alt='ab' style='float:left'><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,34 block/none; a 0,7,42.3125,24 inline/none; r 42.3125,7,81.296875,24 ruby/none; b 42.3125,7,48.65625,24 inline/none; f 90.96875,14,32.640625,16 inline-block/none; t 42.3125,-1,81.296875,11 ruby-text/none; z 123.609375,7,10.5,24 inline/none
+# input_image_sized
+<div id=w><u id=a>abc </u><ruby id=r><input id=f type=image alt='ab' width=60 height=40><b id=b style='font-weight:400'>abcd</b><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,54 block/none; a 0,7,42.3125,24 inline/none; r 42.3125,7,108.65625,24 ruby/none; f 42.3125,14,60,40 inline-block/none; b 102.3125,7,48.65625,24 inline/none; t 42.3125,-1,108.640625,11 ruby-text/none; z 150.96875,7,10.5,24 inline/none
+# input_image_in_rt
+<div id=w><u id=a>abc </u><ruby id=r><b id=b style='font-weight:400'>abcd</b><rt id=t><input id=f type=image alt='a'></rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,40 block/none; a 0,13,42.3125,24 inline/none; r 42.3125,13,48.65625,24 ruby/none; b 42.3125,13,48.65625,24 inline/none; t 42.3125,3,48.640625,11 ruby-text/none; f 54.546875,0,24.171875,16 inline-block/none; z 90.96875,13,10.5,24 inline/none
+# input_image_block
+<div id=w><u id=a>abc </u><ruby id=r><input id=f type=image alt='ab' style='display:block'><b id=b style='font-weight:400'>abcd</b><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,34 block/none; a 0,7,42.3125,24 inline/none; r 42.3125,7,81.296875,24 ruby/none; f 42.3125,14,32.640625,16 inline-block/none; b 74.953125,7,48.65625,24 inline/none; t 42.3125,-1,81.296875,11 ruby-text/none; z 123.609375,7,10.5,24 inline/none
+# image_alt_after
+<div id=w><u id=a>abc </u><ruby id=r><b id=b style='font-weight:400'>abcd</b><img id=f alt='ab'><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,40 block/none; a 0,13,42.3125,24 inline/none; r 42.3125,13,89.609375,24 ruby/none; b 42.3125,13,48.65625,24 inline/none; f 90.96875,10,40.953125,30 inline/none; t 42.3125,-1,89.609375,11 ruby-text/none; z 131.921875,13,10.5,24 inline/none
+# image_alt_block
+<div id=w><u id=a>abc </u><ruby id=r><img id=f alt='ab' style='display:block'><b id=b style='font-weight:400'>abcd</b><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,40 block/none; a 0,13,42.3125,24 inline/none; r 42.3125,13,89.609375,24 ruby/none; f 42.3125,10,40.953125,30 inline-block/none; b 83.265625,13,48.65625,24 inline/none; t 42.3125,-1,89.609375,11 ruby-text/none; z 131.921875,13,10.5,24 inline/none
+# inline_table
+<div id=w><u id=a>abc </u><ruby id=r><span id=c style='display:inline-table'><i id=f class=l></i>ab</span><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,40 block/none; a 0,13,42.3125,24 inline/none; r 42.3125,13,54.953125,24 ruby/none; c 42.3125,10,54.953125,30 inline-table/none; f 42.3125,10,30,12 block/left; t 42.3125,-1,54.953125,11 ruby-text/none; z 97.265625,13,10.5,24 inline/none
+# inline_flex
+<div id=w><u id=a>abc </u><ruby id=r><span id=c style='display:inline-flex'><i id=f class=l></i>ab</span><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,40 block/none; a 0,3,42.3125,24 inline/none; r 42.3125,3,54.953125,24 ruby/none; c 42.3125,10,54.953125,30 inline-flex/none; f 42.3125,10,30,12 block/left; t 42.3125,-1,54.953125,11 ruby-text/none; z 97.265625,3,10.5,24 inline/none
+# input_image_inline
+<div id=w><u id=a>abc </u><ruby id=r><input id=f type=image alt='ab' style='display:inline'><b id=b style='font-weight:400'>abcd</b><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,40 block/none; a 0,13,42.3125,24 inline/none; r 42.3125,13,81.296875,24 ruby/none; f 42.3125,20,32.640625,15 inline/none; b 74.953125,13,48.65625,24 inline/none; t 42.3125,-1,81.296875,11 ruby-text/none; z 123.609375,13,10.5,24 inline/none
+# input_image_inline_after
+<div id=w><u id=a>abc </u><ruby id=r><b id=b style='font-weight:400'>abcd</b><input id=f type=image alt='ab' style='display:inline'><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,40 block/none; a 0,13,42.3125,24 inline/none; r 42.3125,13,81.296875,24 ruby/none; b 42.3125,13,48.65625,24 inline/none; f 90.96875,20,32.640625,15 inline/none; t 42.3125,-1,81.296875,11 ruby-text/none; z 123.609375,13,10.5,24 inline/none
+# input_image_inline_rt
+<div id=w><u id=a>abc </u><ruby id=r><b id=b style='font-weight:400'>abcd</b><rt id=t><input id=f type=image alt='a' style='display:inline'></rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,40 block/none; a 0,13,42.3125,24 inline/none; r 42.3125,13,48.65625,24 ruby/none; b 42.3125,13,48.65625,24 inline/none; t 42.3125,3,48.640625,11 ruby-text/none; f 42.3125,0,48.640625,15 inline/none; z 90.96875,13,10.5,24 inline/none
+# input_image_inline_span
+<div id=w><u id=a>abc </u><ruby id=r><b id=b style='font-weight:400'>abcd</b><span id=c><input id=f type=image alt='ab' style='display:inline'></span><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,40 block/none; a 0,13,42.3125,24 inline/none; r 42.3125,13,81.296875,24 ruby/none; b 42.3125,13,48.65625,24 inline/none; c 90.96875,13,32.640625,24 inline/none; f 90.96875,20,32.640625,15 inline/none; t 42.3125,-1,81.296875,11 ruby-text/none; z 123.609375,13,10.5,24 inline/none
+# input_image_inline_sized
+<div id=w><u id=a>abc </u><ruby id=r><input id=f type=image width=60 height=40 style='display:inline'><b id=b style='font-weight:400'>abcd</b><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,57 block/none; a 0,30,42.3125,24 inline/none; r 42.3125,30,108.65625,24 ruby/none; f 42.3125,37,60,15 inline/none; b 102.3125,30,48.65625,24 inline/none; t 42.3125,-1,108.640625,11 ruby-text/none; z 150.96875,30,10.5,24 inline/none
+! w 0,0,400,58 block/none; a 0,31,42.3125,24 inline/none; r 42.3125,31,108.65625,24 ruby/none; f 42.3125,38,60,15 inline/none; b 102.3125,31,48.65625,24 inline/none; t 42.3125,-1,108.640625,11 ruby-text/none; z 150.96875,31,10.5,24 inline/none
+# input_image_inline_no_ruby
+<div id=w><u id=a>abc </u><input id=f type=image alt='ab' style='display:inline'><u id=z>z</u></div>
+> 
+= w 0,0,400,30 block/none; a 16,3,42.3125,24 inline/none; f 58.3125,10,16.640625,15 inline/none; z 74.953125,3,10.5,24 inline/none
+# table_row_float
+<div id=w><u id=a>abc </u><ruby id=r><span id=c style='display:table-row'><i id=f class=l></i>ab</span><b id=b style='font-weight:400'>abcd</b><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,40 block/none; a 0,13,42.3125,24 inline/none; r 42.3125,13,103.609375,24 ruby/none; c 42.3125,10,54.953125,30 table-row/none; f 42.3125,10,30,12 block/left; b 97.265625,13,48.65625,24 inline/none; t 42.3125,-1,103.609375,11 ruby-text/none; z 145.921875,13,10.5,24 inline/none
+# float_in_table_cell
+<div id=w><u id=a>abc </u><ruby id=r><span id=c style='display:table-cell'><i id=f class=l></i>ab</span><b id=b style='font-weight:400'>abcd</b><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,40 block/none; a 0,13,42.3125,24 inline/none; r 42.3125,13,103.609375,24 ruby/none; c 42.3125,10,54.953125,30 table-cell/none; f 42.3125,10,30,12 block/left; b 97.265625,13,48.65625,24 inline/none; t 42.3125,-1,103.609375,11 ruby-text/none; z 145.921875,13,10.5,24 inline/none
+# table_caption_float
+<div id=w><u id=a>abc </u><ruby id=r><span id=c style='display:table-caption'><i id=f class=l></i>ab</span><b id=b style='font-weight:400'>abcd</b><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,60 block/none; a 0,33,42.3125,24 inline/none; r 42.3125,33,78.65625,24 ruby/none; c 42.3125,10,30,42 table-caption/none; f 42.3125,10,30,12 block/left; b 72.3125,33,48.65625,24 inline/none; t 42.3125,-1,78.640625,11 ruby-text/none; z 120.96875,33,10.5,24 inline/none
+# table_column_float
+<div id=w><u id=a>abc </u><ruby id=r><span id=c style='display:table-column'><i id=f class=l></i>ab</span><b id=b style='font-weight:400'>abcd</b><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,34 block/none; a 0,7,42.3125,24 inline/none; r 42.3125,7,48.65625,24 ruby/none; c 42.3125,26,0,0 table-column/none; f 0,0,0,0 block/left; b 42.3125,7,48.65625,24 inline/none; t 42.3125,-1,48.640625,11 ruby-text/none; z 90.96875,7,10.5,24 inline/none
+# table_row_in_rt
+<div id=w><u id=a>abc </u><ruby id=r><b id=b style='font-weight:400'>abcd</b><rt id=t><span id=c style='display:table-row'><i id=f class=l></i>a</span></rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,36 block/none; a 0,9,42.3125,24 inline/none; r 42.3125,9,48.65625,24 ruby/none; b 42.3125,9,48.65625,24 inline/none; t 42.3125,0,48.640625,11 ruby-text/none; c 48.5625,0,36.140625,12 table-row/none; f 48.5625,0,30,12 block/left; z 90.96875,9,10.5,24 inline/none
+# math_float
+<div id=w><u id=a>abc </u><ruby id=r><math id=c><mi id=f style='float:left'>x</mi></math><b id=b style='font-weight:400'>abcd</b><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,37 block/none; a 0,10,42.3125,24 inline/none; r 42.3125,10,59.9375,24 ruby/none; c 42.3125,18,11.28125,11 math/none; f 42.3125,18,11.28125,11 block_math/left; b 53.59375,10,48.65625,24 inline/none; t 42.3125,-1,59.921875,11 ruby-text/none; z 102.25,10,10.5,24 inline/none
+! w 0,0,400,40 block/none; a 0,13,42.3125,24 inline/none; r 42.3125,13,60.5,24 ruby/none; c 42.3125,13,11.84375,24 inline/none; f 42.3125,10,11.84375,30 inline-block/none; b 54.15625,13,48.65625,24 inline/none; t 42.3125,-1,60.484375,11 ruby-text/none; z 102.8125,13,10.5,24 inline/none
+# math_display
+<div id=w><u id=a>abc </u><ruby id=r><span id=c style='display:math'><i id=f class=l></i>ab</span><b id=b style='font-weight:400'>abcd</b><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,34 block/none; a 0,7,42.3125,24 inline/none; r 42.3125,7,103.609375,24 ruby/none; c 42.3125,7,54.953125,24 inline/none; f 42.3125,14,30,12 inline-block/none; b 97.265625,7,48.65625,24 inline/none; t 42.3125,-1,103.609375,11 ruby-text/none; z 145.921875,7,10.5,24 inline/none
+# details_inline
+<div id=w><u id=a>abc </u><ruby id=r><details id=c open style='display:inline'><summary id=s style='float:left'>ab</summary><i id=f class=l></i></details><b id=b style='font-weight:400'>abcd</b><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,34 block/none; a 0,7,42.3125,24 inline/none; r 42.3125,7,124.796875,24 ruby/none; c 42.3125,7,76.140625,24 inline/none; s 42.3125,7,46.140625,24 inline_list-item/none; f 88.453125,14,30,12 block/left; b 118.453125,7,48.65625,24 inline/none; t 42.3125,-1,124.796875,11 ruby-text/none; z 167.109375,7,10.5,24 inline/none
+# button_inline
+<div id=w><u id=a>abc </u><ruby id=r><button id=c style='display:inline;border:0;padding:0;font:inherit'><i id=f class=l></i>ab</button><b id=b style='font-weight:400'>abcd</b><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,40 block/none; a 0,13,42.3125,24 inline/none; r 42.3125,13,103.609375,24 ruby/none; c 42.3125,10,54.953125,30 inline-block/none; f 42.3125,10,30,12 block/left; b 97.265625,13,48.65625,24 inline/none; t 42.3125,-1,103.609375,11 ruby-text/none; z 145.921875,13,10.5,24 inline/none
+# animated_float
+<div id=w><u id=a>abc </u><ruby id=r><b id=b style='font-weight:400'>abcd</b><i id=f style='display:block;width:30px;height:12px'></i><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> f.animate([{float:'left'},{float:'left'}],1e6)
+= w 0,0,400,34 block/none; a 0,7,42.3125,24 inline/none; r 42.3125,7,78.65625,24 ruby/none; b 42.3125,7,48.65625,24 inline/none; f 90.96875,14,30,12 inline-block/none; t 42.3125,-1,78.640625,11 ruby-text/none; z 120.96875,7,10.5,24 inline/none
+# animated_display
+<div id=w><u id=a>abc </u><span id=r><b id=b style='font-weight:400'>abcd</b><i id=f class=l></i><span id=t class=rt>ab</span></span><u id=z>z</u></div>
+> r.animate([{display:'ruby'},{display:'ruby'}],1e6)
+= w 0,0,400,34 block/none; a 0,7,42.3125,24 inline/none; r 42.3125,7,78.65625,24 ruby/none; b 42.3125,7,48.65625,24 inline/none; f 90.96875,14,30,12 inline-block/none; t 42.3125,-1,78.640625,11 ruby-text/none; z 120.96875,7,10.5,24 inline/none
+# br_float
+<div id=w><u id=a>abc </u><ruby id=r><b id=b style='font-weight:400'>abcd</b><br id=f style='float:left'><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,34 block/none; a 0,7,42.3125,24 inline/none; r 42.3125,7,55.015625,24 ruby/none; b 42.3125,7,48.65625,24 inline/none; f 90.96875,7,6.359375,24 inline-block/none; t 42.3125,-1,55.015625,11 ruby-text/none; z 97.328125,7,10.5,24 inline/none
+! w 0,0,400,34 block/none; a 0,7,42.3125,24 inline/none; r 42.3125,7,48.65625,24 ruby/none; b 42.3125,7,48.65625,24 inline/none; f 90.96875,7,0,24 inline-block/none; t 42.3125,-1,48.640625,11 ruby-text/none; z 90.96875,7,10.5,24 inline/none
+# svg_float
+<div id=w><u id=a>abc </u><ruby id=r><b id=b style='font-weight:400'>abcd</b><svg id=f class=l></svg><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,34 block/none; a 0,7,42.3125,24 inline/none; r 42.3125,7,78.65625,24 ruby/none; b 42.3125,7,48.65625,24 inline/none; f 90.96875,14,30,12 inline-block/none; t 42.3125,-1,78.640625,11 ruby-text/none; z 120.96875,7,10.5,24 inline/none
+# list_item_float
+<div id=w><u id=a>abc </u><ruby id=r><span id=f class=l style='display:list-item;list-style:none'></span><b id=b style='font-weight:400'>abcd</b><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,34 block/none; a 0,7,42.3125,24 inline/none; r 42.3125,7,48.65625,24 ruby/none; f 42.3125,7,0,24 inline_list-item/none; b 42.3125,7,48.65625,24 inline/none; t 42.3125,-1,48.640625,11 ruby-text/none; z 90.96875,7,10.5,24 inline/none
+# plain
+<div id=w><u id=a>abc </u><ruby id=r><b id=b style='font-weight:400'>abcd</b><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,34 block/none; a 0,7,42.3125,24 inline/none; r 42.3125,7,48.65625,24 ruby/none; b 42.3125,7,48.65625,24 inline/none; t 42.3125,-1,48.640625,11 ruby-text/none; z 90.96875,7,10.5,24 inline/none
+# plain_rt_wider
+<div id=w><u id=a>abc </u><ruby id=r><b id=b style='font-weight:400'>a</b><rt id=t><i id=f style='display:inline-block;width:30px;height:12px'></i>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,38 block/none; a 0,11,42.3125,24 inline/none; r 42.3125,11,32.484375,24 ruby/none; b 37.3125,11,42.484375,24 inline/none; t 37.3125,3,42.484375,11 ruby-text/none; f 37.3125,0,30,12 inline-block/none; z 74.796875,11,10.5,24 inline/none
+! w 0,0,400,38 block/none; a 0,11,42.3125,24 inline/none; r 42.3125,11,42.484375,24 ruby/none; b 42.3125,11,42.484375,24 inline/none; t 42.3125,3,42.484375,11 ruby-text/none; f 42.3125,0,30,12 inline-block/none; z 84.796875,11,10.5,24 inline/none
+# plain_nested_base
+<div id=w><u id=a>abc </u><ruby id=r><ruby id=q><b id=b style='font-weight:400'>abcd</b><i id=f style='display:inline-block;width:30px;height:12px'></i><rt id=s>a</rt></ruby><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,44 block/none; a 0,17,42.3125,24 inline/none; r 42.3125,17,78.65625,24 ruby/none; q 42.3125,17,78.65625,24 ruby/none; b 42.3125,17,48.65625,24 inline/none; f 90.96875,24,30,12 inline-block/none; s 42.3125,9,78.640625,11 ruby-text/none; t 42.3125,-1,78.640625,11 ruby-text/none; z 120.96875,17,10.5,24 inline/none
+# plain_nested_rt
+<div id=w><u id=a>abc </u><ruby id=r><ruby id=q><b id=b style='font-weight:400'>abcd</b><rt id=s><i id=f style='display:inline-block;width:30px;height:12px'></i>a</rt></ruby><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,48 block/none; a 0,21,42.3125,24 inline/none; r 42.3125,21,48.65625,24 ruby/none; q 42.3125,21,48.65625,24 ruby/none; b 42.3125,21,48.65625,24 inline/none; s 42.3125,13,48.640625,11 ruby-text/none; f 48.5625,10,30,12 inline-block/none; t 42.3125,-1,48.640625,11 ruby-text/none; z 90.96875,21,10.5,24 inline/none
+# plain_inner_ruby
+<div id=w><u id=a>abc </u><ruby id=r><ruby id=q><u id=c>a</u><rt id=s>b</rt></ruby><b id=b style='font-weight:400'>abcd</b><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,44 block/none; a 0,17,42.3125,24 inline/none; r 42.3125,17,60.921875,24 ruby/none; q 42.3125,17,12.265625,24 ruby/none; c 42.3125,17,12.265625,24 inline/none; s 42.3125,9,12.265625,11 ruby-text/none; b 54.578125,17,48.65625,24 inline/none; t 42.3125,-1,60.921875,11 ruby-text/none; z 103.234375,17,10.5,24 inline/none
+# plain_block_ruby
+<div id=w><div id=r style='display:block ruby'><b id=b style='font-weight:400'>abcd</b><i id=f style='display:inline-block;width:30px;height:12px'></i><span id=t class=rt>ab</span></div></div>
+> 
+= w 0,0,400,34 block/none; r 0,0,400,34 block_ruby/none; b 0,7,48.65625,24 inline/none; f 48.65625,14,30,12 inline-block/none; t 0,-1,78.640625,11 ruby-text/none
+! w 0,0,400,40 block/none; r 0,0,400,40 block_ruby/none; b 0,13,48.65625,24 inline/none; f 48.65625,20,30,12 inline-block/none; t 78.65625,-1,12.484375,11 ruby-text/none
+# plain_ruby_float
+<div id=w><ruby id=r style='float:left'><b id=b style='font-weight:400'>abcd</b><i id=f style='display:inline-block;width:30px;height:12px'></i><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,30 block/none; r 0,0,78.65625,34 block_ruby/left; b 0,7,48.65625,24 inline/none; f 48.65625,14,30,12 inline-block/none; t 0,-1,78.640625,11 ruby-text/none; z 78.65625,3,10.5,24 inline/none
+! w 0,0,400,30 block/none; r 0,0,91.140625,40 block_ruby/left; b 0,13,48.65625,24 inline/none; f 48.65625,20,30,12 inline-block/none; t 78.65625,-1,12.484375,11 ruby-text/none; z 91.140625,3,10.5,24 inline/none
+# plain_ruby_in_flex
+<div id=w style="display:flex"><ruby id=r><b id=b style='font-weight:400'>abcd</b><i id=f style='display:inline-block;width:30px;height:12px'></i><rt id=t>ab</rt></ruby></div>
+> 
+= w 0,0,400,34 flex/none; r 0,0,78.65625,34 block_ruby/none; b 0,7,48.65625,24 inline/none; f 48.65625,14,30,12 inline-block/none; t 0,-1,78.640625,11 ruby-text/none
+! w 0,0,400,40 flex/none; r 0,0,91.140625,40 block_ruby/none; b 0,13,48.65625,24 inline/none; f 48.65625,20,30,12 inline-block/none; t 78.65625,-1,12.484375,11 ruby-text/none
+# plain_absolute_in_rt
+<div id=w><u id=a>abc </u><ruby id=r><b id=b style='font-weight:400'>abcd</b><rt id=t><i id=f style='position:absolute;width:30px;height:12px'></i>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,34 block/none; a 0,7,42.3125,24 inline/none; r 42.3125,7,48.65625,24 ruby/none; b 42.3125,7,48.65625,24 inline/none; t 42.3125,-1,48.640625,11 ruby-text/none; f 42.3125,8,30,12 block/none; z 90.96875,7,10.5,24 inline/none
+# absolute_no_ruby
+<div id=w><u id=a>abc </u><i id=f style='position:absolute;width:30px;height:12px'></i><u id=z>z</u></div>
+> 
+= w 0,0,400,30 block/none; a 0,3,42.3125,24 inline/none; f 42.3125,0,30,12 block/none; z 42.3125,3,10.5,24 inline/none
+# input_image_inline_sized_no_ruby
+<div id=w><u id=a>abc </u><input id=f type=image width=60 height=40 style='display:inline'><u id=z>z</u></div>
+> 
+= w 0,0,400,100 block/none; a 0,3,35.953125,24 inline/none; f 0,30,400,40 inline/none; z 0,73,10.5,24 inline/none
+# plain_sized_block
+<div id=w><u id=a>abc </u><ruby id=r><span id=f><span style='display:inline-block;overflow:hidden;width:60px;height:40px'></span></span><b id=b style='font-weight:400'>abcd</b><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,58 block/none; a 0,31,42.3125,24 inline/none; r 42.3125,31,108.65625,24 ruby/none; f 42.3125,31,60,24 inline/none; b 102.3125,31,48.65625,24 inline/none; t 42.3125,-1,108.640625,11 ruby-text/none; z 150.96875,31,10.5,24 inline/none
+# plain_br
+<div id=w><u id=a>abc </u><ruby id=r><b id=b style='font-weight:400'>abcd</b><br id=f><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,34 block/none; a 0,7,42.3125,24 inline/none; r 42.3125,7,55.015625,24 ruby/none; b 42.3125,7,48.65625,24 inline/none; f 90.96875,7,6.359375,24 inline/none; t 42.3125,-1,55.015625,11 ruby-text/none; z 97.328125,7,10.5,24 inline/none
+! w 0,0,400,34 block/none; a 0,7,42.3125,24 inline/none; r 42.3125,7,48.65625,24 ruby/none; b 42.3125,7,48.65625,24 inline/none; f 90.96875,7,0,24 inline/none; t 42.3125,-1,48.640625,11 ruby-text/none; z 90.96875,7,10.5,24 inline/none
+# plain_sized_border
+<div id=w><u id=a>abc </u><ruby id=r><span id=f><span style='display:inline-block;overflow:hidden;box-sizing:border-box;border:1px solid;width:60px;height:40px'></span></span><b id=b style='font-weight:400'>abcd</b><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,57 block/none; a 0,30,42.3125,24 inline/none; r 42.3125,30,108.65625,24 ruby/none; f 42.3125,30,60,24 inline/none; b 102.3125,30,48.65625,24 inline/none; t 42.3125,-1,108.640625,11 ruby-text/none; z 150.96875,30,10.5,24 inline/none
+! w 0,0,400,58 block/none; a 0,31,42.3125,24 inline/none; r 42.3125,31,108.65625,24 ruby/none; f 42.3125,31,60,24 inline/none; b 102.3125,31,48.65625,24 inline/none; t 42.3125,-1,108.640625,11 ruby-text/none; z 150.96875,31,10.5,24 inline/none
+# plain_details_inline
+<div id=w><u id=a>abc </u><ruby id=r><details id=c open style='display:inline'><summary id=s>ab</summary><i id=f style='display:block;width:30px;height:12px'></i></details><b id=b style='font-weight:400'>abcd</b><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,34 block/none; a 0,7,42.3125,24 inline/none; r 42.3125,7,124.796875,24 ruby/none; c 42.3125,7,76.140625,24 inline/none; s 42.3125,7,46.140625,24 inline_list-item/none; f 88.453125,14,30,12 block/none; b 118.453125,7,48.65625,24 inline/none; t 42.3125,-1,124.796875,11 ruby-text/none; z 167.109375,7,10.5,24 inline/none
+# plain_math
+<div id=w><u id=a>abc </u><ruby id=r><math id=c><mi id=f>x</mi></math><b id=b style='font-weight:400'>abcd</b><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,37 block/none; a 0,10,42.3125,24 inline/none; r 42.3125,10,59.9375,24 ruby/none; c 42.3125,18,11.28125,11 math/none; f 42.3125,18,11.28125,11 block_math/none; b 53.59375,10,48.65625,24 inline/none; t 42.3125,-1,59.921875,11 ruby-text/none; z 102.25,10,10.5,24 inline/none
+! w 0,0,400,34 block/none; a 0,7,42.3125,24 inline/none; r 42.3125,7,60.5,24 ruby/none; c 42.3125,7,11.84375,24 inline/none; f 42.3125,7,11.84375,24 inline/none; b 54.15625,7,48.65625,24 inline/none; t 42.3125,-1,60.484375,11 ruby-text/none; z 102.8125,7,10.5,24 inline/none
+# math_fieldset
+<div id=w><u id=a>abc </u><ruby id=r>a<math id=c><fieldset id=g style='display:inline'><mi id=f style='float:left'>x</mi></fieldset></math><rt id=t>b</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,37 block/none; a 0,10,42.3125,24 inline/none; r 42.3125,10,23.546875,24 ruby/none; c 54.578125,18,11.28125,11 math/none; g 54.578125,18,11.28125,11 block/none; f 54.578125,18,11.28125,11 block_math/left; t 42.3125,-1,23.546875,11 ruby-text/none; z 65.859375,10,10.5,24 inline/none
+! w 0,0,400,40 block/none; a 0,13,42.3125,24 inline/none; r 42.3125,13,24.109375,24 ruby/none; c 54.578125,13,11.84375,24 inline/none; g 54.578125,13,11.84375,24 inline/none; f 54.578125,10,11.84375,30 inline-block/none; t 42.3125,-1,24.109375,11 ruby-text/none; z 66.421875,13,10.5,24 inline/none
+# math_fieldset_styled
+<div id=w><u id=a>abc </u><ruby id=r><math id=c style='display:inline;font:20px/30px DejaVu Sans;text-transform:none'><fieldset id=g style='display:inline;font:20px/30px DejaVu Sans;text-transform:none'><mi id=f style='display:block;float:left;width:30px;height:12px;font:20px/30px DejaVu Sans;text-transform:none'></mi></fieldset></math><b id=b style='font-weight:400'>abcd</b><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,34 block/none; a 0,7,42.3125,24 inline/none; r 42.3125,7,78.65625,24 ruby/none; c 42.3125,7,30,24 inline/none; g 42.3125,7,30,24 inline/none; f 42.3125,14,30,12 inline-block/none; b 72.3125,7,48.65625,24 inline/none; t 42.3125,-1,78.640625,11 ruby-text/none; z 120.96875,7,10.5,24 inline/none
+# text_float_in_span
+<div id=w><u id=a>abc </u><ruby id=r><span id=c><span id=f style='float:left'>x</span></span><b id=b style='font-weight:400'>abcd</b><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,40 block/none; a 0,13,42.3125,24 inline/none; r 42.3125,13,60.5,24 ruby/none; c 42.3125,13,11.84375,24 inline/none; f 42.3125,10,11.84375,30 inline-block/none; b 54.15625,13,48.65625,24 inline/none; t 42.3125,-1,60.484375,11 ruby-text/none; z 102.8125,13,10.5,24 inline/none
+# plain_text_inline_block
+<div id=w><u id=a>abc </u><ruby id=r><span id=c><span id=f style='display:inline-block'>x</span></span><b id=b style='font-weight:400'>abcd</b><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,40 block/none; a 0,13,42.3125,24 inline/none; r 42.3125,13,60.5,24 ruby/none; c 42.3125,13,11.84375,24 inline/none; f 42.3125,10,11.84375,30 inline-block/none; b 54.15625,13,48.65625,24 inline/none; t 42.3125,-1,60.484375,11 ruby-text/none; z 102.8125,13,10.5,24 inline/none
+# details_second_summary
+<div id=w><u id=a>abc </u><ruby id=r><details id=c open style='display:inline'><summary id=s>ab</summary><summary id=g style='float:left;display:block;width:20px;height:10px'></summary><i id=f class=l></i></details><b id=b style='font-weight:400'>abcd</b><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,34 block/none; a 0,7,42.3125,24 inline/none; r 42.3125,7,144.796875,24 ruby/none; c 42.3125,7,96.140625,24 inline/none; s 42.3125,7,46.140625,24 inline_list-item/none; g 88.453125,14,20,10 block/left; f 108.453125,14,30,12 block/left; b 138.453125,7,48.65625,24 inline/none; t 42.3125,-1,144.796875,11 ruby-text/none; z 187.109375,7,10.5,24 inline/none
+# details_text
+<div id=w><u id=a>abc </u><ruby id=r><details id=c open style='display:inline'><summary id=s>ab</summary>xy<i id=f class=l></i><u id=u>uv</u></details><b id=b style='font-weight:400'>abcd</b><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,40 block/none; a 0,13,42.3125,24 inline/none; r 42.3125,13,172.984375,24 ruby/none; c 42.3125,13,124.328125,24 inline/none; s 42.3125,13,46.140625,24 inline_list-item/none; f 88.453125,10,30,12 block/left; u 142.125,13,24.515625,24 inline/none; b 166.640625,13,48.65625,24 inline/none; t 42.3125,-1,172.984375,11 ruby-text/none; z 215.296875,13,10.5,24 inline/none
+# details_contents
+<div id=w><u id=a>abc </u><ruby id=r><details id=c open style='display:contents'><summary id=s>ab</summary><i id=f class=l></i></details><b id=b style='font-weight:400'>abcd</b><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,34 block/none; a 0,7,42.3125,24 inline/none; r 42.3125,7,124.796875,24 ruby/none; c 0,0,0,0 contents/none; s 42.3125,7,46.140625,24 inline_list-item/none; f 88.453125,14,30,12 block/left; b 118.453125,7,48.65625,24 inline/none; t 42.3125,-1,124.796875,11 ruby-text/none; z 167.109375,7,10.5,24 inline/none
+# details_contents_child
+<div id=w><u id=a>abc </u><ruby id=r><details id=c open style='display:inline'><summary id=s>ab</summary><span id=g style='display:contents'><i id=f class=l></i></span></details><b id=b style='font-weight:400'>abcd</b><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,34 block/none; a 0,7,42.3125,24 inline/none; r 42.3125,7,124.796875,24 ruby/none; c 42.3125,7,76.140625,24 inline/none; s 42.3125,7,46.140625,24 inline_list-item/none; g 0,0,0,0 contents/none; f 88.453125,14,30,12 block/left; b 118.453125,7,48.65625,24 inline/none; t 42.3125,-1,124.796875,11 ruby-text/none; z 167.109375,7,10.5,24 inline/none
+# details_in_rt
+<div id=w><u id=a>abc </u><ruby id=r><b id=b style='font-weight:400'>abcd</b><rt id=t><details id=c open style='display:inline'><summary id=s>ab</summary><i id=f class=l></i></details></rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,38 block/none; a 0,11,42.3125,24 inline/none; r 42.3125,11,48.65625,24 ruby/none; b 40.109375,11,53.0625,24 inline/none; t 40.109375,3,53.078125,11 ruby-text/none; c 40.109375,3,53.078125,11 inline/none; s 40.109375,3,23.078125,11 inline_list-item/none; f 63.1875,0,30,12 block/left; z 90.96875,11,10.5,24 inline/none
+! w 0,0,400,38 block/none; a 0,11,42.3125,24 inline/none; r 42.3125,11,53.078125,24 ruby/none; b 42.3125,11,53.0625,24 inline/none; t 42.3125,3,53.078125,11 ruby-text/none; c 42.3125,3,53.078125,11 inline/none; s 42.3125,3,23.078125,11 inline_list-item/none; f 65.390625,0,30,12 block/left; z 95.390625,11,10.5,24 inline/none
+# details_closed
+<div id=w><u id=a>abc </u><ruby id=r><details id=c style='display:inline'><summary id=s>ab</summary><i id=f class=l></i></details><b id=b style='font-weight:400'>abcd</b><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,34 block/none; a 0,7,42.3125,24 inline/none; r 42.3125,7,94.796875,24 ruby/none; c 42.3125,7,46.140625,24 inline/none; s 42.3125,7,46.140625,24 inline_list-item/none; f 88.453125,26,30,12 block/left; b 88.453125,7,48.65625,24 inline/none; t 42.3125,-1,94.796875,11 ruby-text/none; z 137.109375,7,10.5,24 inline/none
+# details_no_summary_float
+<div id=w><u id=a>abc </u><ruby id=r><details id=c open style='display:inline'><summary id=s style='display:none'></summary><i id=f class=l></i></details><b id=b style='font-weight:400'>abcd</b><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,34 block/none; a 0,7,42.3125,24 inline/none; r 42.3125,7,78.65625,24 ruby/none; c 42.3125,7,30,24 inline/none; s 0,0,0,0 none/none; f 42.3125,14,30,12 block/left; b 72.3125,7,48.65625,24 inline/none; t 42.3125,-1,78.640625,11 ruby-text/none; z 120.96875,7,10.5,24 inline/none
+# details_float_in_summary
+<div id=w><u id=a>abc </u><ruby id=r><details id=c open style='display:inline'><summary id=s style='display:inline'><i id=f class=l></i>ab</summary></details><b id=b style='font-weight:400'>abcd</b><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,34 block/none; a 0,7,42.3125,24 inline/none; r 42.3125,7,103.609375,24 ruby/none; c 42.3125,7,54.953125,24 inline/none; s 42.3125,7,54.953125,24 inline/none; f 42.3125,14,30,12 inline-block/none; b 97.265625,7,48.65625,24 inline/none; t 42.3125,-1,103.609375,11 ruby-text/none; z 145.921875,7,10.5,24 inline/none
+# details_inline_outside
+<div id=w><u id=a>abc </u><details id=c open style='display:inline'><summary id=s style='display:inline'>ab</summary><i id=f class=l></i><b id=b>uv</b></details><u id=z>z</u></div>
+> 
+= w 0,0,400,90 block/none; a 0,3,42.3125,24 inline/none; c 0,3,400,57 inline/none; s 42.3125,3,24.953125,24 inline/none; f 0,30,30,12 block/left; b 30,33,27.28125,24 inline/none; z 0,63,10.5,24 inline/none
+# marquee_inline
+<div id=w><u id=a>abc </u><ruby id=r><marquee id=c scrollamount=0 style='display:inline'><i id=f class=l></i>ab</marquee><b id=b style='font-weight:400'>abcd</b><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,40 block/none; a 0,13,42.3125,24 inline/none; r 42.3125,13,103.609375,24 ruby/none; c 42.3125,13,54.953125,24 inline/none; f 42.3125,10,30,12 block/left; b 97.265625,13,48.65625,24 inline/none; t 42.3125,-1,103.609375,11 ruby-text/none; z 145.921875,13,10.5,24 inline/none
+# marquee_contents
+<div id=w><u id=a>abc </u><ruby id=r><marquee id=c scrollamount=0 style='display:contents'><i id=f class=l></i>ab</marquee><b id=b style='font-weight:400'>abcd</b><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,40 block/none; a 0,13,42.3125,24 inline/none; r 42.3125,13,103.609375,24 ruby/none; c 0,0,0,0 contents/none; f 42.3125,10,30,12 block/left; b 97.265625,13,48.65625,24 inline/none; t 42.3125,-1,103.609375,11 ruby-text/none; z 145.921875,13,10.5,24 inline/none
+# select_menu
+<div id=w><u id=a>abc </u><ruby id=r><select id=c style='appearance:none;display:inline'><option id=f style='float:left'>x</option></select><b id=b style='font-weight:400'>abcd</b><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,34 block/none; a 0,7,42.3125,24 inline/none; r 42.3125,7,58.65625,24 ruby/none; c 42.3125,13,10,17 inline/none; f 0,0,0,0 block/left; b 52.3125,7,48.65625,24 inline/none; t 42.3125,-1,58.640625,11 ruby-text/none; z 100.96875,7,10.5,24 inline/none
+# select_listbox
+<div id=w><u id=a>abc </u><ruby id=r><select id=c multiple style='appearance:none;display:inline'><option id=f style='float:left'>x</option></select><b id=b style='font-weight:400'>abcd</b><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,82 block/none; a 0,55,42.3125,24 inline/none; r 42.3125,55,77.546875,24 ruby/none; c 42.3125,9,28.890625,70 inline/none; f 43.3125,10,11.890625,17 inline-block/none; b 71.203125,55,48.65625,24 inline/none; t 42.3125,-1,77.546875,11 ruby-text/none; z 119.859375,55,10.5,24 inline/none
+! w 0,0,400,83 block/none; a 0,56,42.3125,24 inline/none; r 42.3125,56,77.546875,24 ruby/none; c 42.3125,10,28.890625,70 inline/none; f 43.3125,11,11.890625,17 inline-block/none; b 71.203125,56,48.65625,24 inline/none; t 42.3125,-1,77.546875,11 ruby-text/none; z 119.859375,56,10.5,24 inline/none
+# select_listbox_group
+<div id=w><u id=a>abc </u><ruby id=r><select id=c multiple style='appearance:none;display:inline'><optgroup id=g label=q style='display:inline'><option id=f style='float:left'>x</option></optgroup></select><b id=b style='font-weight:400'>abcd</b><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,82 block/none; a 0,55,42.3125,24 inline/none; r 42.3125,55,109.09375,24 ruby/none; c 42.3125,9,60.4375,70 inline/none; g 43.3125,10,43.4375,15 inline/none; f 56.859375,10,29.890625,17 inline-block/none; b 102.75,55,48.65625,24 inline/none; t 42.3125,-1,109.078125,11 ruby-text/none; z 151.40625,55,10.5,24 inline/none
+! w 0,0,400,87 block/none; a 0,60,42.3125,24 inline/none; r 42.3125,60,109.09375,24 ruby/none; c 42.3125,10,60.4375,74 inline/none; g 43.3125,11,43.4375,18 inline/none; f 54.859375,11,29.890625,17 inline-block/none; b 102.75,60,48.65625,24 inline/none; t 42.3125,-1,109.078125,11 ruby-text/none; z 151.40625,60,10.5,24 inline/none
+# math_audio
+<div id=w><u id=a>abc </u><ruby id=r><math id=c style='display:inline;font:20px/30px DejaVu Sans;text-transform:none'><mi id=f style='display:block;float:left;width:30px;height:12px;font:20px/30px DejaVu Sans;text-transform:none'></mi></math><b id=b style='font-weight:400'>abcd</b><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> {let m=document.querySelector('math'),e=document.createElementNS(m.namespaceURI,'audio'),k=m.firstChild;e.id='g';e.style.display='inline';m.append(e);e.append(k)}
+= w 0,0,400,34 block/none; a 0,7,42.3125,24 inline/none; r 42.3125,7,78.65625,24 ruby/none; c 42.3125,7,30,24 inline/none; g 42.3125,7,30,24 inline/none; f 42.3125,14,30,12 inline-block/none; b 72.3125,7,48.65625,24 inline/none; t 42.3125,-1,78.640625,11 ruby-text/none; z 120.96875,7,10.5,24 inline/none
+# math_video
+<div id=w><u id=a>abc </u><ruby id=r><math id=c style='display:inline;font:20px/30px DejaVu Sans;text-transform:none'><mi id=f style='display:block;float:left;width:30px;height:12px;font:20px/30px DejaVu Sans;text-transform:none'></mi></math><b id=b style='font-weight:400'>abcd</b><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> {let m=document.querySelector('math'),e=document.createElementNS(m.namespaceURI,'video'),k=m.firstChild;e.id='g';e.style.display='inline';m.append(e);e.append(k)}
+= w 0,0,400,34 block/none; a 0,7,42.3125,24 inline/none; r 42.3125,7,78.65625,24 ruby/none; c 42.3125,7,30,24 inline/none; g 42.3125,7,30,24 inline/none; f 42.3125,14,30,12 inline-block/none; b 72.3125,7,48.65625,24 inline/none; t 42.3125,-1,78.640625,11 ruby-text/none; z 120.96875,7,10.5,24 inline/none
+# math_fieldset_created
+<div id=w><u id=a>abc </u><ruby id=r><math id=c style='display:inline;font:20px/30px DejaVu Sans;text-transform:none'><mi id=f style='display:block;float:left;width:30px;height:12px;font:20px/30px DejaVu Sans;text-transform:none'></mi></math><b id=b style='font-weight:400'>abcd</b><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> {let m=document.querySelector('math'),e=document.createElementNS(m.namespaceURI,'fieldset'),k=m.firstChild;e.id='g';e.style.display='inline';m.append(e);e.append(k)}
+= w 0,0,400,34 block/none; a 0,7,42.3125,24 inline/none; r 42.3125,7,78.65625,24 ruby/none; c 42.3125,7,30,24 inline/none; g 42.3125,7,30,24 inline/none; f 42.3125,14,30,12 inline-block/none; b 72.3125,7,48.65625,24 inline/none; t 42.3125,-1,78.640625,11 ruby-text/none; z 120.96875,7,10.5,24 inline/none
+# plain_details_in_rt
+<div id=w><u id=a>abc </u><ruby id=r><b id=b style='font-weight:400'>abcd</b><rt id=t><u id=c>ab</u><i id=f style='display:inline-block;width:30px;height:12px'></i>abc</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,38 block/none; a 0,11,42.3125,24 inline/none; r 42.3125,11,50.46875,24 ruby/none; b 37.3125,11,60.46875,24 inline/none; t 37.3125,3,60.46875,11 ruby-text/none; c 37.3125,3,12.484375,11 inline/none; f 49.796875,0,30,12 inline-block/none; z 92.78125,11,10.5,24 inline/none
+! w 0,0,400,38 block/none; a 0,11,42.3125,24 inline/none; r 42.3125,11,60.46875,24 ruby/none; b 42.3125,11,60.46875,24 inline/none; t 42.3125,3,60.46875,11 ruby-text/none; c 42.3125,3,12.484375,11 inline/none; f 54.796875,0,30,12 inline-block/none; z 102.78125,11,10.5,24 inline/none
+# plain_select_listbox
+<div id=w><u id=a>abc </u><ruby id=r><select id=c multiple style='appearance:none;display:inline'><option id=f>x</option></select><b id=b style='font-weight:400'>abcd</b><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,82 block/none; a 0,55,42.3125,24 inline/none; r 42.3125,55,77.546875,24 ruby/none; c 42.3125,9,28.890625,70 inline/none; f 43.3125,10,11.890625,17 inline-block/none; b 71.203125,55,48.65625,24 inline/none; t 42.3125,-1,77.546875,11 ruby-text/none; z 119.859375,55,10.5,24 inline/none
+! w 0,0,400,83 block/none; a 0,56,42.3125,24 inline/none; r 42.3125,56,77.546875,24 ruby/none; c 42.3125,10,28.890625,70 inline/none; f 43.3125,11,11.890625,17 inline-block/none; b 71.203125,56,48.65625,24 inline/none; t 42.3125,-1,77.546875,11 ruby-text/none; z 119.859375,56,10.5,24 inline/none
+# plain_select_listbox_group
+<div id=w><u id=a>abc </u><ruby id=r><select id=c multiple style='appearance:none;display:inline'><optgroup id=g label=q style='display:inline'><option id=f>x</option></optgroup></select><b id=b style='font-weight:400'>abcd</b><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,82 block/none; a 0,55,42.3125,24 inline/none; r 42.3125,55,109.09375,24 ruby/none; c 42.3125,9,60.4375,70 inline/none; g 43.3125,10,43.4375,15 inline/none; f 56.859375,10,29.890625,17 inline-block/none; b 102.75,55,48.65625,24 inline/none; t 42.3125,-1,109.078125,11 ruby-text/none; z 151.40625,55,10.5,24 inline/none
+! w 0,0,400,87 block/none; a 0,60,42.3125,24 inline/none; r 42.3125,60,109.09375,24 ruby/none; c 42.3125,10,60.4375,74 inline/none; g 43.3125,11,43.4375,18 inline/none; f 54.859375,11,29.890625,17 inline-block/none; b 102.75,60,48.65625,24 inline/none; t 42.3125,-1,109.078125,11 ruby-text/none; z 151.40625,60,10.5,24 inline/none
+# plain_select_outside
+<div id=w><u id=a>abc </u><select id=c multiple style='appearance:none;display:inline'><option id=f>x</option></select><u id=z>z</u></div>
+> 
+= w 0,0,400,73 block/none; a 0,46,42.3125,24 inline/none; c 42.3125,0,28.890625,70 inline/none; f 43.3125,1,11.890625,17 block/none; z 71.203125,46,10.5,24 inline/none
+# select_to_listbox
+<div id=w><u id=a>abc </u><ruby id=r><select id=c style='appearance:none;display:inline'><option id=f style='float:left'>x</option></select><b id=b style='font-weight:400'>abcd</b><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> document.getElementById('c').multiple=true
+= w 0,0,400,82 block/none; a 0,55,42.3125,24 inline/none; r 42.3125,55,77.546875,24 ruby/none; c 42.3125,9,28.890625,70 inline/none; f 43.3125,10,11.890625,17 inline-block/none; b 71.203125,55,48.65625,24 inline/none; t 42.3125,-1,77.546875,11 ruby-text/none; z 119.859375,55,10.5,24 inline/none
+! w 0,0,400,83 block/none; a 0,56,42.3125,24 inline/none; r 42.3125,56,77.546875,24 ruby/none; c 42.3125,10,28.890625,70 inline/none; f 43.3125,11,11.890625,17 inline-block/none; b 71.203125,56,48.65625,24 inline/none; t 42.3125,-1,77.546875,11 ruby-text/none; z 119.859375,56,10.5,24 inline/none
+# details_opened
+<div id=w><u id=a>abc </u><ruby id=r><details id=c style='display:inline'><summary id=s>ab</summary><i id=f class=l></i></details><b id=b style='font-weight:400'>abcd</b><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> document.getElementById('c').open=true
+= w 0,0,400,34 block/none; a 0,7,42.3125,24 inline/none; r 42.3125,7,124.796875,24 ruby/none; c 42.3125,7,76.140625,24 inline/none; s 42.3125,7,46.140625,24 inline_list-item/none; f 88.453125,14,30,12 block/left; b 118.453125,7,48.65625,24 inline/none; t 42.3125,-1,124.796875,11 ruby-text/none; z 167.109375,7,10.5,24 inline/none
+# details_first_summary_added
+<div id=w><u id=a>abc </u><ruby id=r><details id=c open style='display:inline'><summary id=s style='float:left'>ab</summary><i id=f class=l></i></details><b id=b style='font-weight:400'>abcd</b><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> document.getElementById('c').prepend(document.createElement('summary'))
+= w 0,0,400,48 block/none; a 0,21,42.3125,24 inline/none; r 42.3125,21,124.796875,24 ruby/none; c 42.3125,21,76.140625,24 inline/none; s 63.5,10,24.953125,30 block/left; f 88.453125,10,30,12 block/left; b 118.453125,21,48.65625,24 inline/none; t 42.3125,-1,124.796875,11 ruby-text/none; z 167.109375,21,10.5,24 inline/none
+# details_pseudo
+<div id=w><u id=a>abc </u><ruby id=r><style>#c::before,#c::after{content:'q';float:left}</style><details id=c open style='display:inline'><summary id=s>ab</summary><i id=f class=l></i></details><b id=b style='font-weight:400'>abcd</b><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,40 block/none; a 0,13,42.3125,24 inline/none; r 42.3125,13,150.203125,24 ruby/none; c 42.3125,13,101.546875,24 inline/none; c::before inline-block/none; c::after inline-block/none; s 55.015625,13,46.140625,24 inline_list-item/none; f 101.15625,20,30,12 block/left; b 143.859375,13,48.65625,24 inline/none; t 42.3125,-1,150.203125,11 ruby-text/none; z 192.515625,13,10.5,24 inline/none
+# fieldset_pseudo
+<div id=w><u id=a>abc </u><ruby id=r><style>#c::before,#c::after{content:'q';float:left}</style><fieldset id=c style='display:inline;border:0;padding:0;margin:0;min-width:0'>ab</fieldset><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,40 block/none; a 0,13,42.3125,24 inline/none; r 42.3125,13,50.359375,24 ruby/none; c 42.3125,10,50.359375,30 inline/none; c::before inline-block/none; c::after inline-block/none; t 42.3125,-1,50.359375,11 ruby-text/none; z 92.671875,13,10.5,24 inline/none
+# plain_select_group_outside
+<div id=w><u id=a>abc </u><select id=c multiple style='appearance:none;display:inline'><optgroup id=g label=q style='display:inline'><option id=f style='display:inline-block'>x</option></optgroup></select><u id=z>z</u></div>
+> 
+= w 0,0,400,73 block/none; a 0,46,42.3125,24 inline/none; c 42.3125,0,46.890625,70 inline/none; g 43.3125,1,29.890625,32 inline/none; f 43.3125,18,29.890625,17 inline-block/none; z 89.203125,46,10.5,24 inline/none
+! w 0,0,400,77 block/none; a 0,50,42.3125,24 inline/none; c 42.3125,0,60.4375,74 inline/none; g 43.3125,1,43.4375,18 inline/none; f 54.859375,1,29.890625,17 inline-block/none; z 102.75,50,10.5,24 inline/none

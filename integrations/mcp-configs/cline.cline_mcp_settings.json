@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "untra": {
+      "command": "untra",
+      "args": ["mcp"],
+      "env": {
+        "UNTRA_PROFILE": "<ABSOLUTE-PATH-TO-PROFILE.json>"
+      },
+      "disabled": false
+    }
+  }
+}

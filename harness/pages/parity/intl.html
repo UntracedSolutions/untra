@@ -1,0 +1,29 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>parity: ICU</title>
+<pre id="rows"></pre>
+<p style="width: 180px" lang="th">ภาษาไทยเป็นภาษาที่มีระดับเสียงของคำแน่นอน</p>
+<p style="width: 180px" lang="ja">吾輩は猫である。名前はまだ無い。どこで生れたかとんと見当がつかぬ。</p>
+<script src="lib.js"></script>
+<script>
+// Даты заданы явно: «сейчас» на странице нет, часы хоста в вывод не попадают.
+const ds = [Date.UTC(2020, 0, 2, 3, 4, 5), Date.UTC(2024, 6, 15, 12), Date.UTC(1986, 3, 26), Date.UTC(1900, 0, 1), Date.UTC(2040, 9, 28, 1)].map((v) => new Date(v));
+for (const d of ds) {
+  row('toString', d.toString()); row('toLocaleString', d.toLocaleString()); row('offset', d.getTimezoneOffset());
+  for (const l of ['ru-RU', 'en-US', 'de-DE', 'ja-JP-u-ca-japanese', 'ar-EG', 'th-TH']) row(`date ${l}`, new Intl.DateTimeFormat(l, { dateStyle: 'full', timeStyle: 'long' }).format(d));
+  for (const z of ['Europe/Kiev', 'America/Sao_Paulo', 'Asia/Tehran', 'Africa/Casablanca', 'Australia/Lord_Howe']) row(`tz ${z}`, d.toLocaleString('en-GB', { timeZone: z, timeZoneName: 'long' }));
+}
+row('parse', ['2024-03-31 03:30', 'Mar 5, 2021', '2021/2/3', '5 June 1999 10:00 GMT+2'].map((s) => new Date(s).getTime()));
+for (const l of ['ru-RU', 'en-IN', 'de-CH', 'fr-FR', 'ar-EG', 'hi-IN']) {
+  row(`number ${l}`, [new Intl.NumberFormat(l).format(-1234567.891), new Intl.NumberFormat(l, { style: 'currency', currency: 'EUR' }).format(1234.5), new Intl.NumberFormat(l, { notation: 'compact' }).format(987654321)]);
+  row(`relative ${l}`, new Intl.RelativeTimeFormat(l, { numeric: 'auto' }).format(-1, 'day'));
+  row(`list ${l}`, new Intl.ListFormat(l).format(['a', 'b', 'c']));
+  row(`names ${l}`, [new Intl.DisplayNames(l, { type: 'region' }).of('UA'), new Intl.DisplayNames(l, { type: 'language' }).of('pt-BR')]);
+}
+const words = ['ёж', 'еж', 'Ель', 'яма', 'zebra', 'Äpfel', 'apfel', 'Zoo', 'öl', 'n10', 'n9', '東', '亜'];
+for (const l of ['ru', 'de', 'sv', 'ja', 'zh']) row(`sort ${l}`, [...words].sort(new Intl.Collator(l, { numeric: true }).compare));
+for (const [l, s] of [['th', 'ภาษาไทยเป็นภาษา'], ['ja', '吾輩は猫である。'], ['ru', 'Привет, мир! 3,14']]) row(`words ${l}`, [...new Intl.Segmenter(l, { granularity: 'word' }).segment(s)].map((x) => x.segment));
+row('case', ['İstanbul'.toLocaleLowerCase('tr'), 'straße'.toLocaleUpperCase('de'), 'ΣΑΣ'.toLowerCase()]);
+row('normalize', ['é'.normalize('NFD').length, 'ﬁ'.normalize('NFKC')]);
+row('regexp', '𝒳yz Ünïcode'.match(/\p{L}+/gu));
+</script>

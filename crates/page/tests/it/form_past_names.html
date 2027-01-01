@@ -1,0 +1,44 @@
+<!DOCTYPE html><body><script>
+var R=[];function S(x){if(x===null||x===undefined)return String(x);if(typeof x=='function')return 'function '+x.name;if(x instanceof Element)return '<'+x.localName+(x.id?'#'+x.id:'')+'>';if(Array.isArray(x))return '['+x.map(S).join(',')+']';if(typeof x=='object'){var t=Object.prototype.toString.call(x);if(t=='[object Object]')return JSON.stringify(x,(k,v)=>k&&v&&typeof v=='object'?S(v):v);return t+('length' in x&&typeof x.length=='number'?':'+[...Array.from(x)].map(S).join(','):'')}if(typeof x=='symbol')return x.toString();return typeof x=='string'?JSON.stringify(x):String(x)}
+function P(n,f){try{R.push(n+' => '+S(f()))}catch(e){R.push(n+' => !! '+(e&&e.name)+': '+(e&&e.message))}}
+function $(x){return document.getElementById(x)}
+</script><script>
+function F(h){var d=document.createElement('div');d.innerHTML=h;document.body.append(d);return d.firstElementChild}
+P('past rename',()=>{var a=F('<form><input name=a id=i1></form>'),i=a[0];var r=[a.a];i.name='b';i.id='';r.push(a.a,a.b,'a' in a,Object.getOwnPropertyDescriptor(a,'a'));return r});
+P('past not accessed',()=>{var a=F('<form><input name=a></form>'),i=a[0];i.name='b';return [a.a,a.b]});
+P('past via in',()=>{var a=F('<form><input name=a></form>'),i=a[0];var h='a' in a;i.name='b';return [h,a.a]});
+P('past via hasOwn',()=>{var a=F('<form><input name=a></form>'),i=a[0];var h=a.hasOwnProperty('a');i.name='b';return [h,a.a]});
+P('past via gOPD',()=>{var a=F('<form><input name=a></form>'),i=a[0];var h=!!Object.getOwnPropertyDescriptor(a,'a');i.name='b';return [h,a.a]});
+P('past via delete',()=>{var a=F('<form><input name=a></form>'),i=a[0];delete a.a;i.name='b';return [a.a]});
+P('past via elements',()=>{var a=F('<form><input name=a></form>'),i=a[0];a.elements.a;i.name='b';return [a.a]});
+P('past chain',()=>{var a=F('<form><input name=a></form>'),i=a[0];a.a;i.name='b';a.b;i.name='c';a.c;return [a.a===i,a.b===i,a.c===i]});
+P('past replaced',()=>{var a=F('<form><input name=a id=i1></form>'),i=a[0];a.a;i.name='b';i.id='z1';var j=document.createElement('input');j.name='a';j.id='j1';a.append(j);var r=[a.a];j.name='k';r.push(a.a);return r});
+P('past removed',()=>{var a=F('<form><input name=a></form>'),i=a[0];a.a;i.name='b';i.remove();var r=[a.a];a.append(i);r.push(a.a,a.b);return r});
+P('past removed same name',()=>{var a=F('<form><input name=a></form>'),i=a[0];a.a;i.remove();return [a.a]});
+P('past form attr',()=>{var a=F('<form id=ff1><input name=a id=i1></form>'),i=a[0];a.a;i.name='b';i.setAttribute('form','nope');var r=[a.a,i.form];i.setAttribute('form','ff1');r.push(a.a,a.b);return r});
+P('past move between',()=>{var a=F('<form><input name=a></form>'),b=F('<form></form>'),i=a[0];a.a;i.name='b';b.append(i);return [a.a,b.a,b.b===i]});
+P('past form detached',()=>{var a=F('<form><input name=a></form>'),i=a[0];a.a;i.name='b';a.remove();return [a.a===i]});
+P('past subtree moved',()=>{var a=F('<form><p><input name=a></p></form>'),i=a[0];a.a;i.name='b';a.append(a.firstChild);return [a.a===i,a.b===i]});
+P('past img',()=>{var a=F('<form><img name=a id=g1></form>'),i=a.firstChild;var r=[a.a];i.name='b';r.push(a.a);i.remove();r.push(a.a);return r});
+P('past img type',()=>{var a=F('<form><input name=a id=i1></form>'),i=a[0];a.a;i.type='image';i.name='b';return [a.a,a.b]});
+P('type image name',()=>{var a=F('<form><input name=a type=image></form>');return [a.a,a.length,a[0]]});
+P('past image->text',()=>{var a=F('<form><input name=a id=i1></form>'),i=a[0];a.a;i.type='image';return [a.a]});
+P('img + input',()=>{var a=F('<form><img name=a><input name=a id=i2></form>');return [a.a]});
+P('two img',()=>{var a=F('<form><img name=a id=g1><img id=a></form>');return [a.a,a.a===a.a]});
+P('img after',()=>{var a=F('<form><img name=a></form>');var r=[a.a];var i=document.createElement('input');i.name='a';i.id='late';a.append(i);r.push(a.a);i.remove();r.push(a.a);return r});
+P('img by form? nested',()=>{var a=F('<form><div><img id=deep></div></form>');return [a.deep]});
+P('past multi',()=>{var a=F('<form><input name=a id=i1><input name=a id=i2></form>');var i=a[0],j=a[1];var r=[a.a];i.name='b';r.push(a.a);j.name='c';r.push(a.a);return r});
+P('radio live',()=>{var a=F('<form><input type=radio name=a value=1><input type=radio name=a value=2 checked></form>');var l=a.a;var r=[l.value,l.length];a[0].remove();r.push(l.length,a.a);return r});
+P('id vs name order',()=>{var a=F('<form><input id=a><input name=a><input id=c name=a></form>');return [a.a]});
+P('id and name same',()=>{var a=F('<form><input id=a name=a></form>');return [a.a]});
+P('label for etc',()=>{var a=F('<form><label id=a></label><meter id=m></meter><progress id=p></progress><keygen id=k></keygen></form>');return [a.a,a.m,a.p,a.k]});
+P('external',()=>{var a=F('<form id=ext><input name=a id=in1></form>');var o=document.createElement('input');o.name='z';o.id='out1';o.setAttribute('form','ext');document.body.append(o);return [a.z,a[1],a.length]});
+P('external before',()=>{var o=document.createElement('input');o.name='z';o.id='out0';o.setAttribute('form','ext2');document.body.prepend(o);var a=F('<form id=ext2><input name=z id=in2></form>');return [a.z,a[0]]});
+P('case',()=>{var a=F('<form><input name=Ab></form>');return [a.ab,a.Ab]});
+P('override past builtin',()=>{var a=F('<form><input name=action id=i1></form>'),i=a[0];var r=[a.action];i.name='zz';r.push(a.action);i.remove();r.push(a.action===document.URL);return r});
+P('not accessed builtin',()=>{var a=F('<form action=x:y><input name=action id=i1></form>');a[0].name='zz';return a.action});
+P('ce',()=>{class X extends HTMLElement{static formAssociated=true};customElements.define('x-f',X);var a=F('<form><x-f name=a id=ce></x-f></form>');return [a.a,a[0],a.length]});
+P('subclass form',()=>{class Y extends HTMLFormElement{get foo(){return 1}};customElements.define('y-f',Y,{extends:'form'});var y=new Y;y.innerHTML='<input name=foo id=k>';return [y.foo,y[0]]});
+P('window.form handler scope',()=>{var a=F('<form><input name=qq value=W><button onclick="window.__v=[qq,typeof elements]"></button></form>');a.querySelector('button').type='button';a.querySelector('button').click();return window.__v});
+P('doc.forms.name',()=>{F('<form name=login><input name=user value=u1></form>');return document.forms.login.user.value});
+</script>

@@ -1,0 +1,26 @@
+# Сборка
+target/
+
+# Локальное Claude Code
+.claude/settings.local.json
+.claude/worktrees/
+
+# macOS
+.DS_Store
+._*
+
+# Копии профилей (packaging/sync_profiles.sh)
+packaging/npm/profiles/
+packaging/pypi/untra/profiles/
+__pycache__/
+*.pyc
+
+# Журналы, временное, секреты, остатки распаковки (сторож — ./x lint)
+*.log
+/logs/
+/tmp/
+.env*
+*.orig
+*.bak
+*.tmp
+.cargo-ok

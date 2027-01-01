@@ -1,0 +1,638 @@
+{
+ "about": "Playwright 1.56.1 (Apache-2.0), setInputFiles содержимым: команды CDP и вид поля — запись cdp_files_playwright.js против Chrome for Testing 157.0.8103.78 на Linux. utility, retarget, set и want — дословно, $имена — номера объектов. Из записи убраны: загрузка InjectedScript целиком (Runtime.evaluate), поиск узла по селектору (callFunctionOn с querySelectorAll, «(r) => ({ log… })», «(r) => r.element»), подписи previewNode и Runtime.releaseObject; узел тест берёт через document.getElementById. injected собран вручную: методы класса дословно, только вызванные, а обёртка «(() => { class InjectedScript { constructor… » и «return new InjectedScript(\"chromium\"); })()» — своя. want.fresh: lastModified каждого файла отличается от Date.now() меньше чем на минуту.",
+ "utility": "\n      (() => {\n        const module = {};\n        \nvar __commonJS = obj => {\n  let required = false;\n  let result;\n  return function __require() {\n    if (!required) {\n      required = true;\n      let fn;\n      for (const name in obj) { fn = obj[name]; break; }\n      const module = { exports: {} };\n      fn(module.exports, module);\n      result = module.exports;\n    }\n    return result;\n  }\n};\nvar __export = (target, all) => {for (var name in all) target[name] = all[name];};\nvar __toESM = mod => ({ ...mod, 'default': mod });\nvar __toCommonJS = mod => ({ ...mod, __esModule: true });\n\n\n// packages/injected/src/utilityScript.ts\nvar utilityScript_exports = {};\n__export(utilityScript_exports, {\n  UtilityScript: () => UtilityScript\n});\nmodule.exports = __toCommonJS(utilityScript_exports);\n\n// packages/playwright-core/src/utils/isomorphic/utilityScriptSerializers.ts\nfunction isRegExp(obj) {\n  try {\n    return obj instanceof RegExp || Object.prototype.toString.call(obj) === \"[object RegExp]\";\n  } catch (error) {\n    return false;\n  }\n}\nfunction isDate(obj) {\n  try {\n    return obj instanceof Date || Object.prototype.toString.call(obj) === \"[object Date]\";\n  } catch (error) {\n    return false;\n  }\n}\nfunction isURL(obj) {\n  try {\n    return obj instanceof URL || Object.prototype.toString.call(obj) === \"[object URL]\";\n  } catch (error) {\n    return false;\n  }\n}\nfunction isError(obj) {\n  var _a;\n  try {\n    return obj instanceof Error || obj && ((_a = Object.getPrototypeOf(obj)) == null ? void 0 : _a.name) === \"Error\";\n  } catch (error) {\n    return false;\n  }\n}\nfunction isTypedArray(obj, constructor) {\n  try {\n    return obj instanceof constructor || Object.prototype.toString.call(obj) === `[object ${constructor.name}]`;\n  } catch (error) {\n    return false;\n  }\n}\nvar typedArrayConstructors = {\n  i8: Int8Array,\n  ui8: Uint8Array,\n  ui8c: Uint8ClampedArray,\n  i16: Int16Array,\n  ui16: Uint16Array,\n  i32: Int32Array,\n  ui32: Uint32Array,\n  // TODO: add Float16Array once it's in baseline\n  f32: Float32Array,\n  f64: Float64Array,\n  bi64: BigInt64Array,\n  bui64: BigUint64Array\n};\nfunction typedArrayToBase64(array) {\n  if (\"toBase64\" in array)\n    return array.toBase64();\n  const binary = Array.from(new Uint8Array(array.buffer, array.byteOffset, array.byteLength)).map((b) => String.fromCharCode(b)).join(\"\");\n  return btoa(binary);\n}\nfunction base64ToTypedArray(base64, TypedArrayConstructor) {\n  const binary = atob(base64);\n  const bytes = new Uint8Array(binary.length);\n  for (let i = 0; i < binary.length; i++)\n    bytes[i] = binary.charCodeAt(i);\n  return new TypedArrayConstructor(bytes.buffer);\n}\nfunction parseEvaluationResultValue(value, handles = [], refs = /* @__PURE__ */ new Map()) {\n  if (Object.is(value, void 0))\n    return void 0;\n  if (typeof value === \"object\" && value) {\n    if (\"ref\" in value)\n      return refs.get(value.ref);\n    if (\"v\" in value) {\n      if (value.v === \"undefined\")\n        return void 0;\n      if (value.v === \"null\")\n        return null;\n      if (value.v === \"NaN\")\n        return NaN;\n      if (value.v === \"Infinity\")\n        return Infinity;\n      if (value.v === \"-Infinity\")\n        return -Infinity;\n      if (value.v === \"-0\")\n        return -0;\n      return void 0;\n    }\n    if (\"d\" in value) {\n      return new Date(value.d);\n    }\n    if (\"u\" in value)\n      return new URL(value.u);\n    if (\"bi\" in value)\n      return BigInt(value.bi);\n    if (\"e\" in value) {\n      const error = new Error(value.e.m);\n      error.name = value.e.n;\n      error.stack = value.e.s;\n      return error;\n    }\n    if (\"r\" in value)\n      return new RegExp(value.r.p, value.r.f);\n    if (\"a\" in value) {\n      const result = [];\n      refs.set(value.id, result);\n      for (const a of value.a)\n        result.push(parseEvaluationResultValue(a, handles, refs));\n      return result;\n    }\n    if (\"o\" in value) {\n      const result = {};\n      refs.set(value.id, result);\n      for (const { k, v } of value.o) {\n        if (k === \"__proto__\")\n          continue;\n        result[k] = parseEvaluationResultValue(v, handles, refs);\n      }\n      return result;\n    }\n    if (\"h\" in value)\n      return handles[value.h];\n    if (\"ta\" in value)\n      return base64ToTypedArray(value.ta.b, typedArrayConstructors[value.ta.k]);\n  }\n  return value;\n}\nfunction serializeAsCallArgument(value, handleSerializer) {\n  return serialize(value, handleSerializer, { visited: /* @__PURE__ */ new Map(), lastId: 0 });\n}\nfunction serialize(value, handleSerializer, visitorInfo) {\n  if (value && typeof value === \"object\") {\n    if (typeof globalThis.Window === \"function\" && value instanceof globalThis.Window)\n      return \"ref: <Window>\";\n    if (typeof globalThis.Document === \"function\" && value instanceof globalThis.Document)\n      return \"ref: <Document>\";\n    if (typeof globalThis.Node === \"function\" && value instanceof globalThis.Node)\n      return \"ref: <Node>\";\n  }\n  return innerSerialize(value, handleSerializer, visitorInfo);\n}\nfunction innerSerialize(value, handleSerializer, visitorInfo) {\n  var _a;\n  const result = handleSerializer(value);\n  if (\"fallThrough\" in result)\n    value = result.fallThrough;\n  else\n    return result;\n  if (typeof value === \"symbol\")\n    return { v: \"undefined\" };\n  if (Object.is(value, void 0))\n    return { v: \"undefined\" };\n  if (Object.is(value, null))\n    return { v: \"null\" };\n  if (Object.is(value, NaN))\n    return { v: \"NaN\" };\n  if (Object.is(value, Infinity))\n    return { v: \"Infinity\" };\n  if (Object.is(value, -Infinity))\n    return { v: \"-Infinity\" };\n  if (Object.is(value, -0))\n    return { v: \"-0\" };\n  if (typeof value === \"boolean\")\n    return value;\n  if (typeof value === \"number\")\n    return value;\n  if (typeof value === \"string\")\n    return value;\n  if (typeof value === \"bigint\")\n    return { bi: value.toString() };\n  if (isError(value)) {\n    let stack;\n    if ((_a = value.stack) == null ? void 0 : _a.startsWith(value.name + \": \" + value.message)) {\n      stack = value.stack;\n    } else {\n      stack = `${value.name}: ${value.message}\n${value.stack}`;\n    }\n    return { e: { n: value.name, m: value.message, s: stack } };\n  }\n  if (isDate(value))\n    return { d: value.toJSON() };\n  if (isURL(value))\n    return { u: value.toJSON() };\n  if (isRegExp(value))\n    return { r: { p: value.source, f: value.flags } };\n  for (const [k, ctor] of Object.entries(typedArrayConstructors)) {\n    if (isTypedArray(value, ctor))\n      return { ta: { b: typedArrayToBase64(value), k } };\n  }\n  const id = visitorInfo.visited.get(value);\n  if (id)\n    return { ref: id };\n  if (Array.isArray(value)) {\n    const a = [];\n    const id2 = ++visitorInfo.lastId;\n    visitorInfo.visited.set(value, id2);\n    for (let i = 0; i < value.length; ++i)\n      a.push(serialize(value[i], handleSerializer, visitorInfo));\n    return { a, id: id2 };\n  }\n  if (typeof value === \"object\") {\n    const o = [];\n    const id2 = ++visitorInfo.lastId;\n    visitorInfo.visited.set(value, id2);\n    for (const name of Object.keys(value)) {\n      let item;\n      try {\n        item = value[name];\n      } catch (e) {\n        continue;\n      }\n      if (name === \"toJSON\" && typeof item === \"function\")\n        o.push({ k: name, v: { o: [], id: 0 } });\n      else\n        o.push({ k: name, v: serialize(item, handleSerializer, visitorInfo) });\n    }\n    let jsonWrapper;\n    try {\n      if (o.length === 0 && value.toJSON && typeof value.toJSON === \"function\")\n        jsonWrapper = { value: value.toJSON() };\n    } catch (e) {\n    }\n    if (jsonWrapper)\n      return innerSerialize(jsonWrapper.value, handleSerializer, visitorInfo);\n    return { o, id: id2 };\n  }\n}\n\n// packages/injected/src/utilityScript.ts\nvar UtilityScript = class {\n  constructor(global, isUnderTest) {\n    var _a, _b, _c, _d, _e, _f, _g, _h;\n    this.global = global;\n    this.isUnderTest = isUnderTest;\n    if (global.__pwClock) {\n      this.builtins = global.__pwClock.builtins;\n    } else {\n      this.builtins = {\n        setTimeout: (_a = global.setTimeout) == null ? void 0 : _a.bind(global),\n        clearTimeout: (_b = global.clearTimeout) == null ? void 0 : _b.bind(global),\n        setInterval: (_c = global.setInterval) == null ? void 0 : _c.bind(global),\n        clearInterval: (_d = global.clearInterval) == null ? void 0 : _d.bind(global),\n        requestAnimationFrame: (_e = global.requestAnimationFrame) == null ? void 0 : _e.bind(global),\n        cancelAnimationFrame: (_f = global.cancelAnimationFrame) == null ? void 0 : _f.bind(global),\n        requestIdleCallback: (_g = global.requestIdleCallback) == null ? void 0 : _g.bind(global),\n        cancelIdleCallback: (_h = global.cancelIdleCallback) == null ? void 0 : _h.bind(global),\n        performance: global.performance,\n        Intl: global.Intl,\n        Date: global.Date\n      };\n    }\n    if (this.isUnderTest)\n      global.builtins = this.builtins;\n  }\n  evaluate(isFunction, returnByValue, expression, argCount, ...argsAndHandles) {\n    const args = argsAndHandles.slice(0, argCount);\n    const handles = argsAndHandles.slice(argCount);\n    const parameters = [];\n    for (let i = 0; i < args.length; i++)\n      parameters[i] = parseEvaluationResultValue(args[i], handles);\n    let result = this.global.eval(expression);\n    if (isFunction === true) {\n      result = result(...parameters);\n    } else if (isFunction === false) {\n      result = result;\n    } else {\n      if (typeof result === \"function\")\n        result = result(...parameters);\n    }\n    return returnByValue ? this._promiseAwareJsonValueNoThrow(result) : result;\n  }\n  jsonValue(returnByValue, value) {\n    if (value === void 0)\n      return void 0;\n    return serializeAsCallArgument(value, (value2) => ({ fallThrough: value2 }));\n  }\n  _promiseAwareJsonValueNoThrow(value) {\n    const safeJson = (value2) => {\n      try {\n        return this.jsonValue(true, value2);\n      } catch (e) {\n        return void 0;\n      }\n    };\n    if (value && typeof value === \"object\" && typeof value.then === \"function\") {\n      return (async () => {\n        const promiseValue = await value;\n        return safeJson(promiseValue);\n      })();\n    }\n    return safeJson(value);\n  }\n};\n\n        return new (module.exports.UtilityScript())(globalThis, false);\n      })();",
+ "injected": "(() => { class InjectedScript {\n  constructor(browserName) { this._browserName = browserName; }\n  retarget(node, behavior) {\n    let element = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;\n    if (!element)\n      return null;\n    if (behavior === \"none\")\n      return element;\n    if (!element.matches(\"input, textarea, select\") && !element.isContentEditable) {\n      if (behavior === \"button-link\")\n        element = element.closest(\"button, [role=button], a, [role=link]\") || element;\n      else\n        element = element.closest(\"button, [role=button], [role=checkbox], [role=radio]\") || element;\n    }\n    if (behavior === \"follow-label\") {\n      if (!element.matches(\"a, input, textarea, button, select, [role=link], [role=button], [role=checkbox], [role=radio]\") && !element.isContentEditable) {\n        const enclosingLabel = element.closest(\"label\");\n        if (enclosingLabel && enclosingLabel.control)\n          element = enclosingLabel.control;\n      }\n    }\n    return element;\n  }\n  setInputFiles(node, payloads) {\n    if (node.nodeType !== Node.ELEMENT_NODE)\n      return \"Node is not of type HTMLElement\";\n    const element = node;\n    if (element.nodeName !== \"INPUT\")\n      return \"Not an <input> element\";\n    const input = element;\n    const type = (input.getAttribute(\"type\") || \"\").toLowerCase();\n    if (type !== \"file\")\n      return \"Not an input[type=file] element\";\n    const files = payloads.map((file) => {\n      const bytes = Uint8Array.from(atob(file.buffer), (c) => c.charCodeAt(0));\n      return new File([bytes], file.name, { type: file.mimeType, lastModified: file.lastModifiedMs });\n    });\n    const dt = new DataTransfer();\n    for (const file of files)\n      dt.items.add(file);\n    input.files = dt.files;\n    input.dispatchEvent(new Event(\"input\", { bubbles: true, composed: true }));\n    input.dispatchEvent(new Event(\"change\", { bubbles: true }));\n  }\n  createStacklessError(message) {\n    if (this._browserName === \"firefox\") {\n      const error2 = new Error(\"Error: \" + message);\n      error2.stack = \"\";\n      return error2;\n    }\n    const error = new Error(message);\n    delete error.stack;\n    return error;\n  }\n}\nreturn new InjectedScript(\"chromium\"); })()",
+ "cases": [
+  {
+   "name": "one",
+   "id": "f",
+   "retarget": {
+    "functionDeclaration": "(utilityScript, ...args) => utilityScript.evaluate(...args)",
+    "objectId": "$utility",
+    "arguments": [
+     {
+      "objectId": "$utility"
+     },
+     {
+      "value": true
+     },
+     {
+      "value": false
+     },
+     {
+      "value": "([injected, node, { multiple: multiple2, directoryUpload }]) => {\n      const element = injected.retarget(node, \"follow-label\");\n      if (!element)\n        return;\n      if (element.tagName !== \"INPUT\")\n        throw injected.createStacklessError(\"Node is not an HTMLInputElement\");\n      const inputElement = element;\n      if (multiple2 && !inputElement.multiple && !inputElement.webkitdirectory)\n        throw injected.createStacklessError(\"Non-multiple file input can only accept single file\");\n      if (directoryUpload && !inputElement.webkitdirectory)\n        throw injected.createStacklessError(\"File input does not support directories, pass individual files instead\");\n      if (!directoryUpload && inputElement.webkitdirectory)\n        throw injected.createStacklessError(\"[webkitdirectory] input requires passing a path to a directory\");\n      return inputElement;\n    }"
+     },
+     {
+      "value": 1
+     },
+     {
+      "value": {
+       "a": [
+        {
+         "h": 0
+        },
+        {
+         "h": 1
+        },
+        {
+         "o": [
+          {
+           "k": "multiple",
+           "v": {
+            "v": "undefined"
+           }
+          },
+          {
+           "k": "directoryUpload",
+           "v": false
+          }
+         ],
+         "id": 2
+        }
+       ],
+       "id": 1
+      }
+     },
+     {
+      "objectId": "$injected"
+     },
+     {
+      "objectId": "$node"
+     }
+    ],
+    "returnByValue": false,
+    "awaitPromise": true,
+    "userGesture": true
+   },
+   "set": {
+    "functionDeclaration": "(utilityScript, ...args) => utilityScript.evaluate(...args)",
+    "objectId": "$utility",
+    "arguments": [
+     {
+      "objectId": "$utility"
+     },
+     {
+      "value": true
+     },
+     {
+      "value": true
+     },
+     {
+      "value": "([injected, node, files]) => injected.setInputFiles(node, files)"
+     },
+     {
+      "value": 1
+     },
+     {
+      "value": {
+       "a": [
+        {
+         "h": 0
+        },
+        {
+         "h": 1
+        },
+        {
+         "a": [
+          {
+           "o": [
+            {
+             "k": "name",
+             "v": "note.txt"
+            },
+            {
+             "k": "mimeType",
+             "v": "text/plain"
+            },
+            {
+             "k": "buffer",
+             "v": "aGVsbG8="
+            },
+            {
+             "k": "lastModifiedMs",
+             "v": {
+              "v": "undefined"
+             }
+            }
+           ],
+           "id": 3
+          }
+         ],
+         "id": 2
+        }
+       ],
+       "id": 1
+      }
+     },
+     {
+      "objectId": "$injected"
+     },
+     {
+      "objectId": "$input"
+     }
+    ],
+    "returnByValue": true,
+    "awaitPromise": true,
+    "userGesture": true
+   },
+   "want": {
+    "log": [
+     "input,f,1,Event,false,true,true,false",
+     "change,f,1,Event,false,true,false,false"
+    ],
+    "value": "C:\\fakepath\\note.txt",
+    "fresh": true,
+    "files": [
+     [
+      "File",
+      "note.txt",
+      5,
+      "text/plain",
+      "",
+      "104 101 108 108 111"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "replace",
+   "id": "f",
+   "retarget": {
+    "functionDeclaration": "(utilityScript, ...args) => utilityScript.evaluate(...args)",
+    "objectId": "$utility",
+    "arguments": [
+     {
+      "objectId": "$utility"
+     },
+     {
+      "value": true
+     },
+     {
+      "value": false
+     },
+     {
+      "value": "([injected, node, { multiple: multiple2, directoryUpload }]) => {\n      const element = injected.retarget(node, \"follow-label\");\n      if (!element)\n        return;\n      if (element.tagName !== \"INPUT\")\n        throw injected.createStacklessError(\"Node is not an HTMLInputElement\");\n      const inputElement = element;\n      if (multiple2 && !inputElement.multiple && !inputElement.webkitdirectory)\n        throw injected.createStacklessError(\"Non-multiple file input can only accept single file\");\n      if (directoryUpload && !inputElement.webkitdirectory)\n        throw injected.createStacklessError(\"File input does not support directories, pass individual files instead\");\n      if (!directoryUpload && inputElement.webkitdirectory)\n        throw injected.createStacklessError(\"[webkitdirectory] input requires passing a path to a directory\");\n      return inputElement;\n    }"
+     },
+     {
+      "value": 1
+     },
+     {
+      "value": {
+       "a": [
+        {
+         "h": 0
+        },
+        {
+         "h": 1
+        },
+        {
+         "o": [
+          {
+           "k": "multiple",
+           "v": {
+            "v": "undefined"
+           }
+          },
+          {
+           "k": "directoryUpload",
+           "v": false
+          }
+         ],
+         "id": 2
+        }
+       ],
+       "id": 1
+      }
+     },
+     {
+      "objectId": "$injected"
+     },
+     {
+      "objectId": "$node"
+     }
+    ],
+    "returnByValue": false,
+    "awaitPromise": true,
+    "userGesture": true
+   },
+   "set": {
+    "functionDeclaration": "(utilityScript, ...args) => utilityScript.evaluate(...args)",
+    "objectId": "$utility",
+    "arguments": [
+     {
+      "objectId": "$utility"
+     },
+     {
+      "value": true
+     },
+     {
+      "value": true
+     },
+     {
+      "value": "([injected, node, files]) => injected.setInputFiles(node, files)"
+     },
+     {
+      "value": 1
+     },
+     {
+      "value": {
+       "a": [
+        {
+         "h": 0
+        },
+        {
+         "h": 1
+        },
+        {
+         "a": [
+          {
+           "o": [
+            {
+             "k": "name",
+             "v": "other.bin"
+            },
+            {
+             "k": "mimeType",
+             "v": "Application/X-Test"
+            },
+            {
+             "k": "buffer",
+             "v": "AMO/0Y8="
+            },
+            {
+             "k": "lastModifiedMs",
+             "v": {
+              "v": "undefined"
+             }
+            }
+           ],
+           "id": 3
+          }
+         ],
+         "id": 2
+        }
+       ],
+       "id": 1
+      }
+     },
+     {
+      "objectId": "$injected"
+     },
+     {
+      "objectId": "$input"
+     }
+    ],
+    "returnByValue": true,
+    "awaitPromise": true,
+    "userGesture": true
+   },
+   "want": {
+    "log": [
+     "input,f,1,Event,false,true,true,false",
+     "change,f,1,Event,false,true,false,false"
+    ],
+    "value": "C:\\fakepath\\other.bin",
+    "fresh": true,
+    "files": [
+     [
+      "File",
+      "other.bin",
+      5,
+      "application/x-test",
+      "",
+      "0 195 191 209 143"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "many",
+   "id": "m",
+   "retarget": {
+    "functionDeclaration": "(utilityScript, ...args) => utilityScript.evaluate(...args)",
+    "objectId": "$utility",
+    "arguments": [
+     {
+      "objectId": "$utility"
+     },
+     {
+      "value": true
+     },
+     {
+      "value": false
+     },
+     {
+      "value": "([injected, node, { multiple: multiple2, directoryUpload }]) => {\n      const element = injected.retarget(node, \"follow-label\");\n      if (!element)\n        return;\n      if (element.tagName !== \"INPUT\")\n        throw injected.createStacklessError(\"Node is not an HTMLInputElement\");\n      const inputElement = element;\n      if (multiple2 && !inputElement.multiple && !inputElement.webkitdirectory)\n        throw injected.createStacklessError(\"Non-multiple file input can only accept single file\");\n      if (directoryUpload && !inputElement.webkitdirectory)\n        throw injected.createStacklessError(\"File input does not support directories, pass individual files instead\");\n      if (!directoryUpload && inputElement.webkitdirectory)\n        throw injected.createStacklessError(\"[webkitdirectory] input requires passing a path to a directory\");\n      return inputElement;\n    }"
+     },
+     {
+      "value": 1
+     },
+     {
+      "value": {
+       "a": [
+        {
+         "h": 0
+        },
+        {
+         "h": 1
+        },
+        {
+         "o": [
+          {
+           "k": "multiple",
+           "v": true
+          },
+          {
+           "k": "directoryUpload",
+           "v": false
+          }
+         ],
+         "id": 2
+        }
+       ],
+       "id": 1
+      }
+     },
+     {
+      "objectId": "$injected"
+     },
+     {
+      "objectId": "$node"
+     }
+    ],
+    "returnByValue": false,
+    "awaitPromise": true,
+    "userGesture": true
+   },
+   "set": {
+    "functionDeclaration": "(utilityScript, ...args) => utilityScript.evaluate(...args)",
+    "objectId": "$utility",
+    "arguments": [
+     {
+      "objectId": "$utility"
+     },
+     {
+      "value": true
+     },
+     {
+      "value": true
+     },
+     {
+      "value": "([injected, node, files]) => injected.setInputFiles(node, files)"
+     },
+     {
+      "value": 1
+     },
+     {
+      "value": {
+       "a": [
+        {
+         "h": 0
+        },
+        {
+         "h": 1
+        },
+        {
+         "a": [
+          {
+           "o": [
+            {
+             "k": "name",
+             "v": "a.txt"
+            },
+            {
+             "k": "mimeType",
+             "v": "text/plain"
+            },
+            {
+             "k": "buffer",
+             "v": "YQ=="
+            },
+            {
+             "k": "lastModifiedMs",
+             "v": {
+              "v": "undefined"
+             }
+            }
+           ],
+           "id": 3
+          },
+          {
+           "o": [
+            {
+             "k": "name",
+             "v": "файл b.json"
+            },
+            {
+             "k": "mimeType",
+             "v": "application/json"
+            },
+            {
+             "k": "buffer",
+             "v": "eyJrIjoxfQ=="
+            },
+            {
+             "k": "lastModifiedMs",
+             "v": {
+              "v": "undefined"
+             }
+            }
+           ],
+           "id": 4
+          },
+          {
+           "o": [
+            {
+             "k": "name",
+             "v": "a.txt"
+            },
+            {
+             "k": "mimeType",
+             "v": "text/plain"
+            },
+            {
+             "k": "buffer",
+             "v": ""
+            },
+            {
+             "k": "lastModifiedMs",
+             "v": {
+              "v": "undefined"
+             }
+            }
+           ],
+           "id": 5
+          }
+         ],
+         "id": 2
+        }
+       ],
+       "id": 1
+      }
+     },
+     {
+      "objectId": "$injected"
+     },
+     {
+      "objectId": "$input"
+     }
+    ],
+    "returnByValue": true,
+    "awaitPromise": true,
+    "userGesture": true
+   },
+   "want": {
+    "log": [
+     "input,m,3,Event,false,true,true,false",
+     "change,m,3,Event,false,true,false,false"
+    ],
+    "value": "C:\\fakepath\\a.txt",
+    "fresh": true,
+    "files": [
+     [
+      "File",
+      "a.txt",
+      1,
+      "text/plain",
+      "",
+      "97"
+     ],
+     [
+      "File",
+      "файл b.json",
+      7,
+      "application/json",
+      "",
+      "123 34 107 34 58 49 125"
+     ],
+     [
+      "File",
+      "a.txt",
+      0,
+      "text/plain",
+      "",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "name": "clear",
+   "id": "m",
+   "retarget": {
+    "functionDeclaration": "(utilityScript, ...args) => utilityScript.evaluate(...args)",
+    "objectId": "$utility",
+    "arguments": [
+     {
+      "objectId": "$utility"
+     },
+     {
+      "value": true
+     },
+     {
+      "value": false
+     },
+     {
+      "value": "([injected, node, { multiple: multiple2, directoryUpload }]) => {\n      const element = injected.retarget(node, \"follow-label\");\n      if (!element)\n        return;\n      if (element.tagName !== \"INPUT\")\n        throw injected.createStacklessError(\"Node is not an HTMLInputElement\");\n      const inputElement = element;\n      if (multiple2 && !inputElement.multiple && !inputElement.webkitdirectory)\n        throw injected.createStacklessError(\"Non-multiple file input can only accept single file\");\n      if (directoryUpload && !inputElement.webkitdirectory)\n        throw injected.createStacklessError(\"File input does not support directories, pass individual files instead\");\n      if (!directoryUpload && inputElement.webkitdirectory)\n        throw injected.createStacklessError(\"[webkitdirectory] input requires passing a path to a directory\");\n      return inputElement;\n    }"
+     },
+     {
+      "value": 1
+     },
+     {
+      "value": {
+       "a": [
+        {
+         "h": 0
+        },
+        {
+         "h": 1
+        },
+        {
+         "o": [
+          {
+           "k": "multiple",
+           "v": {
+            "v": "undefined"
+           }
+          },
+          {
+           "k": "directoryUpload",
+           "v": false
+          }
+         ],
+         "id": 2
+        }
+       ],
+       "id": 1
+      }
+     },
+     {
+      "objectId": "$injected"
+     },
+     {
+      "objectId": "$node"
+     }
+    ],
+    "returnByValue": false,
+    "awaitPromise": true,
+    "userGesture": true
+   },
+   "set": {
+    "functionDeclaration": "(utilityScript, ...args) => utilityScript.evaluate(...args)",
+    "objectId": "$utility",
+    "arguments": [
+     {
+      "objectId": "$utility"
+     },
+     {
+      "value": true
+     },
+     {
+      "value": true
+     },
+     {
+      "value": "([injected, node, files]) => injected.setInputFiles(node, files)"
+     },
+     {
+      "value": 1
+     },
+     {
+      "value": {
+       "a": [
+        {
+         "h": 0
+        },
+        {
+         "h": 1
+        },
+        {
+         "a": [],
+         "id": 2
+        }
+       ],
+       "id": 1
+      }
+     },
+     {
+      "objectId": "$injected"
+     },
+     {
+      "objectId": "$input"
+     }
+    ],
+    "returnByValue": true,
+    "awaitPromise": true,
+    "userGesture": true
+   },
+   "want": {
+    "log": [
+     "input,m,0,Event,false,true,true,false",
+     "change,m,0,Event,false,true,false,false"
+    ],
+    "value": "",
+    "fresh": true,
+    "files": []
+   }
+  }
+ ]
+}

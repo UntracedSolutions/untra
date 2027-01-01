@@ -1,0 +1,113 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>input</title>
+<style>
+html, body { margin: 0; padding: 0; }
+body { width: 800px; height: 600px; position: relative; overflow: hidden; font: 16px/20px monospace; }
+div, button, a, label, input, textarea, p { position: absolute; box-sizing: border-box; margin: 0; padding: 0; }
+#outer { left: 20px; top: 20px; width: 200px; height: 200px; background: #ccc; }
+#inner { left: 50px; top: 50px; width: 100px; height: 100px; background: #888; }
+#btn { left: 260px; top: 20px; width: 120px; height: 40px; border: 0; background: #eee; font: inherit; }
+#lnk { left: 260px; top: 80px; width: 120px; height: 20px; display: block; }
+#lbl { left: 260px; top: 120px; width: 120px; height: 20px; display: block; }
+#txt { left: 420px; top: 20px; width: 200px; height: 30px; border: 1px solid #000; font: inherit; }
+#ta { left: 420px; top: 70px; width: 200px; height: 80px; border: 1px solid #000; font: inherit; resize: none; }
+#ce { left: 420px; top: 170px; width: 200px; height: 40px; border: 1px solid #000; }
+#para { left: 20px; top: 260px; width: 600px; height: 60px; }
+#scroll { left: 20px; top: 340px; width: 200px; height: 100px; overflow: auto; }
+#tall { position: static; height: 1000px; }
+</style></head>
+<body>
+<div id="outer"><div id="inner"></div></div>
+<button id="btn" type="button">button</button>
+<a id="lnk" href="#nowhere">link</a>
+<label id="lbl" for="txt">label</label>
+<input id="txt" type="text">
+<textarea id="ta"></textarea>
+<div id="ce" contenteditable="true"></div>
+<p id="para">alpha beta gamma delta epsilon</p>
+<div id="scroll"><div id="tall"></div></div>
+<script>
+'use strict';
+const LOG = [];
+const TYPES = ['pointerover', 'pointerenter', 'pointerdown', 'pointermove', 'pointerup', 'pointercancel',
+  'pointerout', 'pointerleave', 'gotpointercapture', 'lostpointercapture', 'mouseover', 'mouseenter',
+  'mousedown', 'mousemove', 'mouseup', 'mouseout', 'mouseleave', 'click', 'auxclick', 'dblclick',
+  'contextmenu', 'wheel', 'scroll', 'keydown', 'keypress', 'keyup', 'beforeinput', 'input', 'change',
+  'focus', 'blur', 'focusin', 'focusout', 'compositionstart', 'compositionupdate', 'compositionend',
+  'select', 'selectstart', 'dragstart', 'textInput'];
+function name(n) {
+  if (!n) return null;
+  if (n === window) return 'window';
+  if (n === document) return 'document';
+  return n.id || n.nodeName.toLowerCase();
+}
+function mods(e) {
+  return (e.altKey ? 'A' : '') + (e.ctrlKey ? 'C' : '') + (e.metaKey ? 'M' : '') + (e.shiftKey ? 'S' : '');
+}
+function record(e) {
+  const r = { type: e.type, target: name(e.target), trusted: e.isTrusted };
+  if (e instanceof MouseEvent) {
+    Object.assign(r, { button: e.button, buttons: e.buttons, detail: e.detail, clientX: e.clientX,
+      clientY: e.clientY, screenX: e.screenX, screenY: e.screenY, offsetX: e.offsetX, offsetY: e.offsetY,
+      movementX: e.movementX, movementY: e.movementY, related: name(e.relatedTarget), mods: mods(e) });
+  }
+  if (typeof PointerEvent === 'function' && e instanceof PointerEvent) {
+    Object.assign(r, { pointerType: e.pointerType, pointerId: e.pointerId, isPrimary: e.isPrimary,
+      pressure: e.pressure, tangentialPressure: e.tangentialPressure, tiltX: e.tiltX, tiltY: e.tiltY,
+      twist: e.twist, width: e.width, height: e.height });
+  }
+  if (e instanceof WheelEvent) Object.assign(r, { deltaX: e.deltaX, deltaY: e.deltaY, deltaMode: e.deltaMode });
+  if (e instanceof KeyboardEvent) {
+    Object.assign(r, { key: e.key, code: e.code, location: e.location, repeat: e.repeat,
+      isComposing: e.isComposing, mods: mods(e), keyCode: e.keyCode, charCode: e.charCode, which: e.which });
+  }
+  if (typeof InputEvent === 'function' && e instanceof InputEvent) {
+    Object.assign(r, { inputType: e.inputType, data: e.data, isComposing: e.isComposing });
+  }
+  if (e instanceof FocusEvent) r.related = name(e.relatedTarget);
+  LOG.push(r);
+}
+for (const t of TYPES) window.addEventListener(t, record, true);
+// selectionchange ставится задачей и коалесцируется (Selection API), поэтому её место и число
+// в журнале зависят от таймингов даже у самого Chrome; сравниваем множество (цель, isTrusted)
+// событий за сценарий и итоговое выделение.
+const SELCHANGED = new Set();
+document.addEventListener('selectionchange', e => SELCHANGED.add(name(e.target) + (e.isTrusted ? '' : ' untrusted')));
+document.getElementById('lnk').addEventListener('click', e => e.preventDefault());
+const settle = () => new Promise(r => setTimeout(r, 50));
+window.__reset = async function (txt) {
+  if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+  getSelection().removeAllRanges();
+  document.getElementById('txt').value = txt || '';
+  document.getElementById('ta').value = '';
+  document.getElementById('ce').textContent = '';
+  document.getElementById('scroll').scrollTop = 0;
+  await settle();
+  LOG.length = 0;
+  SELCHANGED.clear();
+  return true;
+};
+window.__dump = async function () {
+  await settle();
+  const s = getSelection();
+  const ae = document.activeElement;
+  const state = {
+    active: name(ae),
+    txt: document.getElementById('txt').value,
+    ta: document.getElementById('ta').value,
+    ce: document.getElementById('ce').textContent,
+    sel: s.toString(),
+    anchor: name(s.anchorNode && (s.anchorNode.nodeType === 3 ? s.anchorNode.parentNode : s.anchorNode)),
+    anchorOffset: s.anchorOffset,
+    focusOffset: s.focusOffset,
+    fieldSel: ae && 'selectionStart' in ae ? [ae.selectionStart, ae.selectionEnd, ae.selectionDirection] : null,
+    scrollTop: document.getElementById('scroll').scrollTop,
+    hash: location.hash,
+    selectionchange: [...SELCHANGED].sort(),
+    // окно на экране: ворота выводят из него ожидаемое screenX − clientX
+    win: { screenX, screenY, outerWidth, outerHeight, innerWidth, innerHeight },
+  };
+  return JSON.stringify({ log: LOG.slice(), state });
+};
+</script>
+</body></html>

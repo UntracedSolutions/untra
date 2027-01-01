@@ -1,0 +1,20 @@
+# FFI к ANGLE (EGL/GLES) — ADR 071: `unsafe` только в `src/ffi.rs` (`#![deny(unsafe_code)]` в
+# корне крейта, `allow` — у одного модуля), поэтому без `[lints] workspace = true`.
+[package]
+name = "untra-webgl"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[features]
+# `fail_allocation_for_testing` — включается из `[dev-dependencies]` `untra-page`: сборка продукта её не видит.
+testing = []
+
+[dependencies]
+# Загрузка libEGL/libGLESv2 по запросу (ADR 068, 071); версия — уже в `Cargo.lock`.
+libloading = "=0.8.9"
+
+[dev-dependencies]
+workspace-hack = { version = "0.1", path = "../workspace-hack" }
+sha2 = "=0.10.9"

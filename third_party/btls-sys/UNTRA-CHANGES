@@ -1,0 +1,9 @@
+Untra: btls-sys 0.5.6 (crates.io, MIT, LICENSE-MIT), ADR 017.
+
+Источник: crates.io btls-sys 0.5.6. Код не менялся.
+Удалено: deps/boringssl (встроенный BoringSSL) и patches/ (патчи btls к нему).
+Сборка: BoringSSL ревизии Chrome 157 (5b83e5d1abf0ae0033ae52ab579d906b67633b2c,
+versions.toml [boringssl]) из /Volumes/Untra/refs/boringssl, без патчей —
+переменные BORING_BSSL_SOURCE_PATH и BORING_BSSL_ASSUME_PATCHED в
+.cargo/config.toml (штатный механизм build/config.rs).
+Подключение: [patch.crates-io] в корневом Cargo.toml.

@@ -1,0 +1,124 @@
+Источник: crates.io, taffy 0.15.1 (https://github.com/DioxusLabs/taffy, коммит
+0064bd54cbe38bf1d8bcd6ec6ab0704d45fb048a), лицензия MIT. Решение — ADR 124.
+Скопировано из кэша cargo без изменений (Cargo.lock, .cargo-ok, .cargo_vcs_info.json не взяты).
+В пакете crates.io нет файла лицензии (include: src, examples, Cargo.toml, README.md):
+LICENSE — текст файла LICENSE из репозитория апстрима на том же коммите
+(https://raw.githubusercontent.com/DioxusLabs/taffy/0064bd54cbe38bf1d8bcd6ec6ab0704d45fb048a/LICENSE,
+прочитан 2026-12-20); при обновлении взять LICENSE нового тега.
+Правки помечены `UNTRA`.
+
+Изменения Untra:
+- src/compute/block.rs (`perform_final_layout_on_in_flow_children`, `BlockContext`): принудительный
+  clearance — как в Blink (core/layout/block_layout_algorithm.cc), правило одно: примыкающие float
+  есть, только пока BFC-смещение блока неизвестно (`is_unresolved`: поля детей ещё схлопываются с
+  верхним полем самого блока; в Blink `!container_builder_.BfcBlockOffset()`).
+  1. `forced_clearance` считается до раскладки ребёнка и только при `is_unresolved` (:2354,
+     `HasClearancePastAdjoiningFloats` :162). Раньше его делали принудительным и float внутри самого
+     блока с `clear` (python.org: -2 px), и float в контейнере с известным смещением (корень BFC).
+  2. Ребёнок получает примыкающие float родителя и возвращает свои, только пока смещение родителя
+     неизвестно и clearance не принудительный (:3637, :2741, :1502). Раньше они доходили до детей
+     блока, уже отодвинутого за float. `top_adjoining_floats` и `merge_adjoining_floats` убраны.
+  3. Вместо флагов хранится низ примыкающих float относительно верха блока (`AdjoiningFloats`) и
+     отдельно порог float, стоявших раньше: поля, выходящие из контейнера, двигают первые и не
+     двигают вторые. Blink для этого раскладывает контейнер заново на найденном смещении
+     (`kBfcBlockOffsetResolved`); здесь повторной раскладки нет.
+  4. При принудительном clearance ребёнок раскладывается сразу на смещении clearance
+     (`forced_bfc_block_offset`, :2379), а не на оценке по полям.
+  Тесты — crates/layout/tests/layout/clearance.rs.
+- src/tree/cache.rs (`Measurement`, `Cache::get`, `Cache::store`): запись замера (`ComputeSize`)
+  хранит вместе с размером и базовые линии. Апстрим хранит только размер и при попадании в кэш
+  отдаёт `Baselines::NONE`, а раскладка таблицы (crates/layout/src/table.rs) берёт базовую линию
+  строки из замера ячейки: повторный проход по запомненному замеру сдвигал ячейки с
+  `vertical-align: baseline`. В Blink базовые линии — часть результата раскладки и при замере
+  (core/layout/layout_result.h, physical_box_fragment.h `FirstBaseline`).
+  Тест — crates/layout/tests/layout/partial_layout.rs (`table_repeat_keeps_cell_baselines`).
+- src/tree/cache.rs (`CacheKey::mode`): режим (`sizing_mode`,
+  `vertical_margins_are_collapsible`) — часть ключа записи, а не один на все записи. Апстрим
+  сбрасывает кэш узла при смене режима и считает, что за проход она невозможна; у нас элемент flex
+  меряется и со своей шириной (вклад во внутренние размеры контейнера, `layout/src/flex.rs`), и без
+  неё (основа flex), и каждая смена теряла все замеры поддерева. Счётчик апстрима
+  `cache_mode_change_evictions` потерял смысл и убран; `without_cached_measurements` (отладочная
+  сборка) — образец для сверки. Тесты — в cache.rs и crates/layout/tests/layout/measure_cache.rs.
+- src/tree/cache.rs (`Cache::key_parent_height`, `Cache::get`): у отмеченного узла ключ замера
+  сравнивает обе оси размера родителя. Апстрим сравнивает только ширину: замер бокса с высотой
+  в процентах от прежней высоты родителя отдавался и при новой. В Blink высота основы процентов —
+  часть входа (`ConstraintSpace::PercentageResolutionBlockSize`), но важна только зависящим от неё
+  (`CalculateSizeBasedLayoutCacheStatus`), поэтому отмечает раскладчик, а не все узлы.
+  Тест — crates/layout/tests/layout/partial_layout.rs (`percent_basis_change_remeasures`).
+- src/tree/cache.rs (`Cache::set_outer_key`, `CacheKey::outer`): значение вне `LayoutInput`, от
+  которого зависит раскладка узла, — часть ключа замера и раскладки. Апстрим такого не знает:
+  flex-контейнер (crates/layout/src/flex.rs) на время раскладки ставит элементу с `aspect-ratio`
+  наименьший размер, и запомненное под одним размером отдавалось бы при другом. Сброс вместо
+  ключа удваивает число вычислений на каждом уровне вложенных flex.
+  Тест — crates/layout/tests/layout/partial_layout.rs (`nested_unkeyed_work_is_bounded`).
+- src/tree/cache.rs (`Cache::provisional_entries`), src/tree/layout.rs (`LayoutInput::is_provisional`):
+  раскладка элемента сетки ради базовой линии (`GridItem::layout_for_baseline`) хранится отдельно от
+  итоговой, две последние. У апстрима запись раскладки одна: сетка на каждый свой расчёт просит у
+  вложенной то одну, то другую, они вытесняют друг друга, и работа удваивается на каждом уровне.
+  В Blink у бокса тоже отдельные `measure_cache_` и итоговая раскладка (layout_box.cc:2514
+  `SetCachedLayoutResult`). Места потомков после ответа из записи — от последней раскладки
+  (там же `SetFragmentChildrenInvalid`), поэтому итоговой раскладке такая запись не отдаётся.
+  Тест — crates/layout/tests/layout/partial_layout.rs (`nested_unkeyed_work_is_bounded`).
+- subgrid (CSS Grid 2 §9) по Blink 157 `core/layout/grid` (g/subgrid): `compute/grid/subgrid.rs`,
+  `compute/grid/subgrid_names.rs`. Сетка без подсеток идёт прежним путём.
+  1. `Style::subgrid`, `Style::gap_is_normal`, `GridItemStyle::subgrid_axes`/`gap_is_normal`;
+     `LayoutGridContainer::subgrid_geometry`/`set_subgrid_geometry` — охват, дорожки, промежуток,
+     имена линий и области от родителя.
+  2. Шаги 2–5 вынесены в `place_children`; по подсеточной оси явная сетка — охват подсетки,
+     неявных дорожек нет, элементы зажаты в область до авторазмещения и после него
+     (`ClampGridItemsToFitSubgridArea`, `SubgridSpans` в placement.rs).
+  3. Имена линий и области родителя (`subgrid_names.rs`): `MergeNamedGridLinesWithParent`,
+     `ClampSubgridAreas`, `MergeAndClampGridAreasWithParent`; повторы `repeat(auto-fill, <имена>)`.
+     Имена оси — вхождения (линия, имя) по порядку линий (`AxisLineNames`): подсетка берёт срез
+     своего охвата, индекс имя → линии строит `NamedLineResolver` один раз на размещение. Цена —
+     число вхождений. Унаследованное хранится по узлу на время раскладки сетки
+     (`GridLevel::inherited`); счётчик шагов для тестов — `taffy::subgrid_name_steps` (только
+     отладочная сборка).
+  4. Элементы подсеток любой глубины добавляются в элементы корня по подсеточным осям
+     (`GridLevel::subgridded_items`, `BuildGridSizingSubtree`) с лишними полями
+     (`StartExtraMargin`/`EndExtraMargin`, `GridItem::extra_margin`); сама подсетка в этих осях не
+     участвует (`considered_for_sizing`), её размеры и `auto`-поля там не действуют, в том числе
+     при размещении (`align_and_position_item`); `AccommodateSubgridExtraMargins` после
+     инициализации дорожек. Вклад в строки меряется при итоговых ширинах колонок
+     (`GridLevel::own_tracks`). Элементы подсетки учитываются и в процентных дорожках сетки
+     неопределённого размера: там они `auto`.
+  5. Подсетка раскладывается на дорожках родителя без mbp на краях и половины разницы
+     промежутков внутри (`CreateSubgridTrackCollection`), при встречном `direction` — в обратном
+     порядке; разница делится пополам в 1/64 px с отбрасыванием, остаток — концу дорожки
+     (`half_gap_delta`); процентный промежуток пересчитывается от итогового размера сетки до
+     передачи подсеткам, без нового прохода; `normal` — промежуток родителя вместе с
+     распределением `justify-content`/`align-content`. Дорожка бывает меньше нуля, нулём
+     ограничена область (`CalculateSetSpanSize`).
+  6. `resolve_item_baselines` — часть размера строк, а не колонок (в апстриме — колонок, при
+     неизвестной ширине): элементы меряются в итоговых колонках, когда дорожки сетки уже переданы
+     подсеткам, и до раннего выхода при дорожках известного размера. Порядок Blink —
+     grid_layout_algorithm.cc:1259 `CompleteTrackSizingAlgorithm`, :947 `ComputeGridItemBaselines`,
+     :1476 `CreateConstraintSpaceForMeasure`. Прежде подсетка по колонкам мерялась под дорожками
+     прошлой раскладки. Элементы подсеток по строкам меряются и выравниваются там же, вместе с
+     элементами сетки, которой принадлежат строки, — и в строках известного размера; проценты их
+     высоты — от строки самой подсетки, без её mbp на краях (`layout_for_baseline`). Линия строки
+     остаётся в `GridTrack::baseline` и передаётся подсеткам (Blink — grid_track_collection.cc:863
+     `CreateSubgridBaselines`), те ставят по ней элементы после своей раскладки, сами линий не
+     считая (grid_layout_utils.cc `ComputeBaselineOffset`).
+     При повторе раскладки колонок строки (если они и так не считаются заново из-за процентных
+     дорожек или `gap`) считаются заново, если изменился размер хотя бы одной
+     колонки самой сетки и среди её элементов и элементов её подсеток по строкам есть
+     выравниваемый по базовой линии; без таких элементов — только если изменился вклад элемента
+     в строки. Сменились только колонки внутри
+     подсетки — повтор лишь по вкладу её элементов.
+     Сдвиг к базовой линии входит во вклад элемента в строку, но размер элемента не уменьшает
+     (апстрим вычитал его из места под `stretch` и проценты). Не участвует в выравнивании только
+     элемент, чья высота зависит от дорожки по содержимому (процент, `stretch`) и у которого нет
+     своей базовой линии (grid_item.cc:282 `SetAlignmentFallback`; апстрим исключал любой с
+     процентной высотой).
+  7. Повторный замер вкладов в колонки: подсеткам только по строкам внутри подсеток по колонкам
+     перед ним передаются строки, посчитанные первым проходом (`GridLevel::hand_down_rows`), как в
+     Blink (grid_layout_algorithm.cc:488 `HasSubgridWithIndefiniteStandaloneAxis`). Прежде
+     действовали дорожки того замера, который был последним, а он зависит от кэша. Только если
+     ширина может зависеть от высоты (`LayoutGridContainer::width_ignores_height`, у Blink —
+     `HasBlockSizeDependentGridItem`). Подсетки по строкам самой сетки меряются, как раньше, без
+     высоты строк (отличие от Blink; страница «p158» в subgrid_baseline.rs). После такого повтора
+     колонок строки у нас считаются заново, у Blink остаются прежними (там же; страница «p101»).
+  Тесты — crates/layout/tests/layout.rs subgrid_*, crates/layout/tests/layout/subgrid_debts.rs,
+  crates/layout/tests/layout/subgrid_baseline.rs и grid_baseline.rs (рамки Chrome).
+- examples/ с секциями `[[example]]` и Cargo.toml.orig убраны (№146): в сборке не участвуют.

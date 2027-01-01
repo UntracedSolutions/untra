@@ -1,0 +1,3268 @@
+{
+  "audio": {
+    "base_latency": 0.01,
+    "channel_count": 2,
+    "max_channel_count": 2,
+    "output_latency": 0,
+    "sample_rate": 44100
+  },
+  "connection": {
+    "downlink_raw_kbps": 1400,
+    "effective_type": "4g",
+    "rtt_raw_ms": 100,
+    "save_data": false
+  },
+  "features": {
+    "media_queries": {
+      "color_gamut": "srgb",
+      "dynamic_range": "standard",
+      "forced_colors": "none",
+      "inverted_colors": null,
+      "prefers_color_scheme": "light",
+      "prefers_contrast": "no-preference",
+      "prefers_reduced_motion": "no-preference",
+      "prefers_reduced_transparency": "no-preference"
+    },
+    "permissions": [
+      {
+        "name": "accelerometer",
+        "state": "granted"
+      },
+      {
+        "name": "background-fetch",
+        "state": "granted"
+      },
+      {
+        "name": "background-sync",
+        "state": "granted"
+      },
+      {
+        "name": "camera",
+        "state": "prompt"
+      },
+      {
+        "name": "camera-ptz",
+        "state": "prompt"
+      },
+      {
+        "name": "captured-surface-control",
+        "state": "prompt"
+      },
+      {
+        "name": "clipboard-read",
+        "state": "prompt"
+      },
+      {
+        "name": "clipboard-write",
+        "state": "granted"
+      },
+      {
+        "name": "display-capture",
+        "state": "prompt"
+      },
+      {
+        "name": "fullscreen",
+        "state": "denied"
+      },
+      {
+        "name": "geolocation",
+        "state": "prompt"
+      },
+      {
+        "name": "gyroscope",
+        "state": "granted"
+      },
+      {
+        "name": "idle-detection",
+        "state": "prompt"
+      },
+      {
+        "name": "keyboard-lock",
+        "state": "granted"
+      },
+      {
+        "name": "local-fonts",
+        "state": "prompt"
+      },
+      {
+        "name": "local-network",
+        "state": "prompt"
+      },
+      {
+        "name": "local-network-access",
+        "state": "prompt"
+      },
+      {
+        "name": "loopback-network",
+        "state": "prompt"
+      },
+      {
+        "name": "magnetometer",
+        "state": "granted"
+      },
+      {
+        "name": "microphone",
+        "state": "prompt"
+      },
+      {
+        "name": "midi",
+        "state": "prompt"
+      },
+      {
+        "name": "midi-sysex",
+        "state": "prompt"
+      },
+      {
+        "name": "notifications",
+        "state": "prompt"
+      },
+      {
+        "name": "payment-handler",
+        "state": "granted"
+      },
+      {
+        "name": "periodic-background-sync",
+        "state": "denied"
+      },
+      {
+        "name": "persistent-storage",
+        "state": "prompt"
+      },
+      {
+        "name": "pointer-lock",
+        "state": "granted"
+      },
+      {
+        "name": "screen-wake-lock",
+        "state": "granted"
+      },
+      {
+        "name": "storage-access",
+        "state": "granted"
+      },
+      {
+        "name": "top-level-storage-access",
+        "state": "prompt"
+      },
+      {
+        "name": "window-management",
+        "state": "prompt"
+      }
+    ]
+  },
+  "fonts": {
+    "antialiasing": "subpixel",
+    "default_sizes": {
+      "fixed": 13,
+      "standard": 16
+    },
+    "defaults": {
+      "cursive": "DejaVu Sans",
+      "fantasy": "DejaVu Sans",
+      "monospace": "DejaVu Sans Mono",
+      "sans_serif": "DejaVu Sans",
+      "serif": "DejaVu Serif",
+      "standard": "DejaVu Sans",
+      "standard_setting": "Times New Roman"
+    },
+    "fallback": {
+      "cursive": {
+        "Arab": [
+          "DejaVu Sans"
+        ],
+        "Armn": [
+          "DejaVu Sans"
+        ],
+        "Beng": [
+          "DejaVu Sans"
+        ],
+        "Cyrl": [
+          "DejaVu Sans"
+        ],
+        "Deva": [
+          "DejaVu Sans"
+        ],
+        "Ethi": [
+          "DejaVu Sans"
+        ],
+        "Geor": [
+          "DejaVu Sans"
+        ],
+        "Grek": [
+          "DejaVu Sans"
+        ],
+        "Gujr": [
+          "DejaVu Sans"
+        ],
+        "Guru": [
+          "DejaVu Sans"
+        ],
+        "Hang": [
+          "DejaVu Sans"
+        ],
+        "Hang:Hans": [
+          "DejaVu Sans"
+        ],
+        "Hang:Hant": [
+          "DejaVu Sans"
+        ],
+        "Hang:Jpan": [
+          "DejaVu Sans"
+        ],
+        "Hang:Kore": [
+          "DejaVu Sans"
+        ],
+        "Hani": [
+          "DejaVu Sans"
+        ],
+        "Hani:Hans": [
+          "DejaVu Sans"
+        ],
+        "Hani:Hant": [
+          "DejaVu Sans"
+        ],
+        "Hani:Jpan": [
+          "DejaVu Sans"
+        ],
+        "Hani:Kore": [
+          "DejaVu Sans"
+        ],
+        "Hebr": [
+          "DejaVu Sans"
+        ],
+        "Hira": [
+          "DejaVu Sans"
+        ],
+        "Hira:Hans": [
+          "DejaVu Sans"
+        ],
+        "Hira:Hant": [
+          "DejaVu Sans"
+        ],
+        "Hira:Jpan": [
+          "DejaVu Sans"
+        ],
+        "Hira:Kore": [
+          "DejaVu Sans"
+        ],
+        "Khmr": [
+          "DejaVu Sans"
+        ],
+        "Knda": [
+          "DejaVu Sans"
+        ],
+        "Laoo": [
+          "DejaVu Sans"
+        ],
+        "Latn": [
+          "DejaVu Sans"
+        ],
+        "Mlym": [
+          "DejaVu Sans"
+        ],
+        "Mymr": [
+          "DejaVu Sans"
+        ],
+        "Sinh": [
+          "DejaVu Sans"
+        ],
+        "Syrc": [
+          "DejaVu Sans"
+        ],
+        "Taml": [
+          "DejaVu Sans"
+        ],
+        "Telu": [
+          "DejaVu Sans"
+        ],
+        "Thaa": [
+          "DejaVu Sans"
+        ],
+        "Thai": [
+          "DejaVu Sans"
+        ],
+        "Tibt": [
+          "DejaVu Sans"
+        ],
+        "Zsye": [
+          "DejaVu Sans"
+        ],
+        "block:Alchemical_Symbols": [
+          "DejaVu Sans"
+        ],
+        "block:Arabic_Mathematical_Alphabetic_Symbols": [
+          "DejaVu Sans"
+        ],
+        "block:Arrows": [
+          "DejaVu Sans"
+        ],
+        "block:Dingbats": [
+          "DejaVu Sans"
+        ],
+        "block:Emoticons": [
+          "DejaVu Sans"
+        ],
+        "block:Enclosed_Alphanumeric_Supplement": [
+          "DejaVu Sans"
+        ],
+        "block:Geometric_Shapes": [
+          "DejaVu Sans"
+        ],
+        "block:Geometric_Shapes_Extended": [
+          "DejaVu Sans"
+        ],
+        "block:Mathematical_Alphanumeric_Symbols": [
+          "DejaVu Serif"
+        ],
+        "block:Mathematical_Operators": [
+          "DejaVu Sans"
+        ],
+        "block:Miscellaneous_Mathematical_Symbols_A": [
+          "DejaVu Sans"
+        ],
+        "block:Miscellaneous_Mathematical_Symbols_B": [
+          "DejaVu Sans"
+        ],
+        "block:Miscellaneous_Symbols": [
+          "DejaVu Sans"
+        ],
+        "block:Miscellaneous_Symbols_And_Arrows": [
+          "DejaVu Sans"
+        ],
+        "block:Miscellaneous_Symbols_And_Pictographs": [
+          "DejaVu Sans"
+        ],
+        "block:Miscellaneous_Technical": [
+          "DejaVu Sans"
+        ],
+        "block:Playing_Cards": [
+          "DejaVu Sans"
+        ],
+        "block:Supplemental_Arrows_A": [
+          "DejaVu Sans"
+        ],
+        "block:Supplemental_Arrows_B": [
+          "DejaVu Serif"
+        ],
+        "block:Supplemental_Mathematical_Operators": [
+          "DejaVu Sans"
+        ],
+        "block:Transport_And_Map_Symbols": [
+          "DejaVu Sans"
+        ],
+        "char:U+263A": [
+          "DejaVu Sans"
+        ],
+        "char:U+263A+FE0E": [
+          "DejaVu Sans"
+        ],
+        "plane:U+10330": [
+          "DejaVu Sans"
+        ],
+        "plane:U+20000": [
+          "DejaVu Sans"
+        ],
+        "plane:U+30000": [
+          "DejaVu Sans"
+        ]
+      },
+      "emoji": {
+        "Arab": [
+          "DejaVu Sans"
+        ],
+        "Armn": [
+          "DejaVu Sans"
+        ],
+        "Beng": [
+          "DejaVu Sans"
+        ],
+        "Cyrl": [
+          "DejaVu Sans"
+        ],
+        "Deva": [
+          "DejaVu Sans"
+        ],
+        "Ethi": [
+          "DejaVu Sans"
+        ],
+        "Geor": [
+          "DejaVu Sans"
+        ],
+        "Grek": [
+          "DejaVu Sans"
+        ],
+        "Gujr": [
+          "DejaVu Sans"
+        ],
+        "Guru": [
+          "DejaVu Sans"
+        ],
+        "Hang": [
+          "DejaVu Sans"
+        ],
+        "Hang:Hans": [
+          "DejaVu Sans"
+        ],
+        "Hang:Hant": [
+          "DejaVu Sans"
+        ],
+        "Hang:Jpan": [
+          "DejaVu Sans"
+        ],
+        "Hang:Kore": [
+          "DejaVu Sans"
+        ],
+        "Hani": [
+          "DejaVu Sans"
+        ],
+        "Hani:Hans": [
+          "DejaVu Sans"
+        ],
+        "Hani:Hant": [
+          "DejaVu Sans"
+        ],
+        "Hani:Jpan": [
+          "DejaVu Sans"
+        ],
+        "Hani:Kore": [
+          "DejaVu Sans"
+        ],
+        "Hebr": [
+          "DejaVu Sans"
+        ],
+        "Hira": [
+          "DejaVu Sans"
+        ],
+        "Hira:Hans": [
+          "DejaVu Sans"
+        ],
+        "Hira:Hant": [
+          "DejaVu Sans"
+        ],
+        "Hira:Jpan": [
+          "DejaVu Sans"
+        ],
+        "Hira:Kore": [
+          "DejaVu Sans"
+        ],
+        "Khmr": [
+          "DejaVu Sans"
+        ],
+        "Knda": [
+          "DejaVu Sans"
+        ],
+        "Laoo": [
+          "DejaVu Sans"
+        ],
+        "Latn": [
+          "DejaVu Sans"
+        ],
+        "Mlym": [
+          "DejaVu Sans"
+        ],
+        "Mymr": [
+          "DejaVu Sans"
+        ],
+        "Sinh": [
+          "DejaVu Sans"
+        ],
+        "Syrc": [
+          "DejaVu Sans"
+        ],
+        "Taml": [
+          "DejaVu Sans"
+        ],
+        "Telu": [
+          "DejaVu Sans"
+        ],
+        "Thaa": [
+          "DejaVu Sans"
+        ],
+        "Thai": [
+          "DejaVu Sans"
+        ],
+        "Tibt": [
+          "DejaVu Sans"
+        ],
+        "Zsye": [
+          "DejaVu Sans"
+        ],
+        "block:Alchemical_Symbols": [
+          "DejaVu Sans"
+        ],
+        "block:Arabic_Mathematical_Alphabetic_Symbols": [
+          "DejaVu Sans"
+        ],
+        "block:Arrows": [
+          "DejaVu Sans"
+        ],
+        "block:Dingbats": [
+          "DejaVu Sans"
+        ],
+        "block:Emoticons": [
+          "DejaVu Sans"
+        ],
+        "block:Enclosed_Alphanumeric_Supplement": [
+          "DejaVu Sans"
+        ],
+        "block:Geometric_Shapes": [
+          "DejaVu Sans"
+        ],
+        "block:Geometric_Shapes_Extended": [
+          "DejaVu Sans"
+        ],
+        "block:Mathematical_Alphanumeric_Symbols": [
+          "DejaVu Serif"
+        ],
+        "block:Mathematical_Operators": [
+          "DejaVu Sans"
+        ],
+        "block:Miscellaneous_Mathematical_Symbols_A": [
+          "DejaVu Sans"
+        ],
+        "block:Miscellaneous_Mathematical_Symbols_B": [
+          "DejaVu Sans"
+        ],
+        "block:Miscellaneous_Symbols": [
+          "DejaVu Sans"
+        ],
+        "block:Miscellaneous_Symbols_And_Arrows": [
+          "DejaVu Sans"
+        ],
+        "block:Miscellaneous_Symbols_And_Pictographs": [
+          "DejaVu Sans"
+        ],
+        "block:Miscellaneous_Technical": [
+          "DejaVu Sans"
+        ],
+        "block:Playing_Cards": [
+          "DejaVu Sans"
+        ],
+        "block:Supplemental_Arrows_A": [
+          "DejaVu Sans"
+        ],
+        "block:Supplemental_Arrows_B": [
+          "DejaVu Serif"
+        ],
+        "block:Supplemental_Mathematical_Operators": [
+          "DejaVu Sans"
+        ],
+        "block:Transport_And_Map_Symbols": [
+          "DejaVu Sans"
+        ],
+        "char:U+263A": [
+          "DejaVu Sans"
+        ],
+        "char:U+263A+FE0E": [
+          "DejaVu Sans"
+        ],
+        "plane:U+10330": [
+          "DejaVu Sans"
+        ],
+        "plane:U+20000": [
+          "DejaVu Sans"
+        ],
+        "plane:U+30000": [
+          "DejaVu Sans"
+        ]
+      },
+      "fangsong": {
+        "Arab": [
+          "DejaVu Sans"
+        ],
+        "Armn": [
+          "DejaVu Sans"
+        ],
+        "Beng": [
+          "DejaVu Sans"
+        ],
+        "Cyrl": [
+          "DejaVu Sans"
+        ],
+        "Deva": [
+          "DejaVu Sans"
+        ],
+        "Ethi": [
+          "DejaVu Sans"
+        ],
+        "Geor": [
+          "DejaVu Sans"
+        ],
+        "Grek": [
+          "DejaVu Sans"
+        ],
+        "Gujr": [
+          "DejaVu Sans"
+        ],
+        "Guru": [
+          "DejaVu Sans"
+        ],
+        "Hang": [
+          "DejaVu Sans"
+        ],
+        "Hang:Hans": [
+          "DejaVu Sans"
+        ],
+        "Hang:Hant": [
+          "DejaVu Sans"
+        ],
+        "Hang:Jpan": [
+          "DejaVu Sans"
+        ],
+        "Hang:Kore": [
+          "DejaVu Sans"
+        ],
+        "Hani": [
+          "DejaVu Sans"
+        ],
+        "Hani:Hans": [
+          "DejaVu Sans"
+        ],
+        "Hani:Hant": [
+          "DejaVu Sans"
+        ],
+        "Hani:Jpan": [
+          "DejaVu Sans"
+        ],
+        "Hani:Kore": [
+          "DejaVu Sans"
+        ],
+        "Hebr": [
+          "DejaVu Sans"
+        ],
+        "Hira": [
+          "DejaVu Sans"
+        ],
+        "Hira:Hans": [
+          "DejaVu Sans"
+        ],
+        "Hira:Hant": [
+          "DejaVu Sans"
+        ],
+        "Hira:Jpan": [
+          "DejaVu Sans"
+        ],
+        "Hira:Kore": [
+          "DejaVu Sans"
+        ],
+        "Khmr": [
+          "DejaVu Sans"
+        ],
+        "Knda": [
+          "DejaVu Sans"
+        ],
+        "Laoo": [
+          "DejaVu Sans"
+        ],
+        "Latn": [
+          "DejaVu Sans"
+        ],
+        "Mlym": [
+          "DejaVu Sans"
+        ],
+        "Mymr": [
+          "DejaVu Sans"
+        ],
+        "Sinh": [
+          "DejaVu Sans"
+        ],
+        "Syrc": [
+          "DejaVu Sans"
+        ],
+        "Taml": [
+          "DejaVu Sans"
+        ],
+        "Telu": [
+          "DejaVu Sans"
+        ],
+        "Thaa": [
+          "DejaVu Sans"
+        ],
+        "Thai": [
+          "DejaVu Sans"
+        ],
+        "Tibt": [
+          "DejaVu Sans"
+        ],
+        "Zsye": [
+          "DejaVu Sans"
+        ],
+        "block:Alchemical_Symbols": [
+          "DejaVu Sans"
+        ],
+        "block:Arabic_Mathematical_Alphabetic_Symbols": [
+          "DejaVu Sans"
+        ],
+        "block:Arrows": [
+          "DejaVu Sans"
+        ],
+        "block:Dingbats": [
+          "DejaVu Sans"
+        ],
+        "block:Emoticons": [
+          "DejaVu Sans"
+        ],
+        "block:Enclosed_Alphanumeric_Supplement": [
+          "DejaVu Sans"
+        ],
+        "block:Geometric_Shapes": [
+          "DejaVu Sans"
+        ],
+        "block:Geometric_Shapes_Extended": [
+          "DejaVu Sans"
+        ],
+        "block:Mathematical_Alphanumeric_Symbols": [
+          "DejaVu Serif"
+        ],
+        "block:Mathematical_Operators": [
+          "DejaVu Sans"
+        ],
+        "block:Miscellaneous_Mathematical_Symbols_A": [
+          "DejaVu Sans"
+        ],
+        "block:Miscellaneous_Mathematical_Symbols_B": [
+          "DejaVu Sans"
+        ],
+        "block:Miscellaneous_Symbols": [
+          "DejaVu Sans"
+        ],
+        "block:Miscellaneous_Symbols_And_Arrows": [
+          "DejaVu Sans"
+        ],
+        "block:Miscellaneous_Symbols_And_Pictographs": [
+          "DejaVu Sans"
+        ],
+        "block:Miscellaneous_Technical": [
+          "DejaVu Sans"
+        ],
+        "block:Playing_Cards": [
+          "DejaVu Sans"
+        ],
+        "block:Supplemental_Arrows_A": [
+          "DejaVu Sans"
+        ],
+        "block:Supplemental_Arrows_B": [
+          "DejaVu Serif"
+        ],
+        "block:Supplemental_Mathematical_Operators": [
+          "DejaVu Sans"
+        ],
+        "block:Transport_And_Map_Symbols": [
+          "DejaVu Sans"
+        ],
+        "char:U+263A": [
+          "DejaVu Sans"
+        ],
+        "char:U+263A+FE0E": [
+          "DejaVu Sans"
+        ],
+        "plane:U+10330": [
+          "DejaVu Sans"
+        ],
+        "plane:U+20000": [
+          "DejaVu Sans"
+        ],
+        "plane:U+30000": [
+          "DejaVu Sans"
+        ]
+      },
+      "fantasy": {
+        "Arab": [
+          "DejaVu Sans"
+        ],
+        "Armn": [
+          "DejaVu Sans"
+        ],
+        "Beng": [
+          "DejaVu Sans"
+        ],
+        "Cyrl": [
+          "DejaVu Sans"
+        ],
+        "Deva": [
+          "DejaVu Sans"
+        ],
+        "Ethi": [
+          "DejaVu Sans"
+        ],
+        "Geor": [
+          "DejaVu Sans"
+        ],
+        "Grek": [
+          "DejaVu Sans"
+        ],
+        "Gujr": [
+          "DejaVu Sans"
+        ],
+        "Guru": [
+          "DejaVu Sans"
+        ],
+        "Hang": [
+          "DejaVu Sans"
+        ],
+        "Hang:Hans": [
+          "DejaVu Sans"
+        ],
+        "Hang:Hant": [
+          "DejaVu Sans"
+        ],
+        "Hang:Jpan": [
+          "DejaVu Sans"
+        ],
+        "Hang:Kore": [
+          "DejaVu Sans"
+        ],
+        "Hani": [
+          "DejaVu Sans"
+        ],
+        "Hani:Hans": [
+          "DejaVu Sans"
+        ],
+        "Hani:Hant": [
+          "DejaVu Sans"
+        ],
+        "Hani:Jpan": [
+          "DejaVu Sans"
+        ],
+        "Hani:Kore": [
+          "DejaVu Sans"
+        ],
+        "Hebr": [
+          "DejaVu Sans"
+        ],
+        "Hira": [
+          "DejaVu Sans"
+        ],
+        "Hira:Hans": [
+          "DejaVu Sans"
+        ],
+        "Hira:Hant": [
+          "DejaVu Sans"
+        ],
+        "Hira:Jpan": [
+          "DejaVu Sans"
+        ],
+        "Hira:Kore": [
+          "DejaVu Sans"
+        ],
+        "Khmr": [
+          "DejaVu Sans"
+        ],
+        "Knda": [
+          "DejaVu Sans"
+        ],
+        "Laoo": [
+          "DejaVu Sans"
+        ],
+        "Latn": [
+          "DejaVu Sans"
+        ],
+        "Mlym": [
+          "DejaVu Sans"
+        ],
+        "Mymr": [
+          "DejaVu Sans"
+        ],
+        "Sinh": [
+          "DejaVu Sans"
+        ],
+        "Syrc": [
+          "DejaVu Sans"
+        ],
+        "Taml": [
+          "DejaVu Sans"
+        ],
+        "Telu": [
+          "DejaVu Sans"
+        ],
+        "Thaa": [
+          "DejaVu Sans"
+        ],
+        "Thai": [
+          "DejaVu Sans"
+        ],
+        "Tibt": [
+          "DejaVu Sans"
+        ],
+        "Zsye": [
+          "DejaVu Sans"
+        ],
+        "block:Alchemical_Symbols": [
+          "DejaVu Sans"
+        ],
+        "block:Arabic_Mathematical_Alphabetic_Symbols": [
+          "DejaVu Sans"
+        ],
+        "block:Arrows": [
+          "DejaVu Sans"
+        ],
+        "block:Dingbats": [
+          "DejaVu Sans"
+        ],
+        "block:Emoticons": [
+          "DejaVu Sans"
+        ],
+        "block:Enclosed_Alphanumeric_Supplement": [
+          "DejaVu Sans"
+        ],
+        "block:Geometric_Shapes": [
+          "DejaVu Sans"
+        ],
+        "block:Geometric_Shapes_Extended": [
+          "DejaVu Sans"
+        ],
+        "block:Mathematical_Alphanumeric_Symbols": [
+          "DejaVu Serif"
+        ],
+        "block:Mathematical_Operators": [
+          "DejaVu Sans"
+        ],
+        "block:Miscellaneous_Mathematical_Symbols_A": [
+          "DejaVu Sans"
+        ],
+        "block:Miscellaneous_Mathematical_Symbols_B": [
+          "DejaVu Sans"
+        ],
+        "block:Miscellaneous_Symbols": [
+          "DejaVu Sans"
+        ],
+        "block:Miscellaneous_Symbols_And_Arrows": [
+          "DejaVu Sans"
+        ],
+        "block:Miscellaneous_Symbols_And_Pictographs": [
+          "DejaVu Sans"
+        ],
+        "block:Miscellaneous_Technical": [
+          "DejaVu Sans"
+        ],
+        "block:Playing_Cards": [
+          "DejaVu Sans"
+        ],
+        "block:Supplemental_Arrows_A": [
+          "DejaVu Sans"
+        ],
+        "block:Supplemental_Arrows_B": [
+          "DejaVu Serif"
+        ],
+        "block:Supplemental_Mathematical_Operators": [
+          "DejaVu Sans"
+        ],
+        "block:Transport_And_Map_Symbols": [
+          "DejaVu Sans"
+        ],
+        "char:U+263A": [
+          "DejaVu Sans"
+        ],
+        "char:U+263A+FE0E": [
+          "DejaVu Sans"
+        ],
+        "plane:U+10330": [
+          "DejaVu Sans"
+        ],
+        "plane:U+20000": [
+          "DejaVu Sans"
+        ],
+        "plane:U+30000": [
+          "DejaVu Sans"
+        ]
+      },
+      "math": {
+        "Arab": [
+          "DejaVu Sans"
+        ],
+        "Armn": [
+          "DejaVu Sans"
+        ],
+        "Beng": [
+          "DejaVu Sans"
+        ],
+        "Cyrl": [
+          "DejaVu Sans"
+        ],
+        "Deva": [
+          "DejaVu Sans"
+        ],
+        "Ethi": [
+          "DejaVu Sans"
+        ],
+        "Geor": [
+          "DejaVu Sans"
+        ],
+        "Grek": [
+          "DejaVu Sans"
+        ],
+        "Gujr": [
+          "DejaVu Sans"
+        ],
+        "Guru": [
+          "DejaVu Sans"
+        ],
+        "Hang": [
+          "DejaVu Sans"
+        ],
+        "Hang:Hans": [
+          "DejaVu Sans"
+        ],
+        "Hang:Hant": [
+          "DejaVu Sans"
+        ],
+        "Hang:Jpan": [
+          "DejaVu Sans"
+        ],
+        "Hang:Kore": [
+          "DejaVu Sans"
+        ],
+        "Hani": [
+          "DejaVu Sans"
+        ],
+        "Hani:Hans": [
+          "DejaVu Sans"
+        ],
+        "Hani:Hant": [
+          "DejaVu Sans"
+        ],
+        "Hani:Jpan": [
+          "DejaVu Sans"
+        ],
+        "Hani:Kore": [
+          "DejaVu Sans"
+        ],
+        "Hebr": [
+          "DejaVu Sans"
+        ],
+        "Hira": [
+          "DejaVu Sans"
+        ],
+        "Hira:Hans": [
+          "DejaVu Sans"
+        ],
+        "Hira:Hant": [
+          "DejaVu Sans"
+        ],
+        "Hira:Jpan": [
+          "DejaVu Sans"
+        ],
+        "Hira:Kore": [
+          "DejaVu Sans"
+        ],
+        "Khmr": [
+          "DejaVu Sans"
+        ],
+        "Knda": [
+          "DejaVu Sans"
+        ],
+        "Laoo": [
+          "DejaVu Sans"
+        ],
+        "Latn": [
+          "DejaVu Sans"
+        ],
+        "Mlym": [
+          "DejaVu Sans"
+        ],
+        "Mymr": [
+          "DejaVu Sans"
+        ],
+        "Sinh": [
+          "DejaVu Sans"
+        ],
+        "Syrc": [
+          "DejaVu Sans"
+        ],
+        "Taml": [
+          "DejaVu Sans"
+        ],
+        "Telu": [
+          "DejaVu Sans"
+        ],
+        "Thaa": [
+          "DejaVu Sans"
+        ],
+        "Thai": [
+          "DejaVu Sans"
+        ],
+        "Tibt": [
+          "DejaVu Sans"
+        ],
+        "Zsye": [
+          "DejaVu Sans"
+        ],
+        "block:Alchemical_Symbols": [
+          "DejaVu Sans"
+        ],
+        "block:Arabic_Mathematical_Alphabetic_Symbols": [
+          "DejaVu Sans"
+        ],
+        "block:Arrows": [
+          "DejaVu Sans"
+        ],
+        "block:Dingbats": [
+          "DejaVu Sans"
+        ],
+        "block:Emoticons": [
+          "DejaVu Sans"
+        ],
+        "block:Enclosed_Alphanumeric_Supplement": [
+          "DejaVu Sans"
+        ],
+        "block:Geometric_Shapes": [
+          "DejaVu Sans"
+        ],
+        "block:Geometric_Shapes_Extended": [
+          "DejaVu Sans"
+        ],
+        "block:Mathematical_Alphanumeric_Symbols": [
+          "DejaVu Serif"
+        ],
+        "block:Mathematical_Operators": [
+          "DejaVu Sans"
+        ],
+        "block:Miscellaneous_Mathematical_Symbols_A": [
+          "DejaVu Sans"
+        ],
+        "block:Miscellaneous_Mathematical_Symbols_B": [
+          "DejaVu Sans"
+        ],
+        "block:Miscellaneous_Symbols": [
+          "DejaVu Sans"
+        ],
+        "block:Miscellaneous_Symbols_And_Arrows": [
+          "DejaVu Sans"
+        ],
+        "block:Miscellaneous_Symbols_And_Pictographs": [
+          "DejaVu Sans"
+        ],
+        "block:Miscellaneous_Technical": [
+          "DejaVu Sans"
+        ],
+        "block:Playing_Cards": [
+          "DejaVu Sans"
+        ],
+        "block:Supplemental_Arrows_A": [
+          "DejaVu Sans"
+        ],
+        "block:Supplemental_Arrows_B": [
+          "DejaVu Serif"
+        ],
+        "block:Supplemental_Mathematical_Operators": [
+          "DejaVu Sans"
+        ],
+        "block:Transport_And_Map_Symbols": [
+          "DejaVu Sans"
+        ],
+        "char:U+263A": [
+          "DejaVu Sans"
+        ],
+        "char:U+263A+FE0E": [
+          "DejaVu Sans"
+        ],
+        "plane:U+10330": [
+          "DejaVu Sans"
+        ],
+        "plane:U+20000": [
+          "DejaVu Sans"
+        ],
+        "plane:U+30000": [
+          "DejaVu Sans"
+        ]
+      },
+      "monospace": {
+        "Arab": [
+          "DejaVu Sans Mono"
+        ],
+        "Armn": [
+          "DejaVu Sans Mono"
+        ],
+        "Beng": [
+          "DejaVu Sans Mono"
+        ],
+        "Cyrl": [
+          "DejaVu Sans Mono"
+        ],
+        "Deva": [
+          "DejaVu Sans Mono"
+        ],
+        "Ethi": [
+          "DejaVu Sans Mono"
+        ],
+        "Geor": [
+          "DejaVu Sans Mono"
+        ],
+        "Grek": [
+          "DejaVu Sans Mono"
+        ],
+        "Gujr": [
+          "DejaVu Sans Mono"
+        ],
+        "Guru": [
+          "DejaVu Sans Mono"
+        ],
+        "Hang": [
+          "DejaVu Sans Mono"
+        ],
+        "Hang:Hans": [
+          "DejaVu Sans Mono"
+        ],
+        "Hang:Hant": [
+          "DejaVu Sans Mono"
+        ],
+        "Hang:Jpan": [
+          "DejaVu Sans Mono"
+        ],
+        "Hang:Kore": [
+          "DejaVu Sans Mono"
+        ],
+        "Hani": [
+          "DejaVu Sans Mono"
+        ],
+        "Hani:Hans": [
+          "DejaVu Sans Mono"
+        ],
+        "Hani:Hant": [
+          "DejaVu Sans Mono"
+        ],
+        "Hani:Jpan": [
+          "DejaVu Sans Mono"
+        ],
+        "Hani:Kore": [
+          "DejaVu Sans Mono"
+        ],
+        "Hebr": [
+          "DejaVu Sans"
+        ],
+        "Hira": [
+          "DejaVu Sans Mono"
+        ],
+        "Hira:Hans": [
+          "DejaVu Sans Mono"
+        ],
+        "Hira:Hant": [
+          "DejaVu Sans Mono"
+        ],
+        "Hira:Jpan": [
+          "DejaVu Sans Mono"
+        ],
+        "Hira:Kore": [
+          "DejaVu Sans Mono"
+        ],
+        "Khmr": [
+          "DejaVu Sans Mono"
+        ],
+        "Knda": [
+          "DejaVu Sans Mono"
+        ],
+        "Laoo": [
+          "DejaVu Sans Mono"
+        ],
+        "Latn": [
+          "DejaVu Sans Mono"
+        ],
+        "Mlym": [
+          "DejaVu Sans Mono"
+        ],
+        "Mymr": [
+          "DejaVu Sans Mono"
+        ],
+        "Sinh": [
+          "DejaVu Sans Mono"
+        ],
+        "Syrc": [
+          "DejaVu Sans Mono"
+        ],
+        "Taml": [
+          "DejaVu Sans Mono"
+        ],
+        "Telu": [
+          "DejaVu Sans Mono"
+        ],
+        "Thaa": [
+          "DejaVu Sans Mono"
+        ],
+        "Thai": [
+          "DejaVu Sans Mono"
+        ],
+        "Tibt": [
+          "DejaVu Sans Mono"
+        ],
+        "Zsye": [
+          "DejaVu Sans"
+        ],
+        "block:Alchemical_Symbols": [
+          "DejaVu Sans Mono"
+        ],
+        "block:Arabic_Mathematical_Alphabetic_Symbols": [
+          "DejaVu Sans"
+        ],
+        "block:Arrows": [
+          "DejaVu Sans Mono"
+        ],
+        "block:Dingbats": [
+          "DejaVu Sans Mono"
+        ],
+        "block:Emoticons": [
+          "DejaVu Sans"
+        ],
+        "block:Enclosed_Alphanumeric_Supplement": [
+          "DejaVu Sans Mono"
+        ],
+        "block:Geometric_Shapes": [
+          "DejaVu Sans Mono"
+        ],
+        "block:Geometric_Shapes_Extended": [
+          "DejaVu Sans Mono"
+        ],
+        "block:Mathematical_Alphanumeric_Symbols": [
+          "DejaVu Serif"
+        ],
+        "block:Mathematical_Operators": [
+          "DejaVu Sans Mono"
+        ],
+        "block:Miscellaneous_Mathematical_Symbols_A": [
+          "DejaVu Sans Mono"
+        ],
+        "block:Miscellaneous_Mathematical_Symbols_B": [
+          "DejaVu Sans Mono"
+        ],
+        "block:Miscellaneous_Symbols": [
+          "DejaVu Sans Mono"
+        ],
+        "block:Miscellaneous_Symbols_And_Arrows": [
+          "DejaVu Sans Mono"
+        ],
+        "block:Miscellaneous_Symbols_And_Pictographs": [
+          "DejaVu Sans Mono"
+        ],
+        "block:Miscellaneous_Technical": [
+          "DejaVu Sans Mono"
+        ],
+        "block:Playing_Cards": [
+          "DejaVu Sans"
+        ],
+        "block:Supplemental_Arrows_A": [
+          "DejaVu Sans Mono"
+        ],
+        "block:Supplemental_Arrows_B": [
+          "DejaVu Serif"
+        ],
+        "block:Supplemental_Mathematical_Operators": [
+          "DejaVu Sans Mono"
+        ],
+        "block:Transport_And_Map_Symbols": [
+          "DejaVu Sans Mono"
+        ],
+        "char:U+263A": [
+          "DejaVu Sans Mono"
+        ],
+        "char:U+263A+FE0E": [
+          "DejaVu Sans Mono"
+        ],
+        "plane:U+10330": [
+          "DejaVu Sans Mono"
+        ],
+        "plane:U+20000": [
+          "DejaVu Sans Mono"
+        ],
+        "plane:U+30000": [
+          "DejaVu Sans Mono"
+        ]
+      },
+      "sans-serif": {
+        "Arab": [
+          "DejaVu Sans"
+        ],
+        "Armn": [
+          "DejaVu Sans"
+        ],
+        "Beng": [
+          "DejaVu Sans"
+        ],
+        "Cyrl": [
+          "DejaVu Sans"
+        ],
+        "Deva": [
+          "DejaVu Sans"
+        ],
+        "Ethi": [
+          "DejaVu Sans"
+        ],
+        "Geor": [
+          "DejaVu Sans"
+        ],
+        "Grek": [
+          "DejaVu Sans"
+        ],
+        "Gujr": [
+          "DejaVu Sans"
+        ],
+        "Guru": [
+          "DejaVu Sans"
+        ],
+        "Hang": [
+          "DejaVu Sans"
+        ],
+        "Hang:Hans": [
+          "DejaVu Sans"
+        ],
+        "Hang:Hant": [
+          "DejaVu Sans"
+        ],
+        "Hang:Jpan": [
+          "DejaVu Sans"
+        ],
+        "Hang:Kore": [
+          "DejaVu Sans"
+        ],
+        "Hani": [
+          "DejaVu Sans"
+        ],
+        "Hani:Hans": [
+          "DejaVu Sans"
+        ],
+        "Hani:Hant": [
+          "DejaVu Sans"
+        ],
+        "Hani:Jpan": [
+          "DejaVu Sans"
+        ],
+        "Hani:Kore": [
+          "DejaVu Sans"
+        ],
+        "Hebr": [
+          "DejaVu Sans"
+        ],
+        "Hira": [
+          "DejaVu Sans"
+        ],
+        "Hira:Hans": [
+          "DejaVu Sans"
+        ],
+        "Hira:Hant": [
+          "DejaVu Sans"
+        ],
+        "Hira:Jpan": [
+          "DejaVu Sans"
+        ],
+        "Hira:Kore": [
+          "DejaVu Sans"
+        ],
+        "Khmr": [
+          "DejaVu Sans"
+        ],
+        "Knda": [
+          "DejaVu Sans"
+        ],
+        "Laoo": [
+          "DejaVu Sans"
+        ],
+        "Latn": [
+          "DejaVu Sans"
+        ],
+        "Mlym": [
+          "DejaVu Sans"
+        ],
+        "Mymr": [
+          "DejaVu Sans"
+        ],
+        "Sinh": [
+          "DejaVu Sans"
+        ],
+        "Syrc": [
+          "DejaVu Sans"
+        ],
+        "Taml": [
+          "DejaVu Sans"
+        ],
+        "Telu": [
+          "DejaVu Sans"
+        ],
+        "Thaa": [
+          "DejaVu Sans"
+        ],
+        "Thai": [
+          "DejaVu Sans"
+        ],
+        "Tibt": [
+          "DejaVu Sans"
+        ],
+        "Zsye": [
+          "DejaVu Sans"
+        ],
+        "block:Alchemical_Symbols": [
+          "DejaVu Sans"
+        ],
+        "block:Arabic_Mathematical_Alphabetic_Symbols": [
+          "DejaVu Sans"
+        ],
+        "block:Arrows": [
+          "DejaVu Sans"
+        ],
+        "block:Dingbats": [
+          "DejaVu Sans"
+        ],
+        "block:Emoticons": [
+          "DejaVu Sans"
+        ],
+        "block:Enclosed_Alphanumeric_Supplement": [
+          "DejaVu Sans"
+        ],
+        "block:Geometric_Shapes": [
+          "DejaVu Sans"
+        ],
+        "block:Geometric_Shapes_Extended": [
+          "DejaVu Sans"
+        ],
+        "block:Mathematical_Alphanumeric_Symbols": [
+          "DejaVu Serif"
+        ],
+        "block:Mathematical_Operators": [
+          "DejaVu Sans"
+        ],
+        "block:Miscellaneous_Mathematical_Symbols_A": [
+          "DejaVu Sans"
+        ],
+        "block:Miscellaneous_Mathematical_Symbols_B": [
+          "DejaVu Sans"
+        ],
+        "block:Miscellaneous_Symbols": [
+          "DejaVu Sans"
+        ],
+        "block:Miscellaneous_Symbols_And_Arrows": [
+          "DejaVu Sans"
+        ],
+        "block:Miscellaneous_Symbols_And_Pictographs": [
+          "DejaVu Sans"
+        ],
+        "block:Miscellaneous_Technical": [
+          "DejaVu Sans"
+        ],
+        "block:Playing_Cards": [
+          "DejaVu Sans"
+        ],
+        "block:Supplemental_Arrows_A": [
+          "DejaVu Sans"
+        ],
+        "block:Supplemental_Arrows_B": [
+          "DejaVu Serif"
+        ],
+        "block:Supplemental_Mathematical_Operators": [
+          "DejaVu Sans"
+        ],
+        "block:Transport_And_Map_Symbols": [
+          "DejaVu Sans"
+        ],
+        "char:U+263A": [
+          "DejaVu Sans"
+        ],
+        "char:U+263A+FE0E": [
+          "DejaVu Sans"
+        ],
+        "plane:U+10330": [
+          "DejaVu Sans"
+        ],
+        "plane:U+20000": [
+          "DejaVu Sans"
+        ],
+        "plane:U+30000": [
+          "DejaVu Sans"
+        ]
+      },
+      "serif": {
+        "Arab": [
+          "DejaVu Sans"
+        ],
+        "Armn": [
+          "DejaVu Serif"
+        ],
+        "Beng": [
+          "DejaVu Serif"
+        ],
+        "Cyrl": [
+          "DejaVu Serif"
+        ],
+        "Deva": [
+          "DejaVu Serif"
+        ],
+        "Ethi": [
+          "DejaVu Serif"
+        ],
+        "Geor": [
+          "DejaVu Serif"
+        ],
+        "Grek": [
+          "DejaVu Serif"
+        ],
+        "Gujr": [
+          "DejaVu Serif"
+        ],
+        "Guru": [
+          "DejaVu Serif"
+        ],
+        "Hang": [
+          "DejaVu Serif"
+        ],
+        "Hang:Hans": [
+          "DejaVu Serif"
+        ],
+        "Hang:Hant": [
+          "DejaVu Serif"
+        ],
+        "Hang:Jpan": [
+          "DejaVu Serif"
+        ],
+        "Hang:Kore": [
+          "DejaVu Serif"
+        ],
+        "Hani": [
+          "DejaVu Serif"
+        ],
+        "Hani:Hans": [
+          "DejaVu Serif"
+        ],
+        "Hani:Hant": [
+          "DejaVu Serif"
+        ],
+        "Hani:Jpan": [
+          "DejaVu Serif"
+        ],
+        "Hani:Kore": [
+          "DejaVu Serif"
+        ],
+        "Hebr": [
+          "DejaVu Sans"
+        ],
+        "Hira": [
+          "DejaVu Serif"
+        ],
+        "Hira:Hans": [
+          "DejaVu Serif"
+        ],
+        "Hira:Hant": [
+          "DejaVu Serif"
+        ],
+        "Hira:Jpan": [
+          "DejaVu Serif"
+        ],
+        "Hira:Kore": [
+          "DejaVu Serif"
+        ],
+        "Khmr": [
+          "DejaVu Serif"
+        ],
+        "Knda": [
+          "DejaVu Serif"
+        ],
+        "Laoo": [
+          "DejaVu Sans"
+        ],
+        "Latn": [
+          "DejaVu Serif"
+        ],
+        "Mlym": [
+          "DejaVu Serif"
+        ],
+        "Mymr": [
+          "DejaVu Serif"
+        ],
+        "Sinh": [
+          "DejaVu Serif"
+        ],
+        "Syrc": [
+          "DejaVu Serif"
+        ],
+        "Taml": [
+          "DejaVu Serif"
+        ],
+        "Telu": [
+          "DejaVu Serif"
+        ],
+        "Thaa": [
+          "DejaVu Serif"
+        ],
+        "Thai": [
+          "DejaVu Serif"
+        ],
+        "Tibt": [
+          "DejaVu Serif"
+        ],
+        "Zsye": [
+          "DejaVu Sans"
+        ],
+        "block:Alchemical_Symbols": [
+          "DejaVu Serif"
+        ],
+        "block:Arabic_Mathematical_Alphabetic_Symbols": [
+          "DejaVu Sans"
+        ],
+        "block:Arrows": [
+          "DejaVu Serif"
+        ],
+        "block:Dingbats": [
+          "DejaVu Sans"
+        ],
+        "block:Emoticons": [
+          "DejaVu Sans"
+        ],
+        "block:Enclosed_Alphanumeric_Supplement": [
+          "DejaVu Serif"
+        ],
+        "block:Geometric_Shapes": [
+          "DejaVu Serif"
+        ],
+        "block:Geometric_Shapes_Extended": [
+          "DejaVu Serif"
+        ],
+        "block:Mathematical_Alphanumeric_Symbols": [
+          "DejaVu Serif"
+        ],
+        "block:Mathematical_Operators": [
+          "DejaVu Serif"
+        ],
+        "block:Miscellaneous_Mathematical_Symbols_A": [
+          "DejaVu Serif"
+        ],
+        "block:Miscellaneous_Mathematical_Symbols_B": [
+          "DejaVu Serif"
+        ],
+        "block:Miscellaneous_Symbols": [
+          "DejaVu Sans"
+        ],
+        "block:Miscellaneous_Symbols_And_Arrows": [
+          "DejaVu Serif"
+        ],
+        "block:Miscellaneous_Symbols_And_Pictographs": [
+          "DejaVu Serif"
+        ],
+        "block:Miscellaneous_Technical": [
+          "DejaVu Serif"
+        ],
+        "block:Playing_Cards": [
+          "DejaVu Sans"
+        ],
+        "block:Supplemental_Arrows_A": [
+          "DejaVu Serif"
+        ],
+        "block:Supplemental_Arrows_B": [
+          "DejaVu Serif"
+        ],
+        "block:Supplemental_Mathematical_Operators": [
+          "DejaVu Sans"
+        ],
+        "block:Transport_And_Map_Symbols": [
+          "DejaVu Serif"
+        ],
+        "char:U+263A": [
+          "DejaVu Serif"
+        ],
+        "char:U+263A+FE0E": [
+          "DejaVu Serif"
+        ],
+        "plane:U+10330": [
+          "DejaVu Serif"
+        ],
+        "plane:U+20000": [
+          "DejaVu Serif"
+        ],
+        "plane:U+30000": [
+          "DejaVu Serif"
+        ]
+      },
+      "standard": {
+        "Arab": [
+          "DejaVu Sans"
+        ],
+        "Armn": [
+          "DejaVu Sans"
+        ],
+        "Beng": [
+          "DejaVu Sans"
+        ],
+        "Cyrl": [
+          "DejaVu Sans"
+        ],
+        "Deva": [
+          "DejaVu Sans"
+        ],
+        "Ethi": [
+          "DejaVu Sans"
+        ],
+        "Geor": [
+          "DejaVu Sans"
+        ],
+        "Grek": [
+          "DejaVu Sans"
+        ],
+        "Gujr": [
+          "DejaVu Sans"
+        ],
+        "Guru": [
+          "DejaVu Sans"
+        ],
+        "Hang": [
+          "DejaVu Sans"
+        ],
+        "Hang:Hans": [
+          "DejaVu Sans"
+        ],
+        "Hang:Hant": [
+          "DejaVu Sans"
+        ],
+        "Hang:Jpan": [
+          "DejaVu Sans"
+        ],
+        "Hang:Kore": [
+          "DejaVu Sans"
+        ],
+        "Hani": [
+          "DejaVu Sans"
+        ],
+        "Hani:Hans": [
+          "DejaVu Sans"
+        ],
+        "Hani:Hant": [
+          "DejaVu Sans"
+        ],
+        "Hani:Jpan": [
+          "DejaVu Sans"
+        ],
+        "Hani:Kore": [
+          "DejaVu Sans"
+        ],
+        "Hebr": [
+          "DejaVu Sans"
+        ],
+        "Hira": [
+          "DejaVu Sans"
+        ],
+        "Hira:Hans": [
+          "DejaVu Sans"
+        ],
+        "Hira:Hant": [
+          "DejaVu Sans"
+        ],
+        "Hira:Jpan": [
+          "DejaVu Sans"
+        ],
+        "Hira:Kore": [
+          "DejaVu Sans"
+        ],
+        "Khmr": [
+          "DejaVu Sans"
+        ],
+        "Knda": [
+          "DejaVu Sans"
+        ],
+        "Laoo": [
+          "DejaVu Sans"
+        ],
+        "Latn": [
+          "DejaVu Sans"
+        ],
+        "Mlym": [
+          "DejaVu Sans"
+        ],
+        "Mymr": [
+          "DejaVu Sans"
+        ],
+        "Sinh": [
+          "DejaVu Sans"
+        ],
+        "Syrc": [
+          "DejaVu Sans"
+        ],
+        "Taml": [
+          "DejaVu Sans"
+        ],
+        "Telu": [
+          "DejaVu Sans"
+        ],
+        "Thaa": [
+          "DejaVu Sans"
+        ],
+        "Thai": [
+          "DejaVu Sans"
+        ],
+        "Tibt": [
+          "DejaVu Sans"
+        ],
+        "Zsye": [
+          "DejaVu Sans"
+        ],
+        "block:Alchemical_Symbols": [
+          "DejaVu Sans"
+        ],
+        "block:Arabic_Mathematical_Alphabetic_Symbols": [
+          "DejaVu Sans"
+        ],
+        "block:Arrows": [
+          "DejaVu Sans"
+        ],
+        "block:Dingbats": [
+          "DejaVu Sans"
+        ],
+        "block:Emoticons": [
+          "DejaVu Sans"
+        ],
+        "block:Enclosed_Alphanumeric_Supplement": [
+          "DejaVu Sans"
+        ],
+        "block:Geometric_Shapes": [
+          "DejaVu Sans"
+        ],
+        "block:Geometric_Shapes_Extended": [
+          "DejaVu Sans"
+        ],
+        "block:Mathematical_Alphanumeric_Symbols": [
+          "DejaVu Serif"
+        ],
+        "block:Mathematical_Operators": [
+          "DejaVu Sans"
+        ],
+        "block:Miscellaneous_Mathematical_Symbols_A": [
+          "DejaVu Sans"
+        ],
+        "block:Miscellaneous_Mathematical_Symbols_B": [
+          "DejaVu Sans"
+        ],
+        "block:Miscellaneous_Symbols": [
+          "DejaVu Sans"
+        ],
+        "block:Miscellaneous_Symbols_And_Arrows": [
+          "DejaVu Sans"
+        ],
+        "block:Miscellaneous_Symbols_And_Pictographs": [
+          "DejaVu Sans"
+        ],
+        "block:Miscellaneous_Technical": [
+          "DejaVu Sans"
+        ],
+        "block:Playing_Cards": [
+          "DejaVu Sans"
+        ],
+        "block:Supplemental_Arrows_A": [
+          "DejaVu Sans"
+        ],
+        "block:Supplemental_Arrows_B": [
+          "DejaVu Serif"
+        ],
+        "block:Supplemental_Mathematical_Operators": [
+          "DejaVu Sans"
+        ],
+        "block:Transport_And_Map_Symbols": [
+          "DejaVu Sans"
+        ],
+        "char:U+263A": [
+          "DejaVu Sans"
+        ],
+        "char:U+263A+FE0E": [
+          "DejaVu Sans"
+        ],
+        "plane:U+10330": [
+          "DejaVu Sans"
+        ],
+        "plane:U+20000": [
+          "DejaVu Sans"
+        ],
+        "plane:U+30000": [
+          "DejaVu Sans"
+        ]
+      },
+      "system-ui": {
+        "Arab": [
+          "DejaVu Sans"
+        ],
+        "Armn": [
+          "DejaVu Sans"
+        ],
+        "Beng": [
+          "DejaVu Sans"
+        ],
+        "Cyrl": [
+          "DejaVu Sans"
+        ],
+        "Deva": [
+          "DejaVu Sans"
+        ],
+        "Ethi": [
+          "DejaVu Sans"
+        ],
+        "Geor": [
+          "DejaVu Sans"
+        ],
+        "Grek": [
+          "DejaVu Sans"
+        ],
+        "Gujr": [
+          "DejaVu Sans"
+        ],
+        "Guru": [
+          "DejaVu Sans"
+        ],
+        "Hang": [
+          "DejaVu Sans"
+        ],
+        "Hang:Hans": [
+          "DejaVu Sans"
+        ],
+        "Hang:Hant": [
+          "DejaVu Sans"
+        ],
+        "Hang:Jpan": [
+          "DejaVu Sans"
+        ],
+        "Hang:Kore": [
+          "DejaVu Sans"
+        ],
+        "Hani": [
+          "DejaVu Sans"
+        ],
+        "Hani:Hans": [
+          "DejaVu Sans"
+        ],
+        "Hani:Hant": [
+          "DejaVu Sans"
+        ],
+        "Hani:Jpan": [
+          "DejaVu Sans"
+        ],
+        "Hani:Kore": [
+          "DejaVu Sans"
+        ],
+        "Hebr": [
+          "DejaVu Sans"
+        ],
+        "Hira": [
+          "DejaVu Sans"
+        ],
+        "Hira:Hans": [
+          "DejaVu Sans"
+        ],
+        "Hira:Hant": [
+          "DejaVu Sans"
+        ],
+        "Hira:Jpan": [
+          "DejaVu Sans"
+        ],
+        "Hira:Kore": [
+          "DejaVu Sans"
+        ],
+        "Khmr": [
+          "DejaVu Sans"
+        ],
+        "Knda": [
+          "DejaVu Sans"
+        ],
+        "Laoo": [
+          "DejaVu Sans"
+        ],
+        "Latn": [
+          "DejaVu Sans"
+        ],
+        "Mlym": [
+          "DejaVu Sans"
+        ],
+        "Mymr": [
+          "DejaVu Sans"
+        ],
+        "Sinh": [
+          "DejaVu Sans"
+        ],
+        "Syrc": [
+          "DejaVu Sans"
+        ],
+        "Taml": [
+          "DejaVu Sans"
+        ],
+        "Telu": [
+          "DejaVu Sans"
+        ],
+        "Thaa": [
+          "DejaVu Sans"
+        ],
+        "Thai": [
+          "DejaVu Sans"
+        ],
+        "Tibt": [
+          "DejaVu Sans"
+        ],
+        "Zsye": [
+          "DejaVu Sans"
+        ],
+        "block:Alchemical_Symbols": [
+          "DejaVu Sans"
+        ],
+        "block:Arabic_Mathematical_Alphabetic_Symbols": [
+          "DejaVu Sans"
+        ],
+        "block:Arrows": [
+          "DejaVu Sans"
+        ],
+        "block:Dingbats": [
+          "DejaVu Sans"
+        ],
+        "block:Emoticons": [
+          "DejaVu Sans"
+        ],
+        "block:Enclosed_Alphanumeric_Supplement": [
+          "DejaVu Sans"
+        ],
+        "block:Geometric_Shapes": [
+          "DejaVu Sans"
+        ],
+        "block:Geometric_Shapes_Extended": [
+          "DejaVu Sans"
+        ],
+        "block:Mathematical_Alphanumeric_Symbols": [
+          "DejaVu Serif"
+        ],
+        "block:Mathematical_Operators": [
+          "DejaVu Sans"
+        ],
+        "block:Miscellaneous_Mathematical_Symbols_A": [
+          "DejaVu Sans"
+        ],
+        "block:Miscellaneous_Mathematical_Symbols_B": [
+          "DejaVu Sans"
+        ],
+        "block:Miscellaneous_Symbols": [
+          "DejaVu Sans"
+        ],
+        "block:Miscellaneous_Symbols_And_Arrows": [
+          "DejaVu Sans"
+        ],
+        "block:Miscellaneous_Symbols_And_Pictographs": [
+          "DejaVu Sans"
+        ],
+        "block:Miscellaneous_Technical": [
+          "DejaVu Sans"
+        ],
+        "block:Playing_Cards": [
+          "DejaVu Sans"
+        ],
+        "block:Supplemental_Arrows_A": [
+          "DejaVu Sans"
+        ],
+        "block:Supplemental_Arrows_B": [
+          "DejaVu Serif"
+        ],
+        "block:Supplemental_Mathematical_Operators": [
+          "DejaVu Sans"
+        ],
+        "block:Transport_And_Map_Symbols": [
+          "DejaVu Sans"
+        ],
+        "char:U+263A": [
+          "DejaVu Sans"
+        ],
+        "char:U+263A+FE0E": [
+          "DejaVu Sans"
+        ],
+        "plane:U+10330": [
+          "DejaVu Sans"
+        ],
+        "plane:U+20000": [
+          "DejaVu Sans"
+        ],
+        "plane:U+30000": [
+          "DejaVu Sans"
+        ]
+      },
+      "ui-monospace": {
+        "Arab": [
+          "DejaVu Sans"
+        ],
+        "Armn": [
+          "DejaVu Sans"
+        ],
+        "Beng": [
+          "DejaVu Sans"
+        ],
+        "Cyrl": [
+          "DejaVu Sans"
+        ],
+        "Deva": [
+          "DejaVu Sans"
+        ],
+        "Ethi": [
+          "DejaVu Sans"
+        ],
+        "Geor": [
+          "DejaVu Sans"
+        ],
+        "Grek": [
+          "DejaVu Sans"
+        ],
+        "Gujr": [
+          "DejaVu Sans"
+        ],
+        "Guru": [
+          "DejaVu Sans"
+        ],
+        "Hang": [
+          "DejaVu Sans"
+        ],
+        "Hang:Hans": [
+          "DejaVu Sans"
+        ],
+        "Hang:Hant": [
+          "DejaVu Sans"
+        ],
+        "Hang:Jpan": [
+          "DejaVu Sans"
+        ],
+        "Hang:Kore": [
+          "DejaVu Sans"
+        ],
+        "Hani": [
+          "DejaVu Sans"
+        ],
+        "Hani:Hans": [
+          "DejaVu Sans"
+        ],
+        "Hani:Hant": [
+          "DejaVu Sans"
+        ],
+        "Hani:Jpan": [
+          "DejaVu Sans"
+        ],
+        "Hani:Kore": [
+          "DejaVu Sans"
+        ],
+        "Hebr": [
+          "DejaVu Sans"
+        ],
+        "Hira": [
+          "DejaVu Sans"
+        ],
+        "Hira:Hans": [
+          "DejaVu Sans"
+        ],
+        "Hira:Hant": [
+          "DejaVu Sans"
+        ],
+        "Hira:Jpan": [
+          "DejaVu Sans"
+        ],
+        "Hira:Kore": [
+          "DejaVu Sans"
+        ],
+        "Khmr": [
+          "DejaVu Sans"
+        ],
+        "Knda": [
+          "DejaVu Sans"
+        ],
+        "Laoo": [
+          "DejaVu Sans"
+        ],
+        "Latn": [
+          "DejaVu Sans"
+        ],
+        "Mlym": [
+          "DejaVu Sans"
+        ],
+        "Mymr": [
+          "DejaVu Sans"
+        ],
+        "Sinh": [
+          "DejaVu Sans"
+        ],
+        "Syrc": [
+          "DejaVu Sans"
+        ],
+        "Taml": [
+          "DejaVu Sans"
+        ],
+        "Telu": [
+          "DejaVu Sans"
+        ],
+        "Thaa": [
+          "DejaVu Sans"
+        ],
+        "Thai": [
+          "DejaVu Sans"
+        ],
+        "Tibt": [
+          "DejaVu Sans"
+        ],
+        "Zsye": [
+          "DejaVu Sans"
+        ],
+        "block:Alchemical_Symbols": [
+          "DejaVu Sans"
+        ],
+        "block:Arabic_Mathematical_Alphabetic_Symbols": [
+          "DejaVu Sans"
+        ],
+        "block:Arrows": [
+          "DejaVu Sans"
+        ],
+        "block:Dingbats": [
+          "DejaVu Sans"
+        ],
+        "block:Emoticons": [
+          "DejaVu Sans"
+        ],
+        "block:Enclosed_Alphanumeric_Supplement": [
+          "DejaVu Sans"
+        ],
+        "block:Geometric_Shapes": [
+          "DejaVu Sans"
+        ],
+        "block:Geometric_Shapes_Extended": [
+          "DejaVu Sans"
+        ],
+        "block:Mathematical_Alphanumeric_Symbols": [
+          "DejaVu Serif"
+        ],
+        "block:Mathematical_Operators": [
+          "DejaVu Sans"
+        ],
+        "block:Miscellaneous_Mathematical_Symbols_A": [
+          "DejaVu Sans"
+        ],
+        "block:Miscellaneous_Mathematical_Symbols_B": [
+          "DejaVu Sans"
+        ],
+        "block:Miscellaneous_Symbols": [
+          "DejaVu Sans"
+        ],
+        "block:Miscellaneous_Symbols_And_Arrows": [
+          "DejaVu Sans"
+        ],
+        "block:Miscellaneous_Symbols_And_Pictographs": [
+          "DejaVu Sans"
+        ],
+        "block:Miscellaneous_Technical": [
+          "DejaVu Sans"
+        ],
+        "block:Playing_Cards": [
+          "DejaVu Sans"
+        ],
+        "block:Supplemental_Arrows_A": [
+          "DejaVu Sans"
+        ],
+        "block:Supplemental_Arrows_B": [
+          "DejaVu Serif"
+        ],
+        "block:Supplemental_Mathematical_Operators": [
+          "DejaVu Sans"
+        ],
+        "block:Transport_And_Map_Symbols": [
+          "DejaVu Sans"
+        ],
+        "char:U+263A": [
+          "DejaVu Sans"
+        ],
+        "char:U+263A+FE0E": [
+          "DejaVu Sans"
+        ],
+        "plane:U+10330": [
+          "DejaVu Sans"
+        ],
+        "plane:U+20000": [
+          "DejaVu Sans"
+        ],
+        "plane:U+30000": [
+          "DejaVu Sans"
+        ]
+      },
+      "ui-rounded": {
+        "Arab": [
+          "DejaVu Sans"
+        ],
+        "Armn": [
+          "DejaVu Sans"
+        ],
+        "Beng": [
+          "DejaVu Sans"
+        ],
+        "Cyrl": [
+          "DejaVu Sans"
+        ],
+        "Deva": [
+          "DejaVu Sans"
+        ],
+        "Ethi": [
+          "DejaVu Sans"
+        ],
+        "Geor": [
+          "DejaVu Sans"
+        ],
+        "Grek": [
+          "DejaVu Sans"
+        ],
+        "Gujr": [
+          "DejaVu Sans"
+        ],
+        "Guru": [
+          "DejaVu Sans"
+        ],
+        "Hang": [
+          "DejaVu Sans"
+        ],
+        "Hang:Hans": [
+          "DejaVu Sans"
+        ],
+        "Hang:Hant": [
+          "DejaVu Sans"
+        ],
+        "Hang:Jpan": [
+          "DejaVu Sans"
+        ],
+        "Hang:Kore": [
+          "DejaVu Sans"
+        ],
+        "Hani": [
+          "DejaVu Sans"
+        ],
+        "Hani:Hans": [
+          "DejaVu Sans"
+        ],
+        "Hani:Hant": [
+          "DejaVu Sans"
+        ],
+        "Hani:Jpan": [
+          "DejaVu Sans"
+        ],
+        "Hani:Kore": [
+          "DejaVu Sans"
+        ],
+        "Hebr": [
+          "DejaVu Sans"
+        ],
+        "Hira": [
+          "DejaVu Sans"
+        ],
+        "Hira:Hans": [
+          "DejaVu Sans"
+        ],
+        "Hira:Hant": [
+          "DejaVu Sans"
+        ],
+        "Hira:Jpan": [
+          "DejaVu Sans"
+        ],
+        "Hira:Kore": [
+          "DejaVu Sans"
+        ],
+        "Khmr": [
+          "DejaVu Sans"
+        ],
+        "Knda": [
+          "DejaVu Sans"
+        ],
+        "Laoo": [
+          "DejaVu Sans"
+        ],
+        "Latn": [
+          "DejaVu Sans"
+        ],
+        "Mlym": [
+          "DejaVu Sans"
+        ],
+        "Mymr": [
+          "DejaVu Sans"
+        ],
+        "Sinh": [
+          "DejaVu Sans"
+        ],
+        "Syrc": [
+          "DejaVu Sans"
+        ],
+        "Taml": [
+          "DejaVu Sans"
+        ],
+        "Telu": [
+          "DejaVu Sans"
+        ],
+        "Thaa": [
+          "DejaVu Sans"
+        ],
+        "Thai": [
+          "DejaVu Sans"
+        ],
+        "Tibt": [
+          "DejaVu Sans"
+        ],
+        "Zsye": [
+          "DejaVu Sans"
+        ],
+        "block:Alchemical_Symbols": [
+          "DejaVu Sans"
+        ],
+        "block:Arabic_Mathematical_Alphabetic_Symbols": [
+          "DejaVu Sans"
+        ],
+        "block:Arrows": [
+          "DejaVu Sans"
+        ],
+        "block:Dingbats": [
+          "DejaVu Sans"
+        ],
+        "block:Emoticons": [
+          "DejaVu Sans"
+        ],
+        "block:Enclosed_Alphanumeric_Supplement": [
+          "DejaVu Sans"
+        ],
+        "block:Geometric_Shapes": [
+          "DejaVu Sans"
+        ],
+        "block:Geometric_Shapes_Extended": [
+          "DejaVu Sans"
+        ],
+        "block:Mathematical_Alphanumeric_Symbols": [
+          "DejaVu Serif"
+        ],
+        "block:Mathematical_Operators": [
+          "DejaVu Sans"
+        ],
+        "block:Miscellaneous_Mathematical_Symbols_A": [
+          "DejaVu Sans"
+        ],
+        "block:Miscellaneous_Mathematical_Symbols_B": [
+          "DejaVu Sans"
+        ],
+        "block:Miscellaneous_Symbols": [
+          "DejaVu Sans"
+        ],
+        "block:Miscellaneous_Symbols_And_Arrows": [
+          "DejaVu Sans"
+        ],
+        "block:Miscellaneous_Symbols_And_Pictographs": [
+          "DejaVu Sans"
+        ],
+        "block:Miscellaneous_Technical": [
+          "DejaVu Sans"
+        ],
+        "block:Playing_Cards": [
+          "DejaVu Sans"
+        ],
+        "block:Supplemental_Arrows_A": [
+          "DejaVu Sans"
+        ],
+        "block:Supplemental_Arrows_B": [
+          "DejaVu Serif"
+        ],
+        "block:Supplemental_Mathematical_Operators": [
+          "DejaVu Sans"
+        ],
+        "block:Transport_And_Map_Symbols": [
+          "DejaVu Sans"
+        ],
+        "char:U+263A": [
+          "DejaVu Sans"
+        ],
+        "char:U+263A+FE0E": [
+          "DejaVu Sans"
+        ],
+        "plane:U+10330": [
+          "DejaVu Sans"
+        ],
+        "plane:U+20000": [
+          "DejaVu Sans"
+        ],
+        "plane:U+30000": [
+          "DejaVu Sans"
+        ]
+      },
+      "ui-sans-serif": {
+        "Arab": [
+          "DejaVu Sans"
+        ],
+        "Armn": [
+          "DejaVu Sans"
+        ],
+        "Beng": [
+          "DejaVu Sans"
+        ],
+        "Cyrl": [
+          "DejaVu Sans"
+        ],
+        "Deva": [
+          "DejaVu Sans"
+        ],
+        "Ethi": [
+          "DejaVu Sans"
+        ],
+        "Geor": [
+          "DejaVu Sans"
+        ],
+        "Grek": [
+          "DejaVu Sans"
+        ],
+        "Gujr": [
+          "DejaVu Sans"
+        ],
+        "Guru": [
+          "DejaVu Sans"
+        ],
+        "Hang": [
+          "DejaVu Sans"
+        ],
+        "Hang:Hans": [
+          "DejaVu Sans"
+        ],
+        "Hang:Hant": [
+          "DejaVu Sans"
+        ],
+        "Hang:Jpan": [
+          "DejaVu Sans"
+        ],
+        "Hang:Kore": [
+          "DejaVu Sans"
+        ],
+        "Hani": [
+          "DejaVu Sans"
+        ],
+        "Hani:Hans": [
+          "DejaVu Sans"
+        ],
+        "Hani:Hant": [
+          "DejaVu Sans"
+        ],
+        "Hani:Jpan": [
+          "DejaVu Sans"
+        ],
+        "Hani:Kore": [
+          "DejaVu Sans"
+        ],
+        "Hebr": [
+          "DejaVu Sans"
+        ],
+        "Hira": [
+          "DejaVu Sans"
+        ],
+        "Hira:Hans": [
+          "DejaVu Sans"
+        ],
+        "Hira:Hant": [
+          "DejaVu Sans"
+        ],
+        "Hira:Jpan": [
+          "DejaVu Sans"
+        ],
+        "Hira:Kore": [
+          "DejaVu Sans"
+        ],
+        "Khmr": [
+          "DejaVu Sans"
+        ],
+        "Knda": [
+          "DejaVu Sans"
+        ],
+        "Laoo": [
+          "DejaVu Sans"
+        ],
+        "Latn": [
+          "DejaVu Sans"
+        ],
+        "Mlym": [
+          "DejaVu Sans"
+        ],
+        "Mymr": [
+          "DejaVu Sans"
+        ],
+        "Sinh": [
+          "DejaVu Sans"
+        ],
+        "Syrc": [
+          "DejaVu Sans"
+        ],
+        "Taml": [
+          "DejaVu Sans"
+        ],
+        "Telu": [
+          "DejaVu Sans"
+        ],
+        "Thaa": [
+          "DejaVu Sans"
+        ],
+        "Thai": [
+          "DejaVu Sans"
+        ],
+        "Tibt": [
+          "DejaVu Sans"
+        ],
+        "Zsye": [
+          "DejaVu Sans"
+        ],
+        "block:Alchemical_Symbols": [
+          "DejaVu Sans"
+        ],
+        "block:Arabic_Mathematical_Alphabetic_Symbols": [
+          "DejaVu Sans"
+        ],
+        "block:Arrows": [
+          "DejaVu Sans"
+        ],
+        "block:Dingbats": [
+          "DejaVu Sans"
+        ],
+        "block:Emoticons": [
+          "DejaVu Sans"
+        ],
+        "block:Enclosed_Alphanumeric_Supplement": [
+          "DejaVu Sans"
+        ],
+        "block:Geometric_Shapes": [
+          "DejaVu Sans"
+        ],
+        "block:Geometric_Shapes_Extended": [
+          "DejaVu Sans"
+        ],
+        "block:Mathematical_Alphanumeric_Symbols": [
+          "DejaVu Serif"
+        ],
+        "block:Mathematical_Operators": [
+          "DejaVu Sans"
+        ],
+        "block:Miscellaneous_Mathematical_Symbols_A": [
+          "DejaVu Sans"
+        ],
+        "block:Miscellaneous_Mathematical_Symbols_B": [
+          "DejaVu Sans"
+        ],
+        "block:Miscellaneous_Symbols": [
+          "DejaVu Sans"
+        ],
+        "block:Miscellaneous_Symbols_And_Arrows": [
+          "DejaVu Sans"
+        ],
+        "block:Miscellaneous_Symbols_And_Pictographs": [
+          "DejaVu Sans"
+        ],
+        "block:Miscellaneous_Technical": [
+          "DejaVu Sans"
+        ],
+        "block:Playing_Cards": [
+          "DejaVu Sans"
+        ],
+        "block:Supplemental_Arrows_A": [
+          "DejaVu Sans"
+        ],
+        "block:Supplemental_Arrows_B": [
+          "DejaVu Serif"
+        ],
+        "block:Supplemental_Mathematical_Operators": [
+          "DejaVu Sans"
+        ],
+        "block:Transport_And_Map_Symbols": [
+          "DejaVu Sans"
+        ],
+        "char:U+263A": [
+          "DejaVu Sans"
+        ],
+        "char:U+263A+FE0E": [
+          "DejaVu Sans"
+        ],
+        "plane:U+10330": [
+          "DejaVu Sans"
+        ],
+        "plane:U+20000": [
+          "DejaVu Sans"
+        ],
+        "plane:U+30000": [
+          "DejaVu Sans"
+        ]
+      },
+      "ui-serif": {
+        "Arab": [
+          "DejaVu Sans"
+        ],
+        "Armn": [
+          "DejaVu Sans"
+        ],
+        "Beng": [
+          "DejaVu Sans"
+        ],
+        "Cyrl": [
+          "DejaVu Sans"
+        ],
+        "Deva": [
+          "DejaVu Sans"
+        ],
+        "Ethi": [
+          "DejaVu Sans"
+        ],
+        "Geor": [
+          "DejaVu Sans"
+        ],
+        "Grek": [
+          "DejaVu Sans"
+        ],
+        "Gujr": [
+          "DejaVu Sans"
+        ],
+        "Guru": [
+          "DejaVu Sans"
+        ],
+        "Hang": [
+          "DejaVu Sans"
+        ],
+        "Hang:Hans": [
+          "DejaVu Sans"
+        ],
+        "Hang:Hant": [
+          "DejaVu Sans"
+        ],
+        "Hang:Jpan": [
+          "DejaVu Sans"
+        ],
+        "Hang:Kore": [
+          "DejaVu Sans"
+        ],
+        "Hani": [
+          "DejaVu Sans"
+        ],
+        "Hani:Hans": [
+          "DejaVu Sans"
+        ],
+        "Hani:Hant": [
+          "DejaVu Sans"
+        ],
+        "Hani:Jpan": [
+          "DejaVu Sans"
+        ],
+        "Hani:Kore": [
+          "DejaVu Sans"
+        ],
+        "Hebr": [
+          "DejaVu Sans"
+        ],
+        "Hira": [
+          "DejaVu Sans"
+        ],
+        "Hira:Hans": [
+          "DejaVu Sans"
+        ],
+        "Hira:Hant": [
+          "DejaVu Sans"
+        ],
+        "Hira:Jpan": [
+          "DejaVu Sans"
+        ],
+        "Hira:Kore": [
+          "DejaVu Sans"
+        ],
+        "Khmr": [
+          "DejaVu Sans"
+        ],
+        "Knda": [
+          "DejaVu Sans"
+        ],
+        "Laoo": [
+          "DejaVu Sans"
+        ],
+        "Latn": [
+          "DejaVu Sans"
+        ],
+        "Mlym": [
+          "DejaVu Sans"
+        ],
+        "Mymr": [
+          "DejaVu Sans"
+        ],
+        "Sinh": [
+          "DejaVu Sans"
+        ],
+        "Syrc": [
+          "DejaVu Sans"
+        ],
+        "Taml": [
+          "DejaVu Sans"
+        ],
+        "Telu": [
+          "DejaVu Sans"
+        ],
+        "Thaa": [
+          "DejaVu Sans"
+        ],
+        "Thai": [
+          "DejaVu Sans"
+        ],
+        "Tibt": [
+          "DejaVu Sans"
+        ],
+        "Zsye": [
+          "DejaVu Sans"
+        ],
+        "block:Alchemical_Symbols": [
+          "DejaVu Sans"
+        ],
+        "block:Arabic_Mathematical_Alphabetic_Symbols": [
+          "DejaVu Sans"
+        ],
+        "block:Arrows": [
+          "DejaVu Sans"
+        ],
+        "block:Dingbats": [
+          "DejaVu Sans"
+        ],
+        "block:Emoticons": [
+          "DejaVu Sans"
+        ],
+        "block:Enclosed_Alphanumeric_Supplement": [
+          "DejaVu Sans"
+        ],
+        "block:Geometric_Shapes": [
+          "DejaVu Sans"
+        ],
+        "block:Geometric_Shapes_Extended": [
+          "DejaVu Sans"
+        ],
+        "block:Mathematical_Alphanumeric_Symbols": [
+          "DejaVu Serif"
+        ],
+        "block:Mathematical_Operators": [
+          "DejaVu Sans"
+        ],
+        "block:Miscellaneous_Mathematical_Symbols_A": [
+          "DejaVu Sans"
+        ],
+        "block:Miscellaneous_Mathematical_Symbols_B": [
+          "DejaVu Sans"
+        ],
+        "block:Miscellaneous_Symbols": [
+          "DejaVu Sans"
+        ],
+        "block:Miscellaneous_Symbols_And_Arrows": [
+          "DejaVu Sans"
+        ],
+        "block:Miscellaneous_Symbols_And_Pictographs": [
+          "DejaVu Sans"
+        ],
+        "block:Miscellaneous_Technical": [
+          "DejaVu Sans"
+        ],
+        "block:Playing_Cards": [
+          "DejaVu Sans"
+        ],
+        "block:Supplemental_Arrows_A": [
+          "DejaVu Sans"
+        ],
+        "block:Supplemental_Arrows_B": [
+          "DejaVu Serif"
+        ],
+        "block:Supplemental_Mathematical_Operators": [
+          "DejaVu Sans"
+        ],
+        "block:Transport_And_Map_Symbols": [
+          "DejaVu Sans"
+        ],
+        "char:U+263A": [
+          "DejaVu Sans"
+        ],
+        "char:U+263A+FE0E": [
+          "DejaVu Sans"
+        ],
+        "plane:U+10330": [
+          "DejaVu Sans"
+        ],
+        "plane:U+20000": [
+          "DejaVu Sans"
+        ],
+        "plane:U+30000": [
+          "DejaVu Sans"
+        ]
+      }
+    },
+    "families": [
+      "DejaVu Sans",
+      "DejaVu Sans Mono",
+      "DejaVu Serif",
+      "Ubuntu",
+      "Ubuntu Mono",
+      "Ubuntu Sans",
+      "Ubuntu Sans Mono"
+    ],
+    "hinting": "slight",
+    "subpixel_positioning": false
+  },
+  "gpu": {
+    "webgl": null,
+    "webgl2": null
+  },
+  "input": {
+    "any_hover": "hover",
+    "any_pointer": "fine",
+    "double_click_interval_ms": 500,
+    "double_click_radius_px": 4,
+    "hover": "hover",
+    "key_repeat_delay_ms": 500,
+    "key_repeat_interval_ms": 33,
+    "pointer": "fine",
+    "pointer_device": "mouse",
+    "poll_hz": 125,
+    "wheel_delta_px": 100
+  },
+  "locale": {
+    "calendar": "gregory",
+    "languages": [
+      "en-US",
+      "en"
+    ],
+    "numbering_system": "latn",
+    "timezone": "UTC",
+    "ui": "en-US"
+  },
+  "media": {
+    "codecs": [
+      {
+        "can_play": "probably",
+        "type": "audio/aac"
+      },
+      {
+        "can_play": "probably",
+        "type": "audio/flac"
+      },
+      {
+        "can_play": "probably",
+        "type": "audio/mp4; codecs=\"mp4a.40.2\""
+      },
+      {
+        "can_play": "probably",
+        "type": "audio/mpeg"
+      },
+      {
+        "can_play": "probably",
+        "type": "audio/ogg; codecs=\"opus\""
+      },
+      {
+        "can_play": "probably",
+        "type": "audio/ogg; codecs=\"vorbis\""
+      },
+      {
+        "can_play": "maybe",
+        "type": "audio/wav"
+      },
+      {
+        "can_play": "probably",
+        "type": "audio/webm; codecs=\"opus\""
+      },
+      {
+        "can_play": "probably",
+        "type": "audio/webm; codecs=\"vorbis\""
+      },
+      {
+        "can_play": "probably",
+        "type": "video/mp4; codecs=\"av01.0.05M.08\""
+      },
+      {
+        "can_play": "probably",
+        "type": "video/mp4; codecs=\"avc1.42E01E\""
+      },
+      {
+        "can_play": "probably",
+        "type": "video/mp4; codecs=\"avc1.64001F\""
+      },
+      {
+        "can_play": "",
+        "type": "video/mp4; codecs=\"hev1.1.6.L93.B0\""
+      },
+      {
+        "can_play": "",
+        "type": "video/ogg; codecs=\"theora\""
+      },
+      {
+        "can_play": "probably",
+        "type": "video/webm; codecs=\"av01.0.05M.08\""
+      },
+      {
+        "can_play": "probably",
+        "type": "video/webm; codecs=\"vp8\""
+      },
+      {
+        "can_play": "probably",
+        "type": "video/webm; codecs=\"vp9\""
+      }
+    ],
+    "devices": {
+      "audio_inputs": 0,
+      "audio_outputs": 0,
+      "video_inputs": 0
+    },
+    "drm": {
+      "key_systems": [
+        "com.widevine.alpha",
+        "org.w3.clearkey"
+      ],
+      "widevine": true
+    },
+    "media_source_types": [
+      "audio/aac",
+      "audio/mp4; codecs=\"mp4a.40.2\"",
+      "audio/mpeg",
+      "audio/webm; codecs=\"opus\"",
+      "audio/webm; codecs=\"vorbis\"",
+      "video/mp4; codecs=\"av01.0.05M.08\"",
+      "video/mp4; codecs=\"avc1.42E01E\"",
+      "video/mp4; codecs=\"avc1.64001F\"",
+      "video/webm; codecs=\"av01.0.05M.08\"",
+      "video/webm; codecs=\"vp8\"",
+      "video/webm; codecs=\"vp9\""
+    ]
+  },
+  "meta": {
+    "browser": {
+      "brand": null
+    },
+    "chrome_version": "157.0.8103.78",
+    "v8_version": "15.7.112.43",
+    "revision": "@4b3d0dabb8250b6f152d2d85d79e7706e309d087",
+    "id": "linux-x64-chrome-157.0.8103.78",
+    "os": {
+      "arch": "x86_64",
+      "family": "linux",
+      "version": "6.8.0"
+    },
+    "source": "reference"
+  },
+  "navigator": {
+    "cookie_enabled": true,
+    "device_memory": 32,
+    "do_not_track": null,
+    "hardware_concurrency": 12,
+    "js_heap_size_limit": 4395630592,
+    "max_touch_points": 0,
+    "mime_types": [
+      {
+        "description": "Portable Document Format",
+        "suffixes": "pdf",
+        "type": "application/pdf"
+      },
+      {
+        "description": "Portable Document Format",
+        "suffixes": "pdf",
+        "type": "text/pdf"
+      }
+    ],
+    "pdf_viewer_enabled": true,
+    "plugins": [
+      {
+        "description": "Portable Document Format",
+        "filename": "internal-pdf-viewer",
+        "name": "PDF Viewer"
+      },
+      {
+        "description": "Portable Document Format",
+        "filename": "internal-pdf-viewer",
+        "name": "Chrome PDF Viewer"
+      },
+      {
+        "description": "Portable Document Format",
+        "filename": "internal-pdf-viewer",
+        "name": "Chromium PDF Viewer"
+      },
+      {
+        "description": "Portable Document Format",
+        "filename": "internal-pdf-viewer",
+        "name": "Microsoft Edge PDF Viewer"
+      },
+      {
+        "description": "Portable Document Format",
+        "filename": "internal-pdf-viewer",
+        "name": "WebKit built-in PDF"
+      }
+    ],
+    "product_sub": "20030107",
+    "vendor": "Google Inc.",
+    "vendor_sub": "",
+    "webdriver": false
+  },
+  "net": {
+    "accept_language": "en-US,en;q=0.9",
+    "client_hints": {
+      "architecture": "x86",
+      "bitness": "64",
+      "mobile": false,
+      "model": "",
+      "platform": "Linux",
+      "platform_version": "",
+      "wow64": false
+    },
+    "header_order": [
+      "sec-ch-ua",
+      "sec-ch-ua-mobile",
+      "sec-ch-ua-platform",
+      "upgrade-insecure-requests",
+      "user-agent",
+      "accept",
+      "sec-fetch-site",
+      "sec-fetch-mode",
+      "sec-fetch-user",
+      "sec-fetch-dest",
+      "accept-encoding",
+      "accept-language",
+      "priority"
+    ],
+    "http2_profile": "chrome157",
+    "server_padding": 0,
+    "tls_profile": "chrome157",
+    "trust_anchor_ids": [
+      "44947.2.1",
+      "44947.2.6",
+      "44947.2.13",
+      "44947.2.14",
+      "44947.2.15",
+      "44947.2.18",
+      "44947.2.19",
+      "44947.2.20",
+      "52580.200109.1.7",
+      "52580.200109.1.8",
+      "52580.200109.1.9",
+      "52580.200109.1.10",
+      "52580.200109.1.11",
+      "52580.200109.1.12",
+      "52580.200109.1.13",
+      "52580.200109.1.18",
+      "52580.200109.1.19",
+      "11129.9.1",
+      "11129.9.4",
+      "11129.9.5",
+      "11129.9.6",
+      "11129.9.7",
+      "11129.9.8",
+      "11129.9.10",
+      "11129.9.11",
+      "11129.9.12",
+      "11129.9.13",
+      "11129.9.15"
+    ],
+    "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36"
+  },
+  "schema": 4,
+  "screen": {
+    "avail_height": 1080,
+    "avail_left": 0,
+    "avail_top": 853,
+    "avail_width": 1920,
+    "color_depth": 24,
+    "device_pixel_ratio": 1,
+    "height": 1080,
+    "orientation": {
+      "angle": 0,
+      "type": "landscape-primary"
+    },
+    "refresh_rate": 60,
+    "scrollbar_thickness": 15,
+    "width": 1920,
+    "window": {
+      "inner_height": 917,
+      "inner_width": 945,
+      "outer_height": 1060,
+      "outer_width": 945,
+      "screen_x": 16,
+      "screen_y": 890
+    }
+  },
+  "storage": {
+    "quota_bytes": 10737418240,
+    "usage_bytes": 0
+  },
+  "timing": {
+    "date_now_resolution_ms": 1,
+    "performance_now_isolated_resolution_us": 5,
+    "performance_now_resolution_us": 100
+  }
+}

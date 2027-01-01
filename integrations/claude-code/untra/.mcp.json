@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "untra": {
+      "command": "untra",
+      "args": ["mcp"],
+      "env": {
+        "UNTRA_PROFILE": "${UNTRA_PROFILE}"
+      }
+    }
+  }
+}

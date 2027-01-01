@@ -1,0 +1,31 @@
+# Проверка лицензий и запретов (ADR 010). Запуск: ./x deny
+
+[graph]
+all-features = false
+
+[licenses]
+version = 2
+# ADR 010 п. 1–2. MPL-2.0 — только как обычная зависимость без правок.
+allow = [
+  "MIT",
+  "Apache-2.0",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "ISC",
+  "Zlib",
+  "Unicode-3.0",
+  "Unicode-DFS-2016",
+  "MPL-2.0",
+  # Данные, не код: набор корневых сертификатов webpki-root-certs (через wreq).
+  # Разрешительная, коммерческое и закрытое распространение допустимы, копилефта
+  # нет (ADR 010 п. 1, не попадает под п. 3); условие — приложить текст лицензии.
+  "CDLA-Permissive-2.0",
+]
+confidence-threshold = 0.9
+# Собственные крейты (publish = false) не проверяются: лицензия Untra — своя.
+private = { ignore = true }
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+allow-wildcard-paths = true

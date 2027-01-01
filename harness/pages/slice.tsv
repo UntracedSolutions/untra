@@ -1,0 +1,12 @@
+title_head.html	document.title	Привет, мир
+title_script.html	document.title	Старый → новый
+no_title.html	document.title
+title_head.html	Object.getOwnPropertyDescriptor(Document.prototype, 'title').get.name === 'get title'	true
+title_head.html	Object.getOwnPropertyDescriptor(Document.prototype, 'title').set.name === 'set title'	true
+title_head.html	document instanceof Document	true
+title_head.html	Object.getPrototypeOf(document) === HTMLDocument.prototype	true
+title_head.html	Object.getPrototypeOf(Document.prototype) === Node.prototype	true
+title_head.html	Object.getPrototypeOf(Node.prototype) === EventTarget.prototype	true
+title_head.html	Object.getPrototypeOf(EventTarget.prototype) === Object.prototype	true
+title_head.html	document.body === document.body	true
+no_title.html	(document.title = 'новый', document.title)	новый

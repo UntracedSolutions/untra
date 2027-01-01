@@ -1,0 +1,22 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>forms</title>
+<style>
+body { margin: 10px; font: 14px sans-serif; }
+p { margin: 6px 0; }
+.sized input, .sized select, .sized textarea { width: 200px; box-sizing: border-box; }
+</style>
+<form>
+<p><input type="text" value="text input"> <input type="text" placeholder="placeholder" size="10"></p>
+<p><input type="password" value="secret"> <input type="email"> <input type="search"> <input type="url"> <input type="tel"> <input type="number" value="42"></p>
+<p><label><input type="checkbox" checked> checkbox</label> <label><input type="radio" name="r" checked> radio one</label> <label><input type="radio" name="r"> radio two</label></p>
+<p><input type="range"> <input type="color"> <input type="date"> <input type="time"> <input type="datetime-local"> <input type="month"> <input type="week"></p>
+<p><input type="file"> <input type="submit"> <input type="reset"> <input type="button" value="Input button"> <button>Button element</button> <button type="button"><b>Bold</b> button</button></p>
+<p><select><option>Option one</option><option>Second option longer</option></select> <select multiple size="3"><option>a</option><option>b</option><option>c</option><option>d</option></select></p>
+<p><textarea>Textarea content</textarea> <textarea rows="4" cols="30"></textarea></p>
+<p><progress value="40" max="100"></progress> <meter value="0.6"></meter> <output>output</output></p>
+<p><input type="text" disabled value="disabled"> <input type="text" readonly value="readonly"> <button disabled>Disabled</button></p>
+<p><input type="image" alt="img" width="40" height="20" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='20'/%3E"> <input type="hidden" value="h"></p>
+<div class="sized"><p><input type="text"></p><p><select><option>sized select</option></select></p><p><textarea></textarea></p></div>
+<p><input type="text" style="font-size:20px;padding:6px 10px;border:2px solid #36c"> <button style="padding:8px 20px;font-size:16px;border:0;background:#36c;color:#fff">Styled</button></p>
+</form>

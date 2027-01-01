@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><style>
+@font-face { font-family: W; src: url(/font.woff2) }
+body { margin: 0; width: 960px; background: #ccddee }
+.c { float: left; position: relative; z-index: 0; width: 160px; height: 120px; overflow: hidden }
+iframe { border: 0; width: 100px; height: 80px }
+.a { position: absolute; left: 20px; top: 16px }
+.t, .t iframe { position: absolute; left: 0; top: 0; width: 160px; height: 120px }
+.t p { margin: 0; font: 40px/60px W; color: #000 }
+</style></head><body>
+<div class="c" id="outer"><iframe class="a" src="/shadow-outer"></iframe></div>
+<div class="c" id="inset"><iframe class="a" src="/shadow-inset"></iframe></div>
+<div class="c" id="cut"><iframe class="a" src="/shadow-cut"></iframe></div>
+<div class="c" id="cut-clear"><iframe class="a" src="/shadow-cut-clear"></iframe></div>
+<div class="c" id="cut-cross"><iframe class="a" src="%CROSS%/shadow-cut"></iframe></div>
+<div class="c" id="scrolled"><iframe class="a" src="/shadow-scrolled"></iframe></div>
+<div class="c" id="fraction"><iframe src="/shadow-outer" style="position:absolute;left:20.4px;top:16.6px"></iframe></div>
+<div class="c" id="fraction-inside"><iframe class="a" src="/shadow-fraction"></iframe></div>
+<div class="c" id="nested"><iframe class="a" src="/shadow-nested"></iframe></div>
+<div class="c" id="owner"><iframe class="a" src="/shadow-outer" style="box-shadow:5px 6px 7px 3px #0008"></iframe></div>
+<div class="c" id="owner-clear"><iframe class="a" src="/shadow-cut-clear" style="box-shadow:0 0 0 6px #080,4px 9px 5px 8px #f08"></iframe></div>
+<div class="c" id="owner-inset"><iframe class="a" src="/shadow-cut-clear" style="border:4px solid #808;padding:9px 6px;background:#fd0;box-shadow:inset 3px 4px 6px 5px #06c"></iframe></div>
+<div class="c" id="neighbours"><div style="position:absolute;left:0;top:0;width:30px;height:50px;background:#48c;box-shadow:8px 8px 6px 4px #000"></div><iframe class="a" src="/shadow-cut-clear"></iframe><div style="position:absolute;left:100px;top:80px;width:40px;height:30px;background:#4c8;box-shadow:-6px -6px 5px 2px #a00"></div></div>
+<div class="c" id="opacity"><iframe class="a" src="/shadow-cut" style="opacity:.5"></iframe></div>
+<div class="c" id="scale"><iframe src="/shadow-outer" style="transform:scale(1.5);transform-origin:0 0"></iframe></div>
+<div class="c" id="text-frame"><div class="t"><iframe src="/shadow-text"></iframe></div></div>
+<div class="c" id="text-plain" style="background:#fff"><div class="t"><p style="text-shadow:3px 4px 2px #f00,-20px 30px #08f">Rag</p></div></div>
+<div class="c" id="mask"><iframe class="a" src="/shadow-mask"></iframe></div>
+<div class="c" id="owner-mask"><iframe class="a" src="/shadow-cut-clear" style="box-shadow:0 0 9px 6px #080;mask-image:linear-gradient(90deg,#000 20%,transparent 90%)"></iframe></div>
+<div class="c" id="filter"><iframe class="a" src="/shadow-filter"></iframe></div>
+<div class="c" id="owner-filter"><iframe class="a" src="/shadow-cut-clear" style="box-shadow:0 0 9px 6px #080;filter:invert(1) drop-shadow(6px 7px 0 #808)"></iframe></div>
+<div class="c" id="blend"><iframe class="a" src="/shadow-blend"></iframe></div>
+<div class="c" id="owner-blend" style="background:linear-gradient(90deg,#c84 50%,#8ce 0)"><iframe class="a" src="/shadow-cut-clear" style="box-shadow:0 0 9px 6px #080;mix-blend-mode:multiply"></iframe></div>
+</body></html>

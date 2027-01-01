@@ -1,0 +1,23 @@
+# Стадии растрового конвейера Skia по архитектуре профиля (ADR 143, 145). `unsafe` — только вызов
+# C-функции в `src/lib.rs` (`#![deny(unsafe_code)]` в корне, `allow` — у одного блока), поэтому без
+# `[lints] workspace = true`.
+[package]
+name = "untra-rasterarch"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+# Таблицы `SkOpts::ops_lowp` живут в libskia: зависимость задаёт порядок компоновки (наша библиотека до libskia).
+# Features — те же, что включает skia-safe у untra-gfx: сборка одного этого крейта не собирает вторую Skia.
+skia-bindings = { version = "=0.157.0", default-features = false, features = ["binary-cache", "jpeg", "textlayout"] }
+
+[target.'cfg(windows)'.dependencies]
+skia-bindings = { version = "=0.157.0", default-features = false, features = ["embed-icudtl"] }
+
+[build-dependencies]
+cc = "1.1.28"
+
+[dev-dependencies]
+workspace-hack = { version = "0.1", path = "../workspace-hack" }

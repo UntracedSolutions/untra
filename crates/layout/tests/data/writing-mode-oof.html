@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><style>
+body { margin: 10px; font: 16px "DejaVu Sans"; }
+.cb { position: relative; width: 300px; height: 200px; margin-bottom: 10px; border: 1px solid; }
+.v { writing-mode: vertical-rl; }
+.o { position: absolute; width: 30px; height: 40px; }
+</style></head><body>
+<div class="cb" id="cb1"><div class="v" id="p1"><span class="o" id="o1" style="top: 5px; left: 7px"></span></div></div>
+<div class="cb" id="cb2"><div class="v" id="p2"><span class="o" id="o2" style="right: 10px; bottom: 6px"></span></div></div>
+<div class="cb v" id="cb3" style="height: 150px"><div id="p3" style="writing-mode: horizontal-tb"><span class="o" id="o3" style="top: 5px; left: 7px"></span></div></div>
+<div class="cb" id="cb4"><div class="v" id="p4">ab <span class="o" id="o4"></span>cd</div></div>
+<div class="cb" id="cb5"><div class="v" id="p5" style="height: 100px"><span class="o" id="o5" style="top: 10px; left: 20px; width: auto; height: auto">text</span></div></div>
+<div class="v" id="p6"><div id="f6" style="position: fixed; top: 0; left: 0; right: 0; bottom: 0"></div></div>
+<div class="v" id="p7" style="height: 100px"><div id="h7" style="writing-mode: horizontal-tb"><div id="f7" style="position: fixed; top: 10px; left: 20px; width: 50px; height: 30px"></div></div></div>
+</body></html>
+<!--
+800x600
+cb1: 10, 10, 302, 202
+p1: 11, 11, 0, 0
+o1: 18, 16, 30, 40
+cb2: 10, 222, 302, 202
+p2: 11, 223, 0, 0
+o2: 271, 377, 30, 40
+cb3: 10, 434, 302, 152
+p3: 311, 435, 0, 0
+o3: 18, 440, 30, 40
+cb4: 10, 596, 302, 202
+p4: 11, 597, 19, 44
+o4: 0, 622.05, 30, 40
+cb5: 10, 808, 302, 202
+p5: 11, 809, 0, 100
+o5: 31, 819, 19, 31.578125
+p6: 10, 1020, 0, 0
+f6: 0, 0, 800, 600
+p7: 10, 1020, 0, 100
+h7: 10, 1020, 0, 0
+f7: 20, 10, 50, 30
+-->

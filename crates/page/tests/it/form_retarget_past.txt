@@ -1,0 +1,9 @@
+stale name stays => a+b,2,a1a/b1b|,0,-0null/-0null ; a+b,1,a1a/b1b|,1,-0null/-0null ; a,1,a1a/b1null|b,1,-0null/b1b
+stale name, back => a+b,2,a1a/b1b|,0,-0null/-0null ; a+b,1,a1a/b1b|,1,-0null/-0null ; a+b,2,a1a/b1b|,0,-0null/-0null ; a+b,2,a1a/b1b|,0,-0null/-0null
+stale name, back, away => a+b,2,a1a/b1b|,0,-0null/-0null ; a+b,1,a1a/b1b|,1,-0null/-0null ; a+b,1,a1a/b1b|,1,-0null/-0null ; a,1,a1a/b1null|b,1,-0null/b1b
+stale name, back, null => a+b,2,a1a/b1b|,0,-0null/-0null ; a+b,1,a1a/b1b|,1,-0null/-0null ; a+b,1,a1a/b1b|,0,-0null/-0null ; a,1,a1a/b1null|,0,-0null/-0null
+stale name, back by attribute, away => a+b,2,a1a/b1b|,0,-0null/-0null ; a+b,1,a1a/b1b|,1,-0null/-0null ; a,1,a1a/-0null|,0,-0null/-0null
+stale name, field into form, away => a+b,2,a1a/b1b|,0,-0null/-0null ; a+b,1,a1a/b1b|,1,-0null/-0null ; a,1,a1a/-0null|,0,-0null/-0null
+stale name, back, removed => a+b,2,a1a/b1b|,0,-0null/-0null ; a+b,1,a1a/b1b|,1,-0null/-0null ; a,1,a1a/-0null|,0,-0null/-0null
+stale name, removed => a+b,2,a1a/b1b|,0,-0null/-0null ; a+b,1,a1a/b1b|,1,-0null/-0null ; a,1,a1a/b1null|,0,-0null/-0null
+stale name, host id away and back => a+b,2,a1a/b1b|,0,-0null/-0null ; a+b,1,a1a/b1b|,1,-0null/-0null ; a,1,a1a/-0null|,0,-0null/-0null

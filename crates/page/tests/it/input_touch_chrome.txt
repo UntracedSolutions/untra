@@ -1,0 +1,479 @@
+== тап по кнопке
+  touchStart
+    pointerover@a c id2 touch prim 2/2/1/0/0/0 b0/1 d0 xy20,20 m0,0 rnull pd0
+    pointerenter@a - id2 touch prim 2/2/1/0/0/0 b0/1 d0 xy20,20 m0,0 rnull pd0
+    pointerdown@a c id2 touch prim 2/2/1/0/0/0 b0/1 d0 xy20,20 m0,0 rnull pd0
+    touchstart@a c t[0/a/20/20/20/20/20/20/1/1/0/1] tt[0/a/20/20/20/20/20/20/1/1/0/1] ct[0/a/20/20/20/20/20/20/1/1/0/1] k0000 d0 vtrue
+  touchEnd
+    gotpointercapture@a - id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy20,20 m0,0 rnull pd0
+    pointerup@a c id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy20,20 m0,0 rnull pd0
+    lostpointercapture@a - id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy20,20 m0,0 rnull pd0
+    pointerout@a c id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy20,20 m0,0 rnull pd0
+    pointerleave@a - id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy20,20 m0,0 rnull pd0
+    touchend@a c t[] tt[] ct[0/a/20/20/20/20/20/20/1/1/0/1] k0000 d0 vtrue
+    mouseover@a c b0/0 d0 xy20,20 m0,0 rnull
+    mouseenter@a - b0/0 d0 xy20,20 m0,0 rnull
+    mousemove@a c b0/0 d0 xy20,20 m0,0 rnull
+    mousedown@a c b0/1 d1 xy20,20 m0,0 rnull
+    mouseup@a c b0/0 d1 xy20,20 m0,0 rnull
+    click@a c id2 touch 1/1/0/0/0/0 b0/0 d1 xy20,20 m0,0 rnull pd0
+== тап без слушателей touch
+  touchStart
+    pointerover@a c id2 touch prim 2/2/1/0/0/0 b0/1 d0 xy20,20 m0,0 rnull pd0
+    pointerenter@a - id2 touch prim 2/2/1/0/0/0 b0/1 d0 xy20,20 m0,0 rnull pd0
+    pointerdown@a c id2 touch prim 2/2/1/0/0/0 b0/1 d0 xy20,20 m0,0 rnull pd0
+  touchEnd
+    gotpointercapture@a - id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy20,20 m0,0 rnull pd0
+    pointerup@a c id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy20,20 m0,0 rnull pd0
+    lostpointercapture@a - id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy20,20 m0,0 rnull pd0
+    pointerout@a c id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy20,20 m0,0 rnull pd0
+    pointerleave@a - id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy20,20 m0,0 rnull pd0
+    mouseover@a c b0/0 d0 xy20,20 m0,0 rnull
+    mouseenter@a - b0/0 d0 xy20,20 m0,0 rnull
+    mousemove@a c b0/0 d0 xy20,20 m0,0 rnull
+    mousedown@a c b0/1 d1 xy20,20 m0,0 rnull
+    mouseup@a c b0/0 d1 xy20,20 m0,0 rnull
+    click@a c id2 touch 1/1/0/0/0/0 b0/0 d1 xy20,20 m0,0 rnull pd0
+== тап, modifiers 15, поля точки
+  touchStart
+    pointerover@a c id2 touch prim 14/6/0.30000001192092896/0/0/0 b0/1 d0 xy20.5,20.25 m0,0 rnull pd0
+    pointerenter@a - id2 touch prim 14/6/0.30000001192092896/0/0/0 b0/1 d0 xy20.5,20.25 m0,0 rnull pd0
+    pointerdown@a c id2 touch prim 14/6/0.30000001192092896/0/0/0 b0/1 d0 xy20.5,20.25 m0,0 rnull pd0
+    touchstart@a c t[7/a/20.5/20.25/20.5/20.25/20.5/20.25/7/3/10/0.30000001192092896] tt[7/a/20.5/20.25/20.5/20.25/20.5/20.25/7/3/10/0.30000001192092896] ct[7/a/20.5/20.25/20.5/20.25/20.5/20.25/7/3/10/0.30000001192092896] k1111 d0 vtrue
+  touchEnd
+    gotpointercapture@a - id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy20.5,20.25 m0,0 rnull pd0
+    pointerup@a c id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy20.5,20.25 m0,0 rnull pd0
+    lostpointercapture@a - id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy20.5,20.25 m0,0 rnull pd0
+    pointerout@a c id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy20.5,20.25 m0,0 rnull pd0
+    pointerleave@a - id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy20.5,20.25 m0,0 rnull pd0
+    touchend@a c t[] tt[] ct[7/a/20.5/20.25/20.5/20.25/20.5/20.25/7/3/10/0.30000001192092896] k1111 d0 vtrue
+    mouseover@a c b0/0 d0 xy21,20 m0,0 rnull
+    mouseenter@a - b0/0 d0 xy21,20 m0,0 rnull
+    mousemove@a c b0/0 d0 xy21,20 m0,0 rnull
+    mousedown@a c b0/1 d1 xy21,20 m0,0 rnull
+    mouseup@a c b0/0 d1 xy21,20 m0,0 rnull
+    click@a c id2 touch 1/1/0/0/0/0 b0/0 d1 xy21,20 m0,0 rnull pd0
+== preventDefault touchstart
+  touchStart
+    pointerover@a c id2 touch prim 2/2/1/0/0/0 b0/1 d0 xy20,20 m0,0 rnull pd0
+    pointerenter@a - id2 touch prim 2/2/1/0/0/0 b0/1 d0 xy20,20 m0,0 rnull pd0
+    pointerdown@a c id2 touch prim 2/2/1/0/0/0 b0/1 d0 xy20,20 m0,0 rnull pd0
+    touchstart@a c t[0/a/20/20/20/20/20/20/1/1/0/1] tt[0/a/20/20/20/20/20/20/1/1/0/1] ct[0/a/20/20/20/20/20/20/1/1/0/1] k0000 d0 vtrue
+  touchEnd
+    gotpointercapture@a - id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy20,20 m0,0 rnull pd0
+    pointerup@a c id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy20,20 m0,0 rnull pd0
+    lostpointercapture@a - id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy20,20 m0,0 rnull pd0
+    pointerout@a c id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy20,20 m0,0 rnull pd0
+    pointerleave@a - id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy20,20 m0,0 rnull pd0
+    touchend@a c t[] tt[] ct[0/a/20/20/20/20/20/20/1/1/0/1] k0000 d0 vtrue
+== preventDefault touchend
+  touchStart
+    pointerover@a c id2 touch prim 2/2/1/0/0/0 b0/1 d0 xy20,20 m0,0 rnull pd0
+    pointerenter@a - id2 touch prim 2/2/1/0/0/0 b0/1 d0 xy20,20 m0,0 rnull pd0
+    pointerdown@a c id2 touch prim 2/2/1/0/0/0 b0/1 d0 xy20,20 m0,0 rnull pd0
+    touchstart@a c t[0/a/20/20/20/20/20/20/1/1/0/1] tt[0/a/20/20/20/20/20/20/1/1/0/1] ct[0/a/20/20/20/20/20/20/1/1/0/1] k0000 d0 vtrue
+  touchEnd
+    gotpointercapture@a - id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy20,20 m0,0 rnull pd0
+    pointerup@a c id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy20,20 m0,0 rnull pd0
+    lostpointercapture@a - id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy20,20 m0,0 rnull pd0
+    pointerout@a c id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy20,20 m0,0 rnull pd0
+    pointerleave@a - id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy20,20 m0,0 rnull pd0
+    touchend@a c t[] tt[] ct[0/a/20/20/20/20/20/20/1/1/0/1] k0000 d0 vtrue
+== preventDefault pointerdown
+  touchStart
+    pointerover@a c id2 touch prim 2/2/1/0/0/0 b0/1 d0 xy20,20 m0,0 rnull pd0
+    pointerenter@a - id2 touch prim 2/2/1/0/0/0 b0/1 d0 xy20,20 m0,0 rnull pd0
+    pointerdown@a c id2 touch prim 2/2/1/0/0/0 b0/1 d0 xy20,20 m0,0 rnull pd0
+    touchstart@a c t[0/a/20/20/20/20/20/20/1/1/0/1] tt[0/a/20/20/20/20/20/20/1/1/0/1] ct[0/a/20/20/20/20/20/20/1/1/0/1] k0000 d0 vtrue
+  touchEnd
+    gotpointercapture@a - id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy20,20 m0,0 rnull pd0
+    pointerup@a c id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy20,20 m0,0 rnull pd0
+    lostpointercapture@a - id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy20,20 m0,0 rnull pd0
+    pointerout@a c id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy20,20 m0,0 rnull pd0
+    pointerleave@a - id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy20,20 m0,0 rnull pd0
+    touchend@a c t[] tt[] ct[0/a/20/20/20/20/20/20/1/1/0/1] k0000 d0 vtrue
+    mouseover@a c b0/0 d0 xy20,20 m0,0 rnull
+    mouseenter@a - b0/0 d0 xy20,20 m0,0 rnull
+    click@a c id2 touch 1/1/0/0/0/0 b0/0 d1 xy20,20 m0,0 rnull pd0
+== preventDefault mousedown
+  touchStart
+    pointerover@a c id2 touch prim 2/2/1/0/0/0 b0/1 d0 xy20,20 m0,0 rnull pd0
+    pointerenter@a - id2 touch prim 2/2/1/0/0/0 b0/1 d0 xy20,20 m0,0 rnull pd0
+    pointerdown@a c id2 touch prim 2/2/1/0/0/0 b0/1 d0 xy20,20 m0,0 rnull pd0
+    touchstart@a c t[0/a/20/20/20/20/20/20/1/1/0/1] tt[0/a/20/20/20/20/20/20/1/1/0/1] ct[0/a/20/20/20/20/20/20/1/1/0/1] k0000 d0 vtrue
+  touchEnd
+    gotpointercapture@a - id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy20,20 m0,0 rnull pd0
+    pointerup@a c id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy20,20 m0,0 rnull pd0
+    lostpointercapture@a - id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy20,20 m0,0 rnull pd0
+    pointerout@a c id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy20,20 m0,0 rnull pd0
+    pointerleave@a - id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy20,20 m0,0 rnull pd0
+    touchend@a c t[] tt[] ct[0/a/20/20/20/20/20/20/1/1/0/1] k0000 d0 vtrue
+    mouseover@a c b0/0 d0 xy20,20 m0,0 rnull
+    mouseenter@a - b0/0 d0 xy20,20 m0,0 rnull
+    mousemove@a c b0/0 d0 xy20,20 m0,0 rnull
+    mousedown@a c b0/1 d1 xy20,20 m0,0 rnull
+    mouseup@a c b0/0 d1 xy20,20 m0,0 rnull
+    click@a c id2 touch 1/1/0/0/0/0 b0/0 d1 xy20,20 m0,0 rnull pd0
+== passive touchstart + preventDefault
+  touchStart
+    pointerover@a c id2 touch prim 2/2/1/0/0/0 b0/1 d0 xy20,20 m0,0 rnull pd0
+    pointerenter@a - id2 touch prim 2/2/1/0/0/0 b0/1 d0 xy20,20 m0,0 rnull pd0
+    pointerdown@a c id2 touch prim 2/2/1/0/0/0 b0/1 d0 xy20,20 m0,0 rnull pd0
+    touchstart@a c t[0/a/20/20/20/20/20/20/1/1/0/1] tt[0/a/20/20/20/20/20/20/1/1/0/1] ct[0/a/20/20/20/20/20/20/1/1/0/1] k0000 d0 vtrue
+    prevented=false
+  touchEnd
+    gotpointercapture@a - id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy20,20 m0,0 rnull pd0
+    pointerup@a c id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy20,20 m0,0 rnull pd0
+    lostpointercapture@a - id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy20,20 m0,0 rnull pd0
+    pointerout@a c id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy20,20 m0,0 rnull pd0
+    pointerleave@a - id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy20,20 m0,0 rnull pd0
+    touchend@a c t[] tt[] ct[0/a/20/20/20/20/20/20/1/1/0/1] k0000 d0 vtrue
+    mouseover@a c b0/0 d0 xy20,20 m0,0 rnull
+    mouseenter@a - b0/0 d0 xy20,20 m0,0 rnull
+    mousemove@a c b0/0 d0 xy20,20 m0,0 rnull
+    mousedown@a c b0/1 d1 xy20,20 m0,0 rnull
+    mouseup@a c b0/0 d1 xy20,20 m0,0 rnull
+    click@a c id2 touch 1/1/0/0/0/0 b0/0 d1 xy20,20 m0,0 rnull pd0
+== слушатель на document (пассивен по умолчанию)
+  touchStart
+    pointerover@a c id2 touch prim 2/2/1/0/0/0 b0/1 d0 xy20,20 m0,0 rnull pd0
+    pointerenter@a - id2 touch prim 2/2/1/0/0/0 b0/1 d0 xy20,20 m0,0 rnull pd0
+    pointerdown@a c id2 touch prim 2/2/1/0/0/0 b0/1 d0 xy20,20 m0,0 rnull pd0
+    touchstart@a c t[0/a/20/20/20/20/20/20/1/1/0/1] tt[0/a/20/20/20/20/20/20/1/1/0/1] ct[0/a/20/20/20/20/20/20/1/1/0/1] k0000 d0 vtrue
+    doc prevented=false c=true
+  touchEnd
+    gotpointercapture@a - id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy20,20 m0,0 rnull pd0
+    pointerup@a c id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy20,20 m0,0 rnull pd0
+    lostpointercapture@a - id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy20,20 m0,0 rnull pd0
+    pointerout@a c id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy20,20 m0,0 rnull pd0
+    pointerleave@a - id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy20,20 m0,0 rnull pd0
+    touchend@a c t[] tt[] ct[0/a/20/20/20/20/20/20/1/1/0/1] k0000 d0 vtrue
+    mouseover@a c b0/0 d0 xy20,20 m0,0 rnull
+    mouseenter@a - b0/0 d0 xy20,20 m0,0 rnull
+    mousemove@a c b0/0 d0 xy20,20 m0,0 rnull
+    mousedown@a c b0/1 d1 xy20,20 m0,0 rnull
+    mouseup@a c b0/0 d1 xy20,20 m0,0 rnull
+    click@a c id2 touch 1/1/0/0/0/0 b0/0 d1 xy20,20 m0,0 rnull pd0
+== двойной тап
+  touchStart
+    pointerover@a c id2 touch prim 2/2/1/0/0/0 b0/1 d0 xy20,20 m0,0 rnull pd0
+    pointerenter@a - id2 touch prim 2/2/1/0/0/0 b0/1 d0 xy20,20 m0,0 rnull pd0
+    pointerdown@a c id2 touch prim 2/2/1/0/0/0 b0/1 d0 xy20,20 m0,0 rnull pd0
+    touchstart@a c t[0/a/20/20/20/20/20/20/1/1/0/1] tt[0/a/20/20/20/20/20/20/1/1/0/1] ct[0/a/20/20/20/20/20/20/1/1/0/1] k0000 d0 vtrue
+  touchEnd
+    gotpointercapture@a - id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy20,20 m0,0 rnull pd0
+    pointerup@a c id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy20,20 m0,0 rnull pd0
+    lostpointercapture@a - id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy20,20 m0,0 rnull pd0
+    pointerout@a c id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy20,20 m0,0 rnull pd0
+    pointerleave@a - id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy20,20 m0,0 rnull pd0
+    touchend@a c t[] tt[] ct[0/a/20/20/20/20/20/20/1/1/0/1] k0000 d0 vtrue
+    mouseover@a c b0/0 d0 xy20,20 m0,0 rnull
+    mouseenter@a - b0/0 d0 xy20,20 m0,0 rnull
+    mousemove@a c b0/0 d0 xy20,20 m0,0 rnull
+    mousedown@a c b0/1 d1 xy20,20 m0,0 rnull
+    mouseup@a c b0/0 d1 xy20,20 m0,0 rnull
+    click@a c id2 touch 1/1/0/0/0/0 b0/0 d1 xy20,20 m0,0 rnull pd0
+  touchStart
+    pointerover@a c id3 touch prim 2/2/1/0/0/0 b0/1 d0 xy20,20 m0,0 rnull pd0
+    pointerenter@a - id3 touch prim 2/2/1/0/0/0 b0/1 d0 xy20,20 m0,0 rnull pd0
+    pointerdown@a c id3 touch prim 2/2/1/0/0/0 b0/1 d0 xy20,20 m0,0 rnull pd0
+    touchstart@a c t[0/a/20/20/20/20/20/20/1/1/0/1] tt[0/a/20/20/20/20/20/20/1/1/0/1] ct[0/a/20/20/20/20/20/20/1/1/0/1] k0000 d0 vtrue
+  touchEnd
+    gotpointercapture@a - id3 touch prim 1/1/0/0/0/0 b0/0 d0 xy20,20 m0,0 rnull pd0
+    pointerup@a c id3 touch prim 1/1/0/0/0/0 b0/0 d0 xy20,20 m0,0 rnull pd0
+    lostpointercapture@a - id3 touch prim 1/1/0/0/0/0 b0/0 d0 xy20,20 m0,0 rnull pd0
+    pointerout@a c id3 touch prim 1/1/0/0/0/0 b0/0 d0 xy20,20 m0,0 rnull pd0
+    pointerleave@a - id3 touch prim 1/1/0/0/0/0 b0/0 d0 xy20,20 m0,0 rnull pd0
+    touchend@a c t[] tt[] ct[0/a/20/20/20/20/20/20/1/1/0/1] k0000 d0 vtrue
+    mousemove@a c b0/0 d0 xy20,20 m0,0 rnull
+    mousedown@a c b0/1 d2 xy20,20 m0,0 rnull
+    mouseup@a c b0/0 d2 xy20,20 m0,0 rnull
+    click@a c id3 touch 1/1/0/0/0/0 b0/0 d2 xy20,20 m0,0 rnull pd0
+    dblclick@a c b0/0 d2 xy20,20 m0,0 rnull
+== движение a -> b (неявный захват)
+  touchStart
+    pointerover@a c id2 touch prim 2/2/1/0/0/0 b0/1 d0 xy20,20 m0,0 rnull pd0
+    pointerenter@a - id2 touch prim 2/2/1/0/0/0 b0/1 d0 xy20,20 m0,0 rnull pd0
+    pointerdown@a c id2 touch prim 2/2/1/0/0/0 b0/1 d0 xy20,20 m0,0 rnull pd0
+    touchstart@a c t[0/a/20/20/20/20/20/20/1/1/0/1] tt[0/a/20/20/20/20/20/20/1/1/0/1] ct[0/a/20/20/20/20/20/20/1/1/0/1] k0000 d0 vtrue
+  touchMove
+    gotpointercapture@a - id2 touch prim 2/2/1/0/0/0 b-1/1 d0 xy22,21 m0,0 rnull pd0
+    pointermove@a c id2 touch prim 2/2/1/0/0/0 b-1/1 d0 xy22,21 m2,1 rnull pd0
+  touchMove
+    pointermove@a c id2 touch prim 2/2/1/0/0/0 b-1/1 d0 xy170,20 m148,-1 rnull pd0
+    touchmove@a c t[0/a/170/20/170/20/170/20/1/1/0/1] tt[0/a/170/20/170/20/170/20/1/1/0/1] ct[0/a/170/20/170/20/170/20/1/1/0/1] k0000 d0 vtrue
+    pointercancel@a - id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy0,0 m0,0 rnull pd-1
+    lostpointercapture@a - id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy0,0 m0,0 rnull pd-1
+    pointerout@a c id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy0,0 m0,0 rnull pd-1
+    pointerleave@a - id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy0,0 m0,0 rnull pd-1
+  touchEnd
+    touchend@a - t[] tt[] ct[0/a/170/20/170/20/170/20/1/1/0/1] k0000 d0 vtrue
+== прокрутка вниз
+  touchStart
+    (нет)
+  touchMove
+    scroll@document -
+  touchMove
+    scroll@document -
+  touchMove
+    scroll@document -
+  touchEnd
+    (нет)
+  scrollY -> 135
+    (нет)
+== прокрутка от кнопки
+  touchStart
+    pointerover@a c id2 touch prim 2/2/1/0/0/0 b0/1 d0 xy20,40 m0,0 rnull pd0
+    pointerenter@a - id2 touch prim 2/2/1/0/0/0 b0/1 d0 xy20,40 m0,0 rnull pd0
+    pointerdown@a c id2 touch prim 2/2/1/0/0/0 b0/1 d0 xy20,40 m0,0 rnull pd0
+    touchstart@a c t[0/a/20/40/20/40/20/40/1/1/0/1] tt[0/a/20/40/20/40/20/40/1/1/0/1] ct[0/a/20/40/20/40/20/40/1/1/0/1] k0000 d0 vtrue
+  touchMove
+    gotpointercapture@a - id2 touch prim 2/2/1/0/0/0 b-1/1 d0 xy20,20 m0,0 rnull pd0
+    pointermove@a c id2 touch prim 2/2/1/0/0/0 b-1/1 d0 xy20,20 m0,-20 rnull pd0
+    touchmove@a c t[0/a/20/20/20/20/20/20/1/1/0/1] tt[0/a/20/20/20/20/20/20/1/1/0/1] ct[0/a/20/20/20/20/20/20/1/1/0/1] k0000 d0 vtrue
+    pointercancel@a - id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy0,0 m0,0 rnull pd-1
+    lostpointercapture@a - id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy0,0 m0,0 rnull pd-1
+    pointerout@a c id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy0,0 m0,0 rnull pd-1
+    pointerleave@a - id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy0,0 m0,0 rnull pd-1
+  touchMove
+    touchmove@a - t[0/a/20/5/20/25/20/5/1/1/0/1] tt[0/a/20/5/20/25/20/5/1/1/0/1] ct[0/a/20/5/20/25/20/5/1/1/0/1] k0000 d0 vtrue
+  touchEnd
+    touchend@a - t[] tt[] ct[0/a/20/5/20/25/20/5/1/1/0/1] k0000 d0 vtrue
+  scrollY -> 20
+    (нет)
+== touch-action none, движение
+  touchStart
+    pointerover@a c id2 touch prim 2/2/1/0/0/0 b0/1 d0 xy20,40 m0,0 rnull pd0
+    pointerenter@a - id2 touch prim 2/2/1/0/0/0 b0/1 d0 xy20,40 m0,0 rnull pd0
+    pointerdown@a c id2 touch prim 2/2/1/0/0/0 b0/1 d0 xy20,40 m0,0 rnull pd0
+    touchstart@a c t[0/a/20/40/20/40/20/40/1/1/0/1] tt[0/a/20/40/20/40/20/40/1/1/0/1] ct[0/a/20/40/20/40/20/40/1/1/0/1] k0000 d0 vtrue
+  touchMove
+    gotpointercapture@a - id2 touch prim 2/2/1/0/0/0 b-1/1 d0 xy20,20 m0,0 rnull pd0
+    pointermove@a c id2 touch prim 2/2/1/0/0/0 b-1/1 d0 xy20,20 m0,-20 rnull pd0
+    touchmove@a c t[0/a/20/20/20/20/20/20/1/1/0/1] tt[0/a/20/20/20/20/20/20/1/1/0/1] ct[0/a/20/20/20/20/20/20/1/1/0/1] k0000 d0 vtrue
+  touchMove
+    pointermove@a c id2 touch prim 2/2/1/0/0/0 b-1/1 d0 xy20,5 m0,-15 rnull pd0
+    touchmove@a - t[0/a/20/5/20/5/20/5/1/1/0/1] tt[0/a/20/5/20/5/20/5/1/1/0/1] ct[0/a/20/5/20/5/20/5/1/1/0/1] k0000 d0 vtrue
+  touchEnd
+    pointerup@a c id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy20,5 m0,0 rnull pd0
+    lostpointercapture@a - id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy20,5 m0,0 rnull pd0
+    pointerout@a c id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy20,5 m0,0 rnull pd0
+    pointerleave@a - id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy20,5 m0,0 rnull pd0
+    touchend@a - t[] tt[] ct[0/a/20/5/20/5/20/5/1/1/0/1] k0000 d0 vtrue
+  scrollY -> 0
+    (нет)
+== preventDefault touchmove
+  touchStart
+    pointerover@a c id2 touch prim 2/2/1/0/0/0 b0/1 d0 xy20,40 m0,0 rnull pd0
+    pointerenter@a - id2 touch prim 2/2/1/0/0/0 b0/1 d0 xy20,40 m0,0 rnull pd0
+    pointerdown@a c id2 touch prim 2/2/1/0/0/0 b0/1 d0 xy20,40 m0,0 rnull pd0
+    touchstart@a c t[0/a/20/40/20/40/20/40/1/1/0/1] tt[0/a/20/40/20/40/20/40/1/1/0/1] ct[0/a/20/40/20/40/20/40/1/1/0/1] k0000 d0 vtrue
+  touchMove
+    gotpointercapture@a - id2 touch prim 2/2/1/0/0/0 b-1/1 d0 xy20,20 m0,0 rnull pd0
+    pointermove@a c id2 touch prim 2/2/1/0/0/0 b-1/1 d0 xy20,20 m0,-20 rnull pd0
+    touchmove@a c t[0/a/20/20/20/20/20/20/1/1/0/1] tt[0/a/20/20/20/20/20/20/1/1/0/1] ct[0/a/20/20/20/20/20/20/1/1/0/1] k0000 d0 vtrue
+  touchMove
+    pointermove@a c id2 touch prim 2/2/1/0/0/0 b-1/1 d0 xy20,5 m0,-15 rnull pd0
+    touchmove@a c t[0/a/20/5/20/5/20/5/1/1/0/1] tt[0/a/20/5/20/5/20/5/1/1/0/1] ct[0/a/20/5/20/5/20/5/1/1/0/1] k0000 d0 vtrue
+  touchEnd
+    pointerup@a c id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy20,5 m0,0 rnull pd0
+    lostpointercapture@a - id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy20,5 m0,0 rnull pd0
+    pointerout@a c id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy20,5 m0,0 rnull pd0
+    pointerleave@a - id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy20,5 m0,0 rnull pd0
+    touchend@a c t[] tt[] ct[0/a/20/5/20/5/20/5/1/1/0/1] k0000 d0 vtrue
+  scrollY -> 0
+    (нет)
+== touchCancel
+  touchStart
+    pointerover@a c id2 touch prim 2/2/1/0/0/0 b0/1 d0 xy20,20 m0,0 rnull pd0
+    pointerenter@a - id2 touch prim 2/2/1/0/0/0 b0/1 d0 xy20,20 m0,0 rnull pd0
+    pointerdown@a c id2 touch prim 2/2/1/0/0/0 b0/1 d0 xy20,20 m0,0 rnull pd0
+    touchstart@a c t[0/a/20/20/20/20/20/20/1/1/0/1] tt[0/a/20/20/20/20/20/20/1/1/0/1] ct[0/a/20/20/20/20/20/20/1/1/0/1] k0000 d0 vtrue
+  touchCancel
+    gotpointercapture@a - id2 touch prim 2/2/0/0/0/0 b-1/0 d0 xy20,20 m0,0 rnull pd0
+    pointercancel@a - id2 touch prim 2/2/0/0/0/0 b-1/0 d0 xy20,20 m0,0 rnull pd0
+    lostpointercapture@a - id2 touch prim 2/2/0/0/0/0 b-1/0 d0 xy20,20 m0,0 rnull pd0
+    pointerout@a c id2 touch prim 2/2/0/0/0/0 b-1/0 d0 xy20,20 m0,0 rnull pd0
+    pointerleave@a - id2 touch prim 2/2/0/0/0/0 b-1/0 d0 xy20,20 m0,0 rnull pd0
+    touchcancel@a - t[] tt[] ct[0/a/20/20/20/20/20/20/1/1/0/1] k0000 d0 vtrue
+== две точки
+  touchStart
+    pointerover@a c id2 touch prim 2/2/1/0/0/0 b0/1 d0 xy20,20 m0,0 rnull pd0
+    pointerenter@a - id2 touch prim 2/2/1/0/0/0 b0/1 d0 xy20,20 m0,0 rnull pd0
+    pointerdown@a c id2 touch prim 2/2/1/0/0/0 b0/1 d0 xy20,20 m0,0 rnull pd0
+    touchstart@a c t[1/a/20/20/20/20/20/20/1/1/0/1] tt[1/a/20/20/20/20/20/20/1/1/0/1] ct[1/a/20/20/20/20/20/20/1/1/0/1] k0000 d0 vtrue
+    pointerover@b1 c id3 touch 2/2/1/0/0/0 b0/1 d0 xy170,20 m0,0 rnull pd0
+    pointerenter@b - id3 touch 2/2/1/0/0/0 b0/1 d0 xy170,20 m0,0 rnull pd0
+    pointerenter@b1 - id3 touch 2/2/1/0/0/0 b0/1 d0 xy170,20 m0,0 rnull pd0
+    pointerdown@b1 c id3 touch 2/2/1/0/0/0 b0/1 d0 xy170,20 m0,0 rnull pd0
+    touchstart@b1 c t[1/a/20/20/20/20/20/20/1/1/0/1+2/b1/170/20/170/20/170/20/1/1/0/1] tt[2/b1/170/20/170/20/170/20/1/1/0/1] ct[2/b1/170/20/170/20/170/20/1/1/0/1] k0000 d0 vtrue
+  touchMove
+    gotpointercapture@b1 - id3 touch 2/2/1/0/0/0 b-1/1 d0 xy172,20 m0,0 rnull pd0
+    pointermove@b1 c id3 touch 2/2/1/0/0/0 b-1/1 d0 xy172,20 m2,0 rnull pd0
+    gotpointercapture@a - id2 touch prim 2/2/1/0/0/0 b-1/1 d0 xy22,20 m0,0 rnull pd0
+    pointermove@a c id2 touch prim 2/2/1/0/0/0 b-1/1 d0 xy22,20 m2,0 rnull pd0
+    touchmove@a c t[1/a/22/20/22/20/22/20/1/1/0/1+2/b1/172/20/172/20/172/20/1/1/0/1] tt[1/a/22/20/22/20/22/20/1/1/0/1] ct[1/a/22/20/22/20/22/20/1/1/0/1+2/b1/172/20/172/20/172/20/1/1/0/1] k0000 d0 vtrue
+    touchmove@b1 c t[1/a/22/20/22/20/22/20/1/1/0/1+2/b1/172/20/172/20/172/20/1/1/0/1] tt[2/b1/172/20/172/20/172/20/1/1/0/1] ct[1/a/22/20/22/20/22/20/1/1/0/1+2/b1/172/20/172/20/172/20/1/1/0/1] k0000 d0 vtrue
+  touchEnd
+    pointerup@a c id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy22,20 m0,0 rnull pd0
+    lostpointercapture@a - id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy22,20 m0,0 rnull pd0
+    pointerout@a c id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy22,20 m0,0 rnull pd0
+    pointerleave@a - id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy22,20 m0,0 rnull pd0
+    touchend@a - t[2/b1/172/20/172/20/172/20/1/1/0/1] tt[] ct[1/a/22/20/22/20/22/20/1/1/0/1] k0000 d0 vtrue
+  touchEnd
+    pointerup@b1 c id3 touch 1/1/0/0/0/0 b0/0 d0 xy172,20 m0,0 rnull pd0
+    lostpointercapture@b1 - id3 touch 1/1/0/0/0/0 b0/0 d0 xy172,20 m0,0 rnull pd0
+    pointerout@b1 c id3 touch 1/1/0/0/0/0 b0/0 d0 xy172,20 m0,0 rnull pd0
+    pointerleave@b1 - id3 touch 1/1/0/0/0/0 b0/0 d0 xy172,20 m0,0 rnull pd0
+    pointerleave@b - id3 touch 1/1/0/0/0/0 b0/0 d0 xy172,20 m0,0 rnull pd0
+    touchend@b1 - t[] tt[] ct[2/b1/172/20/172/20/172/20/1/1/0/1] k0000 d0 vtrue
+== две точки без id, по одной
+  touchStart
+    pointerover@a c id2 touch prim 2/2/1/0/0/0 b0/1 d0 xy20,20 m0,0 rnull pd0
+    pointerenter@a - id2 touch prim 2/2/1/0/0/0 b0/1 d0 xy20,20 m0,0 rnull pd0
+    pointerdown@a c id2 touch prim 2/2/1/0/0/0 b0/1 d0 xy20,20 m0,0 rnull pd0
+    touchstart@a c t[0/a/20/20/20/20/20/20/1/1/0/1] tt[0/a/20/20/20/20/20/20/1/1/0/1] ct[0/a/20/20/20/20/20/20/1/1/0/1] k0000 d0 vtrue
+  touchStart
+    pointerover@b1 c id3 touch 2/2/1/0/0/0 b0/1 d0 xy170,20 m0,0 rnull pd0
+    pointerenter@b - id3 touch 2/2/1/0/0/0 b0/1 d0 xy170,20 m0,0 rnull pd0
+    pointerenter@b1 - id3 touch 2/2/1/0/0/0 b0/1 d0 xy170,20 m0,0 rnull pd0
+    pointerdown@b1 c id3 touch 2/2/1/0/0/0 b0/1 d0 xy170,20 m0,0 rnull pd0
+    touchstart@b1 c t[0/a/20/20/20/20/20/20/1/1/0/1+1/b1/170/20/170/20/170/20/1/1/0/1] tt[1/b1/170/20/170/20/170/20/1/1/0/1] ct[1/b1/170/20/170/20/170/20/1/1/0/1] k0000 d0 vtrue
+  touchEnd
+    gotpointercapture@a - id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy20,20 m0,0 rnull pd0
+    pointerup@a c id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy20,20 m0,0 rnull pd0
+    lostpointercapture@a - id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy20,20 m0,0 rnull pd0
+    pointerout@a c id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy20,20 m0,0 rnull pd0
+    pointerleave@a - id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy20,20 m0,0 rnull pd0
+    touchend@a c t[1/b1/170/20/170/20/170/20/1/1/0/1] tt[] ct[0/a/20/20/20/20/20/20/1/1/0/1] k0000 d0 vtrue
+    gotpointercapture@b1 - id3 touch 1/1/0/0/0/0 b0/0 d0 xy170,20 m0,0 rnull pd0
+    pointerup@b1 c id3 touch 1/1/0/0/0/0 b0/0 d0 xy170,20 m0,0 rnull pd0
+    lostpointercapture@b1 - id3 touch 1/1/0/0/0/0 b0/0 d0 xy170,20 m0,0 rnull pd0
+    pointerout@b1 c id3 touch 1/1/0/0/0/0 b0/0 d0 xy170,20 m0,0 rnull pd0
+    pointerleave@b1 - id3 touch 1/1/0/0/0/0 b0/0 d0 xy170,20 m0,0 rnull pd0
+    pointerleave@b - id3 touch 1/1/0/0/0/0 b0/0 d0 xy170,20 m0,0 rnull pd0
+    touchend@b1 c t[] tt[] ct[1/b1/170/20/170/20/170/20/1/1/0/1] k0000 d0 vtrue
+== удаление цели в touchstart
+  touchStart
+    pointerover@a c id2 touch prim 2/2/1/0/0/0 b0/1 d0 xy20,20 m0,0 rnull pd0
+    pointerenter@a - id2 touch prim 2/2/1/0/0/0 b0/1 d0 xy20,20 m0,0 rnull pd0
+    pointerdown@a c id2 touch prim 2/2/1/0/0/0 b0/1 d0 xy20,20 m0,0 rnull pd0
+    touchstart@a c t[0/a/20/20/20/20/20/20/1/1/0/1] tt[0/a/20/20/20/20/20/20/1/1/0/1] ct[0/a/20/20/20/20/20/20/1/1/0/1] k0000 d0 vtrue
+  touchEnd
+    touchend@a c t[] tt[] ct[0/a/20/20/20/20/20/20/1/1/0/1] k0000 d0 vtrue
+  document.getElementById('a') -> None
+    (нет)
+== удаление цели в pointerdown
+  touchStart
+    pointerover@a c id2 touch prim 2/2/1/0/0/0 b0/1 d0 xy20,20 m0,0 rnull pd0
+    pointerenter@a - id2 touch prim 2/2/1/0/0/0 b0/1 d0 xy20,20 m0,0 rnull pd0
+    pointerdown@a c id2 touch prim 2/2/1/0/0/0 b0/1 d0 xy20,20 m0,0 rnull pd0
+    touchstart@a c t[0/a/20/20/20/20/20/20/1/1/0/1] tt[0/a/20/20/20/20/20/20/1/1/0/1] ct[0/a/20/20/20/20/20/20/1/1/0/1] k0000 d0 vtrue
+  touchEnd
+    touchend@a c t[] tt[] ct[0/a/20/20/20/20/20/20/1/1/0/1] k0000 d0 vtrue
+== долгое нажатие
+  touchStart
+    pointerover@a c id2 touch prim 2/2/1/0/0/0 b0/1 d0 xy20,20 m0,0 rnull pd0
+    pointerenter@a - id2 touch prim 2/2/1/0/0/0 b0/1 d0 xy20,20 m0,0 rnull pd0
+    pointerdown@a c id2 touch prim 2/2/1/0/0/0 b0/1 d0 xy20,20 m0,0 rnull pd0
+    touchstart@a c t[0/a/20/20/20/20/20/20/1/1/0/1] tt[0/a/20/20/20/20/20/20/1/1/0/1] ct[0/a/20/20/20/20/20/20/1/1/0/1] k0000 d0 vtrue
+  900мс
+    (нет)
+  touchEnd
+    gotpointercapture@a - id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy20,20 m0,0 rnull pd0
+    pointerup@a c id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy20,20 m0,0 rnull pd0
+    lostpointercapture@a - id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy20,20 m0,0 rnull pd0
+    pointerout@a c id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy20,20 m0,0 rnull pd0
+    pointerleave@a - id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy20,20 m0,0 rnull pd0
+    touchend@a c t[] tt[] ct[0/a/20/20/20/20/20/20/1/1/0/1] k0000 d0 vtrue
+    mouseover@a c b0/0 d0 xy20,20 m0,0 rnull
+    mouseenter@a - b0/0 d0 xy20,20 m0,0 rnull
+    mousemove@a c b0/0 d0 xy20,20 m0,0 rnull
+    mousedown@a c b0/1 d1 xy20,20 m0,0 rnull
+    mouseup@a c b0/0 d1 xy20,20 m0,0 rnull
+    click@a c id2 touch 1/1/0/0/0/0 b0/0 d1 xy20,20 m0,0 rnull pd0
+== тап мимо элементов (body)
+  touchStart
+    pointerover@BODY c id2 touch prim 2/2/1/0/0/0 b0/1 d0 xy600,500 m0,0 rnull pd0
+    pointerenter@HTML - id2 touch prim 2/2/1/0/0/0 b0/1 d0 xy600,500 m0,0 rnull pd0
+    pointerenter@BODY - id2 touch prim 2/2/1/0/0/0 b0/1 d0 xy600,500 m0,0 rnull pd0
+    pointerdown@BODY c id2 touch prim 2/2/1/0/0/0 b0/1 d0 xy600,500 m0,0 rnull pd0
+    touchstart@BODY - t[0/BODY/600/500/600/500/600/500/1/1/0/1] tt[0/BODY/600/500/600/500/600/500/1/1/0/1] ct[0/BODY/600/500/600/500/600/500/1/1/0/1] k0000 d0 vtrue
+  touchEnd
+    gotpointercapture@BODY - id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy600,500 m0,0 rnull pd0
+    pointerup@BODY c id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy600,500 m0,0 rnull pd0
+    lostpointercapture@BODY - id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy600,500 m0,0 rnull pd0
+    pointerout@BODY c id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy600,500 m0,0 rnull pd0
+    pointerleave@BODY - id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy600,500 m0,0 rnull pd0
+    pointerleave@HTML - id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy600,500 m0,0 rnull pd0
+    touchend@BODY c t[] tt[] ct[0/BODY/600/500/600/500/600/500/1/1/0/1] k0000 d0 vtrue
+    mouseover@BODY c b0/0 d0 xy600,500 m0,0 rnull
+    mouseenter@HTML - b0/0 d0 xy600,500 m0,0 rnull
+    mouseenter@BODY - b0/0 d0 xy600,500 m0,0 rnull
+    mousemove@BODY c b0/0 d0 xy600,500 m0,0 rnull
+    mousedown@BODY c b0/1 d1 xy600,500 m0,0 rnull
+    mouseup@BODY c b0/0 d1 xy600,500 m0,0 rnull
+    click@BODY c id2 touch 1/1/0/0/0/0 b0/0 d1 xy600,500 m0,0 rnull pd0
+== подкадр
+  touchStart
+    (нет)
+    кадр: pointerover@k c id2 touch prim 2/2/1/0/0/0 b0/1 d0 xy20,20 m0,0 rnull pd0
+    pointerover@k c id2 touch prim 2/2/1/0/0/0 b0/1 d0 xy20,20 m0,0 rnull pd0
+    pointerenter@k - id2 touch prim 2/2/1/0/0/0 b0/1 d0 xy20,20 m0,0 rnull pd0
+    pointerdown@k c id2 touch prim 2/2/1/0/0/0 b0/1 d0 xy20,20 m0,0 rnull pd0
+    pointerdown@k c id2 touch prim 2/2/1/0/0/0 b0/1 d0 xy20,20 m0,0 rnull pd0
+    touchstart@k c t[0/k/20/20/20/20/20/120/1/1/0/1] tt[0/k/20/20/20/20/20/120/1/1/0/1] ct[0/k/20/20/20/20/20/120/1/1/0/1] k0000 d0 vtrue
+    touchstart@k c t[0/k/20/20/20/20/20/120/1/1/0/1] tt[0/k/20/20/20/20/20/120/1/1/0/1] ct[0/k/20/20/20/20/20/120/1/1/0/1] k0000 d0 vtrue
+  touchEnd
+    mouseover@f c b0/0 d0 xy20,120 m0,0 rnull
+    mouseenter@f - b0/0 d0 xy20,120 m0,0 rnull
+    кадр: gotpointercapture@k - id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy20,20 m0,0 rnull pd0
+    gotpointercapture@k - id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy20,20 m0,0 rnull pd0
+    pointerup@k c id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy20,20 m0,0 rnull pd0
+    pointerup@k c id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy20,20 m0,0 rnull pd0
+    lostpointercapture@k - id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy20,20 m0,0 rnull pd0
+    lostpointercapture@k - id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy20,20 m0,0 rnull pd0
+    pointerout@k c id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy20,20 m0,0 rnull pd0
+    pointerout@k c id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy20,20 m0,0 rnull pd0
+    pointerleave@k - id2 touch prim 1/1/0/0/0/0 b0/0 d0 xy20,20 m0,0 rnull pd0
+    touchend@k c t[] tt[] ct[0/k/20/20/20/20/20/120/1/1/0/1] k0000 d0 vtrue
+    touchend@k c t[] tt[] ct[0/k/20/20/20/20/20/120/1/1/0/1] k0000 d0 vtrue
+    mouseover@k c b0/0 d0 xy20,20 m0,0 rnull
+    mouseover@k c b0/0 d0 xy20,20 m0,0 rnull
+    mouseenter@k - b0/0 d0 xy20,20 m0,0 rnull
+    mousemove@k c b0/0 d0 xy20,20 m0,0 rnull
+    mousemove@k c b0/0 d0 xy20,20 m0,0 rnull
+    mousedown@k c b0/1 d1 xy20,20 m0,0 rnull
+    mousedown@k c b0/1 d1 xy20,20 m0,0 rnull
+    mouseup@k c b0/0 d1 xy20,20 m0,0 rnull
+    mouseup@k c b0/0 d1 xy20,20 m0,0 rnull
+    click@k c id2 touch 1/1/0/0/0/0 b0/0 d1 xy20,20 m0,0 rnull pd0
+    click@k c id2 touch 1/1/0/0/0/0 b0/0 d1 xy20,20 m0,0 rnull pd0
+  touchStart
+    (нет)
+    кадр: pointerover@k c id3 touch prim 2/2/1/0/0/0 b0/1 d0 xy20,20 m0,0 rnull pd0
+    pointerover@k c id3 touch prim 2/2/1/0/0/0 b0/1 d0 xy20,20 m0,0 rnull pd0
+    pointerenter@k - id3 touch prim 2/2/1/0/0/0 b0/1 d0 xy20,20 m0,0 rnull pd0
+    pointerdown@k c id3 touch prim 2/2/1/0/0/0 b0/1 d0 xy20,20 m0,0 rnull pd0
+    pointerdown@k c id3 touch prim 2/2/1/0/0/0 b0/1 d0 xy20,20 m0,0 rnull pd0
+    touchstart@k c t[0/k/20/20/20/20/20/120/1/1/0/1] tt[0/k/20/20/20/20/20/120/1/1/0/1] ct[0/k/20/20/20/20/20/120/1/1/0/1] k0000 d0 vtrue
+    touchstart@k c t[0/k/20/20/20/20/20/120/1/1/0/1] tt[0/k/20/20/20/20/20/120/1/1/0/1] ct[0/k/20/20/20/20/20/120/1/1/0/1] k0000 d0 vtrue
+  touchMove
+    (нет)
+    кадр: gotpointercapture@k - id3 touch prim 2/2/1/0/0/0 b-1/1 d0 xy20,-80 m0,0 rnull pd0
+    gotpointercapture@k - id3 touch prim 2/2/1/0/0/0 b-1/1 d0 xy20,-80 m0,0 rnull pd0
+    pointermove@k c id3 touch prim 2/2/1/0/0/0 b-1/1 d0 xy20,-80 m0,-100 rnull pd0
+    pointermove@k c id3 touch prim 2/2/1/0/0/0 b-1/1 d0 xy20,-80 m0,-100 rnull pd0
+    touchmove@k c t[0/k/20/-80/20/-80/20/20/1/1/0/1] tt[0/k/20/-80/20/-80/20/20/1/1/0/1] ct[0/k/20/-80/20/-80/20/20/1/1/0/1] k0000 d0 vtrue
+    touchmove@k c t[0/k/20/-80/20/-80/20/20/1/1/0/1] tt[0/k/20/-80/20/-80/20/20/1/1/0/1] ct[0/k/20/-80/20/-80/20/20/1/1/0/1] k0000 d0 vtrue
+    pointercancel@k - id3 touch prim 1/1/0/0/0/0 b0/0 d0 xy0,0 m0,0 rnull pd-1
+    pointercancel@k - id3 touch prim 1/1/0/0/0/0 b0/0 d0 xy0,0 m0,0 rnull pd-1
+    lostpointercapture@k - id3 touch prim 1/1/0/0/0/0 b0/0 d0 xy0,0 m0,0 rnull pd-1
+    lostpointercapture@k - id3 touch prim 1/1/0/0/0/0 b0/0 d0 xy0,0 m0,0 rnull pd-1
+    pointerout@k c id3 touch prim 1/1/0/0/0/0 b0/0 d0 xy0,0 m0,0 rnull pd-1
+    pointerout@k c id3 touch prim 1/1/0/0/0/0 b0/0 d0 xy0,0 m0,0 rnull pd-1
+    pointerleave@k - id3 touch prim 1/1/0/0/0/0 b0/0 d0 xy0,0 m0,0 rnull pd-1
+  touchEnd
+    (нет)
+    кадр: touchend@k - t[] tt[] ct[0/k/20/5/20/5/20/20/1/1/0/1] k0000 d0 vtrue
+    touchend@k - t[] tt[] ct[0/k/20/5/20/5/20/20/1/1/0/1] k0000 d0 vtrue

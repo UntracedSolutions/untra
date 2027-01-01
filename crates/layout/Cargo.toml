@@ -1,0 +1,21 @@
+[package]
+name = "untra-layout"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+taffy.workspace = true
+untra-style.workspace = true
+untra-css.workspace = true
+selectors.workspace = true
+untra-gfx = { path = "../gfx" }
+untra-profile.workspace = true
+
+[dev-dependencies]
+workspace-hack = { version = "0.1", path = "../workspace-hack" }
+serde_json = "=1.0.154"

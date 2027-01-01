@@ -1,0 +1,19 @@
+<!DOCTYPE html><body>
+<form id=f><input id=q name=q value=1><input id=r1 type=radio name=r><input id=r2 type=radio name=r><input id=im type=image name=pic><img id=g name=img1><button id=b name=btn></button><object id=o name=obj></object><output id=ou name=out></output><fieldset id=fs name=fset></fieldset><select id=se name=sel></select></form>
+<form id=ov action=/a><input id=x1 name=action><input id=x2 name=submit><input id=x3 name=elements><input id=x4 name=length><input id=x5 name=toString><input id=x6 name=nodeType><input id=x7 name=constructor><input id=x8 name=__proto__><input id=x9 name=id><input id=x10 name=0><input id=x11 name=99><input id=x12 name=method></form>
+<form id=e></form>
+<script>
+var R=[];function S(x){if(x===null||x===undefined)return String(x);if(typeof x=='function')return 'function '+x.name;if(x instanceof Element)return '<'+x.localName+(x.id?'#'+x.id:'')+'>';if(Array.isArray(x))return '['+x.map(S).join(',')+']';if(typeof x=='object'){var t=Object.prototype.toString.call(x);if(t=='[object Object]')return JSON.stringify(x,(k,v)=>k&&v&&typeof v=='object'?S(v):v);return t+('length' in x&&typeof x.length=='number'?':'+[...Array.from(x)].map(S).join(','):'')}if(typeof x=='symbol')return x.toString();return typeof x=='string'?JSON.stringify(x):String(x)}
+function P(n,f){try{R.push(n+' => '+S(f()))}catch(e){R.push(n+' => !! '+(e&&e.name)+': '+(e&&e.message))}}
+function $(x){return document.getElementById(x)}
+function F(h){var d=document.createElement('div');d.innerHTML=h;document.body.append(d);return d.firstElementChild}
+P('set q strict',()=>{'use strict';f.q=5;return f.q});
+P('set 0 strict',()=>{'use strict';f[0]=5;return f[0]});
+P('set 99 strict',()=>{'use strict';f[99]=5;return f[99]});
+P('delete 0 strict',()=>{'use strict';return [delete f[0],f[0]]});
+P('define q',()=>{Object.defineProperty(f,'q',{value:7,configurable:true});return f.q});
+P('define 0',()=>{Object.defineProperty(f,'0',{value:7,configurable:true});return f[0]});
+P('Reflect.define q',()=>Reflect.defineProperty(f,'q',{value:1}));
+P('Reflect.set q',()=>Reflect.set(f,'q',1));
+P('past via set',()=>{var a=F('<form><input name=a></form>'),i=a[0];a.a=1;i.name='b';return [a.a]});
+</script>

@@ -1,0 +1,22 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>inline boxes</title>
+<style>
+body { margin: 20px; font: 14px/1.5 serif; }
+.box { width: 400px; border: 1px solid #000; padding: 6px; margin-bottom: 14px; }
+.pad { padding: 4px 10px; background: #fd8; border: 2px solid #a60; }
+.mar { margin: 0 20px; background: #8df; }
+.rel { position: relative; top: 5px; left: 10px; background: #dfd; }
+img.i { width: 20px; height: 20px; vertical-align: baseline; }
+.nowrap { white-space: nowrap; }
+.base { vertical-align: baseline; } .mid { vertical-align: middle; } .sub { vertical-align: sub; } .sup { vertical-align: super; }
+.px { vertical-align: 6px; } .neg { vertical-align: -4px; }
+</style>
+<div class="box">Text with <span class="pad">padded span that breaks across lines because it is quite long</span> after.</div>
+<div class="box">Text with <span class="mar">margins on an inline element that wraps over to another line</span> after.</div>
+<div class="box">Relative <span class="rel">shifted span</span> does not move its siblings.</div>
+<div class="box">Image <img class="i" alt="" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10'/%3E"> inline with text.</div>
+<div class="box nowrap">This line does not wrap even though it is far wider than the four hundred pixel box.</div>
+<div class="box">Align: <span class="base">base</span> <span class="mid">mid</span> <span class="sub">sub</span> <span class="sup">sup</span> <span class="px">+6</span> <span class="neg">-4</span> end.</div>
+<div class="box"><span>a</span><span>b</span><span>c</span> <span><span><span>deep</span></span></span> <q>quoted</q> <cite>cite</cite> <dfn>dfn</dfn> <var>var</var> <samp>samp</samp> <time>12:00</time></div>
+<div class="box" style="font-size:0">zero<span style="font-size:14px">sized parent</span></div>

@@ -1,0 +1,29 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>replaced</title>
+<style>
+body { margin: 10px; font: 14px sans-serif; }
+div { margin-bottom: 10px; }
+.fit { width: 120px; height: 60px; object-fit: contain; border: 1px solid #000; }
+.pct { width: 25%; }
+.blk { display: block; margin: 5px auto; }
+</style>
+<div><img alt="" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='48'%3E%3Crect width='64' height='48' fill='%23c33'/%3E%3C/svg%3E"> intrinsic 64x48</div>
+<div><img alt="" width="100" height="40" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='48'/%3E"> attrs 100x40</div>
+<div><img alt="" width="90" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='30'/%3E"> width only</div>
+<div><img class="fit" alt="" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60'/%3E"> object-fit</div>
+<div><img class="pct" alt="" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='100'/%3E"> percent width</div>
+<div><img class="blk" alt="" width="50" height="50" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='50' height='50'/%3E"></div>
+<div><img alt="broken image alt text" src="data:image/png;base64,AAAA" width="80" height="30"></div>
+<div><img alt="" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" width="16" height="16"> 1x1 gif scaled</div>
+<div><canvas></canvas> default canvas</div>
+<div><canvas width="120" height="40" style="border:1px solid #000"></canvas> sized canvas</div>
+<div><svg width="100" height="50"><rect x="5" y="5" width="40" height="40" fill="#36c"/><circle cx="75" cy="25" r="20" fill="#c63"/></svg> inline svg</div>
+<div><svg viewBox="0 0 10 5" style="width:150px"><rect width="10" height="5" fill="#ccc"/></svg> viewBox svg</div>
+<div><video></video> video</div>
+<div><video width="160" height="90" style="background:#000"></video> sized video</div>
+<div><iframe srcdoc="&lt;p&gt;frame&lt;/p&gt;"></iframe> iframe</div>
+<div><iframe srcdoc="" width="100" height="50" style="border:0"></iframe> sized iframe</div>
+<div><audio controls></audio> audio</div>
+<div><object width="60" height="30"></object> object <embed width="40" height="20"> embed</div>
+<div><hr style="width:200px"></div>

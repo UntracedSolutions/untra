@@ -1,0 +1,20 @@
+<!doctype html><html><body><pre id=o>pending</pre><script>
+const hex=async a=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new Uint8Array(a.buffer.slice(0))))].map(x=>x.toString(16).padStart(2,'0')).join('');
+async function one(gainv, comp, len){
+ const c=new OfflineAudioContext(1,len,44100);
+ const b=c.createBuffer(1,len,44100); const d=b.getChannelData(0);
+ for(let i=0;i<len;i++) d[i]=((i*7919)%2001-1000)/1000;
+ const s=c.createBufferSource(); s.buffer=b; let n=s;
+ if(gainv!==null){const g=c.createGain(); g.gain.value=gainv; n.connect(g); n=g;}
+ let k=null;
+ if(comp){k=c.createDynamicsCompressor(); k.threshold.value=-50; k.knee.value=40; k.ratio.value=12; k.attack.value=0; k.release.value=0.25; n.connect(k); n=k;}
+ n.connect(c.destination); s.start(0);
+ const r=await c.startRendering(); const o=r.getChannelData(0);
+ let sum=0; for(let i=4500;i<Math.min(5000,len);i++) sum+=Math.abs(o[i]);
+ return {sum, sha256: await hex(o), reduction: k?k.reduction:null, s300: o[300]};
+}
+(async()=>{const r={};
+ r.comp=await one(null,true,5000); r.gain_comp=await one(0.3,true,5000); r.gain=await one(0.3,false,5000);
+ r.comp_odd=await one(null,true,4321);
+ document.getElementById('o').textContent=JSON.stringify(r);})().catch(e=>document.getElementById('o').textContent='ERR '+e);
+</script></body></html>

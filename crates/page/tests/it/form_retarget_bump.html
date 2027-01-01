@@ -1,0 +1,34 @@
+<!DOCTYPE html><body><script>
+// Списки форм прочитаны, затем сдвиг без правки детей и атрибутов и смена referenceTarget. Строка: чтения g|k после каждого шага.
+var R = [], n = 0;
+const nm = e => e === undefined ? '-' : e === null ? 'null' : e.dataset ? e.dataset.k : e.constructor.name;
+function run(name, ...steps) {
+  const h = document.createElement('div'); h.id = 'h' + ++n;
+  const s = h.attachShadow({ mode: 'open', slotAssignment: 'manual' });
+  s.innerHTML = '<form id=g><button name=a data-k=a></button></form><form id=k></form><slot></slot>';
+  const c = document.createElement('div'); c.append(h);
+  const mk = (t, k, at) => { const e = document.createElement(t); e.dataset.k = k; for (const x in at) e.setAttribute(x, at[x]); c.append(e); return e; };
+  const x = { h, s, c, g: s.children[0], k: s.children[1], slot: s.children[2], sel: mk('select', 'b', { name: 'b', form: h.id }), other: mk('form', 'f', { id: 'f' + n }),
+    svg: c.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'g')), dlg: mk('dialog', 'd'), pop: mk('div', 'p', { popover: 'manual' }), kid: h.appendChild(document.createElement('b')), plain: mk('div', 'q') };
+  const own = 'x-own' + n; customElements.define(own, class extends HTMLElement { static formAssociated = true; constructor() { super(); this.i = this.attachInternals(); } });
+  x.face = mk(own, 'z'); x.late = mk('x-late' + n, 'l');
+  s.referenceTarget = 'g'; document.body.append(c);
+  const form = f => [...f.elements].map(nm).join('+') + ',' + f.length + ',' + ['a', 'b'].map(m => nm(f[m]) + (m in f ? 1 : 0) + nm(f.elements.namedItem(m))).join('/');
+  const read = () => form(x.g) + '|' + form(x.k), out = [];
+  x.to = t => { s.referenceTarget = t; };
+  for (const f of steps) { if (f === 'read') { out.push(read()); continue; } if (typeof f === 'string') { x.to(f === 'null' ? null : f); continue; } try { f(x); } catch (e) { out.push(e.name); } }
+  R.push(name + ' => ' + out.join(' ; ')); c.remove();
+}
+const bumps = {
+  nothing: x => {}, 'detached attachShadow': x => document.createElement('div').attachShadow({ mode: 'open' }), 'attachShadow': x => x.plain.attachShadow({ mode: 'open' }),
+  'svg className': x => { x.svg.className.baseVal = 'c'; }, 'custom state': x => x.face.i.states.add('s'), setValidity: x => x.face.i.setValidity({ customError: true }, 'm'),
+  'slot assign': x => x.slot.assign(x.kid), 'define unrelated': x => { customElements.define('x-u' + n, class extends HTMLElement {}); document.createElement('x-u' + n); },
+  'define in place': x => customElements.define(x.late.localName, class extends HTMLElement {}),
+  checkbox: x => { x.sel.selectedIndex = -1; }, 'insert div': x => x.plain.append(document.createElement('i')), 'set id': x => { x.plain.id = 'q' + n; },
+};
+for (const b in bumps) {
+  run(b + ', then target', 'read', bumps[b], 'k', 'read');
+  run('target, then ' + b, 'read', 'k', bumps[b], 'read');
+  run(b + ' between targets', 'read', 'k', bumps[b], 'g', 'read', 'k', 'read');
+}
+</script></body>

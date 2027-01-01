@@ -1,0 +1,23 @@
+<!DOCTYPE html><body><script>
+// Списки форм прочитаны, затем запись files у поля без внутренней тени и смена referenceTarget. Строка: чтения g|k.
+var R = [], n = 0;
+const nm = e => e === undefined ? '-' : e === null ? 'null' : e.dataset && e.dataset.k || e.constructor.name;
+function run(name, at, ...steps) {
+  const c = document.createElement('div'), id = 'd' + ++n; c.innerHTML = `<div id=${id}></div><input data-k=i ${at.replace('ID', id)}>`; const h = c.firstChild, i = c.lastChild;
+  const s = h.attachShadow({ mode: 'open' }); s.innerHTML = '<form id=g data-k=g></form><form id=k data-k=k></form>'; const [g, k] = s.children; s.referenceTarget = 'g';
+  const x = { c, h, s, g, k, i, id }, out = []; document.body.append(c);
+  const read = () => out.push([g, k].map(f => [...f.elements].map(nm).join('+') + ',' + f.length + ',' + nm(f.b) + ('b' in f ? 1 : 0)).join('|'));
+  for (const f of steps) { if (f == 'read') read(); else if (typeof f == 'string') s.referenceTarget = f; else try { f(x); } catch (e) { out.push(e.name); } }
+  c.remove(); R.push(name + ' => ' + out.join(' ; '));
+}
+const dt = k => { const d = new DataTransfer(); if (k) d.items.add(new File(['x'], 'f')); return d.files; };
+const at = 'type=file name=b form=ID';
+run('nothing', at, 'read', 'k', 'read');
+run('one file', at, 'read', x => { x.i.files = dt(1); }, 'k', 'read');
+run('empty list', at, 'read', x => { x.i.files = dt(0); }, 'k', 'read');
+run('null', at, 'read', x => { x.i.files = null; }, 'k', 'read');
+run('own list', at, 'read', x => { x.i.files = x.i.files; }, 'k', 'read');
+run('layout before', at, x => { x.i.offsetWidth; }, 'read', x => { x.i.files = dt(1); }, 'k', 'read');
+run('second write', at, x => { x.i.files = dt(1); }, 'read', x => { x.i.files = dt(1); }, 'k', 'read');
+run('text field', 'name=b form=ID', 'read', x => { x.i.files = dt(1); }, 'k', 'read');
+</script></body>

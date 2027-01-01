@@ -1,0 +1,377 @@
+# details_contents_open_in_block
+<div id=w><details id=d open style='display:contents'><summary id=s>S</summary><a id=f>One</a> <a id=g>Two</a></details><u id=z>z</u></div>
+> 
+= w 0,0,400,90 block/none; d 0,0,0,0 contents/none; s 0,0,400,30 list-item/none; f 0,33,40.734375,24 inline/none; g 47.09375,33,37.5,24 inline/none; z 0,63,10.5,24 inline/none
+# details_contents_closed_in_block
+<div id=w><details id=d  style='display:contents'><summary id=s>S</summary><a id=f>One</a> <a id=g>Two</a></details><u id=z>z</u></div>
+> 
+= w 0,0,400,60 block/none; d 0,0,0,0 contents/none; s 0,0,400,30 list-item/none; f 0,33,40.734375,24 inline/none; g 47.09375,33,37.5,24 inline/none; z 0,33,10.5,24 inline/none
+! w 0,0,400,30 block/none; d 0,0,0,0 contents/none; s 0,0,400,30 list-item/none; f 0,33,40.734375,24 inline/none; g 47.09375,33,37.5,24 inline/none; z 84.59375,33,10.5,24 inline/none
+# marquee_contents_in_block
+<div id=w><marquee id=d style='display:contents'><a id=f>One</a> <a id=g>Two</a></marquee><u id=z>z</u></div>
+> 
+= w 0,0,400,60 block/none; d 0,0,0,0 contents/none; f 0,3,40.734375,24 inline/none; g 47.09375,3,37.5,24 inline/none; z 0,33,10.5,24 inline/none
+# details_inline_open_in_block
+<div id=w><details id=d open style='display:inline'><summary id=s>S</summary><a id=f>One</a> <a id=g>Two</a></details><u id=z>z</u></div>
+> 
+= w 0,0,400,90 block/none; d 0,0,400,60 inline/none; s 0,0,400,30 list-item/none; f 0,33,40.734375,24 inline/none; g 47.09375,33,37.5,24 inline/none; z 0,63,10.5,24 inline/none
+# details_inline_closed_in_block
+<div id=w><details id=d  style='display:inline'><summary id=s>S</summary><a id=f>One</a> <a id=g>Two</a></details><u id=z>z</u></div>
+> 
+= w 0,0,400,60 block/none; d 0,0,400,30 inline/none; s 0,0,400,30 list-item/none; f 0,33,40.734375,24 inline/none; g 47.09375,33,37.5,24 inline/none; z 0,33,10.5,24 inline/none
+# marquee_inline_in_block
+<div id=w><marquee id=d style='display:inline'><a id=f>One</a> <a id=g>Two</a></marquee><u id=z>z</u></div>
+> 
+= w 0,0,400,60 block/none; d 0,0,400,30 inline/none; f 0,3,40.734375,24 inline/none; g 47.09375,3,37.5,24 inline/none; z 0,33,10.5,24 inline/none
+# details_contents_open_in_flex
+<div id=w style="display:flex"><details id=d open style='display:contents'><summary id=s>S</summary><a id=f>One</a> <a id=g>Two</a></details><u id=z>z</u></div>
+> 
+= w 0,0,400,30 flex/none; d 0,0,0,0 contents/none; s 0,0,33.890625,30 list-item/none; f 33.890625,3,40.734375,24 inline/none; g 80.984375,3,37.5,24 inline/none; z 118.484375,0,10.5,30 block/none
+# details_contents_closed_in_flex
+<div id=w style="display:flex"><details id=d  style='display:contents'><summary id=s>S</summary><a id=f>One</a> <a id=g>Two</a></details><u id=z>z</u></div>
+> 
+= w 0,0,400,30 flex/none; d 0,0,0,0 contents/none; s 0,0,33.890625,30 list-item/none; f 33.890625,3,40.734375,24 inline/none; g 33.890625,33,37.5,24 inline/none; z 33.890625,0,10.5,30 block/none
+# marquee_contents_in_flex
+<div id=w style="display:flex"><marquee id=d style='display:contents'><a id=f>One</a> <a id=g>Two</a></marquee><u id=z>z</u></div>
+> 
+= w 0,0,400,30 flex/none; d 0,0,0,0 contents/none; f 0,3,40.734375,24 inline/none; g 47.09375,3,37.5,24 inline/none; z 84.59375,0,10.5,30 block/none
+# details_inline_open_in_flex
+<div id=w style="display:flex"><details id=d open style='display:inline'><summary id=s>S</summary><a id=f>One</a> <a id=g>Two</a></details><u id=z>z</u></div>
+> 
+= w 0,0,400,60 flex/none; d 0,0,84.59375,60 block/none; s 0,0,84.59375,30 list-item/none; f 0,33,40.734375,24 inline/none; g 47.09375,33,37.5,24 inline/none; z 84.59375,0,10.5,60 block/none
+# details_inline_closed_in_flex
+<div id=w style="display:flex"><details id=d  style='display:inline'><summary id=s>S</summary><a id=f>One</a> <a id=g>Two</a></details><u id=z>z</u></div>
+> 
+= w 0,0,400,30 flex/none; d 0,0,33.890625,30 block/none; s 0,0,33.890625,30 list-item/none; f 0,33,40.734375,24 inline/none; g 0,63,37.5,24 inline/none; z 33.890625,0,10.5,30 block/none
+# marquee_inline_in_flex
+<div id=w style="display:flex"><marquee id=d style='display:inline'><a id=f>One</a> <a id=g>Two</a></marquee><u id=z>z</u></div>
+> 
+= w 0,0,400,30 flex/none; d 0,0,389.5,30 block/none; f 0,3,40.734375,24 inline/none; g 47.09375,3,37.5,24 inline/none; z 389.5,0,10.5,30 block/none
+# details_contents_open_in_grid
+<div id=w style="display:grid"><details id=d open style='display:contents'><summary id=s>S</summary><a id=f>One</a> <a id=g>Two</a></details><u id=z>z</u></div>
+> 
+= w 0,0,400,90 grid/none; d 0,0,0,0 contents/none; s 0,0,400,30 list-item/none; f 0,33,40.734375,24 inline/none; g 47.09375,33,37.5,24 inline/none; z 0,60,400,30 block/none
+# details_contents_closed_in_grid
+<div id=w style="display:grid"><details id=d  style='display:contents'><summary id=s>S</summary><a id=f>One</a> <a id=g>Two</a></details><u id=z>z</u></div>
+> 
+= w 0,0,400,60 grid/none; d 0,0,0,0 contents/none; s 0,0,400,30 list-item/none; f 0,33,40.734375,24 inline/none; g 47.09375,33,37.5,24 inline/none; z 0,30,400,30 block/none
+# marquee_contents_in_grid
+<div id=w style="display:grid"><marquee id=d style='display:contents'><a id=f>One</a> <a id=g>Two</a></marquee><u id=z>z</u></div>
+> 
+= w 0,0,400,60 grid/none; d 0,0,0,0 contents/none; f 0,3,40.734375,24 inline/none; g 47.09375,3,37.5,24 inline/none; z 0,30,400,30 block/none
+# details_inline_open_in_grid
+<div id=w style="display:grid"><details id=d open style='display:inline'><summary id=s>S</summary><a id=f>One</a> <a id=g>Two</a></details><u id=z>z</u></div>
+> 
+= w 0,0,400,90 grid/none; d 0,0,400,60 block/none; s 0,0,400,30 list-item/none; f 0,33,40.734375,24 inline/none; g 47.09375,33,37.5,24 inline/none; z 0,60,400,30 block/none
+# details_inline_closed_in_grid
+<div id=w style="display:grid"><details id=d  style='display:inline'><summary id=s>S</summary><a id=f>One</a> <a id=g>Two</a></details><u id=z>z</u></div>
+> 
+= w 0,0,400,60 grid/none; d 0,0,400,30 block/none; s 0,0,400,30 list-item/none; f 0,33,40.734375,24 inline/none; g 47.09375,33,37.5,24 inline/none; z 0,30,400,30 block/none
+# marquee_inline_in_grid
+<div id=w style="display:grid"><marquee id=d style='display:inline'><a id=f>One</a> <a id=g>Two</a></marquee><u id=z>z</u></div>
+> 
+= w 0,0,400,60 grid/none; d 0,0,400,30 block/none; f 0,3,40.734375,24 inline/none; g 47.09375,3,37.5,24 inline/none; z 0,30,400,30 block/none
+# details_contents_open_in_cell
+<div id=w><table id=q style='border-spacing:0'><tr><td id=c style='padding:0'><details id=d open style='display:contents'><summary id=s>S</summary><a id=f>One</a> <a id=g>Two</a></details><u id=z>z</u></td></tr></table></div>
+> 
+= w 0,0,400,90 block/none; q 0,0,84.59375,90 table/none; c 0,0,84.59375,90 table-cell/none; d 0,0,0,0 contents/none; s 0,0,84.59375,30 list-item/none; f 0,33,40.734375,24 inline/none; g 47.09375,33,37.5,24 inline/none; z 0,63,10.5,24 inline/none
+# details_contents_closed_in_cell
+<div id=w><table id=q style='border-spacing:0'><tr><td id=c style='padding:0'><details id=d  style='display:contents'><summary id=s>S</summary><a id=f>One</a> <a id=g>Two</a></details><u id=z>z</u></td></tr></table></div>
+> 
+= w 0,0,400,60 block/none; q 0,0,33.890625,60 table/none; c 0,0,33.890625,60 table-cell/none; d 0,0,0,0 contents/none; s 0,0,33.890625,30 list-item/none; f 0,33,40.734375,24 inline/none; g 0,63,37.5,24 inline/none; z 0,33,10.5,24 inline/none
+! w 0,0,400,30 block/none; q 0,0,33.890625,30 table/none; c 0,0,33.890625,30 table-cell/none; d 0,0,0,0 contents/none; s 0,0,33.890625,30 list-item/none; f 0,33,40.734375,24 inline/none; g 0,63,37.5,24 inline/none; z 37.5,63,10.5,24 inline/none
+# marquee_contents_in_cell
+<div id=w><table id=q style='border-spacing:0'><tr><td id=c style='padding:0'><marquee id=d style='display:contents'><a id=f>One</a> <a id=g>Two</a></marquee><u id=z>z</u></td></tr></table></div>
+> 
+= w 0,0,400,60 block/none; q 0,0,84.59375,60 table/none; c 0,0,84.59375,60 table-cell/none; d 0,0,0,0 contents/none; f 0,3,40.734375,24 inline/none; g 47.09375,3,37.5,24 inline/none; z 0,33,10.5,24 inline/none
+# details_inline_open_in_cell
+<div id=w><table id=q style='border-spacing:0'><tr><td id=c style='padding:0'><details id=d open style='display:inline'><summary id=s>S</summary><a id=f>One</a> <a id=g>Two</a></details><u id=z>z</u></td></tr></table></div>
+> 
+= w 0,0,400,90 block/none; q 0,0,84.59375,90 table/none; c 0,0,84.59375,90 table-cell/none; d 0,0,84.59375,60 inline/none; s 0,0,84.59375,30 list-item/none; f 0,33,40.734375,24 inline/none; g 47.09375,33,37.5,24 inline/none; z 0,63,10.5,24 inline/none
+# details_inline_closed_in_cell
+<div id=w><table id=q style='border-spacing:0'><tr><td id=c style='padding:0'><details id=d  style='display:inline'><summary id=s>S</summary><a id=f>One</a> <a id=g>Two</a></details><u id=z>z</u></td></tr></table></div>
+> 
+= w 0,0,400,60 block/none; q 0,0,33.890625,60 table/none; c 0,0,33.890625,60 table-cell/none; d 0,0,33.890625,30 inline/none; s 0,0,33.890625,30 list-item/none; f 0,33,40.734375,24 inline/none; g 0,63,37.5,24 inline/none; z 0,33,10.5,24 inline/none
+# marquee_inline_in_cell
+<div id=w><table id=q style='border-spacing:0'><tr><td id=c style='padding:0'><marquee id=d style='display:inline'><a id=f>One</a> <a id=g>Two</a></marquee><u id=z>z</u></td></tr></table></div>
+> 
+= w 0,0,400,60 block/none; q 0,0,84.59375,60 table/none; c 0,0,84.59375,60 table-cell/none; d 0,0,84.59375,30 inline/none; f 0,3,40.734375,24 inline/none; g 47.09375,3,37.5,24 inline/none; z 0,33,10.5,24 inline/none
+# flex_blocks
+<div id=w style="display:flex"><details id=d open style='display:contents'><summary id=s>S</summary><p id=f style='margin:4px 0'>One</p><p id=g style='margin:6px 0'>Two</p></details><u id=z>z</u></div>
+> 
+= w 0,0,400,76 flex/none; d 0,0,0,0 contents/none; s 0,0,33.890625,76 list-item/none; f 33.890625,4,40.734375,30 block/none; g 33.890625,40,40.734375,30 block/none; z 74.625,0,10.5,76 block/none
+# flex_slot_float
+<div id=w style="display:flex"><details id=d open style='display:contents'><summary id=s>S</summary><i id=f class=l></i>ab<a id=g>Two</a></details><u id=z>z</u></div>
+> 
+= w 0,0,400,30 flex/none; d 0,0,0,0 contents/none; s 0,0,33.890625,30 list-item/none; f 33.890625,0,30,12 block/left; g 88.84375,3,37.5,24 inline/none; z 126.34375,0,10.5,30 block/none
+# flex_nested_contents
+<div id=w style="display:flex"><details id=d open style='display:contents'><summary id=s>S</summary><span id=e style='display:contents'><a id=f>One</a> <a id=g>Two</a></span></details><u id=z>z</u></div>
+> 
+= w 0,0,400,30 flex/none; d 0,0,0,0 contents/none; s 0,0,33.890625,30 list-item/none; e 0,0,0,0 contents/none; f 33.890625,3,40.734375,24 inline/none; g 80.984375,3,37.5,24 inline/none; z 118.484375,0,10.5,30 block/none
+# flex_nested_details
+<div id=w style="display:flex"><details id=d open style='display:contents'><summary id=s>S</summary><details id=e open style='display:contents'><summary id=t>T</summary><a id=f>One</a> <a id=g>Two</a></details></details><u id=z>z</u></div>
+> 
+= w 0,0,400,60 flex/none; d 0,0,0,0 contents/none; s 0,0,33.890625,60 list-item/none; e 0,0,0,0 contents/none; t 33.890625,0,84.59375,30 list-item/none; f 33.890625,33,40.734375,24 inline/none; g 80.984375,33,37.5,24 inline/none; z 118.484375,0,10.5,60 block/none
+# flex_pseudo
+<div id=w style="display:flex"><style>#d::before,#e::before{content:'x'}</style><details id=d open style='display:contents'><summary id=s>S</summary><span id=e style='display:contents'><a id=f>One</a> <a id=g>Two</a></span></details><u id=z>z</u></div>
+> 
+= w 0,0,400,30 flex/none; d 0,0,0,0 contents/none; d::before block/none; s 11.84375,0,33.890625,30 list-item/none; e 0,0,0,0 contents/none; e::before inline/none; f 57.578125,3,40.734375,24 inline/none; g 104.671875,3,37.5,24 inline/none; z 142.171875,0,10.5,30 block/none
+# flex_second_summary
+<div id=w style="display:flex"><details id=d open style='display:contents'><summary id=s>S</summary><summary id=t style='display:inline'>T</summary><a id=f>One</a> <a id=g>Two</a></details><u id=z>z</u></div>
+> 
+= w 0,0,400,30 flex/none; d 0,0,0,0 contents/none; s 0,0,33.890625,30 list-item/none; t 33.890625,3,12.21875,24 inline/none; f 46.109375,3,40.734375,24 inline/none; g 93.203125,3,37.5,24 inline/none; z 130.703125,0,10.5,30 block/none
+# flex_inline_summary
+<div id=w style="display:flex"><details id=d open style='display:contents'><summary id=s style='display:inline'>S</summary><a id=f>One</a> <a id=g>Two</a></details><u id=z>z</u></div>
+> 
+= w 0,0,400,30 flex/none; d 0,0,0,0 contents/none; s 0,0,12.703125,30 block/none; f 12.703125,3,40.734375,24 inline/none; g 59.796875,3,37.5,24 inline/none; z 97.296875,0,10.5,30 block/none
+# flex_opened
+<div id=w style="display:flex"><details id=d  style='display:contents'><summary id=s>S</summary><a id=f>One</a> <a id=g>Two</a></details><u id=z>z</u></div>
+> document.getElementById('d').open=true
+= w 0,0,400,30 flex/none; d 0,0,0,0 contents/none; s 0,0,33.890625,30 list-item/none; f 33.890625,3,40.734375,24 inline/none; g 80.984375,3,37.5,24 inline/none; z 118.484375,0,10.5,30 block/none
+# flex_to_contents
+<div id=w style="display:flex"><details id=d open style='display:block'><summary id=s>S</summary><a id=f>One</a> <a id=g>Two</a></details><u id=z>z</u></div>
+> document.getElementById('d').style.display='contents'
+= w 0,0,400,30 flex/none; d 0,0,0,0 contents/none; s 0,0,33.890625,30 list-item/none; f 33.890625,3,40.734375,24 inline/none; g 80.984375,3,37.5,24 inline/none; z 118.484375,0,10.5,30 block/none
+# flex_first_summary_added
+<div id=w style="display:flex"><details id=d open style='display:contents'><summary id=s style='display:inline'>S</summary><a id=f>One</a> <a id=g>Two</a></details><u id=z>z</u></div>
+> document.getElementById('d').prepend(document.createElement('summary'))
+= w 0,0,400,30 flex/none; d 0,0,0,0 contents/none; s 21.1875,3,12.703125,24 inline/none; f 33.890625,3,40.734375,24 inline/none; g 80.984375,3,37.5,24 inline/none; z 118.484375,0,10.5,30 block/none
+# flex_first_summary_removed
+<div id=w style="display:flex"><details id=d open style='display:contents'><summary id=r>R</summary><summary id=s style='display:inline'>S</summary><a id=f>One</a> <a id=g>Two</a></details><u id=z>z</u></div>
+> document.getElementById('r').remove()
+= w 0,0,400,30 flex/none; d 0,0,0,0 contents/none; s 0,0,12.703125,30 block/none; f 12.703125,3,40.734375,24 inline/none; g 59.796875,3,37.5,24 inline/none; z 97.296875,0,10.5,30 block/none
+# self_flex_open
+<div id=w><details id=d open style='display:flex;gap:5px'><summary id=s>S</summary><a id=f>One</a> <a id=g>Two</a></details><u id=z>z</u></div>
+> 
+= w 0,0,400,60 block/none; d 0,0,400,30 flex/none; s 0,0,33.890625,30 list-item/none; f 38.890625,3,40.734375,24 inline/none; g 85.984375,3,37.5,24 inline/none; z 0,33,10.5,24 inline/none
+# self_flex_closed
+<div id=w><details id=d  style='display:flex;gap:5px'><summary id=s>S</summary><a id=f>One</a> <a id=g>Two</a></details><u id=z>z</u></div>
+> 
+= w 0,0,400,60 block/none; d 0,0,400,30 flex/none; s 0,0,33.890625,30 list-item/none; f 38.890625,3,40.734375,24 inline/none; g 38.890625,33,37.5,24 inline/none; z 0,33,10.5,24 inline/none
+# self_flex_blocks
+<div id=w><details id=d open style='display:flex;gap:5px'><summary id=s>S</summary><p id=f style='margin:4px 0'>One</p><p id=g>Two</p></details><u id=z>z</u></div>
+> 
+= w 0,0,400,134 block/none; d 0,0,400,104 flex/none; s 0,0,33.890625,104 list-item/none; f 38.890625,4,40.734375,30 block/none; g 38.890625,54,40.734375,30 block/none; z 0,107,10.5,24 inline/none
+# marquee_self_flex
+<div id=w><marquee id=d scrollamount=0 style='display:flex'><a id=f>One</a> <a id=g>Two</a></marquee><u id=z>z</u></div>
+> 
+= w 0,0,400,60 block/none; d 0,0,400,30 flex/none; f 0,3,40.734375,24 inline/none; g 47.09375,3,37.5,24 inline/none; z 0,33,10.5,24 inline/none
+# self_grid_open
+<div id=w><details id=d open style='display:grid;gap:5px'><summary id=s>S</summary><a id=f>One</a> <a id=g>Two</a></details><u id=z>z</u></div>
+> 
+= w 0,0,400,95 block/none; d 0,0,400,65 grid/none; s 0,0,400,30 list-item/none; f 0,38,40.734375,24 inline/none; g 47.09375,38,37.5,24 inline/none; z 0,68,10.5,24 inline/none
+# self_grid_closed
+<div id=w><details id=d  style='display:grid;gap:5px'><summary id=s>S</summary><a id=f>One</a> <a id=g>Two</a></details><u id=z>z</u></div>
+> 
+= w 0,0,400,65 block/none; d 0,0,400,35 grid/none; s 0,0,400,30 list-item/none; f 0,38,40.734375,24 inline/none; g 47.09375,38,37.5,24 inline/none; z 0,38,10.5,24 inline/none
+# self_grid_blocks
+<div id=w><details id=d open style='display:grid;gap:5px'><summary id=s>S</summary><p id=f style='margin:4px 0'>One</p><p id=g>Two</p></details><u id=z>z</u></div>
+> 
+= w 0,0,400,169 block/none; d 0,0,400,139 grid/none; s 0,0,400,30 list-item/none; f 0,39,400,30 block/none; g 0,89,400,30 block/none; z 0,142,10.5,24 inline/none
+# marquee_self_grid
+<div id=w><marquee id=d scrollamount=0 style='display:grid'><a id=f>One</a> <a id=g>Two</a></marquee><u id=z>z</u></div>
+> 
+= w 0,0,400,60 block/none; d 0,0,400,30 grid/none; f 0,3,40.734375,24 inline/none; g 47.09375,3,37.5,24 inline/none; z 0,33,10.5,24 inline/none
+# self_flex_summary_last
+<div id=w><details id=d open style='display:flex;gap:5px;height:80px;'><a id=f>One</a> <a id=g>Two</a><summary id=s>S</summary></details><u id=z>z</u></div>
+> 
+= w 0,0,400,110 block/none; d 0,0,400,80 flex/none; f 38.890625,3,40.734375,24 inline/none; g 85.984375,3,37.5,24 inline/none; s 0,0,33.890625,80 list-item/none; z 0,83,10.5,24 inline/none
+# self_flex_summary_middle
+<div id=w><details id=d open style='display:flex;gap:5px;height:80px;'><a id=f>One</a><summary id=s>S</summary><a id=g>Two</a></details><u id=z>z</u></div>
+> 
+= w 0,0,400,110 block/none; d 0,0,400,80 flex/none; f 38.890625,3,40.734375,24 inline/none; s 0,0,33.890625,80 list-item/none; g 79.625,3,37.5,24 inline/none; z 0,83,10.5,24 inline/none
+# self_flex_order
+<div id=w><details id=d open style='display:flex;gap:5px;height:80px;'><summary id=s style='order:2'>S</summary><p id=f style='order:3;margin:0'>One</p><p id=g style='order:-1;margin:0'>Two</p></details><u id=z>z</u></div>
+> 
+= w 0,0,400,110 block/none; d 0,0,400,80 flex/none; s 45.734375,0,33.890625,80 list-item/none; f 0,0,40.734375,30 block/none; g 0,30,40.734375,30 block/none; z 0,83,10.5,24 inline/none
+# self_flex_align
+<div id=w><details id=d open style='display:flex;gap:5px;height:80px;'><summary id=s style='align-self:end'>S</summary><p id=f style='align-self:end;margin:0'>One</p><p id=g style='align-self:center;margin:0'>Two</p></details><u id=z>z</u></div>
+> 
+= w 0,0,400,110 block/none; d 0,0,400,80 flex/none; s 0,50,33.890625,30 list-item/none; f 38.890625,0,40.734375,30 block/none; g 38.890625,30,40.734375,30 block/none; z 0,83,10.5,24 inline/none
+# self_flex_float
+<div id=w><details id=d open style='display:flex;gap:5px;height:80px;'><summary id=s>S</summary><i id=f class=l></i>ab<a id=g>Two</a></details><u id=z>z</u></div>
+> 
+= w 0,0,400,110 block/none; d 0,0,400,80 flex/none; s 0,0,33.890625,80 list-item/none; f 38.890625,0,30,12 block/left; g 93.84375,3,37.5,24 inline/none; z 0,83,10.5,24 inline/none
+# self_flex_columns
+<div id=w><details id=d open style='display:flex;gap:5px;height:80px;flex-direction:column;grid-template-columns:1fr 1fr'><summary id=s>S</summary><a id=f>One</a> <a id=g>Two</a></details><u id=z>z</u></div>
+> 
+= w 0,0,400,110 block/none; d 0,0,400,80 flex/none; s 0,0,400,30 list-item/none; f 0,38,40.734375,24 inline/none; g 47.09375,38,37.5,24 inline/none; z 0,83,10.5,24 inline/none
+# live_flex_opened
+<div id=w><details id=d  style='display:flex;gap:5px;height:80px;'><summary id=s>S</summary><a id=f>One</a> <a id=g>Two</a></details><u id=z>z</u></div>
+> document.getElementById('d').open=true
+= w 0,0,400,110 block/none; d 0,0,400,80 flex/none; s 0,0,33.890625,80 list-item/none; f 38.890625,3,40.734375,24 inline/none; g 85.984375,3,37.5,24 inline/none; z 0,83,10.5,24 inline/none
+# live_flex_closed
+<div id=w><details id=d open style='display:flex;gap:5px;height:80px;'><summary id=s>S</summary><a id=f>One</a> <a id=g>Two</a></details><u id=z>z</u></div>
+> document.getElementById('d').open=false
+= w 0,0,400,110 block/none; d 0,0,400,80 flex/none; s 0,0,33.890625,80 list-item/none; f 38.890625,3,40.734375,24 inline/none; g 38.890625,33,37.5,24 inline/none; z 0,83,10.5,24 inline/none
+# live_flex_summary_removed
+<div id=w><details id=d open style='display:flex;gap:5px;height:80px;'><summary id=r>R</summary><summary id=s style='display:inline'>S</summary><a id=f>One</a> <a id=g>Two</a></details><u id=z>z</u></div>
+> document.getElementById('r').remove()
+= w 0,0,400,110 block/none; d 0,0,400,80 flex/none; s 0,0,12.703125,80 block/none; f 17.703125,3,40.734375,24 inline/none; g 64.796875,3,37.5,24 inline/none; z 0,83,10.5,24 inline/none
+# live_flex_only_summary_removed
+<div id=w><details id=d open style='display:flex;gap:5px;height:80px;'><summary id=r>R</summary><a id=f>One</a> <a id=g>Two</a></details><u id=z>z</u></div>
+> document.getElementById('r').remove()
+= w 0,0,400,110 block/none; d 0,0,400,80 flex/none; f 95.53125,3,40.734375,24 inline/none; g 142.625,3,37.5,24 inline/none; z 0,83,10.5,24 inline/none
+! w 0,0,400,110 block/none; d 0,0,400,80 flex/none; f 0,3,40.734375,24 inline/none; g 47.09375,3,37.5,24 inline/none; z 0,83,10.5,24 inline/none
+# self_grid_summary_last
+<div id=w><details id=d open style='display:grid;gap:5px;height:80px;'><a id=f>One</a> <a id=g>Two</a><summary id=s>S</summary></details><u id=z>z</u></div>
+> 
+= w 0,0,400,110 block/none; d 0,0,400,80 grid/none; f 0,45.5,40.734375,24 inline/none; g 47.09375,45.5,37.5,24 inline/none; s 0,0,400,37.5 list-item/none; z 0,83,10.5,24 inline/none
+# self_grid_summary_middle
+<div id=w><details id=d open style='display:grid;gap:5px;height:80px;'><a id=f>One</a><summary id=s>S</summary><a id=g>Two</a></details><u id=z>z</u></div>
+> 
+= w 0,0,400,110 block/none; d 0,0,400,80 grid/none; f 0,45.5,40.734375,24 inline/none; s 0,0,400,37.5 list-item/none; g 40.734375,45.5,37.5,24 inline/none; z 0,83,10.5,24 inline/none
+# self_grid_order
+<div id=w><details id=d open style='display:grid;gap:5px;height:80px;'><summary id=s style='order:2'>S</summary><p id=f style='order:3;margin:0'>One</p><p id=g style='order:-1;margin:0'>Two</p></details><u id=z>z</u></div>
+> 
+= w 0,0,400,110 block/none; d 0,0,400,80 grid/none; s 0,65,400,30 list-item/none; f 0,0,400,30 block/none; g 0,30,400,30 block/none; z 0,83,10.5,24 inline/none
+# self_grid_align
+<div id=w><details id=d open style='display:grid;gap:5px;height:80px;'><summary id=s style='align-self:end'>S</summary><p id=f style='align-self:end;margin:0'>One</p><p id=g style='align-self:center;margin:0'>Two</p></details><u id=z>z</u></div>
+> 
+= w 0,0,400,110 block/none; d 0,0,400,80 grid/none; s 0,0,400,30 list-item/none; f 0,35,400,30 block/none; g 0,65,400,30 block/none; z 0,83,10.5,24 inline/none
+# self_grid_float
+<div id=w><details id=d open style='display:grid;gap:5px;height:80px;'><summary id=s>S</summary><i id=f class=l></i>ab<a id=g>Two</a></details><u id=z>z</u></div>
+> 
+= w 0,0,400,110 block/none; d 0,0,400,80 grid/none; s 0,0,400,37.5 list-item/none; f 0,42.5,30,12 block/left; g 54.953125,45.5,37.5,24 inline/none; z 0,83,10.5,24 inline/none
+# self_grid_columns
+<div id=w><details id=d open style='display:grid;gap:5px;height:80px;flex-direction:column;grid-template-columns:1fr 1fr'><summary id=s>S</summary><a id=f>One</a> <a id=g>Two</a></details><u id=z>z</u></div>
+> 
+= w 0,0,400,110 block/none; d 0,0,400,80 grid/none; s 0,0,197.5,80 list-item/none; f 202.5,3,40.734375,24 inline/none; g 249.59375,3,37.5,24 inline/none; z 0,83,10.5,24 inline/none
+# live_grid_opened
+<div id=w><details id=d  style='display:grid;gap:5px;height:80px;'><summary id=s>S</summary><a id=f>One</a> <a id=g>Two</a></details><u id=z>z</u></div>
+> document.getElementById('d').open=true
+= w 0,0,400,110 block/none; d 0,0,400,80 grid/none; s 0,0,400,37.5 list-item/none; f 0,45.5,40.734375,24 inline/none; g 47.09375,45.5,37.5,24 inline/none; z 0,83,10.5,24 inline/none
+# live_grid_closed
+<div id=w><details id=d open style='display:grid;gap:5px;height:80px;'><summary id=s>S</summary><a id=f>One</a> <a id=g>Two</a></details><u id=z>z</u></div>
+> document.getElementById('d').open=false
+= w 0,0,400,110 block/none; d 0,0,400,80 grid/none; s 0,0,400,52.5 list-item/none; f 0,60.5,40.734375,24 inline/none; g 47.09375,60.5,37.5,24 inline/none; z 0,83,10.5,24 inline/none
+# live_grid_summary_removed
+<div id=w><details id=d open style='display:grid;gap:5px;height:80px;'><summary id=r>R</summary><summary id=s style='display:inline'>S</summary><a id=f>One</a> <a id=g>Two</a></details><u id=z>z</u></div>
+> document.getElementById('r').remove()
+= w 0,0,400,110 block/none; d 0,0,400,80 grid/none; s 0,0,400,37.5 block/none; f 0,45.5,40.734375,24 inline/none; g 47.09375,45.5,37.5,24 inline/none; z 0,83,10.5,24 inline/none
+# live_grid_only_summary_removed
+<div id=w><details id=d open style='display:grid;gap:5px;height:80px;'><summary id=r>R</summary><a id=f>One</a> <a id=g>Two</a></details><u id=z>z</u></div>
+> document.getElementById('r').remove()
+= w 0,0,400,110 block/none; d 0,0,400,80 grid/none; f 0,45.5,40.734375,24 inline/none; g 47.09375,45.5,37.5,24 inline/none; z 0,83,10.5,24 inline/none
+! w 0,0,400,110 block/none; d 0,0,400,80 grid/none; f 0,3,40.734375,24 inline/none; g 47.09375,3,37.5,24 inline/none; z 0,83,10.5,24 inline/none
+# select_self_flex_menulist
+<div id=w><select id=d  style='appearance:none;display:flex'><option id=f style='display:inline'>One</option><option id=g style='display:inline'>Two</option></select><u id=z>z</u></div>
+> 
+= w 0,0,400,47 block/none; d 0,0,30,17 flex/none; f 0,0,0,0 inline/none; g 0,0,0,0 inline/none; z 0,20,10.5,24 inline/none
+# select_self_flex_listbox
+<div id=w><select id=d multiple style='appearance:none;display:flex'><option id=f style='display:inline'>One</option><option id=g style='display:inline'>Two</option></select><u id=z>z</u></div>
+> 
+= w 0,0,400,100 block/none; d 0,0,48.140625,70 flex/none; f 1,1,31.140625,17 block/none; g 1,18,31.140625,17 block/none; z 0,73,10.5,24 inline/none
+# live_select_self_flex_multiple
+<div id=w><select id=d  style='appearance:none;display:flex'><option id=f style='display:inline'>One</option><option id=g style='display:inline'>Two</option></select><u id=z>z</u></div>
+> document.getElementById('d').multiple=true
+= w 0,0,400,100 block/none; d 0,0,48.140625,70 flex/none; f 1,1,31.140625,17 block/none; g 1,18,31.140625,17 block/none; z 0,73,10.5,24 inline/none
+# live_select_self_flex_single
+<div id=w><select id=d multiple style='appearance:none;display:flex'><option id=f style='display:inline'>One</option><option id=g style='display:inline'>Two</option></select><u id=z>z</u></div>
+> document.getElementById('d').multiple=false
+= w 0,0,400,47 block/none; d 0,0,30,17 flex/none; f 0,0,0,0 inline/none; g 0,0,0,0 inline/none; z 0,20,10.5,24 inline/none
+# live_select_self_flex_size
+<div id=w><select id=d  style='appearance:none;display:flex'><option id=f style='display:inline'>One</option><option id=g style='display:inline'>Two</option></select><u id=z>z</u></div>
+> document.getElementById('d').size=3
+= w 0,0,400,83 block/none; d 0,0,48.140625,53 flex/none; f 1,1,31.140625,17 block/none; g 1,18,31.140625,17 block/none; z 0,56,10.5,24 inline/none
+# live_select_self_flex_size_one
+<div id=w><select id=d size=3 style='appearance:none;display:flex'><option id=f style='display:inline'>One</option><option id=g style='display:inline'>Two</option></select><u id=z>z</u></div>
+> document.getElementById('d').size=1
+= w 0,0,400,47 block/none; d 0,0,30,17 flex/none; f 0,0,0,0 inline/none; g 0,0,0,0 inline/none; z 0,20,10.5,24 inline/none
+# select_in_flex_menulist
+<div id=w style="display:flex"><select id=d  style='appearance:none;display:inline'><option id=f style='display:inline'>One</option><option id=g style='display:inline'>Two</option></select><u id=z>z</u></div>
+> 
+= w 0,0,400,30 flex/none; d 0,0,30,30 block/none; f 0,0,0,0 inline/none; g 0,0,0,0 inline/none; z 30,0,10.5,30 block/none
+# select_in_flex_listbox
+<div id=w style="display:flex"><select id=d multiple style='appearance:none;display:inline'><option id=f style='display:inline'>One</option><option id=g style='display:inline'>Two</option></select><u id=z>z</u></div>
+> 
+= w 0,0,400,66 flex/none; d 0,0,77.140625,66 block/none; f 1,1,31.140625,16 inline/none; g 32.140625,1,29,16 inline/none; z 77.140625,0,10.5,66 block/none
+! w 0,0,400,70 flex/none; d 0,0,48.140625,70 block/none; f 1,1,31.140625,17 inline/none; g 32.140625,1,29,17 inline/none; z 48.140625,0,10.5,70 block/none
+# live_select_in_flex_multiple
+<div id=w style="display:flex"><select id=d  style='appearance:none;display:inline'><option id=f style='display:inline'>One</option><option id=g style='display:inline'>Two</option></select><u id=z>z</u></div>
+> document.getElementById('d').multiple=true
+= w 0,0,400,66 flex/none; d 0,0,77.140625,66 block/none; f 1,1,31.140625,16 inline/none; g 32.140625,1,29,16 inline/none; z 77.140625,0,10.5,66 block/none
+! w 0,0,400,70 flex/none; d 0,0,48.140625,70 block/none; f 1,1,31.140625,17 inline/none; g 32.140625,1,29,17 inline/none; z 48.140625,0,10.5,70 block/none
+# live_select_in_flex_single
+<div id=w style="display:flex"><select id=d multiple style='appearance:none;display:inline'><option id=f style='display:inline'>One</option><option id=g style='display:inline'>Two</option></select><u id=z>z</u></div>
+> document.getElementById('d').multiple=false
+= w 0,0,400,30 flex/none; d 0,0,30,30 block/none; f 0,0,0,0 inline/none; g 0,0,0,0 inline/none; z 30,0,10.5,30 block/none
+# live_select_in_flex_size
+<div id=w style="display:flex"><select id=d  style='appearance:none;display:inline'><option id=f style='display:inline'>One</option><option id=g style='display:inline'>Two</option></select><u id=z>z</u></div>
+> document.getElementById('d').size=3
+= w 0,0,400,50 flex/none; d 0,0,77.140625,50 block/none; f 1,1,31.140625,16 inline/none; g 32.140625,1,29,16 inline/none; z 77.140625,0,10.5,50 block/none
+! w 0,0,400,53 flex/none; d 0,0,48.140625,53 block/none; f 1,1,31.140625,17 inline/none; g 32.140625,1,29,17 inline/none; z 48.140625,0,10.5,53 block/none
+# live_select_in_flex_size_one
+<div id=w style="display:flex"><select id=d size=3 style='appearance:none;display:inline'><option id=f style='display:inline'>One</option><option id=g style='display:inline'>Two</option></select><u id=z>z</u></div>
+> document.getElementById('d').size=1
+= w 0,0,400,30 flex/none; d 0,0,30,30 block/none; f 0,0,0,0 inline/none; g 0,0,0,0 inline/none; z 30,0,10.5,30 block/none
+# ruby_vertical_span
+<div id=w><u id=a>abc </u><ruby id=r><span id=e style='writing-mode:vertical-rl'><i id=f class=l></i>ab</span><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,65.953125 block/none; a 0,38.953125,42.3125,24 inline/none; r 42.3125,38.953125,30,24 ruby/none; e 42.3125,21,30,36.953125 inline-block/none; f 42.3125,21,30,12 block/left; t 42.3125,-3,29.984375,24 ruby-text/none; z 72.3125,38.953125,10.5,24 inline/none
+# ruby_vertical_span_plain
+<div id=w><u id=a>abc </u><ruby id=r><span id=e style='writing-mode:vertical-rl'>ab</span><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,53.953125 block/none; a 0,26.953125,42.3125,24 inline/none; r 42.3125,26.953125,30,24 ruby/none; e 42.3125,21,30,24.953125 inline-block/none; t 42.3125,-3,29.984375,24 ruby-text/none; z 72.3125,26.953125,10.5,24 inline/none
+# ruby_vertical_contents
+<div id=w><u id=a>abc </u><ruby id=r><span id=e style='display:contents;writing-mode:vertical-rl'><i id=f class=l></i>ab<span id=g>c</span></span><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,46 block/none; a 0,19,42.3125,24 inline/none; r 42.3125,19,108,24 ruby/none; e 0,0,0,0 contents/none; f 42.3125,26,30,12 inline-block/none; g 120.3125,27,30,11 inline-block/none; t 42.3125,-3,107.984375,24 ruby-text/none; z 150.3125,19,10.5,24 inline/none
+! w 0,0,400,45 block/none; a 0,18,42.3125,24 inline/none; r 42.3125,18,84.953125,24 ruby/none; e 0,0,0,0 contents/none; f 42.3125,25,30,12 inline-block/none; g 97.265625,26,30,11 inline-block/none; t 42.3125,-3,84.953125,24 ruby-text/none; z 127.265625,18,10.5,24 inline/none
+# vertical_span
+<div id=w><u id=a>abc </u><span id=e style='writing-mode:vertical-rl'>ab<i id=g>c</i></span><u id=z>z</u></div>
+> 
+= w 0,0,400,43.953125 block/none; a 0,16.953125,42.3125,24 inline/none; e 42.3125,0,30,35.953125 inline-block/none; g 45.3125,24.953125,24,11 inline/none; z 72.3125,16.953125,10.5,24 inline/none
+# vertical_sideways
+<div id=w><span id=e style='writing-mode:vertical-rl'>ab<i id=g style='writing-mode:sideways-rl'>c</i></span><u id=z>z</u></div>
+> 
+= w 0,0,400,43.953125 block/none; e 0,0,30,35.953125 inline-block/none; g 0,24.953125,30,11 inline-block/none; z 30,16.953125,10.5,24 inline/none
+# vertical_in_details
+<div id=w><details id=d open style='display:contents;writing-mode:vertical-rl'><summary id=s>S</summary><i id=g>c</i><i id=h style='writing-mode:horizontal-tb'>e</i></details><u id=z>z</u></div>
+> 
+= w 0,0,400,104.890625 block/none; d 0,0,0,0 contents/none; s 0,0,30,33.890625 list-item/none; g 3,33.890625,24,11 inline/none; h 8.84375,44.890625,12.3125,30 inline-block/none; z 0,77.890625,10.5,24 inline/none
+! w 0,0,400,104.890625 block/none; d 0,0,0,0 contents/none; s 0,0,30,33.890625 list-item/none; g 3,33.890625,24,11 inline/none; h 8,44.890625,12.3125,30 inline-block/none; z 0,77.890625,10.5,24 inline/none
+# vertical_changed
+<div id=w><u id=a>abc </u><span id=e>ab<i id=g>c</i></span><u id=z>z</u></div>
+> document.getElementById('e').style.writingMode='vertical-rl'
+= w 0,0,400,43.953125 block/none; a 0,16.953125,42.3125,24 inline/none; e 42.3125,0,30,35.953125 inline-block/none; g 45.3125,24.953125,24,11 inline/none; z 72.3125,16.953125,10.5,24 inline/none
+# debt_content_contents
+<div id=w style="display:flex"><style>#d::details-content{display:contents!important}</style><details id=d open style='display:contents'><summary id=s>S</summary><a id=f>One</a> <a id=g>Two</a></details><u id=z>z</u></div>
+> 
+= w 0,0,400,30 flex/none; d 0,0,0,0 contents/none; s 0,0,33.890625,30 list-item/none; f 33.890625,0,40.734375,30 block/none; g 74.625,0,37.5,30 block/none; z 112.125,0,10.5,30 block/none
+! w 0,0,400,30 flex/none; d 0,0,0,0 contents/none; s 0,0,33.890625,30 list-item/none; f 33.890625,3,40.734375,24 inline/none; g 80.984375,3,37.5,24 inline/none; z 118.484375,0,10.5,30 block/none
+# debt_no_summary_contents
+<div id=w><details id=d open style='display:contents'><a id=f>One</a> <a id=g>Two</a></details><u id=z>z</u></div>
+> 
+= w 0,0,400,90 block/none; d 0,0,0,0 contents/none; f 0,33,40.734375,24 inline/none; g 47.09375,33,37.5,24 inline/none; z 0,63,10.5,24 inline/none
+! w 0,0,400,60 block/none; d 0,0,0,0 contents/none; f 0,3,40.734375,24 inline/none; g 47.09375,3,37.5,24 inline/none; z 0,33,10.5,24 inline/none
+# debt_no_summary_inline
+<div id=w><details id=d open style='display:inline'><a id=f>One</a> <a id=g>Two</a></details><u id=z>z</u></div>
+> 
+= w 0,0,400,90 block/none; d 0,0,400,60 inline/none; f 0,33,40.734375,24 inline/none; g 47.09375,33,37.5,24 inline/none; z 0,63,10.5,24 inline/none
+! w 0,0,400,60 block/none; d 0,0,400,30 inline/none; f 0,3,40.734375,24 inline/none; g 47.09375,3,37.5,24 inline/none; z 0,33,10.5,24 inline/none
+# debt_self_block
+<div id=w><details id=d open style='display:block'><i id=f>One</i><summary id=s>S</summary><p id=g>Two</p></details><u id=z>z</u></div>
+> 
+= w 0,0,400,160 block/none; d 0,0,400,110 block/none; f 0,33,40.734375,24 inline/none; s 0,0,400,30 list-item/none; g 0,80,400,30 block/none; z 0,133,10.5,24 inline/none
+! w 0,0,400,160 block/none; d 0,0,400,110 block/none; f 0,3,40.734375,24 inline/none; s 0,30,400,30 list-item/none; g 0,80,400,30 block/none; z 0,133,10.5,24 inline/none
+# debt_block_inline_summary
+<div id=w><details id=d open><summary id=s style='display:inline-block'>A</summary><a id=f>text</a></details><u id=z>z</u></div>
+> 
+= w 0,0,400,90 block/none; d 0,0,400,60 block/none; s 0,0,13.6875,30 inline-block/none; f 0,33,39.484375,24 inline/none; z 0,63,10.5,24 inline/none
+! w 0,0,400,60 block/none; d 0,0,400,30 block/none; s 0,0,13.6875,30 inline-block/none; f 13.6875,3,39.484375,24 inline/none; z 0,33,10.5,24 inline/none
+# debt_self_table
+<div id=w><details id=d open style='display:table'><summary id=s>S</summary><a id=f>One</a> <a id=g>Two</a></details><u id=z>z</u></div>
+> 
+= w 0,0,400,90 block/none; d 0,0,84.59375,60 table/none; s 0,0,84.59375,30 list-item/none; f 0,33,40.734375,24 inline/none; g 47.09375,33,37.5,24 inline/none; z 0,63,10.5,24 inline/none
+! w 0,0,400,90 block/none; d 0,0,78.234375,60 table/none; s 0,0,78.234375,30 list-item/none; f 0,33,40.734375,24 inline/none; g 40.734375,33,37.5,24 inline/none; z 0,63,10.5,24 inline/none
+# debt_flex_content_contents
+<div id=w><style>#d::details-content{display:contents!important}</style><details id=d open style='display:flex'><summary id=s>S</summary><a id=f>One</a> <a id=g>Two</a></details><u id=z>z</u></div>
+> 
+= w 0,0,400,60 block/none; d 0,0,400,30 flex/none; s 0,0,33.890625,30 list-item/none; f 33.890625,0,40.734375,30 block/none; g 74.625,0,37.5,30 block/none; z 0,33,10.5,24 inline/none
+! w 0,0,400,60 block/none; d 0,0,400,30 flex/none; s 0,0,33.890625,30 list-item/none; f 33.890625,3,40.734375,24 inline/none; g 80.984375,3,37.5,24 inline/none; z 0,33,10.5,24 inline/none
+# debt_foreign_object
+<div id=w><u id=a>abc </u><ruby id=r><svg id=v width=60 height=40><foreignObject id=o width=60 height=40><i id=f class=l></i>ab</foreignObject></svg><rt id=t>ab</rt></ruby><u id=z>z</u></div>
+> 
+= w 0,0,400,69 block/none; a 0,42,42.3125,24 inline/none; r 42.3125,42,60,24 ruby/none; v 42.3125,21,60,40 inline/none; o 42.3125,21,60,40 block/none; f 42.3125,21,30,12 block/left; t 42.3125,-3,59.984375,24 ruby-text/none; z 102.3125,42,10.5,24 inline/none
+! w 0,0,400,69 block/none; a 0,42,42.3125,24 inline/none; r 42.3125,42,60,24 ruby/none; v 42.3125,21,60,40 inline/none; o 0,0,0,0 inline/none; f 0,0,0,0 inline-block/none; t 42.3125,-3,59.984375,24 ruby-text/none; z 102.3125,42,10.5,24 inline/none

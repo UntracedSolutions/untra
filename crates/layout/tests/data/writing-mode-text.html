@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><style>
+body { margin: 10px; font: 16px "DejaVu Sans"; }
+.v { writing-mode: vertical-rl; height: 200px; border: 1px solid; display: inline-block; margin-right: 10px; vertical-align: top; }
+.vl { writing-mode: vertical-lr; height: 200px; border: 1px solid; display: inline-block; margin-right: 10px; vertical-align: top; }
+.up { text-orientation: upright; margin-left: 10px; }
+.v p { margin: 0 8px; }
+.box { inline-size: 120px; block-size: 50px; margin-block: 6px; padding-inline-start: 10px; }
+</style></head><body>
+<div id="row"><div class="v" id="v1"><p id="p1">Vertical right to left text that wraps into columns.</p><p id="p2">Second paragraph.</p></div><div class="vl" id="v2"><p id="p3">Vertical left to right text.</p><div class="box" id="b1">logical box</div></div><div class="v" id="v3">Short <span id="s1">span</span> text</div><div class="v up" id="up1">Upright ABC 123</div></div>
+<div style="writing-mode: vertical-rl; display: flex; height: 160px; gap: 6px; border: 1px dashed" id="fx"><div id="fx1" style="padding: 4px">flex</div><div id="fx2" style="padding: 4px">in vertical</div><div id="fx3" style="padding: 4px">writing mode</div></div>
+<div style="writing-mode: vertical-lr" id="blk">Block text in a vertical flow that is long enough to wrap.</div>
+</body></html>
+<!--
+800x600
+row: 10, 10, 780, 202
+v1: 10, 10, 83, 202
+p1: 46, 11, 38, 200
+p2: 19, 11, 19, 200
+v2: 103, 10, 109, 202
+p3: 120, 11, 19, 200
+b1: 155, 11, 50, 130
+v3: 222, 10, 21, 202
+s1: 223, 59.03125, 19, 38.4375
+up1: 263, 10, 40, 202
+fx: 10, 212, 48, 162
+fx1: 11, 213, 46, 37.109375
+fx2: 11, 256.109375, 46, 67.65625
+fx3: 11, 329.765625, 46, 63.125
+blk: 10, 374, 19, 448.59375
+-->

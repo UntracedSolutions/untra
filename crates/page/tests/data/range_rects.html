@@ -1,0 +1,16 @@
+<!DOCTYPE html><meta charset=utf-8><style>html{width:780px}@font-face{font-family:Ahem;src:url(/Ahem.ttf)}body{margin:0;font:20px/30px Ahem}#w{width:100px}#r{width:100px;direction:rtl}.ib{display:inline-block;width:30px;height:40px}#n{display:none}#s{width:50px;height:30px;overflow:auto}</style>
+<div id=w>XXX XXX XX</div><div id=r>XXX XXX</div><p id=p style="margin:0">ab<b id=b>cd</b>ef</p><div id=e></div><div id=i><span class=ib></span><span class=ib></span></div><div id=n>xx</div><div id=s><div style="height:100px">XX</div></div><h1 id=h style="margin:0;font:20px/30px Ahem">XXXX</h1><div id=br>X<br>XX</div>
+<script>window.addEventListener("error",e=>window.err=String(e.message));window.addEventListener("unhandledrejection",e=>window.err="rej "+String(e.reason));
+const $=i=>document.getElementById(i),f=x=>[x.x,x.y,x.width,x.height].join(','),out={};
+const go=(k,fn)=>{try{const r=document.createRange();fn(r);out[k]={b:f(r.getBoundingClientRect()),l:[...r.getClientRects()].map(f)}}catch(e){out[k]=String(e)}};
+async function run(){await document.fonts.load('20px Ahem');const t=i=>$(i).firstChild;
+go('строки',r=>r.selectNodeContents($('w')));go('часть строки',r=>{r.setStart(t('w'),1);r.setEnd(t('w'),2)});go('через перенос',r=>{r.setStart(t('w'),2);r.setEnd(t('w'),5)});
+go('свёрнут в тексте',r=>r.setStart(t('w'),1));go('свёрнут на переносе',r=>{r.setStart(t('w'),4);r.collapse(true)});go('свёрнут в конце',r=>{r.setStart(t('w'),10);r.collapse(true)});go('свёрнут на элементе',r=>{r.setStart($('p'),1);r.collapse(true)});
+go('rtl',r=>r.selectNodeContents($('r')));go('rtl часть',r=>{r.setStart(t('r'),0);r.setEnd(t('r'),1)});
+go('вложенный',r=>r.selectNodeContents($('p')));go('вложенный узлом',r=>r.selectNode($('b')));go('частично вложенный',r=>{r.setStart(t('p'),1);r.setEnd(t('b'),1)});
+go('пустой div',r=>r.selectNodeContents($('e')));go('пустой div узлом',r=>r.selectNode($('e')));go('inline-block',r=>r.selectNodeContents($('i')));go('display none',r=>r.selectNodeContents($('n')));
+go('h1',r=>r.selectNodeContents($('h')));go('br',r=>r.selectNodeContents($('br')));go('весь документ по умолчанию',r=>{});
+$('s').scrollTop=10;go('прокрутка',r=>r.selectNodeContents($('s').firstChild));
+{const r=document.createRange(),d=document.createElement('div');d.textContent='x';r.selectNodeContents(d);out['вне документа']={b:f(r.getBoundingClientRect()),l:r.getClientRects().length}}
+const r=document.createRange();out.тип=[Object.prototype.toString.call(r.getBoundingClientRect()),Object.prototype.toString.call(r.getClientRects()),r.getClientRects()===r.getClientRects()].join();
+window.done=JSON.stringify(out,null,1)}run();</script>

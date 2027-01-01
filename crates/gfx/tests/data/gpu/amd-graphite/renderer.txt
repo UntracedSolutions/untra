@@ -1,0 +1,16 @@
+{
+ "webgl": {
+  "GL_VENDOR": "WebKit",
+  "GL_RENDERER": "WebKit WebGL",
+  "GL_VERSION": "WebGL 1.0 (OpenGL ES 2.0 Chromium)",
+  "UNMASKED_VENDOR": "Google Inc. (AMD)",
+  "UNMASKED_RENDERER": "ANGLE (AMD, AMD Radeon(TM) Graphics (0x000013C0) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+ },
+ "webgl2": {
+  "GL_VENDOR": "WebKit",
+  "GL_RENDERER": "WebKit WebGL",
+  "GL_VERSION": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+  "UNMASKED_VENDOR": "Google Inc. (AMD)",
+  "UNMASKED_RENDERER": "ANGLE (AMD, AMD Radeon(TM) Graphics (0x000013C0) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+ }
+}

@@ -1,0 +1,35 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>form layout</title>
+<style>
+body { margin: 0; font: 15px/1.4 serif; }
+form { width: 520px; margin: 20px; }
+fieldset { margin: 0 0 12px; }
+label { display: block; }
+.row { display: flex; gap: 10px; align-items: center; margin: 6px 0; }
+.row label { width: 120px; }
+.row input, .row select { flex: 1; }
+.grid { display: grid; grid-template-columns: 140px 1fr; gap: 6px; align-items: baseline; }
+.inline-list label { display: inline-block; margin-right: 10px; }
+</style>
+<form>
+  <fieldset><legend>Customer</legend>
+    <p><label>Customer name: <input name="custname"></label></p>
+    <p><label>Telephone: <input type="tel" name="custtel"></label></p>
+    <p><label>E-mail address: <input type="email" name="custemail"></label></p>
+  </fieldset>
+  <fieldset><legend>Pizza Size</legend>
+    <p><label><input type="radio" name="size"> Small </label></p>
+    <p><label><input type="radio" name="size"> Medium </label></p>
+    <p><label><input type="radio" name="size"> Large </label></p>
+  </fieldset>
+  <fieldset class="inline-list"><legend>Pizza Toppings</legend>
+    <label><input type="checkbox"> Bacon </label><label><input type="checkbox"> Extra Cheese </label><label><input type="checkbox"> Onion </label><label><input type="checkbox"> Mushroom </label>
+  </fieldset>
+  <p><label>Preferred delivery time: <input type="time" min="11:00" max="21:00" step="900"></label></p>
+  <p><label>Delivery instructions: <textarea name="comments"></textarea></label></p>
+  <div class="row"><label for="a">Flex label</label><input id="a"><button type="button">Go</button></div>
+  <div class="row"><label for="b">Country</label><select id="b"><option>Somewhere</option></select></div>
+  <div class="grid"><label>Grid label</label><input><label>Another</label><select><option>x</option></select></div>
+  <p><button>Submit order</button></p>
+</form>

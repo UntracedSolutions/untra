@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<style>
+body { margin: 0 }
+.box { position: absolute; left: 20px; top: 16px; width: 80px; height: 60px; padding: 4px }
+.box > i { display: block; height: 60px }
+@keyframes border-small { from { border-width: 0px } to { border-width: 1px } }
+@keyframes border-px { from { border-width: 1px } to { border-width: 6.5px } }
+@keyframes border-to { to { border-width: 6.5px } }
+@keyframes border-initial { from { border-width: initial } to { border-width: 6.5px } }
+@keyframes border-unset { from { border-width: unset } to { border-width: 6.5px } }
+@keyframes rule-small { from { column-rule-width: 0px; row-rule-width: 0px } to { column-rule-width: 1px; row-rule-width: 1px } }
+@keyframes rule-px { from { column-rule-width: 1px; row-rule-width: 1px } to { column-rule-width: 6.5px; row-rule-width: 6.5px } }
+@keyframes rule-to { to { column-rule-width: 6.5px; row-rule-width: 6.5px } }
+@keyframes rule-auto { from { column-rule-width: repeat(auto, 1.5px); row-rule-width: repeat(auto, 1.5px) } to { column-rule-width: repeat(auto, 5px); row-rule-width: repeat(auto, 5px) } }
+@keyframes rule-auto-to { to { column-rule-width: repeat(auto, 5px); row-rule-width: repeat(auto, 5px) } }
+@keyframes outline-px { from { outline-width: 1px; outline-offset: -1px } to { outline-width: 6.5px; outline-offset: 6.5px } }
+@keyframes outline-small { from { outline-width: 0px; outline-offset: 0px } to { outline-width: 1px; outline-offset: -1px } }
+</style>
+<body>
+<script>
+// Строки `что<TAB>значение`: вычисленные ширины линий и место содержимого.
+const LENGTHS = ['0px', '0.3px', '1px', '1.5px', '3px', '5px', '6.99999999px', '7.3px', '0.31em', 'calc(1px + 0.1em)', '1e9px',
+  'thin', 'medium', 'thick', 'initial', 'unset', 'revert'];
+const RULES = ['1px, 5px', 'repeat(2, 1.5px), thick', 'repeat(auto, 5px)', '3px, repeat(auto, 0.3px, thick), 7.3px'];
+const OFFSETS = ['0px', '0.3px', '-0.3px', '1px', '1.5px', '-1.5px', '3px', '5px', '-5px', '7.3px', '1e9px', '-1e9px', 'initial'];
+function lineWidths() {
+  const out = [];
+  const say = (...a) => out.push(a.slice(0, -1).join(' ') + '\t' + a.at(-1));
+  const make = (css, parent = document.body) => {
+    const e = parent.appendChild(document.createElement('div'));
+    e.style.cssText = css;
+    return e;
+  };
+  const read = (e, ...names) => names.map(n => getComputedStyle(e).getPropertyValue(n)).join(' | ');
+  for (const v of [null, ...LENGTHS]) {
+    const w = (name) => v === null ? '' : `${name}: ${v};`;
+    const e = make(`border-style: solid; outline-style: solid; column-rule-style: solid; ${w('border-width')} ${w('outline-width')} ${w('column-rule-width')} ${w('row-rule-width')}`);
+    say('width', v ?? 'none', read(e, 'border-top-width', 'border-left-width', 'outline-width', 'column-rule-width', 'row-rule-width'));
+    const child = make('border: inherit; outline: inherit; column-rule: inherit; row-rule: inherit', e);
+    say('inherit', v ?? 'none', read(child, 'border-top-width', 'outline-width', 'column-rule-width', 'row-rule-width'));
+    e.remove();
+    const plain = make(w('border-width') + w('outline-width') + w('column-rule-width'));
+    say('no-style', v ?? 'none', read(plain, 'border-top-width', 'outline-width', 'column-rule-width'));
+    plain.remove();
+  }
+  for (const v of RULES) {
+    const e = make(`column-rule-width: ${v}; row-rule-width: ${v}`);
+    say('rule', v, read(e, 'column-rule-width', 'row-rule-width'));
+    e.remove();
+  }
+  for (const v of OFFSETS) {
+    const e = make(`outline-style: solid; outline-offset: ${v}`);
+    const child = make('outline-offset: inherit', e);
+    say('offset', v, read(e, 'outline-offset') + ' | ' + read(child, 'outline-offset'));
+    e.remove();
+  }
+  for (const name of ['border-small', 'border-px', 'border-to', 'border-initial', 'border-unset', 'rule-small', 'rule-px', 'rule-to', 'rule-auto', 'rule-auto-to', 'outline-px', 'outline-small'])
+    for (const at of [0, 0.3, 0.5, 0.9]) {
+      const base = name === 'border-unset' ? '' : name === 'rule-auto-to' ? 'column-rule-width: repeat(auto, 1.5px); row-rule-width: repeat(auto, 1.5px);' : 'border-width: 5px; column-rule-width: 5px; row-rule-width: 5px;';
+      const e = make(`border-style: solid; ${base} animation: ${name} 1s linear -${at}s paused`);
+      const names = name.startsWith('border') ? ['border-top-width'] : name.startsWith('rule') ? ['column-rule-width', 'row-rule-width'] : ['outline-width', 'outline-offset'];
+      say('animated', name, at, read(e, ...names));
+      e.remove();
+    }
+  for (const v of ['1px', '1.5px', '3px', '5px', 'thick']) {
+    const e = make(`border: ${v} solid`);
+    e.className = 'box';
+    const i = e.appendChild(document.createElement('i'));
+    const r = i.getBoundingClientRect(), b = e.getBoundingClientRect();
+    say('box', v, [r.left, r.top, r.width, b.width, b.height].join(' '));
+    say('client', v, [e.clientLeft, e.clientTop, e.clientWidth, e.offsetWidth, i.offsetLeft, i.clientWidth].join(' '));
+    say('typed', v, e.computedStyleMap().get('border-top-width').toString());
+    e.remove();
+  }
+  return out.join('\n');
+}
+</script>

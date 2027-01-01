@@ -1,0 +1,37 @@
+{
+  "name": "untra",
+  "version": "0.1.0",
+  "description": "Untra: headless-браузер, неотличимый для сайта от Chrome. Пакет скачивает бинарник под платформу при первом запуске.",
+  "license": "SEE LICENSE IN LICENSE",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/UntracedSolutions/untra.git",
+    "directory": "packaging/npm"
+  },
+  "bin": {
+    "untra": "bin/untra.js"
+  },
+  "main": "lib/loader.js",
+  "files": [
+    "bin",
+    "lib",
+    "profiles",
+    "checksums.json"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "os": [
+    "darwin",
+    "linux"
+  ],
+  "cpu": [
+    "x64",
+    "arm64"
+  ],
+  "scripts": {
+    "check": "node --check bin/untra.js && node --check lib/loader.js",
+    "test": "node --test test/loader.test.js"
+  },
+  "mcpName": "io.github.untracedsolutions/untra"
+}

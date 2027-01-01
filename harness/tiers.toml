@@ -1,0 +1,226 @@
+# Уровни доверия (ADR 014 п. 4). ФАЙЛ ПРАВИТ ТОЛЬКО СОПРОВОЖДАЮЩИЙ: новая прямая зависимость,
+# новый крейт, сборочный скрипт или proc-macro — это решение о границе, а не правка исполнителя.
+#
+# level: 1 — ядро JS (ядро с unsafe, его макросы и фасад уровня 3), 2 — клей, 3 — всё остальное.
+# fixtures: каталоги некомпилируемых случаев тестов (в проверки по токенам не входят).
+# deps: разрешённые прямые зависимости всех видов (обычные, dev, build, target).
+# dev_deps: разрешённые только в [dev-dependencies]; сам крейт там же разрешён всегда.
+# hack: пакет выравнивания features (ADR 087).
+# unsafe: "code" — крейт с unsafe-кодом; "token" — proc-macro, порождающий unsafe в чужом коде.
+# [restricted]: пакет → наибольший номер уровня, которому он разрешён прямой зависимостью.
+# Источник зависимости: реестр crates.io или path на крейт из этого файла; git запрещён.
+
+[restricted]
+v8 = 1
+untra-js-core = 2
+
+# Разрешённые записи [patch.crates-io] корневого манифеста (ADR 017): пакет → каталог.
+[patches]
+btls-sys = "third_party/btls-sys"
+btls = "third_party/btls"
+wreq = "third_party/wreq"
+http2 = "third_party/http2"
+wreq-proto = "third_party/wreq-proto"
+taffy = "third_party/taffy"
+
+[crate.untra-js-core]
+dir = "crates/js/core"
+level = 1
+unsafe = "code"
+deps = ["v8", "untra-js-macros", "cc", "sha2"]
+build = true
+
+# Фасад: то, что видит уровень 3. Сам без unsafe; зависит от ядра, поэтому уровень 1.
+[crate.untra-js]
+dir = "crates/js"
+level = 1
+fixtures = ["tests/compile_fail"]
+deps = ["untra-js-core", "serde_json"]
+
+[crate.untra-js-macros]
+dir = "crates/js/macros"
+level = 1
+unsafe = "token"
+proc_macro = true
+deps = ["proc-macro2", "quote", "syn"]
+
+[crate.untra-bindings]
+dir = "crates/bindings"
+level = 2
+build = true
+deps = ["untra-js", "untra-js-core", "toml"]
+
+# Привязки, развёрнутые для `Dom` один раз: правка страницы не пересобирает сгенерированный код.
+[crate.untra-glue]
+dir = "crates/glue"
+level = 2
+deps = ["untra-js-core", "untra-bindings", "untra-dom"]
+
+[crate.untra-page]
+dir = "crates/page"
+level = 2
+deps = ["untra-js", "untra-js-core", "untra-bindings", "untra-dom", "untra-glue", "untra-web", "untra-profile", "url", "encoding_rs", "untra-page", "untra-input", "untra-url", "untra-readable", "untra-gfx"]
+
+[crate.untra-dom]
+dir = "crates/dom"
+level = 3
+deps = ["untra-js", "untra-webgl", "untra-bindings", "html5ever", "untra-profile", "url", "untra-url", "untra-web", "untra-crypto", "selectors", "cssparser", "precomputed-hash", "encoding_rs", "untra-css", "untra-style", "untra-layout", "untra-gfx", "untra-audio", "icu_properties"]
+
+[crate.untra-url]
+dir = "crates/url"
+level = 3
+deps = ["idna", "form_urlencoded", "serde_json"]
+
+[crate.untra-readable]
+dir = "crates/readable"
+level = 3
+deps = []
+
+[crate.untra-storage]
+dir = "crates/storage"
+level = 3
+deps = ["untra-web"]
+# тестам: одна сборка untra-js с features testing на всё рабочее пространство (ADR 087)
+dev_deps = ["untra-js"]
+
+[crate.untra-web]
+dir = "crates/web"
+level = 3
+deps = ["untra-js", "untra-bindings", "url", "encoding_rs", "flate2", "untra-url", "untra-crypto", "getrandom", "serde_json"]
+
+[crate.untra-crypto]
+dir = "crates/crypto"
+level = 3
+deps = ["sha1", "sha2", "hmac", "hkdf", "pbkdf2", "aes", "cbc", "ctr", "ghash", "subtle", "aes-kw", "rsa", "p256", "p384", "p521", "ed25519-dalek", "x25519-dalek", "pkcs8", "elliptic-curve", "spki", "base64ct", "rand_core", "zeroize", "hex"]
+
+[crate.untra-cdp]
+dir = "crates/cdp"
+level = 3
+deps = ["serde", "serde_json", "tokio", "untra-input", "untra-profile", "getrandom"]
+
+[crate.untra-input]
+dir = "crates/input"
+level = 3
+deps = ["untra-profile"]
+
+[crate.untra-profile]
+dir = "crates/profile"
+level = 3
+deps = ["jsonschema", "serde", "serde_json", "sha2"]
+
+[crate.untra-net]
+dir = "crates/net"
+level = 3
+build = true
+deps = [
+  "brotli", "brotli-decompressor", "getrandom", "http", "serde", "serde_json", "sha1", "tempfile", "tokio", "tower", "untra-profile",
+  "untra-url", "url", "wreq", "wreq-proto",
+  # dev
+  "bytes", "flate2", "http-body-util", "hyper", "hyper-util", "rcgen", "tokio-rustls", "zstd",
+]
+# Только тестам: буфер и готовность сокета в tests/it/h2_write_queue.rs (unsafe в крейте запрещён).
+dev_deps = ["rustix"]
+
+[crate.untra-mcp]
+dir = "crates/mcp"
+level = 3
+deps = [
+  "encoding_rs", "html5ever", "rmcp", "serde", "serde_json", "tokio", "untra-net",
+  "untra-profile", "untra-url", "url",
+]
+
+# Загрузчик Windows (ADR 130): unsafe только в src/win.rs — вызовы kernel32 и экспорта движка.
+# Уровень 1, как у untra-webgl: unsafe разрешён только там; к v8 и ядру JS не пускает белый список deps.
+[crate.untra-launcher]
+dir = "crates/launcher"
+level = 1
+unsafe = "code"
+deps = []
+
+# Окно --show (ADR 141): Win32 вместе с его unsafe отдельно от cli, где unsafe запрещён; вне Windows крейт пуст.
+[crate.untra-show-win]
+dir = "crates/show-win"
+level = 1
+unsafe = "code"
+deps = ["windows-sys"]
+
+# Движок Windows (ADR 130): cdylib untra.dll; unsafe только в src/lib.rs — экспорты и чтение argv загрузчика.
+[crate.untra-engine]
+dir = "crates/engine"
+level = 1
+unsafe = "code"
+deps = ["untra-cli", "untra-launcher"]
+
+[crate.untra-cli]
+dir = "crates/cli"
+level = 3
+build = true
+deps = [
+  "nix", "tokio", "untra-cdp", "untra-gfx", "untra-input", "untra-mcp", "untra-net", "untra-page", "untra-profile", "untra-show-win", "untra-storage", "untra-url", "untra-web",
+  # dev
+  "brotli", "bytes", "flate2", "http-body-util", "hyper", "hyper-util", "rcgen", "serde_json",
+  "tempfile", "tokio-rustls", "url", "zstd",
+]
+
+[crate.untra-harness]
+dir = "harness"
+level = 3
+deps = [
+  "brotli", "flate2", "hpack", "rcgen", "rustls", "serde_json", "sha2", "socket2", "toml", "untra-input", "untra-js",
+  "untra-page", "untra-profile", "zstd",
+]
+
+[crate.untra-css]
+dir = "crates/css"
+level = 3
+build = true
+deps = ["cssparser", "selectors", "precomputed-hash"]
+
+[crate.untra-style]
+dir = "crates/style"
+level = 3
+build = true
+deps = ["selectors", "untra-css", "cssparser", "untra-url"]
+
+[crate.untra-gfx]
+dir = "crates/gfx"
+level = 3
+deps = ["skia-safe", "skrifa", "untra-profile", "untra-rasterarch", "serde_json", "flate2",
+  # WOFF2 (webfonts.md): тот же brotli-decompressor, что уже в дереве через brotli в net/cli
+  "brotli-decompressor"]
+
+[crate.untra-audio]
+dir = "crates/audio"
+level = 3
+deps = ["rustfft",
+  # dev
+  "sha2"]
+
+[crate.untra-layout]
+dir = "crates/layout"
+level = 3
+deps = ["taffy", "untra-style", "untra-css", "selectors", "untra-gfx", "untra-profile", "serde_json"]
+
+# ADR 071: ANGLE+SwiftShader подгружается при первом WebGL-контексте (FFI через libloading — unsafe).
+[crate.untra-webgl]
+dir = "crates/webgl"
+level = 1
+unsafe = "code"
+deps = ["libloading", "sha2"]
+
+# ADR 145: стадии lowp Skia с формулами x86 для профиля x64 на хосте ARM64 (сборка C++ и подмена
+# таблиц SkOpts через FFI — unsafe); на x86 крейт пуст.
+[crate.untra-rasterarch]
+dir = "crates/rasterarch"
+level = 1
+unsafe = "code"
+build = true
+deps = ["cc", "skia-bindings"]
+
+# Пакет выравнивания features (cargo-hakari, ADR 087): пустой крейт, список зависимостей порождает
+# `cargo hakari generate`; lint пускает его только в [dev-dependencies] и только с пакетами реестра.
+[crate.workspace-hack]
+dir = "crates/workspace-hack"
+level = 3
+build = true
+hack = true

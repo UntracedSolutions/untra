@@ -1,0 +1,25 @@
+<!DOCTYPE html><body><script>
+var R=[];function S(x){if(x===null||x===undefined)return String(x);if(Array.isArray(x))return '['+x.map(S).join(',')+']';if(x instanceof Element)return '<'+x.localName+(x.name?'='+x.name:'')+'>';if(typeof x=='object')return Object.prototype.toString.call(x)+('length' in x?':'+x.length:'');return typeof x=='string'?JSON.stringify(x):String(x)}
+function P(n,f){try{R.push(n+' => '+S(f()))}catch(e){R.push(n+' => !! '+(e&&e.name)+': '+(e&&e.message))}}
+</script><script>
+var N=f=>[...f.elements].map(e=>e.name).join('+'),u=0;
+function I(n,a){var e=document.createElement('input');e.name=n;for(var k in a||{})e.setAttribute(k,a[k]);return e}
+function E(n,id){var e=document.createElement(n);if(id)e.id=id;return e}
+function T(){var id='r'+u++,h=E('div',id),s=h.attachShadow({mode:'open'});s.innerHTML='<form id=g></form><form id=k></form>';s.referenceTarget='g';var i=I('w',{form:id});document.body.append(h,i);return {h,s,i,f:s.firstChild,k:s.lastChild}}
+// F(): форма с полем a в документе; X(родитель, attrs): ещё не определённый элемент; D: его определение.
+function M(l){return [...l].map(e=>e.getAttribute('name')).join('+')}
+function F(){var f=E('form','f'+u++);f.append(I('a'));document.body.append(f);return f}
+function X(p,a){var x=E('z-'+u++);x.setAttribute('name','zz');for(var k in a||{})x.setAttribute(k,a[k]);p.append(x);return x}
+function D(x,o){customElements.define(x.localName,o||class extends HTMLElement{static formAssociated=true})}
+P('in form',()=>{var f=F(),x=X(f),t=T(),l=f.elements,b=[M(l),typeof l.zz];t.s.referenceTarget='k';D(x);return [b,M(l),l.length,l.zz===x,f.zz===x]});
+P('other form',()=>{var f=F(),x=X(f),t=T();M(f.elements);N(t.f);N(t.k);t.s.referenceTarget='k';D(x);return [M(f.elements),N(t.f),N(t.k),t.f.length,t.k.length]});
+P('in old target',()=>{var t=T(),x=X(t.f);N(t.f);N(t.k);t.s.referenceTarget='k';D(x);return [M(t.f.elements),M(t.k.elements)]});
+P('form attribute',()=>{var f=F(),x=X(document.body,{form:f.id}),t=T();M(f.elements);N(t.f);N(t.k);t.s.referenceTarget='k';D(x);return [M(f.elements),N(t.f),N(t.k)]});
+P('through target',()=>{var t=T(),x=X(document.body,{form:t.h.id});N(t.f);N(t.k);t.s.referenceTarget='k';D(x);return [M(t.f.elements),M(t.k.elements)]});
+P('fieldset',()=>{var s=E('fieldset');document.body.append(s);s.append(I('a'));var x=X(s),t=T(),b=M(s.elements);N(t.f);N(t.k);t.s.referenceTarget='k';D(x);return [b,M(s.elements),N(t.f),N(t.k)]});
+P('detached form',()=>{var f=E('form'),x=X(f),t=T(),b=M(f.elements);D(x);N(t.f);N(t.k);t.s.referenceTarget='k';customElements.upgrade(f);return [b,M(f.elements),N(t.f),N(t.k)]});
+P('no parent',()=>{var x=E('z-'+u++),t=T();D(x);N(t.f);N(t.k);t.s.referenceTarget='k';customElements.upgrade(x);return [N(t.f),N(t.k)]});
+P('not associated',()=>{var t=T(),x=X(t.k);N(t.f);N(t.k);t.s.referenceTarget='k';D(x,class extends HTMLElement{});return [M(t.f.elements),M(t.k.elements)]});
+P('removed',()=>{var f=F(),x=X(f),t=T();D(x);M(f.elements);N(t.f);N(t.k);t.s.referenceTarget='k';x.remove();return [M(f.elements),N(t.f),N(t.k)]});
+P('form attribute set',()=>{var f=F(),g=F(),x=X(f),t=T();D(x);M(f.elements);M(g.elements);N(t.f);N(t.k);t.s.referenceTarget='k';x.setAttribute('form',g.id);return [M(f.elements),M(g.elements),N(t.f),N(t.k)]});
+</script>

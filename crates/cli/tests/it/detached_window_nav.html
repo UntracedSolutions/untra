@@ -1,0 +1,12 @@
+<!DOCTYPE html><body><iframe id=f srcdoc="<p>1"></iframe><script>
+var result = 'нет второго load', e, n = 0;
+f.onload = () => {
+  n++;
+  if (n == 1) { e = new UIEvent('x', { view: f.contentWindow }); f.srcdoc = '<p>2'; }
+  else if (n == 2) {
+    var v = e.view;
+    var kind = v === null ? 'null' : v === f.contentWindow ? 'contentWindow' : 'другой объект';
+    result = [kind, String(v && v.window), String(v && v.document), 'жив'].join('; ');
+  }
+};
+</script>

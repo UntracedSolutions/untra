@@ -1,0 +1,575 @@
+{
+  "classes": [
+    {
+      "machine_class": "desktop",
+      "hardware_concurrency": [
+        {
+          "value": 4,
+          "weight": 2,
+          "estimate": true,
+          "source": "оценка (estimate): в steam-hwsurvey-2026-11.md (Steam Hardware & Software Survey, ноябрь 2026, Windows; снято 2026-12-09) «Physical CPUs» — физические ядра, а hardwareConcurrency — логические; пересчёт без модели CPU не делается",
+          "date": "2026-12-09",
+          "unverified": true,
+          "unverified_fields": [
+            "navigator.hardware_concurrency"
+          ]
+        },
+        {
+          "value": 6,
+          "weight": 4,
+          "estimate": true,
+          "source": "оценка (estimate): в steam-hwsurvey-2026-11.md (Steam Hardware & Software Survey, ноябрь 2026, Windows; снято 2026-12-09) «Physical CPUs» — физические ядра, а hardwareConcurrency — логические; пересчёт без модели CPU не делается",
+          "date": "2026-12-09",
+          "unverified": true,
+          "unverified_fields": [
+            "navigator.hardware_concurrency"
+          ]
+        },
+        {
+          "value": 8,
+          "weight": 10,
+          "estimate": true,
+          "source": "оценка (estimate): в steam-hwsurvey-2026-11.md (Steam Hardware & Software Survey, ноябрь 2026, Windows; снято 2026-12-09) «Physical CPUs» — физические ядра, а hardwareConcurrency — логические; пересчёт без модели CPU не делается",
+          "date": "2026-12-09",
+          "unverified": true,
+          "unverified_fields": [
+            "navigator.hardware_concurrency"
+          ]
+        },
+        {
+          "value": 12,
+          "weight": 20,
+          "estimate": true,
+          "source": "эталон reference/windows-x64/chrome-157.0.8103.78/values.json navigator.hardwareConcurrency = 12; вес — оценка (estimate): в steam-hwsurvey-2026-11.md (Steam Hardware & Software Survey, ноябрь 2026, Windows; снято 2026-12-09) «Physical CPUs» — физические ядра, а hardwareConcurrency — логические; пересчёт без модели CPU не делается",
+          "date": "2026-12-08",
+          "unverified": false,
+          "unverified_fields": []
+        },
+        {
+          "value": 16,
+          "weight": 20,
+          "estimate": true,
+          "source": "оценка (estimate): в steam-hwsurvey-2026-11.md (Steam Hardware & Software Survey, ноябрь 2026, Windows; снято 2026-12-09) «Physical CPUs» — физические ядра, а hardwareConcurrency — логические; пересчёт без модели CPU не делается",
+          "date": "2026-12-09",
+          "unverified": true,
+          "unverified_fields": [
+            "navigator.hardware_concurrency"
+          ]
+        },
+        {
+          "value": 20,
+          "weight": 10,
+          "estimate": true,
+          "source": "оценка (estimate): в steam-hwsurvey-2026-11.md (Steam Hardware & Software Survey, ноябрь 2026, Windows; снято 2026-12-09) «Physical CPUs» — физические ядра, а hardwareConcurrency — логические; пересчёт без модели CPU не делается",
+          "date": "2026-12-09",
+          "unverified": true,
+          "unverified_fields": [
+            "navigator.hardware_concurrency"
+          ]
+        },
+        {
+          "value": 24,
+          "weight": 8,
+          "estimate": true,
+          "source": "оценка (estimate): в steam-hwsurvey-2026-11.md (Steam Hardware & Software Survey, ноябрь 2026, Windows; снято 2026-12-09) «Physical CPUs» — физические ядра, а hardwareConcurrency — логические; пересчёт без модели CPU не делается",
+          "date": "2026-12-09",
+          "unverified": true,
+          "unverified_fields": [
+            "navigator.hardware_concurrency"
+          ]
+        },
+        {
+          "value": 32,
+          "weight": 6,
+          "estimate": true,
+          "source": "оценка (estimate): в steam-hwsurvey-2026-11.md (Steam Hardware & Software Survey, ноябрь 2026, Windows; снято 2026-12-09) «Physical CPUs» — физические ядра, а hardwareConcurrency — логические; пересчёт без модели CPU не делается",
+          "date": "2026-12-09",
+          "unverified": true,
+          "unverified_fields": [
+            "navigator.hardware_concurrency"
+          ]
+        }
+      ],
+      "device_memory": [
+        {
+          "value": 4,
+          "weight": 129,
+          "estimate": false,
+          "source": "logs/steam-hwsurvey-2026-11.md (Steam Hardware & Software Survey, ноябрь 2026, Windows; снято 2026-12-09), System RAM: 4 GB 1.29 %; приведение к navigator.deviceMemory — ApproximatedDeviceMemory::CalculateAndSetApproximatedDeviceMemory (chromium-157.0.8103.78 third_party/blink/common/device_memory/approximated_device_memory.cc): ближайшая степень двойки (равенство — вниз), пределы 2…32 (rules::DEVICE_MEMORY); AmountOfTotalPhysicalMemory не больше установленной ОЗУ, поэтому 12 → 8, 24 → 16, 28 → 32, 48 и больше → 32. Не взяты: <4 GB 0.02 % (→ 2, реже 1 %: редкое заметно), other 0.51 % (объём не назван). Steam не делит настольные и ноутбуки — одно распределение на оба класса; вес — доля × 100",
+          "date": "2026-12-09",
+          "unverified": false,
+          "unverified_fields": []
+        },
+        {
+          "value": 8,
+          "weight": 923,
+          "estimate": false,
+          "source": "logs/steam-hwsurvey-2026-11.md (Steam Hardware & Software Survey, ноябрь 2026, Windows; снято 2026-12-09), System RAM: 8 GB 6.81 % + 12 GB 2.42 % = 9.23 %; приведение к navigator.deviceMemory — ApproximatedDeviceMemory::CalculateAndSetApproximatedDeviceMemory (chromium-157.0.8103.78 third_party/blink/common/device_memory/approximated_device_memory.cc): ближайшая степень двойки (равенство — вниз), пределы 2…32 (rules::DEVICE_MEMORY); AmountOfTotalPhysicalMemory не больше установленной ОЗУ, поэтому 12 → 8, 24 → 16, 28 → 32, 48 и больше → 32. Не взяты: <4 GB 0.02 % (→ 2, реже 1 %: редкое заметно), other 0.51 % (объём не назван). Steam не делит настольные и ноутбуки — одно распределение на оба класса; вес — доля × 100",
+          "date": "2026-12-09",
+          "unverified": false,
+          "unverified_fields": []
+        },
+        {
+          "value": 16,
+          "weight": 4337,
+          "estimate": false,
+          "source": "logs/steam-hwsurvey-2026-11.md (Steam Hardware & Software Survey, ноябрь 2026, Windows; снято 2026-12-09), System RAM: 16 GB 41.23 % + 24 GB 2.14 % = 43.37 %; приведение к navigator.deviceMemory — ApproximatedDeviceMemory::CalculateAndSetApproximatedDeviceMemory (chromium-157.0.8103.78 third_party/blink/common/device_memory/approximated_device_memory.cc): ближайшая степень двойки (равенство — вниз), пределы 2…32 (rules::DEVICE_MEMORY); AmountOfTotalPhysicalMemory не больше установленной ОЗУ, поэтому 12 → 8, 24 → 16, 28 → 32, 48 и больше → 32. Не взяты: <4 GB 0.02 % (→ 2, реже 1 %: редкое заметно), other 0.51 % (объём не назван). Steam не делит настольные и ноутбуки — одно распределение на оба класса; вес — доля × 100. Предел кучи при 16 выведен по V8 (derive::js_heap_size_limit), съём есть только при 32",
+          "date": "2026-12-09",
+          "unverified": true,
+          "unverified_fields": [
+            "navigator.js_heap_size_limit"
+          ]
+        },
+        {
+          "value": 32,
+          "weight": 4558,
+          "estimate": false,
+          "source": "эталон reference/windows-x64/chrome-157.0.8103.78/values.json navigator.deviceMemory = 32; logs/steam-hwsurvey-2026-11.md (Steam Hardware & Software Survey, ноябрь 2026, Windows; снято 2026-12-09), System RAM: 28 GB 0.50 % + 32 GB 38.46 % + 48 GB 1.14 % + 60 GB 0.95 % + 64 GB 3.98 % + >64 GB 0.55 % = 45.58 %; приведение к navigator.deviceMemory — ApproximatedDeviceMemory::CalculateAndSetApproximatedDeviceMemory (chromium-157.0.8103.78 third_party/blink/common/device_memory/approximated_device_memory.cc): ближайшая степень двойки (равенство — вниз), пределы 2…32 (rules::DEVICE_MEMORY); AmountOfTotalPhysicalMemory не больше установленной ОЗУ, поэтому 12 → 8, 24 → 16, 28 → 32, 48 и больше → 32. Не взяты: <4 GB 0.02 % (→ 2, реже 1 %: редкое заметно), other 0.51 % (объём не назван). Steam не делит настольные и ноутбуки — одно распределение на оба класса; вес — доля × 100",
+          "date": "2026-12-09",
+          "unverified": false,
+          "unverified_fields": []
+        }
+      ],
+      "screens": [
+        {
+          "width": 1920,
+          "height": 1080,
+          "dpr": 1,
+          "refresh": [
+            60,
+            75,
+            144,
+            165
+          ],
+          "weight": 55,
+          "estimate": true,
+          "source": "эталон reference/windows-x64/chrome-157.0.8103.78/values.json screen: 1920x1080, DPR 1, 165 Гц, avail 1920x1032 (панель задач 48), окно 945x1012 / 929x861; прочие частоты — не сверены; вес — оценка (estimate): разрешения в steam-hwsurvey-2026-11.md (Steam Hardware & Software Survey, ноябрь 2026, Windows; снято 2026-12-09) помечены «ПЕРЕСВЕРИТЬ», частот там нет",
+          "date": "2026-12-08",
+          "unverified": true,
+          "unverified_fields": [
+            "screen.refresh_rate"
+          ]
+        },
+        {
+          "width": 2560,
+          "height": 1440,
+          "dpr": 1,
+          "refresh": [
+            60,
+            144,
+            165
+          ],
+          "weight": 20,
+          "estimate": true,
+          "source": "разрешение и масштаб — предустановки Windows (100–200 %, только делящиеся нацело); панель задач 48 DIP и рамка окна 16x151 — из эталона при DPR 1; частоты — не сверены; вес — оценка (estimate): разрешения в steam-hwsurvey-2026-11.md (Steam Hardware & Software Survey, ноябрь 2026, Windows; снято 2026-12-09) помечены «ПЕРЕСВЕРИТЬ», частот там нет",
+          "date": "2026-12-09",
+          "unverified": true,
+          "unverified_fields": [
+            "screen.width",
+            "screen.height",
+            "screen.refresh_rate"
+          ]
+        },
+        {
+          "width": 3440,
+          "height": 1440,
+          "dpr": 1,
+          "refresh": [
+            60,
+            100,
+            144
+          ],
+          "weight": 3,
+          "estimate": true,
+          "source": "разрешение и масштаб — предустановки Windows (100–200 %, только делящиеся нацело); панель задач 48 DIP и рамка окна 16x151 — из эталона при DPR 1; частоты — не сверены; вес — оценка (estimate): разрешения в steam-hwsurvey-2026-11.md (Steam Hardware & Software Survey, ноябрь 2026, Windows; снято 2026-12-09) помечены «ПЕРЕСВЕРИТЬ», частот там нет",
+          "date": "2026-12-09",
+          "unverified": true,
+          "unverified_fields": [
+            "screen.width",
+            "screen.height",
+            "screen.refresh_rate"
+          ]
+        },
+        {
+          "width": 1920,
+          "height": 1200,
+          "dpr": 1,
+          "refresh": [
+            60
+          ],
+          "weight": 2,
+          "estimate": true,
+          "source": "разрешение и масштаб — предустановки Windows (100–200 %, только делящиеся нацело); панель задач 48 DIP и рамка окна 16x151 — из эталона при DPR 1; частоты — не сверены; вес — оценка (estimate): разрешения в steam-hwsurvey-2026-11.md (Steam Hardware & Software Survey, ноябрь 2026, Windows; снято 2026-12-09) помечены «ПЕРЕСВЕРИТЬ», частот там нет",
+          "date": "2026-12-09",
+          "unverified": true,
+          "unverified_fields": [
+            "screen.width",
+            "screen.height",
+            "screen.refresh_rate"
+          ]
+        },
+        {
+          "width": 1680,
+          "height": 1050,
+          "dpr": 1,
+          "refresh": [
+            60
+          ],
+          "weight": 2,
+          "estimate": true,
+          "source": "разрешение и масштаб — предустановки Windows (100–200 %, только делящиеся нацело); панель задач 48 DIP и рамка окна 16x151 — из эталона при DPR 1; частоты — не сверены; вес — оценка (estimate): разрешения в steam-hwsurvey-2026-11.md (Steam Hardware & Software Survey, ноябрь 2026, Windows; снято 2026-12-09) помечены «ПЕРЕСВЕРИТЬ», частот там нет",
+          "date": "2026-12-09",
+          "unverified": true,
+          "unverified_fields": [
+            "screen.width",
+            "screen.height",
+            "screen.refresh_rate"
+          ]
+        },
+        {
+          "width": 1366,
+          "height": 768,
+          "dpr": 1,
+          "refresh": [
+            60
+          ],
+          "weight": 3,
+          "estimate": true,
+          "source": "разрешение и масштаб — предустановки Windows (100–200 %, только делящиеся нацело); панель задач 48 DIP и рамка окна 16x151 — из эталона при DPR 1; частоты — не сверены; вес — оценка (estimate): разрешения в steam-hwsurvey-2026-11.md (Steam Hardware & Software Survey, ноябрь 2026, Windows; снято 2026-12-09) помечены «ПЕРЕСВЕРИТЬ», частот там нет",
+          "date": "2026-12-09",
+          "unverified": true,
+          "unverified_fields": [
+            "screen.width",
+            "screen.height",
+            "screen.refresh_rate"
+          ]
+        },
+        {
+          "width": 3840,
+          "height": 2160,
+          "dpr": 1.5,
+          "refresh": [
+            60,
+            144
+          ],
+          "weight": 5,
+          "estimate": true,
+          "source": "разрешение и масштаб — предустановки Windows (100–200 %, только делящиеся нацело); панель задач 48 DIP и рамка окна 16x151 — из эталона при DPR 1; частоты — не сверены; вес — оценка (estimate): разрешения в steam-hwsurvey-2026-11.md (Steam Hardware & Software Survey, ноябрь 2026, Windows; снято 2026-12-09) помечены «ПЕРЕСВЕРИТЬ», частот там нет",
+          "date": "2026-12-09",
+          "unverified": true,
+          "unverified_fields": [
+            "screen.width",
+            "screen.height",
+            "screen.refresh_rate",
+            "screen.device_pixel_ratio",
+            "screen.avail_height",
+            "screen.window"
+          ]
+        },
+        {
+          "width": 2560,
+          "height": 1440,
+          "dpr": 1.25,
+          "refresh": [
+            60,
+            144
+          ],
+          "weight": 3,
+          "estimate": true,
+          "source": "разрешение и масштаб — предустановки Windows (100–200 %, только делящиеся нацело); панель задач 48 DIP и рамка окна 16x151 — из эталона при DPR 1; частоты — не сверены; вес — оценка (estimate): разрешения в steam-hwsurvey-2026-11.md (Steam Hardware & Software Survey, ноябрь 2026, Windows; снято 2026-12-09) помечены «ПЕРЕСВЕРИТЬ», частот там нет",
+          "date": "2026-12-09",
+          "unverified": true,
+          "unverified_fields": [
+            "screen.width",
+            "screen.height",
+            "screen.refresh_rate",
+            "screen.device_pixel_ratio",
+            "screen.avail_height",
+            "screen.window"
+          ]
+        }
+      ],
+      "source": "класс машины: настольный ПК (эталон — настольный)",
+      "date": "2026-12-08",
+      "unverified": false,
+      "unverified_fields": []
+    },
+    {
+      "machine_class": "laptop",
+      "hardware_concurrency": [
+        {
+          "value": 8,
+          "weight": 15,
+          "estimate": true,
+          "source": "оценка (estimate): в steam-hwsurvey-2026-11.md (Steam Hardware & Software Survey, ноябрь 2026, Windows; снято 2026-12-09) «Physical CPUs» — физические ядра, а hardwareConcurrency — логические; пересчёт без модели CPU не делается",
+          "date": "2026-12-09",
+          "unverified": true,
+          "unverified_fields": [
+            "navigator.hardware_concurrency"
+          ]
+        },
+        {
+          "value": 12,
+          "weight": 25,
+          "estimate": true,
+          "source": "оценка (estimate): в steam-hwsurvey-2026-11.md (Steam Hardware & Software Survey, ноябрь 2026, Windows; снято 2026-12-09) «Physical CPUs» — физические ядра, а hardwareConcurrency — логические; пересчёт без модели CPU не делается",
+          "date": "2026-12-09",
+          "unverified": true,
+          "unverified_fields": [
+            "navigator.hardware_concurrency"
+          ]
+        },
+        {
+          "value": 16,
+          "weight": 30,
+          "estimate": true,
+          "source": "оценка (estimate): в steam-hwsurvey-2026-11.md (Steam Hardware & Software Survey, ноябрь 2026, Windows; снято 2026-12-09) «Physical CPUs» — физические ядра, а hardwareConcurrency — логические; пересчёт без модели CPU не делается",
+          "date": "2026-12-09",
+          "unverified": true,
+          "unverified_fields": [
+            "navigator.hardware_concurrency"
+          ]
+        },
+        {
+          "value": 20,
+          "weight": 15,
+          "estimate": true,
+          "source": "оценка (estimate): в steam-hwsurvey-2026-11.md (Steam Hardware & Software Survey, ноябрь 2026, Windows; снято 2026-12-09) «Physical CPUs» — физические ядра, а hardwareConcurrency — логические; пересчёт без модели CPU не делается",
+          "date": "2026-12-09",
+          "unverified": true,
+          "unverified_fields": [
+            "navigator.hardware_concurrency"
+          ]
+        },
+        {
+          "value": 24,
+          "weight": 5,
+          "estimate": true,
+          "source": "оценка (estimate): в steam-hwsurvey-2026-11.md (Steam Hardware & Software Survey, ноябрь 2026, Windows; снято 2026-12-09) «Physical CPUs» — физические ядра, а hardwareConcurrency — логические; пересчёт без модели CPU не делается",
+          "date": "2026-12-09",
+          "unverified": true,
+          "unverified_fields": [
+            "navigator.hardware_concurrency"
+          ]
+        }
+      ],
+      "device_memory": [
+        {
+          "value": 4,
+          "weight": 129,
+          "estimate": true,
+          "source": "logs/steam-hwsurvey-2026-11.md (Steam Hardware & Software Survey, ноябрь 2026, Windows; снято 2026-12-09), System RAM: 4 GB 1.29 %; приведение к navigator.deviceMemory — ApproximatedDeviceMemory::CalculateAndSetApproximatedDeviceMemory (chromium-157.0.8103.78 third_party/blink/common/device_memory/approximated_device_memory.cc): ближайшая степень двойки (равенство — вниз), пределы 2…32 (rules::DEVICE_MEMORY); AmountOfTotalPhysicalMemory не больше установленной ОЗУ, поэтому 12 → 8, 24 → 16, 28 → 32, 48 и больше → 32. Не взяты: <4 GB 0.02 % (→ 2, реже 1 %: редкое заметно), other 0.51 % (объём не назван). Steam не делит настольные и ноутбуки — одно распределение на оба класса; вес — доля × 100 Оговорка: для ноутбуков отдельного распределения нет — вес перенесён с общего распределения Steam как оценка (estimate), а не доля класса.",
+          "date": "2026-12-09",
+          "unverified": false,
+          "unverified_fields": []
+        },
+        {
+          "value": 8,
+          "weight": 923,
+          "estimate": true,
+          "source": "logs/steam-hwsurvey-2026-11.md (Steam Hardware & Software Survey, ноябрь 2026, Windows; снято 2026-12-09), System RAM: 8 GB 6.81 % + 12 GB 2.42 % = 9.23 %; приведение к navigator.deviceMemory — ApproximatedDeviceMemory::CalculateAndSetApproximatedDeviceMemory (chromium-157.0.8103.78 third_party/blink/common/device_memory/approximated_device_memory.cc): ближайшая степень двойки (равенство — вниз), пределы 2…32 (rules::DEVICE_MEMORY); AmountOfTotalPhysicalMemory не больше установленной ОЗУ, поэтому 12 → 8, 24 → 16, 28 → 32, 48 и больше → 32. Не взяты: <4 GB 0.02 % (→ 2, реже 1 %: редкое заметно), other 0.51 % (объём не назван). Steam не делит настольные и ноутбуки — одно распределение на оба класса; вес — доля × 100 Оговорка: для ноутбуков отдельного распределения нет — вес перенесён с общего распределения Steam как оценка (estimate), а не доля класса.",
+          "date": "2026-12-09",
+          "unverified": false,
+          "unverified_fields": []
+        },
+        {
+          "value": 16,
+          "weight": 4337,
+          "estimate": true,
+          "source": "logs/steam-hwsurvey-2026-11.md (Steam Hardware & Software Survey, ноябрь 2026, Windows; снято 2026-12-09), System RAM: 16 GB 41.23 % + 24 GB 2.14 % = 43.37 %; приведение к navigator.deviceMemory — ApproximatedDeviceMemory::CalculateAndSetApproximatedDeviceMemory (chromium-157.0.8103.78 third_party/blink/common/device_memory/approximated_device_memory.cc): ближайшая степень двойки (равенство — вниз), пределы 2…32 (rules::DEVICE_MEMORY); AmountOfTotalPhysicalMemory не больше установленной ОЗУ, поэтому 12 → 8, 24 → 16, 28 → 32, 48 и больше → 32. Не взяты: <4 GB 0.02 % (→ 2, реже 1 %: редкое заметно), other 0.51 % (объём не назван). Steam не делит настольные и ноутбуки — одно распределение на оба класса; вес — доля × 100 Оговорка: для ноутбуков отдельного распределения нет — вес перенесён с общего распределения Steam как оценка (estimate), а не доля класса.. Предел кучи при 16 выведен по V8 (derive::js_heap_size_limit), съём есть только при 32",
+          "date": "2026-12-09",
+          "unverified": true,
+          "unverified_fields": [
+            "navigator.js_heap_size_limit"
+          ]
+        },
+        {
+          "value": 32,
+          "weight": 4558,
+          "estimate": true,
+          "source": "logs/steam-hwsurvey-2026-11.md (Steam Hardware & Software Survey, ноябрь 2026, Windows; снято 2026-12-09), System RAM: 28 GB 0.50 % + 32 GB 38.46 % + 48 GB 1.14 % + 60 GB 0.95 % + 64 GB 3.98 % + >64 GB 0.55 % = 45.58 %; приведение к navigator.deviceMemory — ApproximatedDeviceMemory::CalculateAndSetApproximatedDeviceMemory (chromium-157.0.8103.78 third_party/blink/common/device_memory/approximated_device_memory.cc): ближайшая степень двойки (равенство — вниз), пределы 2…32 (rules::DEVICE_MEMORY); AmountOfTotalPhysicalMemory не больше установленной ОЗУ, поэтому 12 → 8, 24 → 16, 28 → 32, 48 и больше → 32. Не взяты: <4 GB 0.02 % (→ 2, реже 1 %: редкое заметно), other 0.51 % (объём не назван). Steam не делит настольные и ноутбуки — одно распределение на оба класса; вес — доля × 100 Оговорка: для ноутбуков отдельного распределения нет — вес перенесён с общего распределения Steam как оценка (estimate), а не доля класса.",
+          "date": "2026-12-09",
+          "unverified": false,
+          "unverified_fields": []
+        }
+      ],
+      "screens": [
+        {
+          "width": 1920,
+          "height": 1080,
+          "dpr": 1.25,
+          "refresh": [
+            60,
+            144
+          ],
+          "weight": 30,
+          "estimate": true,
+          "source": "разрешение и масштаб — предустановки Windows (100–200 %, только делящиеся нацело); панель задач 48 DIP и рамка окна 16x151 — из эталона при DPR 1; частоты — не сверены; вес — оценка (estimate): разрешения в steam-hwsurvey-2026-11.md (Steam Hardware & Software Survey, ноябрь 2026, Windows; снято 2026-12-09) помечены «ПЕРЕСВЕРИТЬ», частот там нет",
+          "date": "2026-12-09",
+          "unverified": true,
+          "unverified_fields": [
+            "screen.width",
+            "screen.height",
+            "screen.refresh_rate",
+            "screen.device_pixel_ratio",
+            "screen.avail_height",
+            "screen.window"
+          ]
+        },
+        {
+          "width": 1920,
+          "height": 1080,
+          "dpr": 1,
+          "refresh": [
+            60,
+            144
+          ],
+          "weight": 15,
+          "estimate": true,
+          "source": "разрешение и масштаб — предустановки Windows (100–200 %, только делящиеся нацело); панель задач 48 DIP и рамка окна 16x151 — из эталона при DPR 1; частоты — не сверены; вес — оценка (estimate): разрешения в steam-hwsurvey-2026-11.md (Steam Hardware & Software Survey, ноябрь 2026, Windows; снято 2026-12-09) помечены «ПЕРЕСВЕРИТЬ», частот там нет",
+          "date": "2026-12-09",
+          "unverified": true,
+          "unverified_fields": [
+            "screen.width",
+            "screen.height",
+            "screen.refresh_rate"
+          ]
+        },
+        {
+          "width": 1920,
+          "height": 1080,
+          "dpr": 1.5,
+          "refresh": [
+            60
+          ],
+          "weight": 10,
+          "estimate": true,
+          "source": "разрешение и масштаб — предустановки Windows (100–200 %, только делящиеся нацело); панель задач 48 DIP и рамка окна 16x151 — из эталона при DPR 1; частоты — не сверены; вес — оценка (estimate): разрешения в steam-hwsurvey-2026-11.md (Steam Hardware & Software Survey, ноябрь 2026, Windows; снято 2026-12-09) помечены «ПЕРЕСВЕРИТЬ», частот там нет",
+          "date": "2026-12-09",
+          "unverified": true,
+          "unverified_fields": [
+            "screen.width",
+            "screen.height",
+            "screen.refresh_rate",
+            "screen.device_pixel_ratio",
+            "screen.avail_height",
+            "screen.window"
+          ]
+        },
+        {
+          "width": 1366,
+          "height": 768,
+          "dpr": 1,
+          "refresh": [
+            60
+          ],
+          "weight": 10,
+          "estimate": true,
+          "source": "разрешение и масштаб — предустановки Windows (100–200 %, только делящиеся нацело); панель задач 48 DIP и рамка окна 16x151 — из эталона при DPR 1; частоты — не сверены; вес — оценка (estimate): разрешения в steam-hwsurvey-2026-11.md (Steam Hardware & Software Survey, ноябрь 2026, Windows; снято 2026-12-09) помечены «ПЕРЕСВЕРИТЬ», частот там нет",
+          "date": "2026-12-09",
+          "unverified": true,
+          "unverified_fields": [
+            "screen.width",
+            "screen.height",
+            "screen.refresh_rate"
+          ]
+        },
+        {
+          "width": 1920,
+          "height": 1200,
+          "dpr": 1.25,
+          "refresh": [
+            60,
+            165
+          ],
+          "weight": 10,
+          "estimate": true,
+          "source": "разрешение и масштаб — предустановки Windows (100–200 %, только делящиеся нацело); панель задач 48 DIP и рамка окна 16x151 — из эталона при DPR 1; частоты — не сверены; вес — оценка (estimate): разрешения в steam-hwsurvey-2026-11.md (Steam Hardware & Software Survey, ноябрь 2026, Windows; снято 2026-12-09) помечены «ПЕРЕСВЕРИТЬ», частот там нет",
+          "date": "2026-12-09",
+          "unverified": true,
+          "unverified_fields": [
+            "screen.width",
+            "screen.height",
+            "screen.refresh_rate",
+            "screen.device_pixel_ratio",
+            "screen.avail_height",
+            "screen.window"
+          ]
+        },
+        {
+          "width": 2560,
+          "height": 1600,
+          "dpr": 1.25,
+          "refresh": [
+            120,
+            165
+          ],
+          "weight": 5,
+          "estimate": true,
+          "source": "разрешение и масштаб — предустановки Windows (100–200 %, только делящиеся нацело); панель задач 48 DIP и рамка окна 16x151 — из эталона при DPR 1; частоты — не сверены; вес — оценка (estimate): разрешения в steam-hwsurvey-2026-11.md (Steam Hardware & Software Survey, ноябрь 2026, Windows; снято 2026-12-09) помечены «ПЕРЕСВЕРИТЬ», частот там нет",
+          "date": "2026-12-09",
+          "unverified": true,
+          "unverified_fields": [
+            "screen.width",
+            "screen.height",
+            "screen.refresh_rate",
+            "screen.device_pixel_ratio",
+            "screen.avail_height",
+            "screen.window"
+          ]
+        },
+        {
+          "width": 2560,
+          "height": 1440,
+          "dpr": 1.25,
+          "refresh": [
+            165
+          ],
+          "weight": 5,
+          "estimate": true,
+          "source": "разрешение и масштаб — предустановки Windows (100–200 %, только делящиеся нацело); панель задач 48 DIP и рамка окна 16x151 — из эталона при DPR 1; частоты — не сверены; вес — оценка (estimate): разрешения в steam-hwsurvey-2026-11.md (Steam Hardware & Software Survey, ноябрь 2026, Windows; снято 2026-12-09) помечены «ПЕРЕСВЕРИТЬ», частот там нет",
+          "date": "2026-12-09",
+          "unverified": true,
+          "unverified_fields": [
+            "screen.width",
+            "screen.height",
+            "screen.refresh_rate",
+            "screen.device_pixel_ratio",
+            "screen.avail_height",
+            "screen.window"
+          ]
+        },
+        {
+          "width": 2880,
+          "height": 1800,
+          "dpr": 2,
+          "refresh": [
+            60,
+            120
+          ],
+          "weight": 3,
+          "estimate": true,
+          "source": "разрешение и масштаб — предустановки Windows (100–200 %, только делящиеся нацело); панель задач 48 DIP и рамка окна 16x151 — из эталона при DPR 1; частоты — не сверены; вес — оценка (estimate): разрешения в steam-hwsurvey-2026-11.md (Steam Hardware & Software Survey, ноябрь 2026, Windows; снято 2026-12-09) помечены «ПЕРЕСВЕРИТЬ», частот там нет",
+          "date": "2026-12-09",
+          "unverified": true,
+          "unverified_fields": [
+            "screen.width",
+            "screen.height",
+            "screen.refresh_rate",
+            "screen.device_pixel_ratio",
+            "screen.avail_height",
+            "screen.window"
+          ]
+        }
+      ],
+      "source": "класс машины: ноутбук; эталонной машины нет",
+      "date": "2026-12-09",
+      "unverified": true,
+      "unverified_fields": [
+        "navigator.hardware_concurrency",
+        "navigator.device_memory",
+        "screen"
+      ]
+    }
+  ]
+}

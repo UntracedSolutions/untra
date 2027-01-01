@@ -1,0 +1,9 @@
+set q strict => !! TypeError: Failed to set a named property 'q' on 'HTMLFormElement': Named property setter is not supported.
+set 0 strict => !! TypeError: Failed to set an indexed property [0] on 'HTMLFormElement': Indexed property setter is not supported.
+set 99 strict => !! TypeError: Failed to set an indexed property [99] on 'HTMLFormElement': Indexed property setter is not supported.
+delete 0 strict => !! TypeError: Failed to delete an indexed property [0] from 'HTMLFormElement': Index property deleter is not supported.
+define q => !! TypeError: Failed to set a named property 'q' on 'HTMLFormElement': Named property setter is not supported.
+define 0 => !! TypeError: Failed to set an indexed property [0] on 'HTMLFormElement': Index property setter is not supported.
+Reflect.define q => true
+Reflect.set q => true
+past via set => [undefined]

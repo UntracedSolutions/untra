@@ -1,0 +1,504 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:untra:profile:4",
+  "title": "Профиль устройства Untra (ADR 005), schema = 4",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "meta", "net", "navigator", "screen", "locale", "fonts", "gpu", "audio", "media", "input", "features", "timing", "storage", "connection"],
+  "properties": {
+    "schema": { "const": 4, "x-site": "no", "x-api": "format of the file" },
+    "meta": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "chrome_version", "v8_version", "revision", "os", "source", "browser"],
+      "properties": {
+        "id": { "$ref": "#/$defs/str", "x-site": "indirect", "x-api": "noise of navigator.connection and of the RTT and Downlink headers; pointer path and timing of the input tools of `untra mcp`" },
+        "chrome_version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+\\.[0-9]+$", "x-site": "yes", "x-api": "Sec-CH-UA; navigator.userAgentData.brands", "x-rule": "chrome-version: the major version is that of the program" },
+        "v8_version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+\\.[0-9]+$", "x-site": "no", "x-api": "CDP Browser.getVersion" },
+        "revision": { "type": "string", "pattern": "^@[0-9a-f]{40}$", "x-site": "no", "x-api": "CDP Browser.getVersion" },
+        "os": {
+          "type": "object", "additionalProperties": false,
+          "required": ["family", "version", "arch"],
+          "properties": {
+            "family": { "enum": ["linux", "windows"], "x-site": "yes", "x-api": "navigator.platform; text rendering" },
+            "version": { "$ref": "#/$defs/str", "x-site": "no", "x-api": "a note" },
+            "arch": { "enum": ["x86_64", "aarch64"], "x-site": "yes", "x-api": "navigator.platform on Linux; pixels of a canvas" }
+          }
+        },
+        "source": { "enum": ["reference", "generator", "draft"], "x-site": "no", "x-api": "a note" },
+        "browser": {
+          "type": "object", "additionalProperties": false,
+          "required": ["brand"],
+          "properties": {
+            "brand": { "type": ["string", "null"], "minLength": 1, "x-site": "yes", "x-api": "Sec-CH-UA; navigator.userAgentData.brands", "x-rule": "header-chars: characters of an HTTP header" }
+          }
+        },
+        "generator": {
+          "type": "object", "additionalProperties": false,
+          "required": ["seed", "gpu_model", "machine_class", "unverified"],
+          "properties": {
+            "seed": { "type": "integer", "minimum": 0, "x-site": "no", "x-api": "a note of the generator" },
+            "gpu_model": { "$ref": "#/$defs/str", "x-site": "no", "x-api": "a note of the generator" },
+            "machine_class": { "enum": ["desktop", "laptop"], "x-site": "no", "x-api": "a note of the generator" },
+            "unverified": { "type": "array", "items": { "$ref": "#/$defs/str" }, "x-site": "no", "x-api": "a note of the generator" }
+          }
+        },
+        "machine": {
+          "type": "object", "additionalProperties": false,
+          "required": ["cpu_name"],
+          "properties": { "cpu_name": { "type": ["string", "null"], "minLength": 1, "x-site": "no", "x-api": "a note: Chrome shows no CPU model" } }
+        }
+      }
+    },
+    "net": {
+      "type": "object", "additionalProperties": false,
+      "required": ["tls_profile", "http2_profile", "header_order", "user_agent", "client_hints", "accept_language", "trust_anchor_ids", "server_padding"],
+      "properties": {
+        "tls_profile": { "$ref": "#/$defs/str", "x-site": "yes", "x-api": "TLS ClientHello", "x-rule": "tls-http2-version: that of the Chrome version" },
+        "http2_profile": { "$ref": "#/$defs/str", "x-site": "yes", "x-api": "HTTP/2 SETTINGS and frames", "x-rule": "tls-http2-version: that of the Chrome version" },
+        "header_order": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/str" }, "x-site": "yes", "x-api": "order of HTTP headers" },
+        "user_agent": { "$ref": "#/$defs/str", "x-site": "yes", "x-api": "User-Agent; navigator.userAgent", "x-rule": "header-chars: ASCII characters of an HTTP header" },
+        "client_hints": {
+          "type": "object", "additionalProperties": false,
+          "required": ["platform", "platform_version", "architecture", "bitness", "model", "mobile", "wow64"],
+          "properties": {
+            "platform": { "$ref": "#/$defs/str", "x-site": "yes", "x-api": "Sec-CH-UA-Platform; userAgentData.platform", "x-rule": "header-chars: characters of an HTTP header" },
+            "platform_version": { "$ref": "#/$defs/str_or_empty", "x-site": "yes", "x-api": "Sec-CH-UA-Platform-Version; userAgentData.getHighEntropyValues", "x-rule": "header-chars: characters of an HTTP header" },
+            "architecture": { "$ref": "#/$defs/str", "x-site": "yes", "x-api": "Sec-CH-UA-Arch; userAgentData.getHighEntropyValues", "x-rule": "header-chars: characters of an HTTP header" },
+            "bitness": { "enum": ["32", "64"], "x-site": "yes", "x-api": "Sec-CH-UA-Bitness; userAgentData.getHighEntropyValues", "x-rule": "header-chars: characters of an HTTP header" },
+            "model": { "type": "string", "x-site": "yes", "x-api": "Sec-CH-UA-Model; userAgentData.getHighEntropyValues", "x-rule": "header-chars: characters of an HTTP header" },
+            "mobile": { "type": "boolean", "x-site": "yes", "x-api": "Sec-CH-UA-Mobile; userAgentData.mobile" },
+            "wow64": { "type": "boolean", "x-site": "yes", "x-api": "Sec-CH-UA-WoW64; userAgentData.getHighEntropyValues" }
+          }
+        },
+        "accept_language": { "$ref": "#/$defs/str", "x-site": "yes", "x-api": "Accept-Language", "x-rule": "header-chars: ASCII characters of an HTTP header" },
+        "trust_anchor_ids": { "type": "array", "uniqueItems": true, "items": { "type": "string", "pattern": "^(0|[1-9][0-9]*)(\\.(0|[1-9][0-9]*))*$" }, "x-site": "yes", "x-api": "TLS ClientHello", "x-rule": "trust-anchor-ids: OIDs that fit a ClientHello" },
+        "server_padding": { "type": ["integer", "null"], "minimum": 0, "maximum": 65535, "x-site": "yes", "x-api": "TLS ClientHello" }
+      }
+    },
+    "navigator": {
+      "type": "object", "additionalProperties": false,
+      "required": ["hardware_concurrency", "device_memory", "max_touch_points", "vendor", "vendor_sub", "product_sub", "cookie_enabled", "pdf_viewer_enabled", "webdriver", "do_not_track", "plugins", "mime_types"],
+      "properties": {
+        "hardware_concurrency": { "type": "integer", "minimum": 1, "x-site": "yes", "x-api": "navigator.hardwareConcurrency", "x-rule": "closed-sets: 1 to 256" },
+        "device_memory": { "type": "number", "exclusiveMinimum": 0, "x-site": "yes", "x-api": "navigator.deviceMemory; Device-Memory" },
+        "js_heap_size_limit": { "type": "integer", "minimum": 1, "x-site": "yes", "x-api": "performance.memory.jsHeapSizeLimit", "x-engine": "no: performance.memory is missing" },
+        "max_touch_points": { "type": "integer", "minimum": 0, "x-site": "yes", "x-api": "navigator.maxTouchPoints" },
+        "vendor": { "$ref": "#/$defs/str", "x-site": "yes", "x-api": "navigator.vendor" },
+        "vendor_sub": { "type": "string", "x-site": "yes", "x-api": "navigator.vendorSub" },
+        "product_sub": { "$ref": "#/$defs/str", "x-site": "yes", "x-api": "navigator.productSub" },
+        "cookie_enabled": { "type": "boolean", "x-site": "yes", "x-api": "navigator.cookieEnabled" },
+        "pdf_viewer_enabled": { "type": "boolean", "x-site": "yes", "x-api": "navigator.pdfViewerEnabled" },
+        "webdriver": { "type": "boolean", "x-site": "yes", "x-api": "navigator.webdriver" },
+        "do_not_track": { "type": ["string", "null"], "x-site": "yes", "x-api": "navigator.doNotTrack" },
+        "plugins": {
+          "type": "array",
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["name", "filename", "description"],
+            "x-whole": ["name", "filename", "description"],
+            "properties": { "name": { "$ref": "#/$defs/str" }, "filename": { "$ref": "#/$defs/str" }, "description": { "type": "string" } }
+          }, "x-site": "yes", "x-api": "navigator.plugins"
+        },
+        "mime_types": {
+          "type": "array",
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["type", "suffixes", "description"],
+            "x-whole": ["type", "suffixes", "description"],
+            "properties": { "type": { "$ref": "#/$defs/str" }, "suffixes": { "type": "string" }, "description": { "type": "string" } }
+          }, "x-site": "yes", "x-api": "navigator.mimeTypes"
+        }
+      }
+    },
+    "screen": {
+      "type": "object", "additionalProperties": false,
+      "required": ["width", "height", "avail_width", "avail_height", "avail_left", "avail_top", "color_depth", "device_pixel_ratio", "refresh_rate", "scrollbar_thickness", "orientation", "window"],
+      "properties": {
+        "width": { "$ref": "#/$defs/pos", "x-site": "yes", "x-api": "screen.width" },
+        "height": { "$ref": "#/$defs/pos", "x-site": "yes", "x-api": "screen.height" },
+        "avail_width": { "$ref": "#/$defs/pos", "x-site": "yes", "x-api": "screen.availWidth" },
+        "avail_height": { "$ref": "#/$defs/pos", "x-site": "yes", "x-api": "screen.availHeight" },
+        "avail_left": { "type": "integer", "x-site": "yes", "x-api": "screen.availLeft" },
+        "avail_top": { "type": "integer", "x-site": "yes", "x-api": "screen.availTop" },
+        "color_depth": { "$ref": "#/$defs/pos", "x-site": "yes", "x-api": "screen.colorDepth" },
+        "device_pixel_ratio": { "type": "number", "exclusiveMinimum": 0, "x-site": "yes", "x-api": "devicePixelRatio", "x-rule": "screen-dpr: a finite number" },
+        "refresh_rate": { "type": ["number", "null"], "exclusiveMinimum": 0, "x-site": "indirect", "x-api": "rate of requestAnimationFrame; null: no frames", "x-rule": "screen-refresh-rate: a finite frame period" },
+        "scrollbar_thickness": { "type": "integer", "minimum": 0, "x-site": "indirect", "x-api": "innerWidth minus documentElement.clientWidth" },
+        "orientation": {
+          "type": "object", "additionalProperties": false,
+          "required": ["type", "angle"],
+          "properties": {
+            "type": { "enum": ["landscape-primary", "landscape-secondary", "portrait-primary", "portrait-secondary"], "x-site": "yes", "x-api": "screen.orientation.type" },
+            "angle": { "enum": [0, 90, 180, 270], "x-site": "yes", "x-api": "screen.orientation.angle" }
+          }
+        },
+        "window": {
+          "type": "object", "additionalProperties": false,
+          "required": ["outer_width", "outer_height", "inner_width", "inner_height", "screen_x", "screen_y"],
+          "properties": {
+            "outer_width": { "$ref": "#/$defs/pos", "x-site": "yes", "x-api": "outerWidth" },
+            "outer_height": { "$ref": "#/$defs/pos", "x-site": "yes", "x-api": "outerHeight" },
+            "inner_width": { "$ref": "#/$defs/pos", "x-site": "yes", "x-api": "innerWidth" },
+            "inner_height": { "$ref": "#/$defs/pos", "x-site": "yes", "x-api": "innerHeight" },
+            "screen_x": { "type": "integer", "x-site": "yes", "x-api": "screenX" },
+            "screen_y": { "type": "integer", "x-site": "yes", "x-api": "screenY" }
+          }
+        }
+      }
+    },
+    "locale": {
+      "type": "object", "additionalProperties": false,
+      "required": ["timezone", "languages", "calendar", "numbering_system", "ui"],
+      "properties": {
+        "timezone": { "$ref": "#/$defs/str", "x-site": "yes", "x-api": "Intl.DateTimeFormat().resolvedOptions().timeZone; Date", "x-rule": "timezone-iana: a time zone known to ICU" },
+        "languages": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/str" }, "x-site": "yes", "x-api": "navigator.language; navigator.languages; language of form validation messages (Russian or English); choice of fallback fonts; `set` of this field also derives locale.ui (the locale of Intl) and net.accept_language", "x-rule": "languages-bcp47: BCP 47 tags" },
+        "calendar": { "$ref": "#/$defs/str", "x-site": "yes", "x-api": "Intl.DateTimeFormat().resolvedOptions()", "x-engine": "no: ICU derives it from locale.ui" },
+        "numbering_system": { "$ref": "#/$defs/str", "x-site": "yes", "x-api": "Intl.DateTimeFormat().resolvedOptions()", "x-engine": "no: ICU derives it from locale.ui" },
+        "ui": { "$ref": "#/$defs/str", "x-site": "yes", "x-api": "resolvedOptions().locale of Intl, its formats, calendar and numbering system; choice of fallback fonts; `set` of this field alone changes Intl, not navigator.languages", "x-rule": "locale-ui: a locale name" }
+      }
+    },
+    "fonts": {
+      "type": "object", "additionalProperties": false,
+      "required": ["families", "defaults", "default_sizes", "antialiasing", "hinting", "subpixel_positioning"],
+      "properties": {
+        "families": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/str" }, "x-site": "indirect", "x-api": "width of text; document.fonts.check" },
+        "defaults": {
+          "type": "object", "additionalProperties": false,
+          "required": ["standard", "serif", "sans_serif", "monospace", "cursive", "fantasy"],
+          "properties": {
+            "standard": { "$ref": "#/$defs/str", "x-site": "indirect", "x-api": "default font: width of text; getComputedStyle().fontFamily" }, "standard_setting": { "$ref": "#/$defs/str", "x-site": "indirect", "x-api": "default font: width of text; getComputedStyle().fontFamily" }, "serif": { "$ref": "#/$defs/str", "x-site": "indirect", "x-api": "generic family: width of text" }, "sans_serif": { "$ref": "#/$defs/str", "x-site": "indirect", "x-api": "generic family: width of text" },
+            "monospace": { "$ref": "#/$defs/str", "x-site": "indirect", "x-api": "generic family: width of text" }, "cursive": { "$ref": "#/$defs/str", "x-site": "indirect", "x-api": "generic family: width of text" }, "fantasy": { "$ref": "#/$defs/str", "x-site": "indirect", "x-api": "generic family: width of text" }
+          }
+        },
+        "default_sizes": {
+          "type": "object", "additionalProperties": false,
+          "required": ["standard", "fixed"],
+          "properties": { "standard": { "$ref": "#/$defs/pos", "x-site": "yes", "x-api": "getComputedStyle().fontSize" }, "fixed": { "$ref": "#/$defs/pos", "x-site": "yes", "x-api": "getComputedStyle().fontSize" } }
+        },
+        "antialiasing": { "enum": ["none", "grayscale", "subpixel"], "x-site": "indirect", "x-api": "pixels of canvas text" },
+        "hinting": { "enum": ["none", "slight", "medium", "full"], "x-site": "indirect", "x-api": "pixels of canvas text" },
+        "subpixel_positioning": { "type": "boolean", "x-site": "indirect", "x-api": "width of text; pixels of canvas text" },
+        "fallback": {
+          "description": "font-family пробы -> ключ пробы (ISO 15924, block:<ICU>, char:U+…, plane:U+…, <ISO>:<Jpan|Kore|Hans|Hant>) -> семейства",
+          "type": "object", "x-whole": [],
+          "additionalProperties": {
+            "type": "object", "x-whole": [],
+            "additionalProperties": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/str" } }
+          }, "x-site": "indirect", "x-api": "width of text in other scripts"
+        }
+      }
+    },
+    "gpu": {
+      "type": "object", "additionalProperties": false,
+      "required": ["webgl", "webgl2"],
+      "properties": {
+        "vendor": { "$ref": "#/$defs/str", "x-site": "yes", "x-api": "WebGL", "x-engine": "no: WebGL takes the values of gpu.webgl and gpu.webgl2" },
+        "renderer": { "$ref": "#/$defs/str", "x-site": "yes", "x-api": "WebGL", "x-engine": "no: WebGL takes the values of gpu.webgl and gpu.webgl2" },
+        "unmasked_vendor": { "$ref": "#/$defs/str", "x-site": "yes", "x-api": "WebGL getParameter, WEBGL_debug_renderer_info", "x-engine": "partly: WebGL works only with the SwiftShader renderer, other GPUs wait for an ADR" },
+        "unmasked_renderer": { "$ref": "#/$defs/str", "x-site": "yes", "x-api": "WebGL getParameter, WEBGL_debug_renderer_info", "x-engine": "partly: WebGL works only with the SwiftShader renderer, other GPUs wait for an ADR" },
+        "version": { "$ref": "#/$defs/str", "x-site": "yes", "x-api": "WebGL", "x-engine": "no: WebGL takes the values of gpu.webgl and gpu.webgl2" },
+        "shading_language_version": { "$ref": "#/$defs/str", "x-site": "yes", "x-api": "WebGL", "x-engine": "no: WebGL takes the values of gpu.webgl and gpu.webgl2" },
+        "params": {
+          "type": "object", "additionalProperties": false,
+          "required": ["max_texture_size", "max_cube_map_texture_size", "max_renderbuffer_size", "max_vertex_attribs", "max_vertex_uniform_vectors", "max_fragment_uniform_vectors", "max_varying_vectors", "max_combined_texture_image_units", "max_vertex_texture_image_units", "max_texture_image_units", "aliased_line_width_range", "aliased_point_size_range", "max_viewport_dims"],
+          "x-whole": ["max_texture_size", "max_cube_map_texture_size", "max_renderbuffer_size", "max_vertex_attribs", "max_vertex_uniform_vectors", "max_fragment_uniform_vectors", "max_varying_vectors", "max_combined_texture_image_units", "max_vertex_texture_image_units", "max_texture_image_units", "aliased_line_width_range", "aliased_point_size_range", "max_viewport_dims"],
+          "properties": {
+            "max_texture_size": { "$ref": "#/$defs/pos" },
+            "max_cube_map_texture_size": { "$ref": "#/$defs/pos" },
+            "max_renderbuffer_size": { "$ref": "#/$defs/pos" },
+            "max_vertex_attribs": { "$ref": "#/$defs/pos" },
+            "max_vertex_uniform_vectors": { "$ref": "#/$defs/pos" },
+            "max_fragment_uniform_vectors": { "$ref": "#/$defs/pos" },
+            "max_varying_vectors": { "$ref": "#/$defs/pos" },
+            "max_combined_texture_image_units": { "$ref": "#/$defs/pos" },
+            "max_vertex_texture_image_units": { "type": "integer", "minimum": 0 },
+            "max_texture_image_units": { "$ref": "#/$defs/pos" },
+            "aliased_line_width_range": { "$ref": "#/$defs/range" },
+            "aliased_point_size_range": { "$ref": "#/$defs/range" },
+            "max_viewport_dims": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "$ref": "#/$defs/pos" } }
+          }, "x-site": "yes", "x-api": "WebGL", "x-engine": "no: WebGL takes the values of gpu.webgl and gpu.webgl2"
+        },
+        "extensions": { "type": "array", "items": { "$ref": "#/$defs/str" }, "x-site": "yes", "x-api": "WebGL", "x-engine": "no: WebGL takes the values of gpu.webgl and gpu.webgl2" },
+        "shader_precisions": {
+          "type": "object", "additionalProperties": false,
+          "required": ["vertex", "fragment"],
+          "x-whole": ["vertex", "fragment"],
+          "properties": { "vertex": { "$ref": "#/$defs/stage" }, "fragment": { "$ref": "#/$defs/stage" } }, "x-site": "yes", "x-api": "WebGL", "x-engine": "no: WebGL takes the values of gpu.webgl and gpu.webgl2"
+        },
+        "drawing_buffer_color_space": { "enum": ["srgb", "display-p3"], "x-site": "yes", "x-api": "WebGL", "x-engine": "no: WebGL takes the values of gpu.webgl and gpu.webgl2" },
+        "webgl": { "$ref": "#/$defs/webgl_context", "x-site": "yes", "x-api": "getContext('webgl'); null: no WebGL", "x-engine": "partly: WebGL works only with the SwiftShader renderer, other GPUs wait for an ADR" },
+        "webgl2": { "$ref": "#/$defs/webgl_context", "x-site": "yes", "x-api": "getContext('webgl2'); null: no WebGL 2", "x-engine": "partly: WebGL works only with the SwiftShader renderer, other GPUs wait for an ADR" },
+        "webgpu": {
+          "type": "object", "additionalProperties": false,
+          "required": ["adapters", "preferred_canvas_format", "wgsl_language_features"],
+          "properties": {
+            "adapters": {
+              "type": "object", "additionalProperties": false,
+              "required": ["default", "low_power", "high_performance", "compatibility", "fallback"],
+              "properties": {
+                "default": { "$ref": "#/$defs/webgpu_adapter", "x-site": "yes", "x-api": "navigator.gpu.requestAdapter(); null: no adapter", "x-rule": "webgpu-limits: the full set of limits" },
+                "low_power": { "$ref": "#/$defs/webgpu_adapter", "x-site": "yes", "x-api": "navigator.gpu.requestAdapter({powerPreference: 'low-power'}); null: no adapter", "x-rule": "webgpu-limits: the full set of limits" },
+                "high_performance": { "$ref": "#/$defs/webgpu_adapter", "x-site": "yes", "x-api": "navigator.gpu.requestAdapter({powerPreference: 'high-performance'}); null: no adapter", "x-rule": "webgpu-limits: the full set of limits" },
+                "compatibility": { "$ref": "#/$defs/webgpu_adapter", "x-site": "yes", "x-api": "navigator.gpu.requestAdapter({featureLevel: 'compatibility'}); null: no adapter", "x-rule": "webgpu-limits: the full set of limits" },
+                "fallback": { "$ref": "#/$defs/webgpu_adapter", "x-site": "yes", "x-api": "navigator.gpu.requestAdapter({forceFallbackAdapter: true}); null: no adapter", "x-rule": "webgpu-limits: the full set of limits" }
+              }
+            },
+            "preferred_canvas_format": { "enum": ["bgra8unorm", "rgba8unorm"], "x-site": "yes", "x-api": "navigator.gpu.getPreferredCanvasFormat()" },
+            "wgsl_language_features": { "type": "array", "items": { "$ref": "#/$defs/str" }, "x-site": "yes", "x-api": "navigator.gpu.wgslLanguageFeatures" }
+          }
+        }
+      }
+    },
+    "audio": {
+      "type": "object", "additionalProperties": false,
+      "required": ["sample_rate", "max_channel_count", "channel_count", "base_latency", "output_latency"],
+      "properties": {
+        "sample_rate": { "$ref": "#/$defs/pos", "x-site": "yes", "x-api": "AudioContext sampleRate", "x-engine": "no: AudioContext is missing", "x-rule": "audio-limits: 3000 to 768000 Hz" },
+        "max_channel_count": { "$ref": "#/$defs/pos", "x-site": "yes", "x-api": "AudioContext destination.maxChannelCount", "x-engine": "no: AudioContext is missing", "x-rule": "audio-limits: at most 32" },
+        "channel_count": { "$ref": "#/$defs/pos", "x-site": "yes", "x-api": "AudioContext destination.channelCount", "x-engine": "no: AudioContext is missing", "x-rule": "audio-limits: at most 32" },
+        "base_latency": { "type": "number", "minimum": 0, "x-site": "yes", "x-api": "AudioContext baseLatency", "x-engine": "no: AudioContext is missing" },
+        "output_latency": { "type": "number", "minimum": 0, "x-site": "yes", "x-api": "AudioContext outputLatency", "x-engine": "no: AudioContext is missing" }
+      }
+    },
+    "media": {
+      "type": "object", "additionalProperties": false,
+      "required": ["codecs", "media_source_types", "devices", "drm"],
+      "properties": {
+        "codecs": {
+          "type": "array",
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["type", "can_play"],
+            "x-whole": ["type", "can_play"],
+            "properties": { "type": { "$ref": "#/$defs/str" }, "can_play": { "enum": ["", "maybe", "probably"] } }
+          }, "x-site": "yes", "x-api": "canPlayType; MediaSource.isTypeSupported"
+        },
+        "media_source_types": { "type": "array", "items": { "$ref": "#/$defs/str" }, "x-site": "yes", "x-api": "MediaSource.isTypeSupported" },
+        "devices": {
+          "type": "object", "additionalProperties": false,
+          "required": ["audio_inputs", "video_inputs", "audio_outputs"],
+          "properties": {
+            "audio_inputs": { "type": "integer", "minimum": 0, "x-site": "yes", "x-api": "navigator.mediaDevices.enumerateDevices", "x-engine": "no: enumerateDevices is missing" },
+            "video_inputs": { "type": "integer", "minimum": 0, "x-site": "yes", "x-api": "navigator.mediaDevices.enumerateDevices", "x-engine": "no: enumerateDevices is missing" },
+            "audio_outputs": { "type": "integer", "minimum": 0, "x-site": "yes", "x-api": "navigator.mediaDevices.enumerateDevices", "x-engine": "no: enumerateDevices is missing" }
+          }
+        },
+        "drm": {
+          "type": "object", "additionalProperties": false,
+          "required": ["widevine", "key_systems"],
+          "properties": { "widevine": { "type": "boolean", "x-site": "yes", "x-api": "navigator.requestMediaKeySystemAccess", "x-engine": "no: requestMediaKeySystemAccess is missing" }, "key_systems": { "type": "array", "items": { "$ref": "#/$defs/str" }, "x-site": "yes", "x-api": "navigator.requestMediaKeySystemAccess", "x-engine": "no: requestMediaKeySystemAccess is missing" } }
+        }
+      }
+    },
+    "input": {
+      "type": "object", "additionalProperties": false,
+      "required": ["wheel_delta_px", "key_repeat_delay_ms", "key_repeat_interval_ms", "pointer_device", "poll_hz", "double_click_interval_ms", "double_click_radius_px", "pointer", "any_pointer", "hover", "any_hover"],
+      "properties": {
+        "wheel_delta_px": { "$ref": "#/$defs/pos", "x-site": "indirect", "x-api": "WheelEvent.deltaY of the input tools of `untra mcp`; --human-input keeps the deltaY of the CDP command" },
+        "key_repeat_delay_ms": { "$ref": "#/$defs/pos", "x-site": "indirect", "x-api": "time between repeated keydown events of a held key", "x-engine": "no: no command holds a key down" },
+        "key_repeat_interval_ms": { "$ref": "#/$defs/pos", "x-site": "indirect", "x-api": "time between repeated keydown events of a held key", "x-engine": "no: no command holds a key down" },
+        "keyboard_layout": { "$ref": "#/$defs/str", "x-site": "yes", "x-api": "navigator.keyboard.getLayoutMap", "x-engine": "no: getLayoutMap is missing" },
+        "pointer_device": { "enum": ["mouse", "trackpad"], "x-site": "indirect", "x-api": "rate and path of pointer events of --human-input and of the input tools of `untra mcp`" },
+        "poll_hz": { "$ref": "#/$defs/pos", "x-site": "indirect", "x-api": "rate and path of pointer events of --human-input and of the input tools of `untra mcp`; below 60 works as 60, above 1000 as 1000" },
+        "double_click_interval_ms": { "$ref": "#/$defs/pos", "x-site": "indirect", "x-api": "MouseEvent.detail and dblclick of the input tools of `untra mcp`; --human-input keeps the clickCount of the CDP command" },
+        "double_click_radius_px": { "$ref": "#/$defs/pos", "x-site": "indirect", "x-api": "MouseEvent.detail and dblclick of the input tools of `untra mcp`; --human-input keeps the clickCount of the CDP command" },
+        "pointer": { "enum": ["none", "coarse", "fine"], "x-site": "yes", "x-api": "matchMedia('(pointer)')" },
+        "any_pointer": { "enum": ["none", "coarse", "fine"], "x-site": "yes", "x-api": "matchMedia('(any-pointer)')" },
+        "hover": { "enum": ["none", "hover"], "x-site": "yes", "x-api": "matchMedia('(hover)')" },
+        "any_hover": { "enum": ["none", "hover"], "x-site": "yes", "x-api": "matchMedia('(any-hover)')" }
+      }
+    },
+    "features": {
+      "type": "object", "additionalProperties": false,
+      "required": ["media_queries", "permissions"],
+      "properties": {
+        "media_queries": {
+          "type": "object", "additionalProperties": false,
+          "required": ["prefers_color_scheme", "prefers_reduced_motion", "prefers_reduced_transparency", "prefers_contrast", "forced_colors", "color_gamut", "dynamic_range", "inverted_colors"],
+          "properties": {
+            "prefers_color_scheme": { "enum": ["light", "dark"], "x-site": "yes", "x-api": "matchMedia('(prefers-color-scheme)')" },
+            "prefers_reduced_motion": { "enum": ["no-preference", "reduce"], "x-site": "yes", "x-api": "matchMedia('(prefers-reduced-motion)')" },
+            "prefers_reduced_transparency": { "enum": ["no-preference", "reduce"], "x-site": "yes", "x-api": "matchMedia('(prefers-reduced-transparency)')" },
+            "prefers_contrast": { "enum": ["no-preference", "more", "less", "custom"], "x-site": "yes", "x-api": "matchMedia('(prefers-contrast)')" },
+            "forced_colors": { "enum": ["none", "active"], "x-site": "yes", "x-api": "matchMedia('(forced-colors)')" },
+            "color_gamut": { "enum": ["srgb", "p3", "rec2020"], "x-site": "yes", "x-api": "matchMedia('(color-gamut)')" },
+            "dynamic_range": { "enum": ["standard", "high"], "x-site": "yes", "x-api": "matchMedia('(dynamic-range)')" },
+            "inverted_colors": { "enum": ["none", "inverted", null], "x-site": "yes", "x-api": "matchMedia('(inverted-colors)')" }
+          }
+        },
+        "permissions": {
+          "type": "array",
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["name", "state"],
+            "x-whole": ["name", "state"],
+            "properties": { "name": { "$ref": "#/$defs/str" }, "state": { "enum": ["granted", "denied", "prompt"] } }
+          }, "x-site": "yes", "x-api": "navigator.permissions.query", "x-rule": "permissions-complete: a state for every permission"
+        },
+        "bluetooth": {
+          "type": "object", "additionalProperties": false,
+          "required": ["availability"],
+          "properties": { "availability": { "type": "boolean", "x-site": "yes", "x-api": "navigator.bluetooth.getAvailability" } }
+        },
+        "battery": {
+          "type": "object", "additionalProperties": false,
+          "required": ["charging", "level", "charging_time", "discharging_time"],
+          "properties": {
+            "charging": { "type": "boolean", "x-site": "yes", "x-api": "navigator.getBattery charging", "x-engine": "no: getBattery is missing" },
+            "level": { "type": "number", "minimum": 0, "maximum": 1, "x-site": "yes", "x-api": "navigator.getBattery level", "x-engine": "no: getBattery is missing" },
+            "charging_time": { "type": ["number", "null"], "minimum": 0, "x-site": "yes", "x-api": "navigator.getBattery chargingTime; null: Infinity", "x-engine": "no: getBattery is missing" },
+            "discharging_time": { "type": ["number", "null"], "minimum": 0, "x-site": "yes", "x-api": "navigator.getBattery dischargingTime; null: Infinity", "x-engine": "no: getBattery is missing" }
+          }
+        }
+      }
+    },
+    "timing": {
+      "type": "object", "additionalProperties": false,
+      "required": ["performance_now_resolution_us", "performance_now_isolated_resolution_us", "date_now_resolution_ms"],
+      "properties": {
+        "performance_now_resolution_us": { "$ref": "#/$defs/pos", "x-site": "indirect", "x-api": "step of performance.now", "x-engine": "no: the engine has its own constant" },
+        "performance_now_isolated_resolution_us": { "$ref": "#/$defs/pos", "x-site": "indirect", "x-api": "step of performance.now", "x-engine": "no: the engine has its own constant" },
+        "date_now_resolution_ms": { "$ref": "#/$defs/pos", "x-site": "indirect", "x-api": "step of Date.now", "x-engine": "no: the engine has its own constant" }
+      }
+    },
+    "storage": {
+      "type": "object", "additionalProperties": false,
+      "required": ["quota_bytes", "usage_bytes"],
+      "properties": { "quota_bytes": { "$ref": "#/$defs/pos", "x-site": "yes", "x-api": "navigator.storage.estimate quota" }, "usage_bytes": { "type": "integer", "minimum": 0, "x-site": "yes", "x-api": "navigator.storage.estimate usage" } }
+    },
+    "gpu_class": {
+      "type": "object", "additionalProperties": false,
+      "required": ["name", "backend"],
+      "properties": {
+        "name": { "enum": ["nvidia-graphite", "amd-graphite", "nogpu"], "x-site": "no", "x-api": "a note" },
+        "backend": { "enum": ["cpu", "graphite"], "x-site": "indirect", "x-api": "pixels of a canvas" },
+        "unorm_write_truncate_12": { "type": "boolean", "x-site": "indirect", "x-api": "pixels of a canvas" },
+        "blend_input_unorm8": { "type": "boolean", "x-site": "indirect", "x-api": "pixels of a canvas" },
+        "filter_fraction_8bit": { "type": "boolean", "x-site": "indirect", "x-api": "pixels of a canvas" },
+        "readback_rcp_down_1ulp": { "type": "boolean", "x-site": "indirect", "x-api": "pixels of a canvas" },
+        "msaa_resolve_half_down": { "type": "boolean", "x-site": "indirect", "x-api": "pixels of a canvas" }
+      }
+    },
+    "system_colors": {
+      "type": "object", "additionalProperties": false,
+      "required": ["light", "dark"],
+      "properties": {
+        "light": { "$ref": "#/$defs/selection_colors" },
+        "dark": { "$ref": "#/$defs/selection_colors" }
+      }
+    },
+    "theme_colors": {
+      "type": "object", "additionalProperties": false,
+      "required": ["light", "dark"],
+      "properties": {
+        "light": { "$ref": "#/$defs/theme_words" },
+        "dark": { "$ref": "#/$defs/theme_words" }
+      }
+    },
+    "connection": {
+      "type": "object", "additionalProperties": false,
+      "required": ["effective_type", "rtt_raw_ms", "downlink_raw_kbps", "save_data"],
+      "properties": {
+        "effective_type": { "enum": ["slow-2g", "2g", "3g", "4g"], "x-site": "yes", "x-api": "navigator.connection.effectiveType; ECT" },
+        "rtt_raw_ms": { "type": "integer", "minimum": 0, "x-site": "yes", "x-api": "navigator.connection.rtt; RTT" },
+        "downlink_raw_kbps": { "type": "integer", "minimum": 0, "x-site": "yes", "x-api": "navigator.connection.downlink; Downlink" },
+        "save_data": { "type": "boolean", "x-site": "yes", "x-api": "navigator.connection.saveData; Save-Data" }
+      }
+    }
+  },
+  "$defs": {
+    "selection_colors": {
+      "type": "object", "additionalProperties": false,
+      "required": ["highlight", "highlight_text"],
+      "properties": {
+        "highlight": { "$ref": "#/$defs/str", "x-site": "yes", "x-api": "getComputedStyle, color Highlight", "x-rule": "system-colors: a CSS color" },
+        "highlight_text": { "$ref": "#/$defs/str", "x-site": "yes", "x-api": "getComputedStyle, color HighlightText", "x-rule": "system-colors: a CSS color" }
+      }
+    },
+    "theme_words": {
+      "type": "object", "additionalProperties": false,
+      "required": ["button_face", "gray_text", "link_text", "active_text", "visited_text"],
+      "properties": {
+        "button_face": { "$ref": "#/$defs/str", "x-site": "yes", "x-api": "getComputedStyle, color ButtonFace", "x-rule": "theme-colors: a CSS color" },
+        "gray_text": { "$ref": "#/$defs/str", "x-site": "yes", "x-api": "getComputedStyle, color GrayText", "x-rule": "theme-colors: a CSS color" },
+        "link_text": { "$ref": "#/$defs/str", "x-site": "yes", "x-api": "getComputedStyle, color LinkText", "x-rule": "theme-colors: a CSS color" },
+        "active_text": { "$ref": "#/$defs/str", "x-site": "yes", "x-api": "getComputedStyle, color ActiveText", "x-rule": "theme-colors: a CSS color" },
+        "visited_text": { "$ref": "#/$defs/str", "x-site": "yes", "x-api": "getComputedStyle, color VisitedText", "x-rule": "theme-colors: a CSS color" }
+      }
+    },
+    "str": { "type": "string", "minLength": 1 },
+    "str_or_empty": { "type": "string" },
+    "pos": { "type": "integer", "minimum": 1 },
+    "range": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "number" } },
+    "webgl_context": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["params", "extensions", "shader_precisions", "context_attributes"],
+          "properties": {
+            "params": { "type": "object", "x-whole": [], "x-site": "yes", "x-api": "WebGL getParameter", "x-engine": "partly: WebGL works only with the SwiftShader renderer, other GPUs wait for an ADR" },
+            "extensions": { "type": "array", "items": { "$ref": "#/$defs/str" }, "x-site": "yes", "x-api": "WebGL getSupportedExtensions", "x-engine": "partly: WebGL works only with the SwiftShader renderer, other GPUs wait for an ADR" },
+            "shader_precisions": {
+              "type": "object", "additionalProperties": false,
+              "required": ["vertex", "fragment"],
+              "x-whole": ["vertex", "fragment"],
+              "properties": { "vertex": { "$ref": "#/$defs/stage" }, "fragment": { "$ref": "#/$defs/stage" } }, "x-site": "yes", "x-api": "WebGL getShaderPrecisionFormat", "x-engine": "partly: WebGL works only with the SwiftShader renderer, other GPUs wait for an ADR"
+            },
+            "context_attributes": {
+              "type": "object", "additionalProperties": false,
+              "required": ["alpha", "antialias", "depth", "desynchronized", "fail_if_major_performance_caveat", "power_preference", "premultiplied_alpha", "preserve_drawing_buffer", "stencil", "xr_compatible"],
+              "x-whole": ["alpha", "antialias", "depth", "desynchronized", "fail_if_major_performance_caveat", "power_preference", "premultiplied_alpha", "preserve_drawing_buffer", "stencil", "xr_compatible"],
+              "properties": {
+                "alpha": { "type": "boolean" }, "antialias": { "type": "boolean" }, "depth": { "type": "boolean" },
+                "desynchronized": { "type": "boolean" }, "fail_if_major_performance_caveat": { "type": "boolean" },
+                "power_preference": { "$ref": "#/$defs/str" }, "premultiplied_alpha": { "type": "boolean" },
+                "preserve_drawing_buffer": { "type": "boolean" }, "stencil": { "type": "boolean" }, "xr_compatible": { "type": "boolean" }
+              }, "x-site": "yes", "x-api": "WebGL getContextAttributes", "x-engine": "no: the attributes are those of the request"
+            }
+          }
+        }
+      ]
+    },
+    "precision": {
+      "type": "object", "additionalProperties": false,
+      "required": ["range_min", "range_max", "precision"],
+      "x-whole": ["range_min", "range_max", "precision"],
+      "properties": { "range_min": { "type": "integer" }, "range_max": { "type": "integer" }, "precision": { "type": "integer", "minimum": 0 } }
+    },
+    "webgpu_adapter": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["info", "features", "limits"],
+          "x-whole": ["info", "features", "limits"],
+          "properties": {
+            "info": {
+              "type": "object", "additionalProperties": false,
+              "required": ["vendor", "architecture", "device", "description", "is_fallback_adapter", "subgroup_min_size", "subgroup_max_size"],
+              "x-whole": ["vendor", "architecture", "device", "description", "is_fallback_adapter", "subgroup_min_size", "subgroup_max_size"],
+              "properties": {
+                "vendor": { "$ref": "#/$defs/str_or_empty" }, "architecture": { "$ref": "#/$defs/str_or_empty" },
+                "device": { "$ref": "#/$defs/str_or_empty" }, "description": { "$ref": "#/$defs/str_or_empty" },
+                "is_fallback_adapter": { "type": "boolean" },
+                "subgroup_min_size": { "type": "integer", "minimum": 0 }, "subgroup_max_size": { "type": "integer", "minimum": 0 }
+              }
+            },
+            "features": { "type": "array", "items": { "$ref": "#/$defs/str" } },
+            "limits": { "type": "object", "x-whole": [], "additionalProperties": { "type": "integer", "minimum": 0 } }
+          }
+        }
+      ]
+    },
+    "stage": {
+      "type": "object", "additionalProperties": false,
+      "required": ["low_float", "medium_float", "high_float", "low_int", "medium_int", "high_int"],
+      "x-whole": ["low_float", "medium_float", "high_float", "low_int", "medium_int", "high_int"],
+      "properties": {
+        "low_float": { "$ref": "#/$defs/precision" }, "medium_float": { "$ref": "#/$defs/precision" }, "high_float": { "$ref": "#/$defs/precision" },
+        "low_int": { "$ref": "#/$defs/precision" }, "medium_int": { "$ref": "#/$defs/precision" }, "high_int": { "$ref": "#/$defs/precision" }
+      }
+    }
+  }
+}

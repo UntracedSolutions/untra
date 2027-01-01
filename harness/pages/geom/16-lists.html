@@ -1,0 +1,24 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>lists</title>
+<style>
+body { margin: 10px; font: 15px/1.5 serif; width: 600px; }
+.inside { list-style-position: inside; }
+.none { list-style: none; padding: 0; }
+.sq { list-style-type: square; } .roman { list-style-type: upper-roman; } .alpha { list-style-type: lower-alpha; }
+.inline li { display: inline; margin-right: 10px; }
+.menu { display: flex; list-style: none; padding: 0; gap: 4px; } .menu li { padding: 4px 10px; background: #eee; }
+dt { font-weight: bold; } dd { margin-left: 30px; }
+.li-block { display: list-item; margin-left: 20px; }
+</style>
+<ul><li>First item</li><li>Second item with text long enough to wrap onto a second line inside the list item box width</li><li>Third<ul><li>Nested one</li><li>Nested two<ul><li>Deep</li></ul></li></ul></li></ul>
+<ol><li>One</li><li>Two</li><li>Three</li><li>Four</li><li>Five</li><li>Six</li><li>Seven</li><li>Eight</li><li>Nine</li><li>Ten</li><li>Eleven</li></ol>
+<ol start="98" reversed><li>reversed</li><li>list</li></ol>
+<ul class="inside"><li>Inside marker with wrapping text that continues to the next line under the marker itself</li><li>Short</li></ul>
+<ul class="none"><li>No marker</li><li>No marker either</li></ul>
+<ul class="sq"><li>square</li></ul><ol class="roman"><li>roman</li><li>roman</li><li>roman</li></ol><ol class="alpha"><li>alpha</li><li>alpha</li></ol>
+<ul class="inline"><li>inline</li><li>items</li><li>in a row</li></ul>
+<ul class="menu"><li>Home</li><li>Products</li><li>About</li></ul>
+<dl><dt>Term</dt><dd>Definition of the term.</dd><dt>Another term</dt><dd>First definition.</dd><dd>Second definition.</dd></dl>
+<div class="li-block">div as list-item</div>
+<menu><li>menu item</li></menu>

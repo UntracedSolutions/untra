@@ -1,0 +1,46 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>article</title>
+<style>
+body { margin: 0; font-family: sans-serif; font-size: 14px; color: #202122; }
+.header { display: flex; align-items: center; height: 50px; padding: 0 16px; border-bottom: 1px solid #a2a9b1; gap: 12px; }
+.header .logo { width: 120px; height: 30px; background: #ccc; }
+.header input { flex: 1; max-width: 400px; padding: 5px; }
+.wrap { display: flex; }
+.toc { width: 180px; flex-shrink: 0; padding: 16px; font-size: 13px; }
+.toc ol { padding-left: 16px; margin: 0; } .toc li { margin: 4px 0; }
+.body { flex: 1; min-width: 0; padding: 0 20px 40px; line-height: 1.6; }
+h1 { font-family: 'DejaVu Serif', serif; font-weight: normal; font-size: 28px; border-bottom: 1px solid #a2a9b1; margin: 16px 0 4px; }
+h2 { font-family: 'DejaVu Serif', serif; font-weight: normal; font-size: 21px; border-bottom: 1px solid #a2a9b1; margin: 18px 0 6px; }
+.infobox { float: right; width: 220px; margin: 0 0 12px 16px; border: 1px solid #a2a9b1; background: #f8f9fa; font-size: 12px; border-collapse: collapse; }
+.infobox th, .infobox td { padding: 3px 6px; text-align: left; vertical-align: top; }
+.infobox caption { font-weight: bold; font-size: 14px; padding: 4px; }
+.thumb { float: right; clear: right; width: 182px; margin: 4px 0 8px 16px; border: 1px solid #c8ccd1; padding: 3px; font-size: 12px; background: #f8f9fa; }
+.thumb .img { height: 120px; background: #9ab; }
+sup.ref { font-size: 10px; line-height: 1; }
+.refs { font-size: 12px; column-width: 280px; }
+.navbox { clear: both; border: 1px solid #a2a9b1; margin-top: 20px; font-size: 12px; width: 100%; }
+.navbox th { background: #ccf; }
+</style>
+<div class="header"><div class="logo"></div><input type="search" placeholder="Search"><a href="#">Log in</a></div>
+<div class="wrap">
+<nav class="toc"><b>Contents</b><ol><li><a href="#h">History</a><ol><li><a href="#e">Early years</a></li><li><a href="#l">Later work</a></li></ol></li><li><a href="#d">Design</a></li><li><a href="#r">References</a></li></ol></nav>
+<div class="body">
+<h1>Layout engine</h1>
+<div style="font-size:12px;color:#54595d">From the sample encyclopedia</div>
+<table class="infobox"><caption>Layout engine</caption><tr><th>Type</th><td>Software component</td></tr><tr><th>Written in</th><td>C++, Rust</td></tr><tr><th>First release</th><td>1997</td></tr><tr><th>License</th><td>Various open source licences</td></tr></table>
+<p>A <b>layout engine</b> computes the position and size of every box on a page<sup class="ref">[1]</sup>. It takes the styled tree and produces fragments that the painter turns into pixels. Engines differ in how they handle floats, tables and text, which is why pages can look different between browsers<sup class="ref">[2]</sup>.</p>
+<div class="thumb"><div class="img"></div>A thumbnail with a caption that wraps over a couple of lines.</div>
+<h2 id="h">History</h2>
+<p>Early engines laid out pages in a single pass. Later engines added incremental layout so that small changes did not require the whole page to be laid out again, and introduced new formatting contexts as the language of style sheets grew.</p>
+<h3 id="e">Early years</h3>
+<p>Tables were the main tool for page structure, and engines spent much effort on the automatic table layout algorithm.</p>
+<h3 id="l">Later work</h3>
+<p>Flexible boxes and grids moved structure out of tables. <a href="#">Links</a> inside text, <i>italic phrases</i> and <code>code spans</code> all take part in line layout.</p>
+<h2 id="d">Design</h2>
+<ul><li>Box tree construction</li><li>Formatting contexts: block, inline, flex, grid, table</li><li>Fragmentation for printing and multi-column layout</li></ul>
+<h2 id="r">References</h2>
+<ol class="refs"><li>First reference to a source of information with a title.</li><li>Second reference, a little longer than the first one so that it wraps.</li><li>Third reference.</li><li>Fourth reference.</li></ol>
+<table class="navbox"><tr><th colspan="2">Browser components</th></tr><tr><td>Parsing</td><td>HTML · CSS · JavaScript</td></tr><tr><td>Rendering</td><td>Style · Layout · Paint · Compositing</td></tr></table>
+</div>
+</div>

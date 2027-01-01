@@ -1,0 +1,1989 @@
+# flow 1
+0-7	22aa77x100 ccddeex60
+8-27	22aa77x10 dd4400x30 22aa77x60 ccddeex60
+28-67	22aa77x100 ccddeex60
+68-79	22aa77x88 0000ccx12 ccddeex60
+80-119	ccddeex160
+# border-padding 1
+0-15	ccddeex160
+16-21	ccddeex20 880088x124 ccddeex16
+22-30	ccddeex20 880088x6 ffdd00x112 880088x6 ccddeex16
+31-38	ccddeex20 880088x6 ffdd00x7 22aa77x100 ffdd00x5 880088x6 ccddeex16
+39-58	ccddeex20 880088x6 ffdd00x7 22aa77x10 dd4400x30 22aa77x60 ffdd00x5 880088x6 ccddeex16
+59-98	ccddeex20 880088x6 ffdd00x7 22aa77x100 ffdd00x5 880088x6 ccddeex16
+99-110	ccddeex20 880088x6 ffdd00x7 22aa77x88 0000ccx12 ffdd00x5 880088x6 ccddeex16
+111-113	ccddeex20 880088x6 ffdd00x112 880088x6 ccddeex16
+114-119	ccddeex20 880088x124 ccddeex16
+# shadow-open 1
+0-7	22aa77x100 ccddeex60
+8-27	22aa77x10 dd4400x30 22aa77x60 ccddeex60
+28-67	22aa77x100 ccddeex60
+68-79	22aa77x88 0000ccx12 ccddeex60
+80-119	ccddeex160
+# shadow-closed 1
+0-29	ffcc00x50 224466x50 ccddeex60
+30-79	224466x100 ccddeex60
+80-119	ccddeex160
+# srcdoc 1
+0-15	ccddeex160
+16-45	ccddeex20 ffaa00x40 006633x60 ccddeex40
+46-95	ccddeex20 006633x100 ccddeex40
+96-119	ccddeex160
+# peer 1
+0-15	ccddeex160
+16-23	ccddeex20 22aa77x100 ccddeex40
+24-43	ccddeex20 22aa77x10 dd4400x30 22aa77x60 ccddeex40
+44-83	ccddeex20 22aa77x100 ccddeex40
+84-95	ccddeex20 22aa77x88 0000ccx12 ccddeex40
+96-119	ccddeex160
+# cross 1
+0-15	ccddeex160
+16-23	ccddeex20 22aa77x100 ccddeex40
+24-43	ccddeex20 22aa77x10 dd4400x30 22aa77x60 ccddeex40
+44-83	ccddeex20 22aa77x100 ccddeex40
+84-95	ccddeex20 22aa77x88 0000ccx12 ccddeex40
+96-119	ccddeex160
+# nested 1
+0-15	ccddeex160
+16-25	ccddeex20 ffffffx100 ccddeex40
+26-33	ccddeex20 ffffffx5 22aa77x40 ffffffx7 22aa77x40 ffffffx8 ccddeex40
+34-53	ccddeex20 ffffffx5 22aa77x10 dd4400x30 ffffffx7 22aa77x10 dd4400x30 ffffffx8 ccddeex40
+54-63	ccddeex20 ffffffx5 22aa77x40 ffffffx7 22aa77x40 ffffffx8 ccddeex40
+64-75	ccddeex20 ffffffx5 22aa77x28 0000ccx12 ffffffx7 22aa77x28 0000ccx12 ffffffx8 ccddeex40
+76-95	ccddeex20 ffffffx100 ccddeex40
+96-119	ccddeex160
+# nested-cross 1
+0-15	ccddeex160
+16-25	ccddeex20 ffffffx100 ccddeex40
+26-33	ccddeex20 ffffffx5 22aa77x40 ffffffx7 22aa77x40 ffffffx8 ccddeex40
+34-53	ccddeex20 ffffffx5 22aa77x10 dd4400x30 ffffffx7 22aa77x10 dd4400x30 ffffffx8 ccddeex40
+54-63	ccddeex20 ffffffx5 22aa77x40 ffffffx7 22aa77x40 ffffffx8 ccddeex40
+64-75	ccddeex20 ffffffx5 22aa77x28 0000ccx12 ffffffx7 22aa77x28 0000ccx12 ffffffx8 ccddeex40
+76-95	ccddeex20 ffffffx100 ccddeex40
+96-119	ccddeex160
+# scroll-to 1
+0-15	ccddeex160
+16-45	ccddeex20 00aa00x100 ccddeex40
+46-85	ccddeex20 0000aax100 ccddeex40
+86-95	ccddeex20 aaaa00x100 ccddeex40
+96-119	ccddeex160
+# scroll-anchor 1
+0-15	ccddeex160
+16-45	ccddeex20 00aa00x100 ccddeex40
+46-95	ccddeex20 0000aax100 ccddeex40
+96-119	ccddeex160
+# scroll-fixed 1
+0-15	ccddeex160
+16-20	ccddeex20 ffffffx40 aa0000x20 ffffffx40 ccddeex40
+21-40	ccddeex20 ffffffx40 aa0000x20 ffffffx15 0000aax20 ffffffx5 ccddeex40
+41-45	ccddeex20 ffffffx40 aa0000x20 ffffffx40 ccddeex40
+46-55	ccddeex20 ffffffx100 ccddeex40
+56-95	ccddeex20 ff99ccx100 ccddeex40
+96-119	ccddeex160
+# clear 1
+0-15	ccddeex160
+16-45	ccddeex20 dd4400x40 ccddeex100
+46-119	ccddeex160
+# clear-over-background 1
+0-15	ccddeex160
+16-45	ccddeex20 dd4400x40 ff88ccx60 ccddeex40
+46-95	ccddeex20 ff88ccx100 ccddeex40
+96-119	ccddeex160
+# clear-cross 1
+0-15	ccddeex160
+16-45	ccddeex20 dd4400x40 ff88ccx60 ccddeex40
+46-95	ccddeex20 ff88ccx100 ccddeex40
+96-119	ccddeex160
+# half 1
+0-15	ccddeex160
+16-35	ccddeex20 dd4400x20 666ef7x80 ccddeex40
+36-39	ccddeex20 666ef7x100 ccddeex40
+40-89	ccddeex20 666ef7x30 7f7f80x60 666ef7x10 ccddeex40
+90-95	ccddeex20 666ef7x100 ccddeex40
+96-119	ccddeex160
+# blank 1
+0-15	ccddeex160
+16-95	ccddeex20 99cc33x100 ccddeex40
+96-119	ccddeex160
+# blank-plain 1
+0-119	ccddeex160
+# radius 1
+0-15	ccddeex160
+16-16	ccddeex34 bdd8e4x1 92cbc6x1 6ec1acx1 57b99cx1 42b48dx1 2cad7ex1 22aa77x60 2cad7ex1 42b48dx1 58ba9dx1 6ec1acx1 92cbc6x1 bfd9e5x1 ccddeex54
+17-17	ccddeex31 bbd8e2x1 72c2afx1 40b38cx1 22aa77x72 43b48ex1 74c2b1x1 bbd8e2x1 ccddeex51
+18-18	ccddeex29 bbd8e2x1 6dc0abx1 27ac7bx1 22aa77x76 27ac7bx1 6cc0abx1 bbd8e2x1 ccddeex49
+19-19	ccddeex27 bbd8e2x1 6dc0abx1 27ac7bx1 22aa77x80 27ac7bx1 6cc0abx1 bed8e4x1 ccddeex47
+20-20	ccddeex26 c7dbebx1 67bea7x1 22aa77x84 67bea7x1 c7dbebx1 ccddeex46
+21-21	ccddeex25 bed9e5x1 49b592x1 22aa77x86 49b592x1 bed9e5x1 ccddeex45
+22-22	ccddeex24 c8dbebx1 48b691x1 22aa77x88 4ab693x1 c8dbebx1 ccddeex44
+23-23	ccddeex24 66bea7x1 22aa77x90 66bea7x1 ccddeex44
+24-24	ccddeex23 86c8bdx1 22aa77x6 dd4400x30 22aa77x56 86c8bdx1 ccddeex43
+25-25	ccddeex22 bbd8e2x1 27ab7bx1 22aa77x6 dd4400x30 22aa77x56 27ac7bx1 bbd8e2x1 ccddeex42
+26-26	ccddeex22 66bea7x1 22aa77x7 dd4400x30 22aa77x57 6cc0abx1 ccddeex42
+27-27	ccddeex21 b4d6dex1 24ab78x1 22aa77x7 dd4400x30 22aa77x57 27ac7bx1 bbd8e2x1 ccddeex41
+28-28	ccddeex21 61bca3x1 22aa77x8 dd4400x30 22aa77x58 66bea7x1 ccddeex41
+29-29	ccddeex21 3bb289x1 22aa77x8 dd4400x30 22aa77x58 3bb289x1 ccddeex41
+30-30	ccddeex20 b1d5dbx1 22aa77x9 dd4400x30 22aa77x59 b1d5dbx1 ccddeex40
+31-31	ccddeex20 7cc5b6x1 22aa77x9 dd4400x30 22aa77x59 7cc5b6x1 ccddeex40
+32-32	ccddeex20 56ba9cx1 22aa77x9 dd4400x30 22aa77x59 5cbb9fx1 ccddeex40
+33-33	ccddeex20 46b591x1 22aa77x9 dd4400x30 22aa77x59 4cb794x1 ccddeex40
+34-34	ccddeex20 36b085x1 22aa77x9 dd4400x30 22aa77x59 3bb289x1 ccddeex40
+35-35	ccddeex20 27ab7ax1 22aa77x9 dd4400x30 22aa77x59 2cad7ex1 ccddeex40
+36-43	ccddeex20 22aa77x10 dd4400x30 22aa77x60 ccddeex40
+44-75	ccddeex20 22aa77x100 ccddeex40
+76-76	ccddeex20 2cad7ex1 22aa77x98 2cad7ex1 ccddeex40
+77-77	ccddeex20 3bb289x1 22aa77x98 3bb289x1 ccddeex40
+78-78	ccddeex20 4cb794x1 22aa77x98 4cb794x1 ccddeex40
+79-79	ccddeex20 5cbb9fx1 22aa77x98 5cbb9fx1 ccddeex40
+80-80	ccddeex20 7cc5b6x1 22aa77x98 7cc5b6x1 ccddeex40
+81-81	ccddeex20 b1d5dbx1 22aa77x98 b1d5dbx1 ccddeex40
+82-82	ccddeex21 3bb289x1 22aa77x96 3bb289x1 ccddeex41
+83-83	ccddeex21 6cc0abx1 22aa77x96 71c1aex1 ccddeex41
+84-84	ccddeex21 b5d6dex1 27ab7bx1 22aa77x85 0000ccx9 0106c9x1 acc6e1x1 ccddeex41
+85-85	ccddeex22 71c1aex1 22aa77x85 0000ccx9 345abex1 ccddeex42
+86-86	ccddeex22 c2dae7x1 2cad7ex1 22aa77x84 0000ccx8 020ac7x1 b6cde4x1 ccddeex42
+87-87	ccddeex23 90cbc4x1 22aa77x84 0000ccx8 5f86c8x1 ccddeex43
+88-88	ccddeex24 71c1aex1 22aa77x83 0000ccx7 345abex1 ccddeex44
+89-89	ccddeex24 cadcedx1 4bb694x1 22aa77x82 0000ccx6 1735bdx1 c8daedx1 ccddeex44
+90-90	ccddeex25 bdd9e3x1 36b085x1 22aa77x81 0000ccx5 0614c3x1 b6cde5x1 ccddeex45
+91-91	ccddeex26 c7dbebx1 67bea7x1 22aa77x80 0000ccx4 274abdx1 c2d5eax1 ccddeex46
+92-92	ccddeex28 86c8bdx1 24ab78x1 22aa77x78 0000ccx2 0002cax1 537ac4x1 ccddeex48
+93-93	ccddeex29 b1d5dbx1 64bea5x1 26ac7ax1 22aa77x76 0004cax1 2549bcx1 96b4d8x1 ccddeex49
+94-94	ccddeex31 b8d7e0x1 69bfa9x1 27ab7bx1 22aa77x72 29ac7cx1 6cc0abx1 a3bfdex1 ccddeex51
+95-95	ccddeex34 a5d1d3x1 6dc0abx1 49b592x1 3db28ax1 31af82x1 27ab7bx1 22aa77x60 27ab7bx1 31af82x1 3cb28ax1 49b592x1 70c1adx1 a7d2d4x1 ccddeex54
+96-119	ccddeex160
+# radius-border-padding 1
+0-15	ccddeex160
+16-16	ccddeex37 c9d3e9x1 b699cex1 a869b8x1 a150adx1 9938a2x1 922298x1 8b0b8dx1 880088x72 8b0b8dx1 922298x1 9938a2x1 a150adx1 a869b8x1 b79bcfx1 c9d4e9x1 ccddeex37
+17-17	ccddeex34 c3c3e2x1 ac77bfx1 9a3aa3x1 880088x86 9a3ca4x1 ad79c0x1 c4c4e2x1 ccddeex34
+18-18	ccddeex32 c6cce6x1 a661b5x1 89068ax1 880088x90 8a068bx1 a664b5x1 c7cee7x1 ccddeex32
+19-19	ccddeex30 c9d5eax1 aa72bcx1 8b0c8dx1 880088x94 8c0d8ex1 ac75bex1 c9d5eax1 ccddeex30
+20-20	ccddeex29 c3c1e1x1 911f96x1 880088x98 911f96x1 c3c1e1x1 ccddeex29
+21-21	ccddeex28 bba6d5x1 8c0f8ex1 880088x100 8c0f8ex1 bcaad7x1 ccddeex28
+22-22	ccddeex27 b186c6x1 880088x10 9c2670x1 c06947x1 e0a423x1 eab618x1 f2c50ex1 fbd604x1 ffdd00x72 fbd604x1 f2c50ex1 eab618x1 e0a324x1 c06947x1 9c2571x1 880088x10 b289c7x1 ccddeex27
+23-23	ccddeex26 b289c7x1 880088x9 ba5d4fx1 f1c211x1 ffdd00x84 f0c111x1 b85951x1 880088x9 b38ac8x1 ccddeex26
+24-24	ccddeex25 bcabd7x1 89058ax1 880088x7 a73a64x1 ecba15x1 ffdd00x88 ebb717x1 a53766x1 880088x7 89058ax1 bbaad6x1 ccddeex25
+25-25	ccddeex24 c3c1e1x1 8c0f8ex1 880088x6 890485x1 cb7d3bx1 ffdd00x92 cb7c3cx1 890386x1 880088x6 8c0f8ex1 c3c3e2x1 ccddeex24
+26-26	ccddeex23 c9d3e9x1 922097x1 880088x6 8f0e7fx1 e2a820x1 ffdd00x6 c5d01fx1 84c142x1 56b65bx1 3fb167x1 2bac71x1 22aa77x72 2bac71x1 3fb167x1 56b65bx1 85c141x1 c6cf1ex1 ffdd00x6 dfa224x1 8f0f7ex1 880088x6 932598x1 c8d2e8x1 ccddeex23
+27-27	ccddeex23 a55fb4x1 880088x6 8f0e7fx1 eebd13x1 ffdd00x4 fbdc02x1 a4c830x1 38af6ax1 22aa77x82 38af6ax1 a6c82fx1 fbdc02x1 ffdd00x4 eebd14x1 8f0e7fx1 880088x6 a765b6x1 ccddeex23
+28-28	ccddeex22 c4c4e2x1 89058ax1 880088x5 8a0585x1 e4ab1ex1 ffdd00x3 fddc01x1 b2cc29x1 42b165x1 22aa77x86 42b165x1 b5cc27x1 fedd00x1 ffdd00x3 e3aa1fx1 890386x1 880088x5 8a078bx1 c5c8e4x1 ccddeex22
+29-29	ccddeex22 a358b0x1 880088x6 d58f30x1 ffdd00x4 b3cb28x1 29ac72x1 22aa77x88 2aac72x1 bacd25x1 ffdd00x4 d08635x1 880088x6 a45cb2x1 ccddeex22
+30-30	ccddeex21 c3c0e1x1 890389x1 880088x5 ab425fx1 ffdd00x4 b7cc27x1 23aa76x1 22aa77x90 23aa76x1 b3cb28x1 ffdd00x4 a93e62x1 880088x5 89068ax1 c3c3e2x1 ccddeex21
+31-31	ccddeex21 a96ab9x1 880088x5 880286x1 edbc14x1 ffdd00x3 d7d415x1 29ac72x1 22aa77x92 29ac72x1 d4d317x1 ffdd00x3 eab618x1 880088x6 aa6ebbx1 ccddeex21
+32-32	ccddeex21 942b9bx1 880088x5 b55454x1 ffdd00x3 fcdc01x1 46b363x1 22aa77x94 48b262x1 fcdc01x1 ffdd00x3 b35057x1 880088x5 962e9dx1 ccddeex21
+33-33	ccddeex20 c7cbe6x1 880088x6 e8b21ax1 ffdd00x3 a4c830x1 22aa77x96 a4c830x1 ffdd00x3 e6ae1dx1 880088x5 880188x1 c6cae5x1 ccddeex20
+34-34	ccddeex20 b38ac8x1 880088x5 93167ax1 ffdd00x3 f3da06x1 34ae6dx1 22aa77x8 dd4400x30 22aa77x58 35ae6cx1 f2d906x1 ffdd00x3 91127dx1 880088x5 b28cc8x1 ccddeex20
+35-35	ccddeex20 a660b5x1 880088x5 b95c4fx1 ffdd00x3 abca2dx1 22aa77x9 dd4400x30 22aa77x59 abca2dx1 ffdd00x3 b75852x1 880088x5 a661b5x1 ccddeex20
+36-36	ccddeex20 9f4baax1 880088x5 d28a33x1 ffdd00x3 74bc4ax1 22aa77x9 dd4400x30 22aa77x59 7bbe47x1 ffdd00x3 d08536x1 880088x5 9f4cabx1 ccddeex20
+37-37	ccddeex20 9835a0x1 880088x5 dfa224x1 ffdd00x3 58b759x1 22aa77x9 dd4400x30 22aa77x59 58b759x1 ffdd00x3 dd9d27x1 880088x5 9937a1x1 ccddeex20
+38-38	ccddeex20 911f96x1 880088x5 ecba15x1 ffdd00x3 3cb068x1 22aa77x9 dd4400x30 22aa77x59 43b264x1 ffdd00x3 eab618x1 880088x5 922197x1 ccddeex20
+39-39	ccddeex20 8a098cx1 880088x5 fad405x1 ffdd00x3 28ab73x1 22aa77x9 dd4400x30 22aa77x59 2fad70x1 ffdd00x3 f7ce09x1 880088x5 8c0c8ex1 ccddeex20
+40-53	ccddeex20 880088x6 ffdd00x4 22aa77x10 dd4400x30 22aa77x60 ffdd00x4 880088x6 ccddeex20
+54-91	ccddeex20 880088x6 ffdd00x4 22aa77x100 ffdd00x4 880088x6 ccddeex20
+92-92	ccddeex20 8b0a8dx1 880088x5 fad306x1 ffdd00x3 28ab73x1 22aa77x98 2fad70x1 ffdd00x3 f9d206x1 880088x5 8b0b8dx1 ccddeex20
+93-93	ccddeex20 911f96x1 880088x5 efbe13x1 ffdd00x3 3cb068x1 22aa77x98 43b264x1 ffdd00x3 eebd13x1 880088x5 911f96x1 ccddeex20
+94-94	ccddeex20 98329fx1 880088x5 e4aa1fx1 ffdd00x3 51b55dx1 22aa77x87 0000ccx11 162dafx1 ffdd00x3 e2a820x1 880088x5 9834a0x1 ccddeex20
+95-95	ccddeex20 9d46a8x1 880088x5 d9962cx1 ffdd00x3 7bbe47x1 22aa77x87 0000ccx11 385490x1 ffdd00x3 d7922ex1 880088x5 9e49aax1 ccddeex20
+96-96	ccddeex20 a45bb2x1 880088x5 c06848x1 ffdd00x3 c0ce21x1 22aa77x87 0000ccx11 a0a341x1 ffdd00x3 be654ax1 880088x5 a55eb4x1 ccddeex20
+97-97	ccddeex20 b287c6x1 880088x5 971c77x1 ffdd00x3 fedd00x1 4cb460x1 22aa77x86 0000ccx10 0d21b8x1 ffdd00x4 961a78x1 880088x5 b38ac8x1 ccddeex20
+98-98	ccddeex20 c7cbe6x1 880188x1 880088x5 eab717x1 ffdd00x3 b9cc25x1 22aa77x86 0000ccx10 7f8c59x1 ffdd00x3 e9b31ax1 880088x5 880188x1 c7d0e7x1 ccddeex20
+99-99	ccddeex21 98329fx1 880088x5 b65653x1 ffdd00x3 fedd00x1 4cb460x1 22aa77x85 0000ccx9 0d21b8x1 ffdd00x4 b45255x1 880088x5 9936a1x1 ccddeex21
+100-100	ccddeex21 ac77bfx1 880088x5 880286x1 edbc14x1 ffdd00x3 d5d316x1 29ac72x1 22aa77x84 0000ccx8 0106c8x1 b0ad36x1 ffdd00x3 ebb816x1 880187x1 880088x5 ae7ac1x1 ccddeex21
+101-101	ccddeex21 c6cce6x1 8b0a8dx1 880088x5 aa4060x1 ffdd00x4 b5cc27x1 22aa77x84 0000ccx7 0001cbx1 7b895cx1 ffdd00x4 a53766x1 880088x5 8b0a8dx1 c7cde7x1 ccddeex21
+102-102	ccddeex22 a86bb9x1 880088x6 d08635x1 ffdd00x4 bacd25x1 2aac72x1 22aa77x82 0000ccx6 0106c8x1 849055x1 ffdd00x4 cd8138x1 880088x6 aa6ebbx1 ccddeex22
+103-103	ccddeex22 c8d0e8x1 8c0d8ex1 880088x5 890386x1 e3aa1fx1 ffdd00x4 d4d317x1 42b165x1 22aa77x81 0000ccx5 0a1abcx1 aeac37x1 ffdd00x4 e2a622x1 890386x1 880088x5 8d108fx1 c9d3e9x1 ccddeex22
+104-104	ccddeex23 ac77bfx1 880088x6 90107ex1 efbe13x1 ffdd00x4 fbdc02x1 a6c82fx1 38af6ax1 22aa77x79 0000ccx3 0512c2x1 61766fx1 f7d804x1 ffdd00x4 edbc14x1 8f0f7ex1 880088x6 ad7bc0x1 ccddeex23
+105-105	ccddeex23 cbd8ecx1 97319ex1 880088x6 8f0f7ex1 e4aa1fx1 ffdd00x6 c6cf1ex1 85c141x1 56b65bx1 3fb167x1 2bac71x1 22aa77x72 2bac71x1 3fb167x1 142cb0x1 405a8ax1 989d47x1 ffdd00x6 e2a622x1 8f0f7ex1 880088x6 962f9ex1 cbdaedx1 ccddeex23
+106-106	ccddeex24 c6cae5x1 8f1793x1 880088x6 890485x1 d28934x1 ffdd00x92 d28934x1 890386x1 880088x6 8e1692x1 c6cae5x1 ccddeex24
+107-107	ccddeex25 bfb1dax1 89058ax1 880088x7 ab4160x1 ecba15x1 ffdd00x88 edbc14x1 a93f61x1 880088x7 8a068bx1 beb2dax1 ccddeex25
+108-108	ccddeex26 b38bc8x1 880088x9 b85a50x1 f0c111x1 ffdd00x84 f0c012x1 b55553x1 880088x9 b38ec9x1 ccddeex26
+109-109	ccddeex27 b287c6x1 880088x10 9e296fx1 c06947x1 e0a423x1 eab618x1 f2c50ex1 ffdd00x73 fad405x1 f2c50ex1 eab618x1 e0a324x1 bf6748x1 9d2770x1 880088x10 b188c6x1 ccddeex27
+110-110	ccddeex28 bcaad7x1 8c0f8ex1 880088x100 8c118fx1 bcaad7x1 ccddeex28
+111-111	ccddeex29 c3c1e1x1 922398x1 880088x98 932699x1 c3c3e2x1 ccddeex29
+112-112	ccddeex30 c9d6eax1 ac76bex1 8c0d8ex1 880088x94 8c0e8ex1 ac77bfx1 cad7ebx1 ccddeex30
+113-113	ccddeex32 c6cce6x1 a661b5x1 89068ax1 880088x90 89068ax1 a562b4x1 c7cee7x1 ccddeex32
+114-114	ccddeex34 c7cee7x1 b38bc8x1 9d48a9x1 8b0b8dx1 880088x84 8c0c8ex1 9e49aax1 b28cc8x1 c8d0e8x1 ccddeex34
+115-115	ccddeex38 b89dd0x1 a869b8x1 a150adx1 9938a2x1 922197x1 8b0b8dx1 880088x72 8b0b8dx1 922298x1 9938a2x1 a150adx1 a96ab9x1 b89ed1x1 ccddeex38
+116-119	ccddeex160
+# radius-cross 1
+0-15	ccddeex160
+16-16	ccddeex34 bdd8e3x1 92cbc5x1 6ec0acx1 57b99cx1 41b38dx1 2bac7dx1 22aa77x60 2bac7dx1 41b38dx1 57ba9cx1 6ec0acx1 92cbc5x1 bfd9e5x1 ccddeex54
+17-17	ccddeex31 bad7e1x1 72c2afx1 3fb28bx1 22aa77x72 43b38ex1 74c2b0x1 bad7e1x1 ccddeex51
+18-18	ccddeex29 bad7e1x1 6cc0abx1 27ab7bx1 22aa77x76 27ab7bx1 6dc0abx1 bad7e1x1 ccddeex49
+19-19	ccddeex27 bad7e1x1 6cc0abx1 27ab7bx1 22aa77x80 27ab7bx1 6dc0abx1 bed8e4x1 ccddeex47
+20-20	ccddeex26 c7dbeax1 67bea7x1 22aa77x84 67bea7x1 c7dbeax1 ccddeex46
+21-21	ccddeex25 bed9e4x1 48b591x1 22aa77x86 48b591x1 bed9e4x1 ccddeex45
+22-22	ccddeex24 c8dbebx1 47b591x1 22aa77x88 49b592x1 c8dbebx1 ccddeex44
+23-23	ccddeex24 66bea6x1 22aa77x90 66bea6x1 ccddeex44
+24-24	ccddeex23 86c8bdx1 22aa77x6 dd4400x30 22aa77x56 86c8bdx1 ccddeex43
+25-25	ccddeex22 bbd8e2x1 27ab7ax1 22aa77x6 dd4400x30 22aa77x56 27ab7bx1 bad7e1x1 ccddeex42
+26-26	ccddeex22 66bea6x1 22aa77x7 dd4400x30 22aa77x57 6bc0aax1 ccddeex42
+27-27	ccddeex21 b4d6ddx1 23aa78x1 22aa77x7 dd4400x30 22aa77x57 27ab7bx1 bad7e1x1 ccddeex41
+28-28	ccddeex21 61bca3x1 22aa77x8 dd4400x30 22aa77x58 66bea6x1 ccddeex41
+29-29	ccddeex21 3bb189x1 22aa77x8 dd4400x30 22aa77x58 3bb189x1 ccddeex41
+30-30	ccddeex20 b0d4dax1 22aa77x9 dd4400x30 22aa77x59 b0d4dax1 ccddeex40
+31-31	ccddeex20 7bc4b5x1 22aa77x9 dd4400x30 22aa77x59 7bc4b5x1 ccddeex40
+32-32	ccddeex20 56b99bx1 22aa77x9 dd4400x30 22aa77x59 5bbb9fx1 ccddeex40
+33-33	ccddeex20 46b490x1 22aa77x9 dd4400x30 22aa77x59 4bb694x1 ccddeex40
+34-34	ccddeex20 36b085x1 22aa77x9 dd4400x30 22aa77x59 3bb189x1 ccddeex40
+35-35	ccddeex20 26ab7ax1 22aa77x9 dd4400x30 22aa77x59 2bac7dx1 ccddeex40
+36-43	ccddeex20 22aa77x10 dd4400x30 22aa77x60 ccddeex40
+44-75	ccddeex20 22aa77x100 ccddeex40
+76-76	ccddeex20 2bac7dx1 22aa77x98 2bac7dx1 ccddeex40
+77-77	ccddeex20 3bb189x1 22aa77x98 3bb189x1 ccddeex40
+78-78	ccddeex20 4bb694x1 22aa77x98 4bb694x1 ccddeex40
+79-79	ccddeex20 5bbb9fx1 22aa77x98 5bbb9fx1 ccddeex40
+80-80	ccddeex20 7bc4b5x1 22aa77x98 7bc4b5x1 ccddeex40
+81-81	ccddeex20 b0d4dax1 22aa77x98 b0d4dax1 ccddeex40
+82-82	ccddeex21 3bb189x1 22aa77x96 3bb189x1 ccddeex41
+83-83	ccddeex21 6bc0aax1 22aa77x96 71c1aex1 ccddeex41
+84-84	ccddeex21 b5d6dex1 27ab7ax1 22aa77x85 0000ccx9 0606cdx1 b9c9eax1 ccddeex41
+85-85	ccddeex22 71c1aex1 22aa77x85 0000ccx9 5e66dbx1 ccddeex42
+86-86	ccddeex22 c1d9e6x1 2bac7dx1 22aa77x84 0000ccx8 0b0ccdx1 c0d0ecx1 ccddeex42
+87-87	ccddeex23 8fcac3x1 22aa77x84 0000ccx8 8591e2x1 ccddeex43
+88-88	ccddeex24 71c1aex1 22aa77x83 0000ccx7 5e66dbx1 ccddeex44
+89-89	ccddeex24 cadcecx1 4bb693x1 22aa77x82 0000ccx6 3a3fd5x1 c9daedx1 ccddeex44
+90-90	ccddeex25 bcd8e3x1 35af84x1 22aa77x81 0000ccx5 1719cfx1 bfcfebx1 ccddeex45
+91-91	ccddeex26 c7dbeax1 67bea7x1 22aa77x80 0000ccx4 4f56d9x1 c6d6edx1 ccddeex46
+92-92	ccddeex28 86c8bdx1 23aa78x1 22aa77x78 0000ccx2 0202ccx1 7b85e0x1 ccddeex48
+93-93	ccddeex29 b1d5dbx1 64bda5x1 25ab79x1 22aa77x76 0304ccx1 4e54d9x1 acbae8x1 ccddeex49
+94-94	ccddeex31 b8d7e0x1 69bfa8x1 27ab7ax1 22aa77x72 29ac7cx1 6dc0abx1 b4c3eax1 ccddeex51
+95-95	ccddeex34 a5d1d3x1 6cc0abx1 48b591x1 3db28ax1 31ae82x1 27ab7ax1 22aa77x60 27ab7ax1 31ae82x1 3cb189x1 48b591x1 6fc1adx1 a7d2d4x1 ccddeex54
+96-119	ccddeex160
+# fraction-down 1
+0-15	ccddeex160
+16-23	ccddeex20 22aa77x100 ccddeex40
+24-43	ccddeex20 22aa77x10 dd4400x30 22aa77x60 ccddeex40
+44-83	ccddeex20 22aa77x100 ccddeex40
+84-95	ccddeex20 22aa77x88 0000ccx12 ccddeex40
+96-119	ccddeex160
+# fraction-up 1
+0-16	ccddeex160
+17-24	ccddeex21 22aa77x100 ccddeex39
+25-44	ccddeex21 22aa77x10 dd4400x30 22aa77x60 ccddeex39
+45-84	ccddeex21 22aa77x100 ccddeex39
+85-96	ccddeex21 22aa77x88 0000ccx12 ccddeex39
+97-119	ccddeex160
+# fraction-size 1
+0-16	ccddeex160
+17-24	ccddeex20 22aa77x91 ccddeex49
+25-44	ccddeex20 22aa77x10 dd4400x30 22aa77x51 ccddeex49
+45-74	ccddeex20 22aa77x91 ccddeex49
+75-86	ccddeex20 22aa77x79 0000ccx12 ccddeex49
+87-119	ccddeex160
+# fraction-nested 1
+0-15	ccddeex160
+16-25	ccddeex20 ffffffx100 ccddeex40
+26-33	ccddeex20 ffffffx10 22aa77x60 ffffffx30 ccddeex40
+34-53	ccddeex20 ffffffx10 22aa77x10 dd4400x30 22aa77x20 ffffffx30 ccddeex40
+54-63	ccddeex20 ffffffx10 22aa77x60 ffffffx30 ccddeex40
+64-75	ccddeex20 ffffffx10 22aa77x48 0000ccx12 ffffffx30 ccddeex40
+76-95	ccddeex20 ffffffx100 ccddeex40
+96-119	ccddeex160
+# visibility-hidden 1
+0-119	ccddeex160
+# visibility-inside 1
+0-119	ccddeex160
+# display-none 1
+0-119	ccddeex160
+# z-order 1
+0-4	ccddeex160
+5-15	ccddeex5 ff0000x60 ccddeex95
+16-23	ccddeex5 ff0000x15 22aa77x100 ccddeex40
+24-43	ccddeex5 ff0000x15 22aa77x10 dd4400x30 22aa77x60 ccddeex40
+44-54	ccddeex5 ff0000x15 22aa77x100 ccddeex40
+55-59	ccddeex20 22aa77x100 ccddeex40
+60-95	ccddeex20 22aa77x70 0000ffx60 ccddeex10
+96-109	ccddeex90 0000ffx60 ccddeex10
+110-119	ccddeex160
+# z-negative 1
+0-15	ccddeex160
+16-23	ccddeex20 22aa77x100 ccddeex40
+24-29	ccddeex20 22aa77x10 dd4400x30 22aa77x60 ccddeex40
+30-43	ccddeex20 22aa77x10 dd4400x30 00ffffx100
+44-79	ccddeex20 22aa77x40 00ffffx100
+80-83	ccddeex20 22aa77x100 ccddeex40
+84-95	ccddeex20 22aa77x88 0000ccx12 ccddeex40
+96-119	ccddeex160
+# inner-z 1
+0-15	ccddeex160
+16-29	ccddeex20 dd4400x90 22aa77x10 ccddeex40
+30-75	ccddeex20 dd4400x50 00ffffx60 ccddeex30
+76-79	ccddeex20 22aa77x50 00ffffx60 ccddeex30
+80-95	ccddeex20 22aa77x100 ccddeex40
+96-119	ccddeex160
+# opacity 1
+0-15	ccddeex160
+16-23	ccddeex20 76c3b2x100 ccddeex40
+24-43	ccddeex20 76c3b2x10 d48f76x30 76c3b2x60 ccddeex40
+44-83	ccddeex20 76c3b2x100 ccddeex40
+84-95	ccddeex20 76c3b2x88 656ddcx12 ccddeex40
+96-119	ccddeex160
+# parent-opacity-clip 1
+0-15	ccddeex160
+16-19	ccddeex20 32ae82x80 ccddeex60
+20-39	ccddeex20 32ae82x6 db5217x30 32ae82x44 ccddeex60
+40-75	ccddeex20 32ae82x80 ccddeex60
+76-119	ccddeex160
+# clip-path 1
+0-27	ccddeex160
+28-43	ccddeex24 22aa77x6 dd4400x30 22aa77x40 ccddeex60
+44-89	ccddeex24 22aa77x76 ccddeex60
+90-119	ccddeex160
+# object-fit 1
+0-15	ccddeex160
+16-23	ccddeex20 22aa77x100 ccddeex40
+24-43	ccddeex20 22aa77x10 dd4400x30 22aa77x60 ccddeex40
+44-83	ccddeex20 22aa77x100 ccddeex40
+84-95	ccddeex20 22aa77x88 0000ccx12 ccddeex40
+96-119	ccddeex160
+# overflow-content 1
+0-15	ccddeex160
+16-55	ccddeex20 dd4400x100 ccddeex40
+56-75	ccddeex20 ffffffx100 ccddeex40
+76-95	ccddeex20 ffffffx60 0000ccx40 ccddeex40
+96-119	ccddeex160
+# scroller 1
+0-15	ccddeex160
+16-35	ccddeex20 ffffffx110 ccddeex30
+36-43	ccddeex20 22aa77x100 ffffffx10 ccddeex30
+44-63	ccddeex20 22aa77x10 dd4400x30 22aa77x60 ffffffx10 ccddeex30
+64-103	ccddeex20 22aa77x100 ffffffx10 ccddeex30
+104-105	ccddeex20 22aa77x88 0000ccx12 ffffffx10 ccddeex30
+106-119	ccddeex160
+# scheme-dark-in-light 1
+0-15	ccddeex160
+16-45	ccddeex20 dd4400x40 121212x60 ccddeex40
+46-95	ccddeex20 121212x100 ccddeex40
+96-119	ccddeex160
+# scheme-dark-in-dark 1
+0-15	ccddeex160
+16-45	ccddeex20 dd4400x40 ccddeex100
+46-119	ccddeex160
+# scheme-light-in-dark 1
+0-15	ccddeex160
+16-45	ccddeex20 dd4400x40 ffffffx60 ccddeex40
+46-95	ccddeex20 ffffffx100 ccddeex40
+96-119	ccddeex160
+# object 1
+0-15	ccddeex160
+16-23	ccddeex20 22aa77x100 ccddeex40
+24-43	ccddeex20 22aa77x10 dd4400x30 22aa77x60 ccddeex40
+44-83	ccddeex20 22aa77x100 ccddeex40
+84-95	ccddeex20 22aa77x88 0000ccx12 ccddeex40
+96-119	ccddeex160
+# embed 1
+0-15	ccddeex160
+16-23	ccddeex20 22aa77x100 ccddeex40
+24-43	ccddeex20 22aa77x10 dd4400x30 22aa77x60 ccddeex40
+44-83	ccddeex20 22aa77x100 ccddeex40
+84-95	ccddeex20 22aa77x88 0000ccx12 ccddeex40
+96-119	ccddeex160
+# sandbox 1
+0-15	ccddeex160
+16-23	ccddeex20 22aa77x100 ccddeex40
+24-43	ccddeex20 22aa77x10 dd4400x30 22aa77x60 ccddeex40
+44-83	ccddeex20 22aa77x100 ccddeex40
+84-95	ccddeex20 22aa77x88 0000ccx12 ccddeex40
+96-119	ccddeex160
+# data-url 1
+0-15	ccddeex160
+16-45	ccddeex20 ffaa00x40 006633x60 ccddeex40
+46-95	ccddeex20 006633x100 ccddeex40
+96-119	ccddeex160
+# written 1
+0-15	ccddeex160
+16-75	ccddeex20 ffaa00x25 330066x75 ccddeex40
+76-95	ccddeex20 330066x100 ccddeex40
+96-119	ccddeex160
+# transform-inside 1
+0-15	ccddeex160
+16-20	ccddeex20 22aa77x100 ccddeex40
+21-25	ccddeex20 22aa77x55 0000ccx20 22aa77x25 ccddeex40
+26-40	ccddeex20 22aa77x30 dd4400x20 22aa77x5 0000ccx20 22aa77x25 ccddeex40
+41-65	ccddeex20 22aa77x30 dd4400x20 22aa77x50 ccddeex40
+66-95	ccddeex20 22aa77x100 ccddeex40
+96-119	ccddeex160
+# translate 1
+0-24	ccddeex160
+25-32	ccddeex33 22aa77x100 ccddeex27
+33-52	ccddeex33 22aa77x10 dd4400x30 22aa77x60 ccddeex27
+53-92	ccddeex33 22aa77x100 ccddeex27
+93-104	ccddeex33 22aa77x88 0000ccx12 ccddeex27
+105-119	ccddeex160
+# scale 1
+0-14	ffffffx150 ccddeex10
+15-26	ffffffx7 c7eaddx1 22aa77x59 c7eaddx1 ffffffx10 22aa77x60 ffffffx12 ccddeex10
+27-56	ffffffx7 c7eaddx1 22aa77x14 80773bx1 dd4400x44 cdc0a5x1 ffffffx10 22aa77x15 dd4400x45 ffffffx12 ccddeex10
+57-71	ffffffx7 c7eaddx1 22aa77x59 c7eaddx1 ffffffx10 22aa77x60 ffffffx12 ccddeex10
+72-89	ffffffx7 c7eaddx1 22aa77x41 1155a1x1 0000ccx17 95afd8x1 ffffffx10 22aa77x42 0000ccx18 ffffffx12 ccddeex10
+90-119	ffffffx150 ccddeex10
+# rotate 1
+0-0	ccddeex160
+1-1	ccddeex36 bbd8e2x1 a8d2d5x1 cadcedx1 ccddeex121
+2-2	ccddeex36 6bbfaax1 22aa77x1 24ab79x1 71c1aex1 b5d6dex1 ccddeex119
+3-3	ccddeex35 c8dcecx1 23aa78x1 22aa77x4 31ae81x1 86c9bex1 bed9e5x1 ccddeex116
+4-4	ccddeex35 a1d0d0x1 22aa77x8 42b48ex1 99cecax1 c6dbeax1 ccddeex113
+5-5	ccddeex35 4bb694x1 22aa77x11 59bb9ex1 a8d2d5x1 cadcedx1 ccddeex110
+6-6	ccddeex34 c3dae8x1 22aa77x14 24ab79x1 71c1aex1 b5d6dex1 ccddeex108
+7-7	ccddeex34 95cdc8x1 22aa77x17 31ae81x1 86c9bex1 bed9e5x1 ccddeex105
+8-8	ccddeex34 3cb28ax1 22aa77x20 47b590x1 9ecfcdx1 c7dbebx1 ccddeex102
+9-9	ccddeex33 bbd8e2x1 22aa77x24 5fbda2x1 acd3d8x1 cadcedx1 ccddeex99
+10-10	ccddeex33 7bc5b5x1 22aa77x26 27ab7bx1 77c4b2x1 b7d6e0x1 ccddeex97
+11-11	ccddeex32 cbddedx1 28ac7cx1 22aa77x29 34b084x1 8cc9c1x1 c1dae6x1 ccddeex94
+12-12	ccddeex32 b3d5ddx1 22aa77x10 827539x1 61874ex1 27a673x1 22aa77x20 47b590x1 9ecfcdx1 c7dbebx1 ccddeex91
+13-13	ccddeex32 6bbfaax1 22aa77x9 3a9d67x1 dc4400x1 dd4400x1 d14906x1 956a2ex1 519059x1 22a976x1 22aa77x20 5fbda2x1 acd3d8x1 cadcedx1 ccddeex88
+14-14	ccddeex31 c8dcecx1 23aa78x1 22aa77x9 7a7a3fx1 dd4400x5 c7500ex1 837439x1 3d9a65x1 22aa77x20 27ab7bx1 77c4b2x1 b7d6e0x1 ccddeex86
+15-15	ccddeex31 a1d0d0x1 22aa77x10 ba5616x1 dd4400x8 b75918x1 727d43x1 31a16dx1 22aa77x20 34b084x1 8cc9c1x1 c1dae6x1 ccddeex83
+16-16	ccddeex31 4bb694x1 22aa77x9 459760x1 dd4400x11 d94502x1 a66223x1 61874ex1 27a673x1 22aa77x20 47b590x1 9ecfcdx1 c7dbebx1 ccddeex80
+17-17	ccddeex30 c3dae8x1 22aa77x10 8b7034x1 dd4400x14 d14906x1 956a2ex1 519059x1 22a976x1 22aa77x20 5fbda2x1 acd3d8x1 cbddedx1 ccddeex77
+18-18	ccddeex30 95cdc8x1 22aa77x9 26a774x1 cc4c0ax1 dd4400x17 c7500ex1 837439x1 3d9a65x1 22aa77x20 2aad7dx1 7cc5b6x1 bad7e1x1 ccddeex75
+19-19	ccddeex30 3cb28ax1 22aa77x9 5c8951x1 dd4400x21 b75918x1 727d43x1 31a16dx1 22aa77x20 39b187x1 90cbc4x1 c2dae7x1 ccddeex72
+20-20	ccddeex29 bbd8e2x1 22aa77x10 9c6628x1 dd4400x23 d94502x1 a66223x1 61874ex1 27a673x1 22aa77x20 4db695x1 a1d0d0x1 c8dcecx1 ccddeex69
+21-21	ccddeex29 7bc5b5x1 22aa77x9 2ba571x1 d34806x1 dd4400x26 d14906x1 956a2ex1 519059x1 22a976x1 22aa77x20 66bea7x1 afd4d9x1 cbddedx1 ccddeex66
+22-22	ccddeex28 cbddedx1 28ac7cx1 22aa77x9 68834ax1 dd4400x30 c74f0dx1 578c55x1 22aa77x21 2aad7dx1 7cc5b6x1 bad7e1x1 ccddeex64
+23-23	ccddeex28 b3d5ddx1 22aa77x10 ae5d1dx1 dd4400x31 459760x1 22aa77x24 39b187x1 90cbc4x1 c2dae7x1 ccddeex61
+24-24	ccddeex28 6bbfaax1 22aa77x9 3a9d67x1 dc4400x1 dd4400x30 ba5616x1 22aa77x28 4db695x1 a1d0d0x1 c8dcecx1 ccddeex58
+25-25	ccddeex27 c8dcecx1 23aa78x1 22aa77x9 80773bx1 dd4400x31 747d42x1 22aa77x31 66bea7x1 afd4d9x1 cbddedx1 ccddeex55
+26-26	ccddeex27 a1d0d0x1 22aa77x10 c05312x1 dd4400x30 d84502x1 31a16dx1 22aa77x33 2aad7dx1 7cc5b6x1 bad7e1x1 ccddeex53
+27-27	ccddeex27 4bb694x1 22aa77x9 459760x1 dd4400x31 a86021x1 22aa77x37 3eb38ax1 95cdc7x1 c5dbe9x1 ccddeex50
+28-28	ccddeex26 c3dae8x1 22aa77x10 8b7034x1 dd4400x31 68834ax1 22aa77x40 54b99ax1 a5d1d3x1 c9dcecx1 ccddeex47
+29-29	ccddeex26 95cdc8x1 22aa77x9 26a774x1 cc4c0ax1 dd4400x30 d34806x1 2ba571x1 22aa77x42 23aa78x1 6dc0abx1 b2d5dcx1 cbddedx1 ccddeex44
+30-30	ccddeex26 3cb28ax1 22aa77x9 5c8951x1 dd4400x31 96692cx1 22aa77x46 2cad7ex1 81c7bax1 bdd9e3x1 ccddeex42
+31-31	ccddeex25 bbd8e2x1 22aa77x10 2aa571x1 66844bx1 aa5f20x1 db4401x1 dd4400x28 519059x1 22aa77x49 3eb38ax1 95cdc7x1 c5dbe9x1 ccddeex39
+32-32	ccddeex25 7bc5b5x1 22aa77x13 33a06bx1 777b41x1 bb5615x1 dd4400x25 c4510fx1 22a976x1 22aa77x52 54b99ax1 a5d1d3x1 c9dcecx1 ccddeex36
+33-33	ccddeex24 cbddedx1 28ac7cx1 22aa77x16 429762x1 877236x1 c94e0cx1 dd4400x22 857337x1 22aa77x55 23aa78x1 6dc0abx1 b2d5dcx1 cbddedx1 ccddeex33
+34-34	ccddeex24 b3d5ddx1 22aa77x19 23a876x1 548e56x1 98692bx1 d44805x1 dd4400x19 459760x1 22aa77x58 2cad7ex1 81c7bax1 bdd9e3x1 ccddeex31
+35-35	ccddeex24 6bbfaax1 22aa77x22 2aa571x1 66844bx1 aa5f20x1 db4401x1 dd4400x15 ba5616x1 22aa77x62 3bb188x1 b3d5ddx1 ccddeex29
+36-36	ccddeex23 c8dcecx1 23aa78x1 22aa77x25 33a06bx1 777b41x1 bb5615x1 dd4400x13 747d42x1 22aa77x63 bbd8e2x1 ccddeex29
+37-37	ccddeex23 a1d0d0x1 22aa77x29 429762x1 877236x1 c94e0cx1 dd4400x9 d84502x1 31a16dx1 22aa77x62 3cb28ax1 ccddeex30
+38-38	ccddeex23 4bb694x1 22aa77x31 23a876x1 548e56x1 98692bx1 d44805x1 dd4400x6 a26425x1 22aa77x63 95cdc8x1 ccddeex30
+39-39	ccddeex22 c3dae8x1 22aa77x35 2aa571x1 66844bx1 aa5f20x1 db4401x1 dd4400x3 62864ex1 22aa77x63 c5dbe9x1 ccddeex30
+40-40	ccddeex22 95cdc8x1 22aa77x38 33a06bx1 777b41x1 bb5615x1 d34806x1 2ba571x1 22aa77x62 52b998x1 ccddeex31
+41-41	ccddeex22 3cb28ax1 22aa77x41 359f6ax1 22aa77x63 a1d0d0x1 ccddeex31
+42-42	ccddeex21 bbd8e2x1 22aa77x105 23aa78x1 c8dcecx1 ccddeex31
+43-43	ccddeex21 7bc5b5x1 22aa77x105 6bbfaax1 ccddeex32
+44-44	ccddeex20 cbddedx1 28ac7cx1 22aa77x105 b3d5ddx1 ccddeex32
+45-45	ccddeex20 b3d5ddx1 22aa77x105 31ae82x1 cbddedx1 ccddeex32
+46-46	ccddeex20 6bbfaax1 22aa77x105 81c7bax1 ccddeex33
+47-47	ccddeex19 c8dcecx1 23aa78x1 22aa77x105 bbd8e2x1 ccddeex33
+48-48	ccddeex19 a1d0d0x1 22aa77x105 3cb28ax1 ccddeex34
+49-49	ccddeex19 4bb694x1 22aa77x105 95cdc8x1 ccddeex34
+50-50	ccddeex18 c3dae8x1 22aa77x106 c5dbe9x1 ccddeex34
+51-51	ccddeex18 95cdc8x1 22aa77x105 52b998x1 ccddeex35
+52-52	ccddeex18 3cb28ax1 22aa77x105 a1d0d0x1 ccddeex35
+53-53	ccddeex17 bbd8e2x1 22aa77x105 23aa78x1 c8dcecx1 ccddeex35
+54-54	ccddeex17 7bc5b5x1 22aa77x105 6bbfaax1 ccddeex36
+55-55	ccddeex16 cbddedx1 28ac7cx1 22aa77x105 b3d5ddx1 ccddeex36
+56-56	ccddeex16 b3d5ddx1 22aa77x105 31ae82x1 cbddedx1 ccddeex36
+57-57	ccddeex16 6bbfaax1 22aa77x105 81c7bax1 ccddeex37
+58-58	ccddeex15 c8dcecx1 23aa78x1 22aa77x105 bbd8e2x1 ccddeex37
+59-59	ccddeex15 a1d0d0x1 22aa77x105 3eb38ax1 ccddeex38
+60-60	ccddeex15 4bb694x1 22aa77x105 95cdc8x1 ccddeex38
+61-61	ccddeex14 c3dae8x1 22aa77x106 c5dbe9x1 ccddeex38
+62-62	ccddeex14 95cdc8x1 22aa77x105 52b998x1 ccddeex39
+63-63	ccddeex14 3cb28ax1 22aa77x105 a1d0d0x1 ccddeex39
+64-64	ccddeex13 bbd8e2x1 22aa77x105 23aa78x1 c8dbebx1 ccddeex39
+65-65	ccddeex13 7bc5b5x1 22aa77x105 6bbfaax1 ccddeex40
+66-66	ccddeex12 cbddedx1 28ac7cx1 22aa77x105 b3d5ddx1 ccddeex40
+67-67	ccddeex12 b3d5ddx1 22aa77x105 28ac7cx1 cbddedx1 ccddeex40
+68-68	ccddeex12 6bbfaax1 22aa77x105 7bc5b5x1 ccddeex41
+69-69	ccddeex11 c8dcecx1 23aa78x1 22aa77x105 bbd8e2x1 ccddeex41
+70-70	ccddeex11 a1d0d0x1 22aa77x105 3eb38ax1 ccddeex42
+71-71	ccddeex11 4bb694x1 22aa77x105 95cdc8x1 ccddeex42
+72-72	ccddeex10 c3dae8x1 22aa77x106 c5dbe9x1 ccddeex42
+73-73	ccddeex10 95cdc8x1 22aa77x105 52b998x1 ccddeex43
+74-74	ccddeex10 3cb28ax1 22aa77x105 a1d0d0x1 ccddeex43
+75-75	ccddeex9 bbd8e2x1 22aa77x105 23aa78x1 c8dbebx1 ccddeex43
+76-76	ccddeex9 b3d5ddx1 3bb188x1 22aa77x104 6bbfaax1 ccddeex44
+77-77	ccddeex11 bdd9e3x1 81c7bax1 2cad7ex1 22aa77x101 b3d5ddx1 ccddeex44
+78-78	ccddeex13 cbddedx1 b2d5dcx1 6dc0abx1 23aa78x1 22aa77x97 28ac7cx1 cbddedx1 ccddeex44
+79-79	ccddeex16 c9dcecx1 a5d1d3x1 54b99ax1 22aa77x95 7bc5b5x1 ccddeex45
+80-80	ccddeex19 c5dbe9x1 95cdc7x1 3eb38ax1 22aa77x92 bbd8e2x1 ccddeex45
+81-81	ccddeex22 bdd9e3x1 81c7bax1 2cad7ex1 22aa77x88 3eb38ax1 ccddeex46
+82-82	ccddeex24 cbddedx1 b2d5dcx1 6dc0abx1 23aa78x1 22aa77x85 95cdc8x1 ccddeex46
+83-83	ccddeex27 c9dcecx1 a5d1d3x1 54b99ax1 22aa77x83 c5dbe9x1 ccddeex46
+84-84	ccddeex30 c2dae7x1 90cbc4x1 39b187x1 22aa77x79 52b998x1 ccddeex47
+85-85	ccddeex33 bad7e1x1 7cc5b6x1 2aad7dx1 22aa77x76 a1d0d0x1 ccddeex47
+86-86	ccddeex35 cbddedx1 afd4d9x1 66bea7x1 22aa77x73 23aa78x1 c8dbebx1 ccddeex47
+87-87	ccddeex38 c8dcecx1 a1d0d0x1 4db695x1 22aa77x70 6bbfaax1 ccddeex48
+88-88	ccddeex41 c2dae7x1 90cbc4x1 39b187x1 22aa77x67 b3d5ddx1 ccddeex48
+89-89	ccddeex44 bad7e1x1 7cc5b6x1 2aad7dx1 22aa77x63 28ac7cx1 cbddedx1 ccddeex48
+90-90	ccddeex46 cbddedx1 afd4d9x1 66bea7x1 22aa77x61 7bc5b5x1 ccddeex49
+91-91	ccddeex49 c8dcecx1 a1d0d0x1 4db695x1 22aa77x58 bbd8e2x1 ccddeex49
+92-92	ccddeex52 c2dae7x1 90cbc4x1 39b187x1 22aa77x54 3eb38ax1 ccddeex50
+93-93	ccddeex55 bad7e1x1 7cc5b6x1 2aad7dx1 22aa77x51 95cdc8x1 ccddeex50
+94-94	ccddeex57 cbddedx1 acd3d8x1 5fbda2x1 22aa77x49 c5dbe9x1 ccddeex50
+95-95	ccddeex60 c7dbebx1 9ecfcdx1 47b590x1 22aa77x33 0e46a9x1 1a828ax1 22aa77x10 52b998x1 ccddeex51
+96-96	ccddeex63 c1dae6x1 8cc9c1x1 34b084x1 22aa77x29 177491x1 0000ccx2 0418c0x1 11589fx1 1e9880x1 22aa77x7 a1d0d0x1 ccddeex51
+97-97	ccddeex66 b7d6e0x1 77c4b2x1 27ab7bx1 22aa77x26 0a35b2x1 0000ccx4 0002cax1 0930b3x1 167094x1 20a479x1 22aa77x3 23aa78x1 c8dbebx1 ccddeex51
+98-98	ccddeex68 cadcedx1 acd3d8x1 5fbda2x1 22aa77x23 1f9c7ex1 0003cax1 0000ccx7 020ac7x1 0d44a9x1 1a8489x1 22aa77x1 6bbfaax1 ccddeex52
+99-99	ccddeex71 c7dbebx1 9ecfcdx1 47b590x1 22aa77x20 135f9cx1 0000ccx11 051bbex1 a5c5dbx1 ccddeex52
+100-100	ccddeex74 c1dae6x1 8cc9c1x1 34b084x1 22aa77x17 061fbcx1 0000ccx11 0107c9x1 cadcedx1 ccddeex52
+101-101	ccddeex77 b7d6e0x1 77c4b2x1 27ab7bx1 22aa77x13 1c8f84x1 0000ccx12 4067c0x1 ccddeex53
+102-102	ccddeex79 cadcedx1 acd3d8x1 5fbda2x1 22aa77x11 1155a1x1 0000ccx12 a8c2dfx1 ccddeex53
+103-103	ccddeex82 c7dbebx1 99cecax1 42b48ex1 22aa77x7 21a977x1 0416c0x1 0000ccx11 0a1dc1x1 ccddeex54
+104-104	ccddeex85 bed9e5x1 86c9bex1 31ae81x1 22aa77x4 197f8cx1 0000ccx12 658cc9x1 ccddeex54
+105-105	ccddeex88 b5d6dex1 71c1aex1 24ab79x1 22aa77x1 0c3facx1 0000ccx12 bcd1e7x1 ccddeex54
+106-106	ccddeex90 cadcedx1 a8d2d5x1 2a59b6x1 0000ccx11 1530bex1 ccddeex55
+107-107	ccddeex93 c3d8eax1 749ccax1 1231bbx1 0000ccx8 789ccfx1 ccddeex55
+108-108	ccddeex96 b4cde4x1 557fc2x1 0513c3x1 0000ccx4 0001cbx1 c4d7eax1 ccddeex55
+109-109	ccddeex99 a0bddbx1 385fbdx1 0004cax1 0000ccx1 2e52bdx1 ccddeex56
+110-110	ccddeex101 c8daedx1 86a8d3x1 a8c2dfx1 ccddeex56
+111-119	ccddeex160
+# rotate-cross 1
+0-0	ccddeex160
+1-1	ccddeex36 add3d8x1 41b38dx1 7fc6b8x1 bdd8e4x1 ccddeex120
+2-2	ccddeex36 6dc0abx1 22aa77x2 24ab78x1 50b897x1 8fcbc3x1 c5dbeax1 ccddeex117
+3-3	ccddeex36 31ae81x1 22aa77x5 2aad7cx1 60bda3x1 9fcfcfx1 cbddedx1 ccddeex114
+4-4	ccddeex35 a2d1d0x1 22aa77x9 34b083x1 70c2adx1 afd5dax1 ccddeex112
+5-5	ccddeex35 62bda4x1 22aa77x12 41b38dx1 7fc6b8x1 bfdae5x1 ccddeex109
+6-6	ccddeex34 c4dbe9x1 2bac7cx1 22aa77x14 25aa79x1 54b99ax1 93ccc6x1 c8dcebx1 ccddeex106
+7-7	ccddeex34 8ccac1x1 22aa77x18 2cad7ex1 64bea5x1 a3d0d1x1 ccddeex104
+8-8	ccddeex34 4cb795x1 22aa77x21 36b085x1 74c3b0x1 b4d6ddx1 ccddeex101
+9-9	ccddeex33 bed9e4x1 23aa78x1 22aa77x24 45b490x1 83c8bbx1 bfdae5x1 ccddeex98
+10-10	ccddeex33 81c7bax1 22aa77x27 25aa79x1 54b99ax1 93ccc6x1 c8dcebx1 ccddeex95
+11-11	ccddeex33 42b48dx1 22aa77x9 27a774x1 22aa77x20 2cad7ex1 64bea5x1 a3d0d1x1 ccddeex93
+12-12	ccddeex32 add3d8x1 22aa77x10 877337x1 ad5e1fx1 6d8147x1 2da470x1 22aa77x20 36b085x1 74c3b0x1 b4d6ddx1 ccddeex90
+13-13	ccddeex32 6dc0abx1 22aa77x10 c7500ex1 dd4400x2 dc4400x1 9c6729x1 5d8a52x1 22aa77x21 45b490x1 83c8bbx1 bfdae5x1 ccddeex87
+14-14	ccddeex32 31ae81x1 22aa77x9 578d55x1 dd4400x6 cc4d0bx1 8c7033x1 4c935cx1 22aa77x20 25aa79x1 54b99ax1 93ccc6x1 c8dcebx1 ccddeex84
+15-15	ccddeex31 a2d1d0x1 22aa77x10 976a2cx1 dd4400x9 bc5615x1 7c793ex1 3c9c66x1 22aa77x20 2cad7ex1 64bea5x1 a3d0d1x1 ccddeex82
+16-16	ccddeex31 62bda4x1 22aa77x9 28a773x1 d74704x1 dd4400x12 ac5f1fx1 6c8248x1 2ca571x1 22aa77x20 3ab188x1 77c4b3x1 b7d6dfx1 ccddeex79
+17-17	ccddeex30 c4dbe9x1 2bac7cx1 22aa77x9 68844bx1 dd4400x15 dc4501x1 9c6829x1 5c8a52x1 22aa77x21 49b592x1 87c9bex1 c1dae6x1 ccddeex76
+18-18	ccddeex30 8ccac1x1 22aa77x10 a86122x1 dd4400x18 cc4d0bx1 8c7034x1 4c935cx1 22aa77x20 27ab7ax1 59ba9dx1 96cdc8x1 c8dcebx1 ccddeex73
+19-19	ccddeex30 4cb795x1 22aa77x9 389e69x1 dd4400x22 bb5615x1 7c793ex1 3c9c67x1 22aa77x20 2eae80x1 68bfa8x1 a6d2d4x1 ccddeex71
+20-20	ccddeex29 bed9e4x1 23aa78x1 22aa77x9 787b40x1 dd4400x25 ab5f20x1 6b8248x1 2ba571x1 22aa77x20 3ab188x1 77c4b3x1 b7d6dfx1 ccddeex68
+21-21	ccddeex29 81c7bax1 22aa77x10 b85818x1 dd4400x27 db4501x1 9b682ax1 5b8b53x1 22aa77x21 49b592x1 87c9bex1 c1dae6x1 ccddeex65
+22-22	ccddeex29 42b48dx1 22aa77x9 48955fx1 dd4400x31 9d6729x1 22aa77x22 27ab7ax1 59ba9dx1 96cdc8x1 c8dcebx1 ccddeex62
+23-23	ccddeex28 add3d8x1 22aa77x10 887236x1 dd4400x31 6a8349x1 22aa77x25 2eae80x1 68bfa8x1 a6d2d4x1 ccddeex60
+24-24	ccddeex28 6dc0abx1 22aa77x10 c8500dx1 dd4400x30 da4602x1 2aa672x1 22aa77x28 3ab188x1 77c4b3x1 b7d6dfx1 ccddeex57
+25-25	ccddeex27 c9ddecx1 31ae81x1 22aa77x9 588d55x1 dd4400x31 9a692bx1 22aa77x32 49b592x1 87c9bex1 c4dbe9x1 ccddeex54
+26-26	ccddeex27 9ccfcdx1 22aa77x10 986a2cx1 dd4400x31 5a8c53x1 22aa77x34 27ac7ax1 5dbba0x1 9acecbx1 caddecx1 ccddeex51
+27-27	ccddeex27 62bda4x1 22aa77x9 28a773x1 d84703x1 dd4400x30 ca4f0cx1 22aa77x38 31ae82x1 6cc0abx1 aad3d6x1 ccddeex49
+28-28	ccddeex26 c4dbe9x1 2bac7cx1 22aa77x9 68844ax1 dd4400x31 8a7135x1 22aa77x41 3eb38ax1 7cc5b6x1 b9d8e1x1 ccddeex46
+29-29	ccddeex26 8ccac1x1 22aa77x10 a86122x1 dd4400x31 4a945ex1 22aa77x43 23aa78x1 4db695x1 8ccac1x1 c4dbe9x1 ccddeex43
+30-30	ccddeex26 4cb795x1 22aa77x9 30a36ex1 d44906x1 dd4400x30 b95717x1 22aa77x47 27ac7ax1 5dbba0x1 9acecbx1 caddecx1 ccddeex40
+31-31	ccddeex25 bed9e4x1 23aa78x1 22aa77x10 24a976x1 64864dx1 a46324x1 dd4400x28 7a7a3fx1 22aa77x50 31ae82x1 6cc0abx1 aad3d6x1 ccddeex38
+32-32	ccddeex25 81c7bax1 22aa77x14 34a06bx1 747d43x1 b45a1ax1 dd4400x25 3a9d68x1 22aa77x53 3eb38ax1 7cc5b6x1 b9d8e1x1 ccddeex35
+33-33	ccddeex25 42b48dx1 22aa77x17 449761x1 847439x1 c45210x1 dd4400x21 a96021x1 22aa77x56 23aa78x1 4db695x1 8ccac1x1 c4dbe9x1 ccddeex32
+34-34	ccddeex24 add3d8x1 22aa77x21 548f57x1 946c2ex1 d44906x1 dd4400x18 69834ax1 22aa77x59 27ac7ax1 5dbba0x1 9acecbx1 caddecx1 ccddeex29
+35-35	ccddeex24 70c2adx1 22aa77x23 25a975x1 65864dx1 a56324x1 dd4400x15 d94602x1 29a672x1 22aa77x62 5cbc9fx1 ccddeex29
+36-36	ccddeex23 c9ddecx1 31ae81x1 22aa77x26 35a06bx1 757d42x1 b55a1ax1 dd4400x12 99692bx1 22aa77x63 a2d1d0x1 ccddeex29
+37-37	ccddeex23 9ccfcdx1 22aa77x30 459761x1 857438x1 c5510fx1 dd4400x9 598c54x1 22aa77x62 23aa78x1 c8dcebx1 ccddeex29
+38-38	ccddeex23 62bda4x1 22aa77x33 558e57x1 956b2ex1 d54805x1 dd4400x5 c94f0dx1 22aa77x63 69bfa9x1 ccddeex30
+39-39	ccddeex22 c4dbe9x1 2bac7cx1 22aa77x35 25a875x1 65854cx1 a56224x1 dd4400x3 897235x1 22aa77x63 aed4d9x1 ccddeex30
+40-40	ccddeex22 8ccac1x1 22aa77x39 359f6bx1 757d42x1 b55a19x1 49955ex1 22aa77x62 26ab7ax1 cbdcedx1 ccddeex30
+41-41	ccddeex22 4cb795x1 22aa77x105 7ec6b8x1 ccddeex31
+42-42	ccddeex21 bed9e4x1 23aa78x1 22aa77x105 bbd8e3x1 ccddeex31
+43-43	ccddeex21 81c7bax1 22aa77x105 37b186x1 ccddeex32
+44-44	ccddeex21 42b48dx1 22aa77x105 8fcac3x1 ccddeex32
+45-45	ccddeex20 add3d8x1 22aa77x106 c1d9e6x1 ccddeex32
+46-46	ccddeex20 6dc0abx1 22aa77x105 51b997x1 ccddeex33
+47-47	ccddeex19 c9ddecx1 31ae81x1 22aa77x105 a3d0d1x1 ccddeex33
+48-48	ccddeex19 9ccfcdx1 22aa77x105 23aa78x1 c8dcebx1 ccddeex33
+49-49	ccddeex19 62bda4x1 22aa77x105 68bfa8x1 ccddeex34
+50-50	ccddeex18 c4dbe9x1 2bac7cx1 22aa77x105 aed4d8x1 ccddeex34
+51-51	ccddeex18 8ccac1x1 22aa77x105 26ab7ax1 cbdcedx1 ccddeex34
+52-52	ccddeex18 4cb795x1 22aa77x105 7ec6b8x1 ccddeex35
+53-53	ccddeex17 bed9e4x1 23aa78x1 22aa77x105 bbd8e2x1 ccddeex35
+54-54	ccddeex17 81c7bax1 22aa77x105 38b186x1 ccddeex36
+55-55	ccddeex17 42b48dx1 22aa77x105 8fcbc4x1 ccddeex36
+56-56	ccddeex16 add3d8x1 22aa77x106 c2dae7x1 ccddeex36
+57-57	ccddeex16 6dc0abx1 22aa77x105 52b998x1 ccddeex37
+58-58	ccddeex15 c9ddecx1 31ae81x1 22aa77x105 a3d0d0x1 ccddeex37
+59-59	ccddeex15 9ccfcdx1 22aa77x105 23aa78x1 c9ddecx1 ccddeex37
+60-60	ccddeex15 62bda4x1 22aa77x105 69c0a9x1 ccddeex38
+61-61	ccddeex14 c4dbe9x1 2bac7cx1 22aa77x105 aed4d8x1 ccddeex38
+62-62	ccddeex14 8ccac1x1 22aa77x105 26ab7ax1 cbdcedx1 ccddeex38
+63-63	ccddeex14 4cb795x1 22aa77x105 7fc5b8x1 ccddeex39
+64-64	ccddeex13 b7d6dfx1 23aa78x1 22aa77x105 bbd7e2x1 ccddeex39
+65-65	ccddeex13 7cc5b6x1 22aa77x105 38b287x1 ccddeex40
+66-66	ccddeex13 42b48dx1 22aa77x105 8ecac3x1 ccddeex40
+67-67	ccddeex12 add3d8x1 22aa77x106 c2dae7x1 ccddeex40
+68-68	ccddeex12 6dc0abx1 22aa77x105 53b999x1 ccddeex41
+69-69	ccddeex11 c9ddecx1 31ae81x1 22aa77x105 a3d1d1x1 ccddeex41
+70-70	ccddeex11 9ccfcdx1 22aa77x105 23aa78x1 c9ddecx1 ccddeex41
+71-71	ccddeex11 62bda4x1 22aa77x105 6ac0a9x1 ccddeex42
+72-72	ccddeex10 c4dbe9x1 2bac7cx1 22aa77x105 afd4d9x1 ccddeex42
+73-73	ccddeex10 8ccac1x1 22aa77x105 27ac7bx1 cbdcedx1 ccddeex42
+74-74	ccddeex10 4cb795x1 22aa77x105 80c6b9x1 ccddeex43
+75-75	ccddeex9 b7d6dfx1 23aa78x1 22aa77x105 bcd8e3x1 ccddeex43
+76-76	ccddeex9 c9dcebx1 9dcfcdx1 4cb795x1 22aa77x103 3fb28ax1 ccddeex44
+77-77	ccddeex12 c1d9e6x1 8ccac1x1 35b085x1 22aa77x100 92ccc6x1 ccddeex44
+78-78	ccddeex15 b7d6dfx1 78c4b2x1 23aa78x1 22aa77x97 c2dae7x1 ccddeex44
+79-79	ccddeex17 cbddedx1 abd3d6x1 61bda4x1 22aa77x94 53b898x1 ccddeex45
+80-80	ccddeex20 c7dcebx1 9ccfcdx1 4bb794x1 22aa77x91 a2d0d1x1 ccddeex45
+81-81	ccddeex23 c1d9e6x1 8cc9c1x1 34b085x1 22aa77x87 23aa78x1 c9ddecx1 ccddeex45
+82-82	ccddeex26 b6d7dex1 75c2b1x1 22aa77x85 6ac1aax1 ccddeex46
+83-83	ccddeex28 cbdcedx1 a9d2d6x1 5fbca2x1 22aa77x82 aed4d9x1 ccddeex46
+84-84	ccddeex31 c7dbebx1 9bcecbx1 48b691x1 22aa77x78 27ab7ax1 cbdcedx1 ccddeex46
+85-85	ccddeex34 bfd9e5x1 88c9bex1 33af82x1 22aa77x75 80c6b9x1 ccddeex47
+86-86	ccddeex37 b6d7dex1 74c3b1x1 22aa77x73 bcd8e3x1 ccddeex47
+87-87	ccddeex39 cbdcedx1 a9d2d6x1 5ebba1x1 22aa77x69 3fb18ax1 ccddeex48
+88-88	ccddeex42 c7dcebx1 9acecbx1 47b590x1 22aa77x66 93cbc6x1 ccddeex48
+89-89	ccddeex45 bfdae5x1 88c9bfx1 33af81x1 22aa77x63 c2dae7x1 ccddeex48
+90-90	ccddeex48 b5d6ddx1 74c2b0x1 22aa77x60 53b898x1 ccddeex49
+91-91	ccddeex50 cbdcedx1 a9d3d6x1 5dbba0x1 22aa77x57 a3d1d2x1 ccddeex49
+92-92	ccddeex53 c5dae9x1 99cecax1 45b490x1 22aa77x53 23aa78x1 c9dcecx1 ccddeex49
+93-93	ccddeex56 bdd9e3x1 86c8bdx1 31ad81x1 22aa77x50 6ac0aax1 ccddeex50
+94-94	ccddeex59 b3d6ddx1 71c2aex1 22aa77x35 22a977x1 22aa77x12 afd5dax1 ccddeex50
+95-95	ccddeex61 cbdcedx1 a7d1d4x1 5abc9ex1 22aa77x32 0a34b2x1 0d43abx1 197d8ex1 22aa77x9 28ab7bx1 cbdcedx1 ccddeex50
+96-96	ccddeex64 c5dae9x1 98cec9x1 45b490x1 22aa77x28 1d9382x1 0000ccx3 0517c0x1 1051a3x1 1c8b86x1 22aa77x6 80c5b8x1 ccddeex51
+97-97	ccddeex67 bed9e4x1 85c8bcx1 30ad80x1 22aa77x25 1259a0x1 0000ccx6 0826b9x1 13609cx1 1f9a7fx1 22aa77x3 bcd8e3x1 ccddeex51
+98-98	ccddeex70 b3d6ddx1 71c1aex1 22aa77x23 061fbdx1 0000ccx9 0a34b2x1 166f95x1 3fb18bx1 ccddeex52
+99-99	ccddeex72 caddecx1 a6d2d3x1 59bb9dx1 22aa77x19 1a848ax1 0000ccx12 8996e2x1 ccddeex52
+100-100	ccddeex75 c5dbe9x1 97cec9x1 44b48fx1 22aa77x16 0f4aa7x1 0000ccx12 c1d1edx1 ccddeex52
+101-101	ccddeex78 bed9e4x1 85c8bcx1 30ae81x1 22aa77x13 0310c4x1 0000ccx11 3a3fd5x1 ccddeex53
+102-102	ccddeex81 b2d5dcx1 6dc0acx1 22aa77x10 187691x1 0000ccx12 9ba8e6x1 ccddeex53
+103-103	ccddeex83 caddecx1 a5d1d2x1 57ba9dx1 22aa77x7 0c3caex1 0000ccx11 0101ccx1 c8d9edx1 ccddeex53
+104-104	ccddeex86 c4dbe9x1 95cdc8x1 42b48ex1 22aa77x3 20a17bx1 0001cbx1 0000ccx11 565edax1 ccddeex54
+105-105	ccddeex89 bdd8e4x1 81c7b9x1 2eae7fx1 156798x1 0000ccx12 a9b7e8x1 ccddeex54
+106-106	ccddeex91 cbdcedx1 aec1e6x1 5a61dcx1 0000ccx10 0607ccx1 cbdceex1 ccddeex54
+107-107	ccddeex94 c9daeex1 9ca9e6x1 3e44d7x1 0000ccx7 717adfx1 ccddeex55
+108-108	ccddeex97 c2d2ecx1 8994e4x1 2528d2x1 0000ccx4 b8c7ebx1 ccddeex55
+109-109	ccddeex100 b8c7ebx1 727cdfx1 0d0ecex1 2326d2x1 ccddeex56
+110-110	ccddeex102 cbdceex1 c1d1edx1 ccddeex56
+111-119	ccddeex160
+# perspective 1
+0-13	ccddeex160
+14-14	ccddeex20 79c5b4x1 74c3b0x1 93ccc6x1 b3d5ddx1 ccddeex136
+15-15	ccddeex20 57b99cx1 22aa77x3 2aad7cx1 47b590x1 67bea7x1 86c8bdx1 a6d2d3x1 c5dbeax1 ccddeex130
+16-16	ccddeex20 5dbba0x1 22aa77x8 23aa78x1 3ab188x1 59ba9ex1 78c4b3x1 98cec9x1 b7d7dfx1 ccddeex125
+17-17	ccddeex20 62bda4x1 22aa77x14 2bac7dx1 49b592x1 68bfa8x1 88c9bex1 a8d2d5x1 c7dbebx1 ccddeex119
+18-18	ccddeex20 67bea7x1 22aa77x19 24ab78x1 3bb288x1 5bbb9fx1 7bc4b5x1 9acecbx1 b9d8e1x1 ccddeex114
+19-19	ccddeex20 6dc0abx1 22aa77x25 2eae80x1 4db695x1 6dc0abx1 8bcac1x1 abd4d7x1 c8dcebx1 ccddeex108
+20-20	ccddeex20 72c2afx1 22aa77x30 25aa79x1 40b38cx1 5fbca2x1 7ec6b8x1 9ecfcex1 bfdae5x1 ccddeex103
+21-21	ccddeex20 77c3b3x1 22aa77x36 31af81x1 51b897x1 71c1aex1 90cbc4x1 afd5dax1 cbdcedx1 ccddeex97
+22-22	ccddeex20 7cc5b6x1 22aa77x9 459761x1 2ea46fx1 22aa77x30 27ab7bx1 44b48fx1 63bda5x1 82c7bax1 a2d1d0x1 c2dae7x1 ccddeex92
+23-23	ccddeex20 81c7bax1 22aa77x9 986a2cx1 dd4400x2 c05413x1 99692bx1 717f45x1 4a945ex1 22aa77x31 36b085x1 55b99bx1 74c3b1x1 94ccc7x1 b4d6ddx1 ccddeex87
+24-24	ccddeex20 87c9bex1 22aa77x9 8e6f32x1 dd4400x8 b55a19x1 8e6f32x1 66854cx1 3e9b65x1 22aa77x30 2aad7cx1 47b590x1 67bea7x1 86c8bdx1 a6d2d3x1 c5dbeax1 ccddeex81
+25-25	ccddeex20 8ccac1x1 22aa77x9 847439x1 dd4400x13 d34a07x1 ab5f20x1 837539x1 5b8b53x1 32a16dx1 22aa77x29 23aa78x1 3ab188x1 59ba9ex1 78c4b3x1 98cec9x1 b7d7dfx1 ccddeex76
+26-26	ccddeex20 92ccc5x1 22aa77x9 7a7a3fx1 dd4400x19 c84f0dx1 a06527x1 787b41x1 4f925ax1 26a874x1 22aa77x29 2cad7ex1 4bb694x1 6ac0aax1 8ac9c0x1 aad3d6x1 c7dcebx1 ccddeex70
+27-27	ccddeex20 97cec9x1 22aa77x9 717f45x1 dd4400x25 be5514x1 956b2ex1 29a672x1 22aa77x30 24ab79x1 3eb38ax1 5dbba0x1 7cc5b6x1 9ccfccx1 bbd8e3x1 ccddeex65
+28-28	ccddeex20 9ccfcdx1 22aa77x9 67844bx1 dd4400x27 4a945dx1 22aa77x36 30ae81x1 4fb797x1 6ec1acx1 8ecbc2x1 add4d8x1 c9ddecx1 ccddeex59
+29-29	ccddeex20 a2d1d0x1 22aa77x9 5e8a51x1 dd4400x27 608850x1 22aa77x41 26ab7ax1 42b48dx1 61bca3x1 81c6b9x1 9fd0cfx1 c1d9e6x1 ccddeex54
+30-30	ccddeex20 a7d2d5x1 22aa77x9 548f57x1 dd4400x27 757d42x1 22aa77x46 24ab78x1 ccddeex54
+31-31	ccddeex20 add3d8x1 22aa77x9 4b945dx1 dd4400x27 8b7134x1 22aa77x47 c9ddecx1 ccddeex53
+32-32	ccddeex20 b2d5dcx1 22aa77x9 419963x1 dd4400x27 a06527x1 22aa77x47 b4d6ddx1 ccddeex53
+33-33	ccddeex20 b7d7dfx1 22aa77x9 389e69x1 dd4400x27 b55a1ax1 22aa77x47 8fcbc4x1 ccddeex53
+34-34	ccddeex20 bdd8e4x1 22aa77x9 2ea36fx1 dd4400x27 ca4e0cx1 22aa77x47 5abb9ex1 ccddeex53
+35-35	ccddeex20 c2dae7x1 22aa77x9 25a875x1 dd4400x28 22aa77x47 29ac7bx1 ccddeex53
+36-36	ccddeex20 c8dcebx1 22aa77x10 d94602x1 dd4400x27 22aa77x48 ccddeex53
+37-37	ccddeex21 22aa77x10 d04b09x1 dd4400x27 369f6ax1 22aa77x47 bdd9e3x1 ccddeex52
+38-38	ccddeex21 27ab7bx1 22aa77x9 c6510fx1 dd4400x27 4b945dx1 22aa77x47 a0d0cfx1 ccddeex52
+39-39	ccddeex21 2cad7ex1 22aa77x9 bc5615x1 dd4400x27 60884fx1 22aa77x47 71c1adx1 ccddeex52
+40-40	ccddeex21 31af81x1 22aa77x9 28a773x1 49955ex1 68844bx1 877337x1 a66223x1 c5510fx1 dd4400x22 757d42x1 22aa77x47 31af81x1 ccddeex52
+41-41	ccddeex21 3cb289x1 22aa77x16 30a36ex1 4f925ax1 6e8047x1 8e6f32x1 ad5e1ex1 cd4d0ax1 dd4400x15 8a7135x1 22aa77x48 ccddeex52
+42-42	ccddeex21 42b48dx1 22aa77x23 369f6ax1 558e56x1 757d42x1 956b2ex1 b55a1ax1 d54805x1 dd4400x8 9f6627x1 22aa77x48 c7dbeax1 ccddeex51
+43-43	ccddeex21 47b590x1 22aa77x30 3c9c67x1 5c8a52x1 7c793ex1 9c6729x1 bd5615x1 dd4400x2 b45b1ax1 22aa77x48 b0d5dbx1 ccddeex51
+44-44	ccddeex21 4cb795x1 22aa77x37 3f9a65x1 22aa77x48 8ccac1x1 ccddeex51
+45-45	ccddeex21 52b998x1 22aa77x86 56ba9bx1 ccddeex51
+46-46	ccddeex21 57b99cx1 22aa77x86 29ac7bx1 ccddeex51
+47-47	ccddeex21 5dbba0x1 22aa77x87 cbddedx1 ccddeex50
+48-48	ccddeex21 62bda4x1 22aa77x87 bad8e2x1 ccddeex50
+49-49	ccddeex21 67bea7x1 22aa77x87 9bcecbx1 ccddeex50
+50-50	ccddeex21 6dc0abx1 22aa77x87 6bc0abx1 ccddeex50
+51-51	ccddeex21 72c2afx1 22aa77x87 31af81x1 ccddeex50
+52-52	ccddeex21 77c3b3x1 22aa77x88 ccddeex50
+53-53	ccddeex21 7cc5b6x1 22aa77x88 c2dae7x1 ccddeex49
+54-54	ccddeex21 81c7bax1 22aa77x88 a9d2d5x1 ccddeex49
+55-55	ccddeex21 87c9bex1 22aa77x88 7ec6b8x1 ccddeex49
+56-56	ccddeex21 8ccac1x1 22aa77x88 45b490x1 ccddeex49
+57-57	ccddeex21 92ccc5x1 22aa77x88 24ab78x1 ccddeex49
+58-58	ccddeex21 97cec9x1 22aa77x89 c8dcebx1 ccddeex48
+59-59	ccddeex21 9ccfcdx1 22aa77x89 b3d6ddx1 ccddeex48
+60-60	ccddeex21 a2d1d0x1 22aa77x89 8fcac4x1 ccddeex48
+61-61	ccddeex21 a7d2d5x1 22aa77x89 5dbba0x1 ccddeex48
+62-62	ccddeex21 add3d8x1 22aa77x89 29ac7bx1 ccddeex48
+63-63	ccddeex21 b2d5dcx1 22aa77x90 cbddeex1 ccddeex47
+64-64	ccddeex21 b7d7dfx1 22aa77x90 bed8e4x1 ccddeex47
+65-65	ccddeex21 bdd8e4x1 22aa77x90 a0d0cfx1 ccddeex47
+66-66	ccddeex21 c2dae7x1 22aa77x90 71c2afx1 ccddeex47
+67-67	ccddeex21 c8dcebx1 22aa77x90 34b085x1 ccddeex47
+68-68	ccddeex22 22aa77x91 ccddeex47
+69-69	ccddeex22 27ab7bx1 22aa77x90 c7dbebx1 ccddeex46
+70-70	ccddeex22 2cad7ex1 22aa77x90 b0d5dbx1 ccddeex46
+71-71	ccddeex22 31af81x1 22aa77x90 8cc9c1x1 ccddeex46
+72-72	ccddeex22 3cb289x1 22aa77x90 57ba9dx1 ccddeex46
+73-73	ccddeex22 42b48dx1 22aa77x90 29ac7bx1 ccddeex46
+74-74	ccddeex22 47b590x1 22aa77x91 cbdcedx1 ccddeex45
+75-75	ccddeex22 4cb795x1 22aa77x91 bad8e2x1 ccddeex45
+76-76	ccddeex22 52b998x1 22aa77x91 9ccfccx1 ccddeex45
+77-77	ccddeex22 57b99cx1 22aa77x91 6dc0abx1 ccddeex45
+78-78	ccddeex22 5dbba0x1 22aa77x91 31af81x1 ccddeex45
+79-79	ccddeex22 62bda4x1 22aa77x92 ccddeex45
+80-80	ccddeex22 67bea7x1 22aa77x92 c1dae7x1 ccddeex44
+81-81	ccddeex22 6dc0abx1 22aa77x92 a9d3d6x1 ccddeex44
+82-82	ccddeex22 72c2afx1 22aa77x92 80c6b9x1 ccddeex44
+83-83	ccddeex22 77c3b3x1 22aa77x92 48b691x1 ccddeex44
+84-84	ccddeex22 7cc5b6x1 22aa77x83 1d9184x1 1d9382x1 21a47ax1 22aa77x6 24ab78x1 ccddeex44
+85-85	ccddeex22 81c7bax1 22aa77x83 13619bx1 0000ccx3 0107c9x1 0517c0x1 0828b8x1 0b38b0x1 0f49a7x1 125a9fx1 c7daecx1 ccddeex43
+86-86	ccddeex22 87c9bex1 22aa77x83 1a848ax1 0000ccx9 aebde9x1 ccddeex43
+87-87	ccddeex22 8ccac1x1 22aa77x83 21a778x1 0000ccx9 848fe2x1 ccddeex43
+88-88	ccddeex22 92ccc5x1 22aa77x84 0000ccx9 484ed9x1 ccddeex43
+89-89	ccddeex22 97cec9x1 22aa77x84 061fbdx1 0000ccx8 0809cdx1 ccddeex43
+90-90	ccddeex22 cbdcedx1 c2dae7x1 bcd8e3x1 b4d6ddx1 abd3d6x1 a1d1d0x1 95cdc8x1 88c9bfx1 7ac5b4x1 6ac1aax1 59ba9dx1 45b490x1 34b085x1 29ac7cx1 22aa77x71 0d42abx1 0000ccx9 cadbedx1 ccddeex42
+91-91	ccddeex35 cbddeex1 cadcecx1 c8dcebx1 c2dae7x1 bdd8e4x1 b5d7dex1 acd4d7x1 a2d1d0x1 95cdc7x1 88c9bfx1 7ac5b4x1 6ac0a9x1 58b99dx1 46b490x1 31ae82x1 25ac7ax1 22aa77x56 14659ax1 0000ccx9 b9c8ebx1 ccddeex42
+92-92	ccddeex50 cbddeex1 cbdcedx1 c7dbebx1 c3dbe8x1 bdd9e4x1 b6d7dex1 add4d8x1 a3d0d1x1 96cdc8x1 89c8bfx1 7bc4b4x1 6ac1aax1 58ba9dx1 45b490x1 31ae81x1 22aa77x42 1b8788x1 0000ccx9 96a2e6x1 ccddeex42
+93-93	ccddeex65 cbddeex1 cbdcecx1 c7dceax1 c4dbe9x1 bdd9e4x1 b7d6dfx1 aed4d9x1 a4d1d2x1 97cdc9x1 8bc9c1x1 7cc6b6x1 6ac0aax1 59ba9dx1 45b58fx1 30ae82x1 22aa77x28 0000ccx9 6169ddx1 ccddeex42
+94-94	ccddeex80 cbddeex1 cbddedx1 c8dcebx1 c4dbe8x1 bed9e4x1 b7d6dfx1 aed4dax1 a4d1d2x1 99cdcax1 8ac9c0x1 7cc5b6x1 6ac0aax1 58ba9dx1 45b48fx1 2fad80x1 22aa77x13 0000ccx9 2023d1x1 ccddeex42
+95-95	ccddeex95 cbddedx1 cbdcedx1 c8dcebx1 c5dbeax1 bfd9e5x1 b8d7e0x1 afd4dax1 a5d2d3x1 99cdcax1 8cc9c1x1 7bc5b5x1 6cc0abx1 59ba9ex1 3049c6x1 0e10cex1 0203ccx1 0000ccx6 0202ccx1 ccddeex42
+96-96	ccddeex111 cadbedx1 c8d9edx1 c3d3edx1 bdcdecx1 b4c3eax1 aab8e9x1 9daae6x1 cadaedx1 ccddeex41
+97-119	ccddeex160
+# cube 1
+0-7	ccddeex160
+8-8	ccddeex93 d5ddc2x1 d1ddd8x1 ccddeex65
+9-9	ccddeex93 e5dd7bx1 ffdd02x1 f1dd40x1 dedd98x1 cedde4x1 ccddeex62
+10-10	ccddeex93 e5dd77x1 ffdd00x3 fddd0ax1 ecdd57x1 daddaex1 ccddecx1 ccddeex59
+11-11	ccddeex93 e7dd6ex1 ffdd00x6 fadd18x1 e8dd6cx1 d5ddc5x1 ccddeex57
+12-12	ccddeex93 eadd64x1 ffdd00x9 f6dd2bx1 e3dd82x1 d1ddd8x1 ccddeex54
+13-13	ccddeex93 eadd60x1 ffdd00x11 ffdd02x1 f1dd40x1 dedd98x1 cedde4x1 ccddeex51
+14-14	ccddeex93 ebdd5bx1 ffdd00x14 fddd0ax1 ecdd57x1 daddaex1 ccddedx1 ccddeex48
+15-15	ccddeex93 ecdc58x1 ffdd00x17 f9dd1cx1 e7dd72x1 d4ddcbx1 ccddeex46
+16-16	ccddeex93 efdd4dx1 ffdd00x20 f5dd31x1 e2dd87x1 d0dedbx1 ccddeex43
+17-17	ccddeex93 f1dd41x1 ffdd00x22 fedc04x1 f0dd46x1 dddd9ex1 cedde7x1 ccddeex40
+18-18	ccddeex93 f2dd3ex1 ffdd00x25 fcdd0dx1 ebdd5cx1 d9ddb3x1 ccddedx1 ccddeex37
+19-19	ccddeex93 f2dd3bx1 ffdd00x28 f9dd1cx1 e7dd72x1 d4ddcbx1 ccddeex35
+20-20	ccddeex93 f2dd3bx1 ffdd00x31 f5dd31x1 e2dd87x1 d0dedbx1 ccddeex32
+21-21	ccddeex93 f2dd3bx1 ffdd00x33 fedc04x1 f0dd46x1 dddd9ex1 cedde7x1 ccddeex29
+22-22	ccddeex93 f4dd33x1 ffdd00x36 fcdd0dx1 ebdd5cx1 d9ddb3x1 ccddedx1 ccddeex26
+23-23	ccddeex93 f6dd2cx1 ffdd00x39 f9dd1cx1 e7dd72x1 d4ddcbx1 ccddeex24
+24-24	ccddeex93 f6dd2cx1 ffdd00x42 f5dd31x1 e2dd87x1 d0dedbx1 ccddeex21
+25-25	ccddeex93 f6dd2cx1 ffdd00x38 fddc02x1 dfd612x1 bace26x1 96c539x1 71bc4dx1 4db360x1 9ac861x1 ccddeex21
+26-26	ccddeex93 f6dd2cx1 ffdd00x32 fbdd03x1 dad514x1 b6cc28x1 91c43cx1 6dbc4fx1 49b363x1 28ab74x1 22aa77x5 a3cb68x1 ccddeex21
+27-27	ccddeex93 f7dd24x1 ffdd00x26 f9dc04x1 d8d415x1 b4cc29x1 90c33cx1 6bbb50x1 47b264x1 27ab75x1 22aa77x11 aece72x1 ccddeex21
+28-28	ccddeex93 f9dd1dx1 ffdd00x20 f8db05x1 d3d318x1 afca2cx1 8ac23fx1 66ba53x1 42b166x1 24ab76x1 22aa77x17 b8d27cx1 ccddeex21
+29-29	ccddeex93 f9dd1dx1 ffdd00x14 f4db07x1 d2d319x1 adcb2dx1 89c140x1 64b954x1 40b067x1 24ab76x1 22aa77x23 c0d58ax1 ccddeex21
+30-30	ccddeex93 f9dd1dx1 ffdd00x8 f2da07x1 ccd21cx1 a8c92fx1 83c043x1 5fb856x1 3baf6ax1 22aa77x30 c5d691x1 ccddeex21
+31-31	ccddeex93 f9dd1dx1 ffdd00x2 eeda0ax1 cbd11dx1 a6c930x1 82c044x1 5db857x1 39b06bx1 22aa77x36 cad898x1 ccddeex21
+32-32	ccddeex90 bdd8e4x1 a0d0cfx1 85c7bcx1 7bbf4fx1 59b75ax1 35ae6dx1 22aa77x42 cedba8x1 ccddeex21
+33-33	ccddeex84 bad8e2x1 9fcfcfx1 82c7bax1 67bea7x1 4ab693x1 2eae80x1 22aa77x48 d1dbb8x1 ccddeex21
+34-34	ccddeex78 b7d7dfx1 9bcfccx1 7fc6b8x1 63bda5x1 47b590x1 2bac7dx1 22aa77x54 d1dcc8x1 ccddeex21
+35-35	ccddeex71 cbddedx1 b5d7dex1 99cecax1 7dc6b7x1 61bca3x1 45b490x1 2aad7cx1 22aa77x60 d1ddcfx1 ccddeex21
+36-36	ccddeex65 cbdcedx1 b2d5dcx1 95cdc8x1 7ac5b4x1 5ebca1x1 42b48dx1 27ac7ax1 22aa77x66 d1ddd8x1 ccddeex21
+37-37	ccddeex62 9fcfcfx1 5bbb9fx1 3fb28bx1 22aa77x73 cedde7x1 ccddeex21
+38-38	ccddeex62 7cc5b6x1 22aa77x74 28ab74x1 ccddeex22
+39-39	ccddeex62 81c7bax1 22aa77x37 3b9c67x1 598c54x1 48965fx1 22aa77x34 37af6ex1 ccddeex22
+40-40	ccddeex62 81c7bax1 22aa77x31 33a16cx1 519059x1 6f8046x1 8e6f33x1 ac5f1fx1 cb4e0cx1 dd4400x2 708046x1 22aa77x34 4fb666x1 ccddeex22
+41-41	ccddeex62 81c7bax1 22aa77x25 2ba571x1 49955ex1 67854bx1 857438x1 a36425x1 c15312x1 dd4400x8 6c8248x1 22aa77x34 5fb962x1 ccddeex22
+42-42	ccddeex62 87c9bex1 22aa77x19 23aa76x1 419964x1 5e8951x1 7c793ex1 9a692bx1 b85818x1 d64804x1 dd4400x13 68844bx1 22aa77x34 6fbd5fx1 ccddeex22
+43-43	ccddeex62 8ccac1x1 22aa77x14 399e69x1 568e56x1 747e43x1 916d30x1 af5d1dx1 cd4d0ax1 dd4400x19 64864dx1 22aa77x34 82c15ex1 ccddeex22
+44-44	ccddeex62 8ccac1x1 22aa77x10 6a8349x1 897236x1 a66223x1 c45210x1 dd4400x25 608850x1 22aa77x34 92c562x1 ccddeex22
+45-45	ccddeex62 8ccac1x1 22aa77x10 d84703x1 dd4400x28 5c8b52x1 22aa77x34 a0cb69x1 ccddeex22
+46-46	ccddeex62 92ccc5x1 22aa77x10 d74704x1 dd4400x28 588d55x1 22aa77x34 accd71x1 ccddeex22
+47-47	ccddeex62 97cec9x1 22aa77x10 d64805x1 dd4400x28 548f57x1 22aa77x34 b5d177x1 ccddeex22
+48-48	ccddeex62 97cec9x1 22aa77x10 d54905x1 dd4400x28 4f915ax1 22aa77x34 bdd37dx1 ccddeex22
+49-49	ccddeex62 97cec9x1 22aa77x10 d34906x1 dd4400x28 4b935dx1 22aa77x34 c5d58ax1 ccddeex22
+50-50	ccddeex62 9ccfcdx1 22aa77x10 d24a07x1 dd4400x28 47965fx1 22aa77x34 cad899x1 ccddeex22
+51-51	ccddeex62 a2d1d0x1 22aa77x10 d14a07x1 dd4400x28 439862x1 22aa77x34 cddaa7x1 ccddeex22
+52-52	ccddeex62 a2d1d0x1 22aa77x10 d04b08x1 dd4400x28 3f9a64x1 22aa77x34 d0dab8x1 ccddeex22
+53-53	ccddeex62 a2d1d0x1 22aa77x10 cf4c09x1 dd4400x28 3b9c67x1 22aa77x34 d2ddbfx1 ccddeex22
+54-54	ccddeex62 a7d2d5x1 22aa77x10 ce4c0ax1 dd4400x28 379f6ax1 22aa77x34 d3dcc9x1 ccddeex22
+55-55	ccddeex62 add3d8x1 22aa77x10 cd4d0ax1 dd4400x28 33a16cx1 22aa77x34 d1ddd8x1 ccddeex22
+56-56	ccddeex62 add3d8x1 22aa77x10 cc4d0bx1 dd4400x28 2fa36fx1 22aa77x34 cedde7x1 ccddeex22
+57-57	ccddeex62 add3d8x1 22aa77x10 cb4e0cx1 dd4400x28 2ba572x1 22aa77x33 28ab74x1 ccddeex23
+58-58	ccddeex62 b2d5dcx1 22aa77x10 ca4f0cx1 dd4400x28 26a874x1 22aa77x33 36af6ex1 ccddeex23
+59-59	ccddeex62 b7d7dfx1 22aa77x10 c94f0dx1 dd4400x28 22aa77x34 43b269x1 ccddeex23
+60-60	ccddeex62 b7d7dfx1 22aa77x10 c7500ex1 dd4400x26 cf4c09x1 aa6020x1 22aa77x34 55b663x1 ccddeex23
+61-61	ccddeex62 b7d7dfx1 22aa77x10 c6500ex1 dd4400x21 d34a07x1 ae5e1ex1 897235x1 64864dx1 3f9a65x1 22aa77x36 6abb60x1 ccddeex23
+62-62	ccddeex62 bdd8e4x1 22aa77x10 c5510fx1 dd4400x16 d64805x1 b15c1cx1 8d7033x1 68844ax1 439862x1 22aa77x41 7dc060x1 ccddeex23
+63-63	ccddeex62 c2dae7x1 22aa77x10 c45210x1 dd4400x11 d94602x1 b55a19x1 916e31x1 6c8148x1 48955fx1 23a976x1 22aa77x45 8ec563x1 ccddeex23
+64-64	ccddeex62 c2dae7x1 22aa77x10 c35211x1 dd4400x7 b95817x1 956c2ex1 707f45x1 4c935cx1 28a773x1 22aa77x50 9dc969x1 ccddeex23
+65-65	ccddeex62 c2dae7x1 22aa77x10 c25311x1 dd4400x2 bc5615x1 98692cx1 747d43x1 509159x1 2ca470x1 22aa77x55 a7cc6dx1 ccddeex23
+66-66	ccddeex62 c8dcebx1 22aa77x10 6b8248x1 558e57x1 31a26ex1 22aa77x60 b0cf71x1 ccddeex23
+67-67	ccddeex63 22aa77x73 bbd27dx1 ccddeex23
+68-68	ccddeex63 22aa77x73 c2d58ax1 ccddeex23
+69-69	ccddeex63 22aa77x73 c8d798x1 ccddeex23
+70-70	ccddeex63 27ab7bx1 22aa77x72 ccdaa7x1 ccddeex23
+71-71	ccddeex63 2cad7ex1 22aa77x72 d0dcafx1 ccddeex23
+72-72	ccddeex63 2cad7ex1 22aa77x72 d2dcb8x1 ccddeex23
+73-73	ccddeex63 2cad7ex1 22aa77x72 d2ddc8x1 ccddeex23
+74-74	ccddeex63 31af81x1 22aa77x72 d0ddd8x1 ccddeex23
+75-75	ccddeex63 37b086x1 22aa77x72 cedde7x1 ccddeex23
+76-76	ccddeex63 37b086x1 22aa77x72 ccddeex24
+77-77	ccddeex63 37b086x1 22aa77x71 28ab74x1 ccddeex24
+78-78	ccddeex63 3cb289x1 22aa77x71 38b06dx1 ccddeex24
+79-79	ccddeex63 42b48dx1 22aa77x71 50b666x1 ccddeex24
+80-80	ccddeex63 42b48dx1 22aa77x71 65ba61x1 ccddeex24
+81-81	ccddeex63 42b48dx1 22aa77x71 7ac061x1 ccddeex24
+82-82	ccddeex63 47b590x1 22aa77x71 87c261x1 ccddeex24
+83-83	ccddeex63 4cb795x1 22aa77x71 95c762x1 ccddeex24
+84-84	ccddeex63 4cb795x1 22aa77x71 a2ca69x1 ccddeex24
+85-85	ccddeex63 4cb795x1 22aa77x71 afcf72x1 ccddeex24
+86-86	ccddeex63 52b998x1 22aa77x71 b8d27cx1 ccddeex24
+87-87	ccddeex63 57b99cx1 22aa77x71 c0d48ax1 ccddeex24
+88-88	ccddeex63 57b99cx1 22aa77x71 c6d790x1 ccddeex24
+89-89	ccddeex63 57b99cx1 22aa77x71 cbd798x1 ccddeex24
+90-90	ccddeex63 5dbba0x1 22aa77x71 cedaa8x1 ccddeex24
+91-91	ccddeex63 62bda4x1 22aa77x70 1e9482x1 d0d9b9x1 ccddeex24
+92-92	ccddeex63 62bda4x1 22aa77x66 1f9b7fx1 156b97x1 0c3aafx1 020ac7x1 0000ccx1 d1dac9x1 ccddeex24
+93-93	ccddeex63 62bda4x1 22aa77x62 20a27bx1 177293x1 0d42abx1 0311c3x1 0000ccx5 d0dcd8x1 ccddeex24
+94-94	ccddeex63 67bea7x1 22aa77x61 0e47a8x1 0000ccx9 cfdddfx1 ccddeex24
+95-95	ccddeex63 6dc0abx1 22aa77x61 092db5x1 0000ccx9 cedde7x1 ccddeex24
+96-96	ccddeex63 6dc0abx1 22aa77x61 0724bax1 0000ccx8 0706c6x1 ccddeex25
+97-97	ccddeex63 6dc0abx1 22aa77x61 061bbex1 0000ccx8 1714bbx1 ccddeex25
+98-98	ccddeex63 72c2afx1 22aa77x61 0413c3x1 0000ccx8 2f2aacx1 ccddeex25
+99-99	ccddeex63 77c3b3x1 22aa77x61 020ac7x1 0000ccx8 49429ex1 ccddeex25
+100-100	ccddeex63 77c3b3x1 22aa77x61 0001ccx1 0000ccx8 5b5395x1 ccddeex25
+101-101	ccddeex63 77c3b3x1 22aa77x61 0000ccx9 6c638fx1 ccddeex25
+102-102	ccddeex63 7ac5b4x1 22aa77x61 0000ccx8 272ad2x1 adb7d3x1 ccddeex25
+103-103	ccddeex63 81c7bax1 22aa77x61 0000ccx4 0f10cfx1 646cddx1 a8b6e8x1 c9daeex1 ccddeex27
+104-104	ccddeex63 81c7bax1 22aa77x61 0303cdx1 4248d6x1 929fe4x1 c0d0ecx1 ccddeex31
+105-105	ccddeex63 81c7bax1 22aa77x58 3ab188x1 87c8bex1 b7d6e0x1 cadbedx1 ccddeex34
+106-106	ccddeex63 87c9bex1 22aa77x54 2aad7cx1 6bc0abx1 a8d2d5x1 c7dceax1 ccddeex38
+107-107	ccddeex63 8ccac1x1 22aa77x50 23aa78x1 4eb796x1 95ccc7x1 bed9e4x1 cbddeex1 ccddeex41
+108-108	ccddeex63 8ccac1x1 22aa77x47 31af81x1 7ec6b8x1 b3d5ddx1 cbdcedx1 ccddeex45
+109-109	ccddeex63 8ccac1x1 22aa77x43 25aa79x1 60bda3x1 a0d0cfx1 c4dbe8x1 ccddeex49
+110-110	ccddeex63 8ccac1x1 22aa77x40 42b48ex1 8bcac0x1 bad8e1x1 ccddeex53
+111-111	ccddeex63 92ccc5x1 22aa77x36 2bac7dx1 73c2afx1 acd4d7x1 c8dcebx1 ccddeex56
+112-112	ccddeex63 97cec9x1 22aa77x32 23aa78x1 56ba9bx1 99cecax1 c0dae5x1 ccddeex60
+113-113	ccddeex63 97cec9x1 22aa77x29 35b085x1 82c7bax1 b4d6ddx1 cbdcecx1 ccddeex63
+114-114	ccddeex63 97cec9x1 22aa77x25 27ab7ax1 68bea8x1 a5d2d3x1 c6dbeax1 ccddeex67
+115-115	ccddeex63 9ccfcdx1 22aa77x22 4bb694x1 92ccc5x1 bdd8e3x1 ccddeex71
+116-116	ccddeex63 a2d1d0x1 22aa77x18 2bac7dx1 78c4b3x1 aed4d9x1 caddecx1 ccddeex74
+117-117	ccddeex63 a2d1d0x1 22aa77x14 24ab78x1 5fbca2x1 9ecfcex1 c2dae7x1 ccddeex78
+118-118	ccddeex63 a2d1d0x1 22aa77x11 3fb28bx1 89c9bfx1 b8d7e0x1 cbdcedx1 ccddeex81
+119-119	ccddeex63 a7d2d5x1 22aa77x7 27ab7ax1 6ec1acx1 a9d2d6x1 c7dbeax1 ccddeex85
+# backface 1
+0-119	ccddeex160
+# viewport-units 1
+0-15	ccddeex160
+16-60	ccddeex20 dd4400x60 ffffffx60 ccddeex20
+61-80	ccddeex20 0000ccx30 ffffffx90 ccddeex20
+81-105	ccddeex20 ffffffx120 ccddeex20
+106-119	ccddeex160
+# flow 1.5
+0-11	22aa77x150 ccddeex90
+12-41	22aa77x15 dd4400x45 22aa77x90 ccddeex90
+42-101	22aa77x150 ccddeex90
+102-119	22aa77x132 0000ccx18 ccddeex90
+120-179	ccddeex240
+# border-padding 1.5
+0-23	ccddeex240
+24-32	ccddeex30 880088x186 ccddeex24
+33-46	ccddeex30 880088x9 ffdd00x168 880088x9 ccddeex24
+47-58	ccddeex30 880088x9 ffdd00x11 22aa77x150 ffdd00x7 880088x9 ccddeex24
+59-88	ccddeex30 880088x9 ffdd00x11 22aa77x15 dd4400x45 22aa77x90 ffdd00x7 880088x9 ccddeex24
+89-148	ccddeex30 880088x9 ffdd00x11 22aa77x150 ffdd00x7 880088x9 ccddeex24
+149-166	ccddeex30 880088x9 ffdd00x11 22aa77x132 0000ccx18 ffdd00x7 880088x9 ccddeex24
+167-170	ccddeex30 880088x9 ffdd00x168 880088x9 ccddeex24
+171-179	ccddeex30 880088x186 ccddeex24
+# shadow-open 1.5
+0-11	22aa77x150 ccddeex90
+12-41	22aa77x15 dd4400x45 22aa77x90 ccddeex90
+42-101	22aa77x150 ccddeex90
+102-119	22aa77x132 0000ccx18 ccddeex90
+120-179	ccddeex240
+# shadow-closed 1.5
+0-44	ffcc00x75 224466x75 ccddeex90
+45-119	224466x150 ccddeex90
+120-179	ccddeex240
+# srcdoc 1.5
+0-23	ccddeex240
+24-68	ccddeex30 ffaa00x60 006633x90 ccddeex60
+69-143	ccddeex30 006633x150 ccddeex60
+144-179	ccddeex240
+# peer 1.5
+0-23	ccddeex240
+24-35	ccddeex30 22aa77x150 ccddeex60
+36-65	ccddeex30 22aa77x15 dd4400x45 22aa77x90 ccddeex60
+66-125	ccddeex30 22aa77x150 ccddeex60
+126-143	ccddeex30 22aa77x132 0000ccx18 ccddeex60
+144-179	ccddeex240
+# cross 1.5
+0-23	ccddeex240
+24-35	ccddeex30 22aa77x150 ccddeex60
+36-65	ccddeex30 22aa77x15 dd4400x45 22aa77x90 ccddeex60
+66-125	ccddeex30 22aa77x150 ccddeex60
+126-143	ccddeex30 22aa77x132 0000ccx18 ccddeex60
+144-179	ccddeex240
+# nested 1.5
+0-23	ccddeex240
+24-38	ccddeex30 ffffffx150 ccddeex60
+39-50	ccddeex30 ffffffx8 22aa77x60 ffffffx10 22aa77x60 ffffffx12 ccddeex60
+51-80	ccddeex30 ffffffx8 22aa77x15 dd4400x45 ffffffx10 22aa77x15 dd4400x45 ffffffx12 ccddeex60
+81-95	ccddeex30 ffffffx8 22aa77x60 ffffffx10 22aa77x60 ffffffx12 ccddeex60
+96-113	ccddeex30 ffffffx8 22aa77x42 0000ccx18 ffffffx10 22aa77x42 0000ccx18 ffffffx12 ccddeex60
+114-143	ccddeex30 ffffffx150 ccddeex60
+144-179	ccddeex240
+# nested-cross 1.5
+0-23	ccddeex240
+24-38	ccddeex30 ffffffx150 ccddeex60
+39-50	ccddeex30 ffffffx8 22aa77x60 ffffffx10 22aa77x60 ffffffx12 ccddeex60
+51-80	ccddeex30 ffffffx8 22aa77x15 dd4400x45 ffffffx10 22aa77x15 dd4400x45 ffffffx12 ccddeex60
+81-95	ccddeex30 ffffffx8 22aa77x60 ffffffx10 22aa77x60 ffffffx12 ccddeex60
+96-113	ccddeex30 ffffffx8 22aa77x42 0000ccx18 ffffffx10 22aa77x42 0000ccx18 ffffffx12 ccddeex60
+114-143	ccddeex30 ffffffx150 ccddeex60
+144-179	ccddeex240
+# scroll-to 1.5
+0-23	ccddeex240
+24-68	ccddeex30 00aa00x150 ccddeex60
+69-128	ccddeex30 0000aax150 ccddeex60
+129-143	ccddeex30 aaaa00x150 ccddeex60
+144-179	ccddeex240
+# scroll-anchor 1.5
+0-23	ccddeex240
+24-68	ccddeex30 00aa00x150 ccddeex60
+69-143	ccddeex30 0000aax150 ccddeex60
+144-179	ccddeex240
+# scroll-fixed 1.5
+0-23	ccddeex240
+24-31	ccddeex30 ffffffx60 aa0000x30 ffffffx60 ccddeex60
+32-61	ccddeex30 ffffffx60 aa0000x30 ffffffx23 0000aax30 ffffffx7 ccddeex60
+62-68	ccddeex30 ffffffx60 aa0000x30 ffffffx60 ccddeex60
+69-83	ccddeex30 ffffffx150 ccddeex60
+84-143	ccddeex30 ff99ccx150 ccddeex60
+144-179	ccddeex240
+# clear 1.5
+0-23	ccddeex240
+24-68	ccddeex30 dd4400x60 ccddeex150
+69-179	ccddeex240
+# clear-over-background 1.5
+0-23	ccddeex240
+24-68	ccddeex30 dd4400x60 ff88ccx90 ccddeex60
+69-143	ccddeex30 ff88ccx150 ccddeex60
+144-179	ccddeex240
+# clear-cross 1.5
+0-23	ccddeex240
+24-68	ccddeex30 dd4400x60 ff88ccx90 ccddeex60
+69-143	ccddeex30 ff88ccx150 ccddeex60
+144-179	ccddeex240
+# half 1.5
+0-23	ccddeex240
+24-53	ccddeex30 dd4400x30 666ef7x120 ccddeex60
+54-59	ccddeex30 666ef7x150 ccddeex60
+60-134	ccddeex30 666ef7x45 7f7f80x90 666ef7x15 ccddeex60
+135-143	ccddeex30 666ef7x150 ccddeex60
+144-179	ccddeex240
+# blank 1.5
+0-23	ccddeex240
+24-143	ccddeex30 99cc33x150 ccddeex60
+144-179	ccddeex240
+# blank-plain 1.5
+0-179	ccddeex240
+# radius 1.5
+0-23	ccddeex240
+24-24	ccddeex53 97cdc9x1 72c2afx1 63bda4x1 54b99ax1 45b490x1 36b085x1 27ac7bx1 22aa77x90 27ac7bx1 36b085x1 45b490x1 54b99ax1 63bda4x1 72c2afx1 97cdc9x1 ccddeex83
+25-25	ccddeex49 c0d9e6x1 8ecac3x1 59bb9ex1 2aad7dx1 22aa77x104 2aad7dx1 59bb9ex1 8fcbc3x1 c0d9e6x1 ccddeex79
+26-26	ccddeex47 aad3d7x1 51b897x1 22aa77x112 52b998x1 a9d3d5x1 ccddeex77
+27-27	ccddeex45 b3d5ddx1 59bb9ex1 22aa77x116 5abb9ex1 b2d5dcx1 ccddeex75
+28-28	ccddeex43 b8d7e0x1 65bea6x1 24ab79x1 22aa77x118 24ab79x1 66bea6x1 bad7e1x1 ccddeex73
+29-29	ccddeex42 99cecax1 2bac7dx1 22aa77x122 2bac7dx1 97cdc9x1 ccddeex72
+30-30	ccddeex41 77c4b3x1 22aa77x126 79c4b4x1 ccddeex71
+31-31	ccddeex39 c5dbe9x1 5cbb9fx1 22aa77x128 5ebca1x1 c5dbe9x1 ccddeex69
+32-32	ccddeex38 bbd8e2x1 41b38dx1 22aa77x130 42b48ex1 bad7e1x1 ccddeex68
+33-33	ccddeex37 c5dbe9x1 42b48dx1 22aa77x132 42b48ex1 c5dbe9x1 ccddeex67
+34-34	ccddeex37 5abb9ex1 22aa77x134 5cbb9fx1 ccddeex67
+35-35	ccddeex36 7cc5b6x1 22aa77x136 7cc5b6x1 ccddeex66
+36-36	ccddeex35 93ccc5x1 23aa78x1 22aa77x8 dd4400x45 22aa77x83 23aa78x1 9aceccx1 ccddeex65
+37-37	ccddeex34 c1d9e6x1 30ae81x1 22aa77x9 dd4400x45 22aa77x84 31ae82x1 c2dae7x1 ccddeex64
+38-38	ccddeex34 71c1aex1 22aa77x10 dd4400x45 22aa77x85 71c1aex1 ccddeex64
+39-39	ccddeex33 b7d7dfx1 27ab7ax1 22aa77x10 dd4400x45 22aa77x85 27ab7bx1 bcd8e3x1 ccddeex63
+40-40	ccddeex33 61bca3x1 22aa77x11 dd4400x45 22aa77x86 66bea7x1 ccddeex63
+41-41	ccddeex32 afd4d9x1 24ab78x1 22aa77x11 dd4400x45 22aa77x86 24ab78x1 aed4d9x1 ccddeex62
+42-42	ccddeex32 51b897x1 22aa77x12 dd4400x45 22aa77x87 51b897x1 ccddeex62
+43-43	ccddeex31 c1d9e6x1 26ac7ax1 22aa77x12 dd4400x45 22aa77x87 26ac7ax1 c2dae7x1 ccddeex61
+44-44	ccddeex31 90ccc5x1 22aa77x13 dd4400x45 22aa77x88 90ccc5x1 ccddeex61
+45-45	ccddeex31 5cbb9fx1 22aa77x13 dd4400x45 22aa77x88 61bca3x1 ccddeex61
+46-46	ccddeex30 cbddedx1 2bac7dx1 22aa77x13 dd4400x45 22aa77x88 33af83x1 cbddedx1 ccddeex60
+47-47	ccddeex30 a6d1d3x1 22aa77x14 dd4400x45 22aa77x89 a6d1d3x1 ccddeex60
+48-48	ccddeex30 81c7b9x1 22aa77x14 dd4400x45 22aa77x89 81c7b9x1 ccddeex60
+49-49	ccddeex30 6cc0abx1 22aa77x14 dd4400x45 22aa77x89 71c1aex1 ccddeex60
+50-50	ccddeex30 5cbb9fx1 22aa77x14 dd4400x45 22aa77x89 61bca3x1 ccddeex60
+51-51	ccddeex30 4cb794x1 22aa77x14 dd4400x45 22aa77x89 4cb794x1 ccddeex60
+52-52	ccddeex30 3bb289x1 22aa77x14 dd4400x45 22aa77x89 3bb289x1 ccddeex60
+53-53	ccddeex30 2cad7ex1 22aa77x14 dd4400x45 22aa77x89 2cad7ex1 ccddeex60
+54-65	ccddeex30 22aa77x15 dd4400x45 22aa77x90 ccddeex60
+66-113	ccddeex30 22aa77x150 ccddeex60
+114-114	ccddeex30 2cad7ex1 22aa77x148 2cad7ex1 ccddeex60
+115-115	ccddeex30 3bb289x1 22aa77x148 3bb289x1 ccddeex60
+116-116	ccddeex30 4cb794x1 22aa77x148 4cb794x1 ccddeex60
+117-117	ccddeex30 5cbb9fx1 22aa77x148 5cbb9fx1 ccddeex60
+118-118	ccddeex30 6cc0abx1 22aa77x148 6cc0abx1 ccddeex60
+119-119	ccddeex30 7cc5b6x1 22aa77x148 7cc5b6x1 ccddeex60
+120-120	ccddeex30 9bceccx1 22aa77x148 9bceccx1 ccddeex60
+121-121	ccddeex30 c7dbebx1 2cad7ex1 22aa77x146 2bac7dx1 c7dbebx1 ccddeex60
+122-122	ccddeex31 5cbb9fx1 22aa77x146 5cbb9fx1 ccddeex61
+123-123	ccddeex31 90ccc5x1 22aa77x146 90ccc5x1 ccddeex61
+124-124	ccddeex31 c2dae7x1 26ac7ax1 22aa77x144 26ac7ax1 c1d9e6x1 ccddeex61
+125-125	ccddeex32 51b897x1 22aa77x144 51b897x1 ccddeex62
+126-126	ccddeex32 aed4d9x1 22aa77x129 0000ccx15 8fafd6x1 ccddeex62
+127-127	ccddeex33 5cbb9fx1 22aa77x128 0000ccx14 1f40bcx1 ccddeex63
+128-128	ccddeex33 b5d6dex1 24ab78x1 22aa77x127 0000ccx13 0106c9x1 9fbbddx1 ccddeex63
+129-129	ccddeex34 66bea7x1 22aa77x127 0000ccx13 2f54bdx1 ccddeex64
+130-130	ccddeex34 bcd8e3x1 27ab7bx1 22aa77x126 0000ccx12 020ac7x1 acc6e1x1 ccddeex64
+131-131	ccddeex35 89c9bfx1 22aa77x126 0000ccx12 6489c8x1 ccddeex65
+132-132	ccddeex36 71c1aex1 22aa77x125 0000ccx11 345abex1 ccddeex66
+133-133	ccddeex36 cadcedx1 5abb9ex1 22aa77x124 0000ccx10 1c3dbcx1 c8daedx1 ccddeex66
+134-134	ccddeex37 c5dbe9x1 42b48dx1 22aa77x123 0000ccx9 0b20c0x1 bed3e7x1 ccddeex67
+135-135	ccddeex38 b7d6e0x1 35af84x1 22aa77x122 0000ccx8 0613c3x1 a3bfdex1 ccddeex68
+136-136	ccddeex39 c5dbe9x1 5ebca1x1 22aa77x121 0000ccx7 2143bcx1 bdd2e7x1 ccddeex69
+137-137	ccddeex41 79c4b4x1 22aa77x120 0000ccx5 0001cbx1 3e65bfx1 ccddeex71
+138-138	ccddeex42 97cdc9x1 28ac7cx1 22aa77x118 0000ccx4 020ac7x1 688dc9x1 ccddeex72
+139-139	ccddeex43 bad7e1x1 66bea7x1 24ab79x1 22aa77x116 0000ccx2 0003cax1 284bbdx1 a8c2dfx1 ccddeex73
+140-140	ccddeex45 b2d5dcx1 5bbb9fx1 22aa77x115 0001cbx1 1d3ebdx1 99b7dax1 ccddeex75
+141-141	ccddeex47 a9d3d5x1 52b998x1 22aa77x112 51b897x1 89aad4x1 ccddeex77
+142-142	ccddeex49 c0d9e6x1 8fcbc3x1 59bb9ex1 2aad7dx1 22aa77x104 2aad7dx1 59bb9ex1 8ecac3x1 c0d9e6x1 ccddeex79
+143-143	ccddeex53 97cdc9x1 72c2afx1 63bda4x1 54b99ax1 45b490x1 36b085x1 27ac7bx1 22aa77x90 27ac7bx1 36b085x1 45b490x1 54b99ax1 63bda4x1 73c2b0x1 9acecbx1 ccddeex83
+144-179	ccddeex240
+# radius-border-padding 1.5
+0-23	ccddeex240
+24-24	ccddeex58 c1b9ddx1 b595ccx1 ae7ec1x1 a767b7x1 a150adx1 9939a2x1 922298x1 8b0b8dx1 880088x108 8b0b8dx1 922298x1 9939a2x1 a150adx1 a767b7x1 af7ec2x1 b696cdx1 c1b9ddx1 ccddeex58
+25-25	ccddeex54 cbdaedx1 bba4d4x1 a663b5x1 922097x1 880088x124 922197x1 a664b5x1 bba7d5x1 cbdaedx1 ccddeex54
+26-26	ccddeex52 b592ccx1 9f4baax1 8b0c8dx1 880088x130 8b0c8dx1 9f4cabx1 b595ccx1 ccddeex52
+27-27	ccddeex49 cbdaedx1 b289c7x1 901b94x1 880088x136 911d95x1 b28cc8x1 cbdbedx1 ccddeex49
+28-28	ccddeex47 ccdceex1 b592ccx1 922298x1 880088x140 932499x1 b595ccx1 ccdceex1 ccddeex47
+29-29	ccddeex46 b79bcfx1 952a9bx1 880088x144 952c9cx1 b89ed1x1 ccddeex46
+30-30	ccddeex44 cad7ebx1 9e49a9x1 880088x148 a04eacx1 cad7ebx1 ccddeex44
+31-31	ccddeex43 c6cce6x1 962d9dx1 880088x150 962d9dx1 c6cce6x1 ccddeex43
+32-32	ccddeex42 c0b7dcx1 8f1993x1 880088x152 8f1993x1 c1badex1 ccddeex42
+33-33	ccddeex41 b699cex1 8a088cx1 880088x16 9b2472x1 be654ax1 cd8039x1 d8942dx1 e3a920x1 eebd13x1 fbd604x1 ffdd00x108 fbd604x1 eebd13x1 e3a920x1 d8942dx1 cc7f39x1 bd634bx1 9a2372x1 880088x16 8b0a8dx1 b89dd0x1 ccddeex41
+34-34	ccddeex40 b084c5x1 880088x15 a73a64x1 ca7b3cx1 f1c211x1 ffdd00x122 f1c211x1 ca7b3cx1 a63865x1 880088x15 b084c5x1 ccddeex40
+35-35	ccddeex39 b9a1d2x1 880088x13 890485x1 b75852x1 f3c60ex1 ffdd00x128 f3c60ex1 b65752x1 890386x1 880088x12 880188x1 b99fd1x1 ccddeex39
+36-36	ccddeex38 c1b9ddx1 8a098cx1 880088x12 af495bx1 edbc14x1 ffdd00x132 edbc14x1 ae475cx1 880088x12 8b0a8cx1 c0b8ddx1 ccddeex38
+37-37	ccddeex37 c6cbe6x1 8f1893x1 880088x11 8d0982x1 db9b28x1 ffdd00x136 db9b28x1 8d0982x1 880088x11 8f1993x1 c7cee7x1 ccddeex37
+38-38	ccddeex36 cad6ebx1 952c9cx1 880088x11 981e75x1 ecbb14x1 ffdd00x138 ecbb14x1 981e75x1 880088x11 97329fx1 cad8ecx1 ccddeex36
+39-39	ccddeex36 9e47a9x1 880088x11 a93d62x1 f8d007x1 ffdd00x10 ddd512x1 a4c830x1 7fc044x1 63b953x1 49b362x1 2eac70x1 22aa77x108 2eac70x1 49b362x1 64b953x1 7fc044x1 a4c830x1 ddd512x1 ffdd00x10 f8d007x1 a63864x1 880088x11 a04facx1 ccddeex36
+40-40	ccddeex35 b595ccx1 880088x10 880187x1 c16b46x1 ffdc01x1 ffdd00x8 c7d01ex1 71bc4cx1 39b06ax1 22aa77x120 39b06ax1 71bc4cx1 c7d01ex1 ffdd00x8 fedb01x1 c06947x1 880088x11 b699cex1 ccddeex35
+41-41	ccddeex34 cbdaecx1 901b94x1 880088x10 c47142x1 ffdd00x8 ded512x1 65ba52x1 22aa77x126 66ba52x1 ded512x1 ffdd00x8 c47043x1 880088x10 922197x1 cbdbedx1 ccddeex34
+42-42	ccddeex34 b083c4x1 880088x10 ae475bx1 ffdd00x7 ecd80ax1 7dbf46x1 25ab75x1 22aa77x128 25ab75x1 7dbf46x1 ecd80ax1 ffdd00x7 af495ax1 880088x10 b287c6x1 ccddeex34
+43-43	ccddeex33 c9d3e9x1 8d1290x1 880088x9 a02c6cx1 fbd603x1 ffdd00x6 edd809x1 56b65bx1 22aa77x132 58b759x1 f2da07x1 ffdd00x6 fbd603x1 9e296ex1 880088x9 8e1391x1 c9d6eax1 ccddeex33
+44-44	ccddeex33 aa71bbx1 880088x9 93147bx1 f5cb0ax1 ffdd00x6 e1d610x1 3fb167x1 22aa77x134 47b263x1 e0d510x1 ffdd00x6 f3c70dx1 93157ax1 880088x9 ac75bex1 ccddeex33
+45-45	ccddeex32 c7cde6x1 8a098cx1 880088x9 dc9c28x1 ffdd00x6 cbd11cx1 33ae6dx1 22aa77x136 34ae6dx1 d2d318x1 ffdd00x6 da982ax1 880088x9 8b0c8dx1 c8d0e8x1 ccddeex32
+46-46	ccddeex32 ad79c0x1 880088x9 a53666x1 ffdd00x6 f2d906x1 42b165x1 22aa77x138 4cb460x1 f2da07x1 ffdd00x6 a23269x1 880088x9 ae7ec1x1 ccddeex32
+47-47	ccddeex32 9936a1x1 880088x9 ebb816x1 ffdd00x5 fddc01x1 5fb855x1 22aa77x140 61b855x1 fddc01x1 ffdd00x5 e7b11ax1 880088x9 9a3aa3x1 ccddeex32
+48-48	ccddeex31 c8d0e8x1 880289x1 880088x8 b24f57x1 ffdd00x6 a4c830x1 22aa77x142 a4c830x1 ffdd00x6 b14d58x1 880088x8 880289x1 c8d0e8x1 ccddeex31
+49-49	ccddeex31 b38dc9x1 880088x8 8a0485x1 f2c60dx1 ffdd00x5 f3da06x1 34ae6dx1 22aa77x142 34ae6dx1 f2d906x1 ffdd00x5 f0c111x1 8a0485x1 880088x8 b592ccx1 ccddeex31
+50-50	ccddeex31 9f4baax1 880088x8 ae475cx1 ffdd00x6 89c13fx1 22aa77x144 89c13fx1 ffdd00x6 ad465cx1 880088x8 a04facx1 ccddeex31
+51-51	ccddeex30 cbdaecx1 8a078bx1 880088x8 d08536x1 ffdd00x5 dad413x1 28ab73x1 22aa77x12 dd4400x45 22aa77x87 28ab73x1 e4d70ex1 ffdd00x5 cf8437x1 880088x8 8b0c8dx1 cbdaecx1 ccddeex30
+52-52	ccddeex30 b9a2d2x1 880088x9 f2c60dx1 ffdd00x5 89c13fx1 22aa77x13 dd4400x45 22aa77x88 89c13fx1 ffdd00x5 f1c30fx1 880088x9 bba6d5x1 ccddeex30
+53-53	ccddeex30 ac77bfx1 880088x8 9c2571x1 ffdd00x6 43b264x1 22aa77x13 dd4400x45 22aa77x88 43b264x1 ffdd00x6 9a2273x1 880088x8 ae7cc1x1 ccddeex30
+54-54	ccddeex30 a765b6x1 880088x8 bd644ax1 ffdd00x5 dcd513x1 22aa77x14 dd4400x45 22aa77x89 dcd513x1 ffdd00x5 bc604dx1 880088x8 a869b8x1 ccddeex30
+55-55	ccddeex30 a152aex1 880088x8 d38c31x1 ffdd00x5 97c538x1 22aa77x14 dd4400x45 22aa77x89 97c538x1 ffdd00x5 d18834x1 880088x8 a256afx1 ccddeex30
+56-56	ccddeex30 9b3fa4x1 880088x8 de9f26x1 ffdd00x5 6dbb4ex1 22aa77x14 dd4400x45 22aa77x89 6dbb4ex1 ffdd00x5 db9b28x1 880088x8 9d43a7x1 ccddeex30
+57-57	ccddeex30 952c9cx1 880088x8 e8b11bx1 ffdd00x5 58b759x1 22aa77x14 dd4400x45 22aa77x89 58b759x1 ffdd00x5 e5ad1dx1 880088x8 97319ex1 ccddeex30
+58-58	ccddeex30 8f1993x1 880088x8 f2c40fx1 ffdd00x5 3cb068x1 22aa77x14 dd4400x45 22aa77x89 43b264x1 ffdd00x5 f0c012x1 880088x8 901e95x1 ccddeex30
+59-59	ccddeex30 890489x1 880088x8 fcd802x1 ffdd00x5 28ab73x1 22aa77x14 dd4400x45 22aa77x89 2fad70x1 ffdd00x5 f9d206x1 880088x8 8b0b8dx1 ccddeex30
+60-80	ccddeex30 880088x9 ffdd00x6 22aa77x15 dd4400x45 22aa77x90 ffdd00x6 880088x9 ccddeex30
+81-137	ccddeex30 880088x9 ffdd00x6 22aa77x150 ffdd00x6 880088x9 ccddeex30
+138-138	ccddeex30 8b0a8dx1 880088x8 fad306x1 ffdd00x5 2fad70x1 22aa77x148 2fad70x1 ffdd00x5 fad306x1 880088x8 8b0a8dx1 ccddeex30
+139-139	ccddeex30 911f96x1 880088x8 efbf12x1 ffdd00x5 43b264x1 22aa77x148 43b264x1 ffdd00x5 efbe13x1 880088x8 911f96x1 ccddeex30
+140-140	ccddeex30 98329fx1 880088x8 e4ab1ex1 ffdd00x5 58b759x1 22aa77x148 58b759x1 ffdd00x5 e3aa1fx1 880088x8 97339fx1 ccddeex30
+141-141	ccddeex30 9d46a8x1 880088x8 da972bx1 ffdd00x5 6dbb4ex1 22aa77x131 0000ccx17 2540a0x1 ffdd00x5 d8952cx1 880088x8 9d48a9x1 ccddeex30
+142-142	ccddeex30 a45bb2x1 880088x8 cf8437x1 ffdd00x5 97c538x1 22aa77x131 0000ccx17 50687dx1 ffdd00x5 cd8039x1 880088x8 a55db3x1 ccddeex30
+143-143	ccddeex30 aa6fbbx1 880088x8 b85a50x1 ffdd00x5 dcd513x1 22aa77x131 0000ccx17 b9b330x1 ffdd00x5 b65752x1 880088x8 ab71bcx1 ccddeex30
+144-144	ccddeex30 b084c5x1 880088x8 951879x1 ffdd00x6 43b264x1 22aa77x130 0000ccx16 0a1bbbx1 ffdd00x6 94167ax1 880088x8 b186c6x1 ccddeex30
+145-145	ccddeex30 bdaed8x1 880088x9 ecba15x1 ffdd00x5 82c043x1 22aa77x130 0000ccx16 405a8ax1 ffdd00x5 eab717x1 880088x9 bfb1dax1 ccddeex30
+146-146	ccddeex30 cbdcedx1 8d1290x1 880088x8 cb7c3cx1 ffdd00x5 e1d610x1 24ab75x1 22aa77x129 0000ccx15 0002cax1 c6bb27x1 ffdd00x5 c9783ex1 880088x8 8d118fx1 ccddeex31
+147-147	ccddeex31 a152aex1 880088x8 a83d62x1 ffdd00x6 7bbe47x1 22aa77x129 0000ccx15 314d95x1 ffdd00x6 a73a64x1 880088x8 a155afx1 ccddeex31
+148-148	ccddeex31 b491cbx1 880088x8 890286x1 efbf12x1 ffdd00x5 ead80bx1 28ab73x1 22aa77x128 0000ccx14 0106c9x1 d7c61bx1 ffdd00x5 efc011x1 880186x1 880088x8 b595ccx1 ccddeex31
+149-149	ccddeex31 c8d0e8x1 880289x1 880088x8 b14d58x1 ffdd00x6 82c043x1 22aa77x128 0000ccx14 405a8ax1 ffdd00x6 af4a5ax1 880088x8 880289x1 c9d4eax1 ccddeex31
+150-150	ccddeex32 9936a1x1 880088x9 ecba15x1 ffdd00x5 f7db04x1 53b65cx1 22aa77x127 0000ccx13 1126b3x1 f0d40ax1 ffdd00x5 eab617x1 880088x9 9938a2x1 ccddeex32
+151-151	ccddeex32 ac76bex1 880088x9 ac435fx1 ffdd00x6 edd809x1 42b165x1 22aa77x126 0000ccx12 0918bex1 dcc817x1 ffdd00x6 aa3f61x1 880088x9 ad79c0x1 ccddeex32
+152-152	ccddeex32 c6cae5x1 8a098cx1 880088x9 e5ae1cx1 ffdd00x6 dfd611x1 33ae6dx1 22aa77x125 0000ccx11 030dc4x1 c1b729x1 ffdd00x6 e6b01bx1 880088x9 8a088bx1 c7cee7x1 ccddeex32
+153-153	ccddeex33 aa70bbx1 880088x9 991f74x1 f8d007x1 ffdd00x6 e3d60fx1 4cb460x1 22aa77x124 0000ccx10 0d21b8x1 c8bc25x1 ffdd00x6 f7ce09x1 991f74x1 880088x9 ab73bdx1 ccddeex33
+154-154	ccddeex33 c9d3e9x1 8d1290x1 880088x9 a53666x1 fcd802x1 ffdd00x6 f6db05x1 66ba52x1 22aa77x123 0000ccx9 1d37a7x1 eed30ax1 ffdd00x6 fcd802x1 a23169x1 880088x9 8e1692x1 cad6ebx1 ccddeex33
+155-155	ccddeex34 b185c6x1 880088x10 b14d58x1 ffdd00x7 fedd00x1 abca2dx1 32ae6ex1 22aa77x121 0000ccx7 030dc4x1 677b6bx1 fddc01x1 ffdd00x7 b14d58x1 880088x10 b289c7x1 ccddeex34
+156-156	ccddeex34 cbdbedx1 922097x1 880088x10 c67341x1 ffdd00x8 eed909x1 77be48x1 22aa76x1 22aa77x119 0000ccx5 0001cbx1 2d4899x1 dcc817x1 ffdd00x8 c47043x1 880088x10 932498x1 cbdcedx1 ccddeex34
+157-157	ccddeex35 b89cd0x1 880088x11 c36d45x1 ffdd00x9 cbd11cx1 6bbb4fx1 2bac71x1 22aa77x117 0000ccx3 0208c8x1 233ea3x1 9ba045x1 ffdd00x9 c16b46x1 880088x11 b99fd1x1 ccddeex35
+158-158	ccddeex36 a152adx1 880088x11 ac445ex1 fad405x1 ffdd00x10 bacd25x1 74bc4ax1 50b55dx1 43b264x1 35ae6cx1 22aa77x110 35ae6cx1 42b165x1 1126b3x1 2e4a99x1 869154x1 ffdd00x10 fad405x1 ac445ex1 880088x11 a153aex1 ccddeex36
+159-159	ccddeex36 cad8ecx1 97339fx1 880088x11 9c2570x1 f2c60dx1 ffdd00x138 f1c30fx1 9c2570x1 880088x11 97319ex1 cbdaecx1 ccddeex36
+160-160	ccddeex37 c7cde6x1 8f1993x1 880088x11 8f0f7ex1 cb7e3ax1 fdd902x1 ffdd00x134 fdd803x1 ca7a3dx1 8f0d80x1 880088x11 901b94x1 c7cee7x1 ccddeex37
+161-161	ccddeex38 c0b7dcx1 8b0a8cx1 880088x12 9a2273x1 dd9d27x1 ffdd00x132 db9a29x1 992074x1 880088x12 8b0c8dx1 c2bddfx1 ccddeex38
+162-162	ccddeex39 b89dd0x1 880088x14 a73964x1 ecba15x1 ffdd00x128 ecba15x1 a53666x1 880088x13 880188x1 bba6d4x1 ccddeex39
+163-163	ccddeex40 b082c4x1 880088x15 a23269x1 c67440x1 f0c012x1 ffdd00x122 ecb916x1 c7763fx1 a1306ax1 880088x15 b084c5x1 ccddeex40
+164-164	ccddeex41 b79acfx1 8a088cx1 880088x16 9a2273x1 be654ax1 cd8039x1 d8942dx1 e3a920x1 eebd13x1 ffdd00x109 f9d107x1 eebd13x1 e3a920x1 d8942dx1 cc7f39x1 be654ax1 971c77x1 880088x16 8b0a8dx1 b89dd0x1 ccddeex41
+165-165	ccddeex42 c0b7dcx1 8f1993x1 880088x152 8f1993x1 c1badex1 ccddeex42
+166-166	ccddeex43 c6cce6x1 962d9dx1 880088x150 97329fx1 c6cce6x1 ccddeex43
+167-167	ccddeex44 cad7ebx1 a04eacx1 880088x148 a04eacx1 cad9ecx1 ccddeex44
+168-168	ccddeex46 b79acfx1 932499x1 880088x144 942599x1 b79bcfx1 ccddeex46
+169-169	ccddeex47 cbdaedx1 b185c6x1 8e1692x1 880088x140 8f1793x1 b186c6x1 cbdbedx1 ccddeex47
+170-170	ccddeex49 c9d5eax1 aa71bbx1 8c0c8ex1 880088x136 8b0c8dx1 aa72bcx1 c9d5eax1 ccddeex49
+171-171	ccddeex51 c8d2e8x1 b38ec9x1 9c42a6x1 89068ax1 880088x130 8a068bx1 9c44a7x1 b38ec9x1 c9d3e9x1 ccddeex51
+172-172	ccddeex54 c7d0e7x1 b28ac7x1 9b3fa4x1 880489x1 880088x124 89058ax1 9b3fa5x1 b38ac8x1 c7d0e7x1 ccddeex54
+173-173	ccddeex57 c7cee7x1 b083c4x1 a663b5x1 a253afx1 9d45a8x1 9835a0x1 942599x1 8e1692x1 880088x109 8a078bx1 8e1692x1 942599x1 9835a0x1 9d45a8x1 a254afx1 a664b5x1 b084c5x1 c8d0e8x1 ccddeex57
+174-179	ccddeex240
+# radius-cross 1.5
+0-23	ccddeex240
+24-24	ccddeex53 96cdc8x1 72c2afx1 62bda4x1 53b899x1 45b48fx1 36b085x1 27ab7bx1 22aa77x90 27ab7bx1 36b085x1 45b48fx1 53b899x1 62bda4x1 72c2afx1 96cdc8x1 ccddeex83
+25-25	ccddeex49 c0d9e5x1 8ecac2x1 59ba9ex1 29ac7cx1 22aa77x104 29ac7cx1 59ba9ex1 8ecac3x1 c0d9e5x1 ccddeex79
+26-26	ccddeex47 aad3d6x1 51b898x1 22aa77x112 51b898x1 a8d2d5x1 ccddeex77
+27-27	ccddeex45 b3d5dcx1 59ba9ex1 22aa77x116 5aba9ex1 b2d5dbx1 ccddeex75
+28-28	ccddeex43 b7d6dfx1 65bea5x1 24aa78x1 22aa77x118 24aa78x1 65bea6x1 bad7e1x1 ccddeex73
+29-29	ccddeex42 98cdcax1 2bac7dx1 22aa77x122 2bac7dx1 96cdc8x1 ccddeex72
+30-30	ccddeex41 77c3b2x1 22aa77x126 79c4b4x1 ccddeex71
+31-31	ccddeex39 c5dbe9x1 5bbb9fx1 22aa77x128 5ebca1x1 c4dae8x1 ccddeex69
+32-32	ccddeex38 bad7e1x1 41b38cx1 22aa77x130 42b38dx1 bad7e1x1 ccddeex68
+33-33	ccddeex37 c5dbe9x1 41b38dx1 22aa77x132 42b38dx1 c5dbe9x1 ccddeex67
+34-34	ccddeex37 5aba9ex1 22aa77x134 5bbb9fx1 ccddeex67
+35-35	ccddeex36 7bc4b5x1 22aa77x136 7bc4b5x1 ccddeex66
+36-36	ccddeex35 92cbc6x1 23aa77x1 22aa77x8 dd4400x45 22aa77x83 23aa77x1 9acecbx1 ccddeex65
+37-37	ccddeex34 c2dae7x1 2fae80x1 22aa77x9 dd4400x45 22aa77x84 31ae81x1 c1d9e6x1 ccddeex64
+38-38	ccddeex34 71c1aex1 22aa77x10 dd4400x45 22aa77x85 71c1aex1 ccddeex64
+39-39	ccddeex33 b6d6dfx1 26ab7ax1 22aa77x10 dd4400x45 22aa77x85 27ab7ax1 bcd8e2x1 ccddeex63
+40-40	ccddeex33 61bca3x1 22aa77x11 dd4400x45 22aa77x86 66bea6x1 ccddeex63
+41-41	ccddeex32 afd4dax1 23aa78x1 22aa77x11 dd4400x45 22aa77x86 23aa78x1 add3d8x1 ccddeex62
+42-42	ccddeex32 51b898x1 22aa77x12 dd4400x45 22aa77x87 51b898x1 ccddeex62
+43-43	ccddeex31 c2dae7x1 25ab79x1 22aa77x12 dd4400x45 22aa77x87 25ab79x1 c1d9e6x1 ccddeex61
+44-44	ccddeex31 90cbc4x1 22aa77x13 dd4400x45 22aa77x88 90cbc4x1 ccddeex61
+45-45	ccddeex31 5bbb9fx1 22aa77x13 dd4400x45 22aa77x88 61bca3x1 ccddeex61
+46-46	ccddeex30 cadcedx1 2bac7dx1 22aa77x13 dd4400x45 22aa77x88 33af83x1 cadcedx1 ccddeex60
+47-47	ccddeex30 a6d1d3x1 22aa77x14 dd4400x45 22aa77x89 a6d1d3x1 ccddeex60
+48-48	ccddeex30 80c6b9x1 22aa77x14 dd4400x45 22aa77x89 80c6b9x1 ccddeex60
+49-49	ccddeex30 6bc0aax1 22aa77x14 dd4400x45 22aa77x89 71c1aex1 ccddeex60
+50-50	ccddeex30 5bbb9fx1 22aa77x14 dd4400x45 22aa77x89 61bca3x1 ccddeex60
+51-51	ccddeex30 4bb694x1 22aa77x14 dd4400x45 22aa77x89 4bb694x1 ccddeex60
+52-52	ccddeex30 3bb189x1 22aa77x14 dd4400x45 22aa77x89 3bb189x1 ccddeex60
+53-53	ccddeex30 2bac7dx1 22aa77x14 dd4400x45 22aa77x89 2bac7dx1 ccddeex60
+54-65	ccddeex30 22aa77x15 dd4400x45 22aa77x90 ccddeex60
+66-113	ccddeex30 22aa77x150 ccddeex60
+114-114	ccddeex30 2bac7dx1 22aa77x148 2bac7dx1 ccddeex60
+115-115	ccddeex30 3bb189x1 22aa77x148 3bb189x1 ccddeex60
+116-116	ccddeex30 4bb694x1 22aa77x148 4bb694x1 ccddeex60
+117-117	ccddeex30 5bbb9fx1 22aa77x148 5bbb9fx1 ccddeex60
+118-118	ccddeex30 6bc0aax1 22aa77x148 6bc0aax1 ccddeex60
+119-119	ccddeex30 7bc4b5x1 22aa77x148 7bc4b5x1 ccddeex60
+120-120	ccddeex30 9bceccx1 22aa77x148 9bceccx1 ccddeex60
+121-121	ccddeex30 c7dbeax1 2bac7dx1 22aa77x146 2bac7dx1 c7dbeax1 ccddeex60
+122-122	ccddeex31 5bbb9fx1 22aa77x146 5bbb9fx1 ccddeex61
+123-123	ccddeex31 90cbc4x1 22aa77x146 90cbc4x1 ccddeex61
+124-124	ccddeex31 c1d9e6x1 25ab79x1 22aa77x144 25ab79x1 c2dae7x1 ccddeex61
+125-125	ccddeex32 51b898x1 22aa77x144 51b898x1 ccddeex62
+126-126	ccddeex32 add3d8x1 22aa77x129 0000ccx15 a8b6e8x1 ccddeex62
+127-127	ccddeex33 5bbb9fx1 22aa77x128 0000ccx14 454bd7x1 ccddeex63
+128-128	ccddeex33 b5d6dex1 23aa78x1 22aa77x127 0000ccx13 0606cdx1 b1c0e9x1 ccddeex63
+129-129	ccddeex34 66bea6x1 22aa77x127 0000ccx13 585fdax1 ccddeex64
+130-130	ccddeex34 bcd8e2x1 27ab7ax1 22aa77x126 0000ccx12 0b0ccdx1 b9c9eax1 ccddeex64
+131-131	ccddeex35 88c8bfx1 22aa77x126 0000ccx12 8994e2x1 ccddeex65
+132-132	ccddeex36 71c1aex1 22aa77x125 0000ccx11 5e66dbx1 ccddeex66
+133-133	ccddeex36 cadcecx1 5aba9ex1 22aa77x124 0000ccx10 4247d7x1 c9daedx1 ccddeex66
+134-134	ccddeex37 c5dbe9x1 41b38dx1 22aa77x123 0000ccx9 2427d2x1 c4d4ecx1 ccddeex67
+135-135	ccddeex38 b8d7e0x1 2fae80x1 22aa77x122 0000ccx8 1618cfx1 b4c3eax1 ccddeex68
+136-136	ccddeex39 c4dae8x1 5ebca1x1 22aa77x121 0000ccx7 484ed8x1 c3d3ecx1 ccddeex69
+137-137	ccddeex41 79c4b4x1 22aa77x120 0000ccx6 6871ddx1 ccddeex71
+138-138	ccddeex42 96cdc8x1 28ab7bx1 22aa77x118 0000ccx4 0b0ccdx1 8c97e3x1 ccddeex72
+139-139	ccddeex43 bad7e1x1 66bea6x1 24aa78x1 22aa77x116 0000ccx2 0303ccx1 5057d9x1 b7c6eax1 ccddeex73
+140-140	ccddeex45 b2d5dbx1 5bbb9ex1 22aa77x115 0000ccx1 4248d7x1 aebde9x1 ccddeex75
+141-141	ccddeex47 a8d2d5x1 51b898x1 22aa77x112 53b899x1 a4b1e7x1 ccddeex77
+142-142	ccddeex49 c0d9e5x1 8ecac3x1 59ba9ex1 29ac7cx1 22aa77x104 29ac7cx1 59ba9ex1 8ecac3x1 c0d9e5x1 ccddeex79
+143-143	ccddeex53 96cdc8x1 72c2afx1 62bda4x1 53b899x1 45b48fx1 36b085x1 27ab7bx1 22aa77x90 27ab7bx1 36b085x1 45b48fx1 53b899x1 62bda4x1 72c2afx1 96cdc8x1 ccddeex83
+144-179	ccddeex240
+# fraction-down 1.5
+0-23	ccddeex240
+24-35	ccddeex31 22aa77x150 ccddeex59
+36-65	ccddeex31 22aa77x15 dd4400x45 22aa77x90 ccddeex59
+66-125	ccddeex31 22aa77x150 ccddeex59
+126-143	ccddeex31 22aa77x132 0000ccx18 ccddeex59
+144-179	ccddeex240
+# fraction-up 1.5
+0-24	ccddeex240
+25-36	ccddeex31 22aa77x150 ccddeex59
+37-66	ccddeex31 22aa77x15 dd4400x45 22aa77x90 ccddeex59
+67-126	ccddeex31 22aa77x150 ccddeex59
+127-144	ccddeex31 22aa77x132 0000ccx18 ccddeex59
+145-179	ccddeex240
+# fraction-size 1.5
+0-24	ccddeex240
+25-36	ccddeex30 22aa77x136 ccddeex74
+37-66	ccddeex30 22aa77x15 dd4400x45 22aa77x76 ccddeex74
+67-112	ccddeex30 22aa77x136 ccddeex74
+113-130	ccddeex30 22aa77x118 0000ccx18 ccddeex74
+131-179	ccddeex240
+# fraction-nested 1.5
+0-24	ccddeex240
+25-40	ccddeex31 ffffffx150 ccddeex59
+41-52	ccddeex31 ffffffx16 22aa77x90 ffffffx44 ccddeex59
+53-82	ccddeex31 ffffffx16 22aa77x15 dd4400x45 22aa77x30 ffffffx44 ccddeex59
+83-97	ccddeex31 ffffffx16 22aa77x90 ffffffx44 ccddeex59
+98-115	ccddeex31 ffffffx16 22aa77x72 0000ccx18 ffffffx44 ccddeex59
+116-144	ccddeex31 ffffffx150 ccddeex59
+145-179	ccddeex240
+# visibility-hidden 1.5
+0-179	ccddeex240
+# visibility-inside 1.5
+0-179	ccddeex240
+# display-none 1.5
+0-179	ccddeex240
+# z-order 1.5
+0-7	ccddeex240
+8-23	ccddeex8 ff0000x90 ccddeex142
+24-35	ccddeex8 ff0000x22 22aa77x150 ccddeex60
+36-65	ccddeex8 ff0000x22 22aa77x15 dd4400x45 22aa77x90 ccddeex60
+66-82	ccddeex8 ff0000x22 22aa77x150 ccddeex60
+83-89	ccddeex30 22aa77x150 ccddeex60
+90-143	ccddeex30 22aa77x105 0000ffx90 ccddeex15
+144-164	ccddeex135 0000ffx90 ccddeex15
+165-179	ccddeex240
+# z-negative 1.5
+0-23	ccddeex240
+24-35	ccddeex30 22aa77x150 ccddeex60
+36-44	ccddeex30 22aa77x15 dd4400x45 22aa77x90 ccddeex60
+45-65	ccddeex30 22aa77x15 dd4400x45 00ffffx150
+66-119	ccddeex30 22aa77x60 00ffffx150
+120-125	ccddeex30 22aa77x150 ccddeex60
+126-143	ccddeex30 22aa77x132 0000ccx18 ccddeex60
+144-179	ccddeex240
+# inner-z 1.5
+0-23	ccddeex240
+24-44	ccddeex30 dd4400x135 22aa77x15 ccddeex60
+45-113	ccddeex30 dd4400x75 00ffffx90 ccddeex45
+114-119	ccddeex30 22aa77x75 00ffffx90 ccddeex45
+120-143	ccddeex30 22aa77x150 ccddeex60
+144-179	ccddeex240
+# opacity 1.5
+0-23	ccddeex240
+24-35	ccddeex30 76c3b2x150 ccddeex60
+36-65	ccddeex30 76c3b2x15 d48f76x45 76c3b2x90 ccddeex60
+66-125	ccddeex30 76c3b2x150 ccddeex60
+126-143	ccddeex30 76c3b2x132 656ddcx18 ccddeex60
+144-179	ccddeex240
+# parent-opacity-clip 1.5
+0-23	ccddeex240
+24-29	ccddeex30 32ae82x120 ccddeex90
+30-59	ccddeex30 32ae82x9 db5217x45 32ae82x66 ccddeex90
+60-113	ccddeex30 32ae82x120 ccddeex90
+114-179	ccddeex240
+# clip-path 1.5
+0-41	ccddeex240
+42-65	ccddeex36 22aa77x9 dd4400x45 22aa77x60 ccddeex90
+66-134	ccddeex36 22aa77x114 ccddeex90
+135-179	ccddeex240
+# object-fit 1.5
+0-23	ccddeex240
+24-35	ccddeex30 22aa77x150 ccddeex60
+36-65	ccddeex30 22aa77x15 dd4400x45 22aa77x90 ccddeex60
+66-125	ccddeex30 22aa77x150 ccddeex60
+126-143	ccddeex30 22aa77x132 0000ccx18 ccddeex60
+144-179	ccddeex240
+# overflow-content 1.5
+0-23	ccddeex240
+24-83	ccddeex30 dd4400x150 ccddeex60
+84-113	ccddeex30 ffffffx150 ccddeex60
+114-143	ccddeex30 ffffffx90 0000ccx60 ccddeex60
+144-179	ccddeex240
+# scroller 1.5
+0-23	ccddeex240
+24-53	ccddeex30 ffffffx165 ccddeex45
+54-65	ccddeex30 22aa77x150 ffffffx15 ccddeex45
+66-95	ccddeex30 22aa77x15 dd4400x45 22aa77x90 ffffffx15 ccddeex45
+96-155	ccddeex30 22aa77x150 ffffffx15 ccddeex45
+156-158	ccddeex30 22aa77x132 0000ccx18 ffffffx15 ccddeex45
+159-179	ccddeex240
+# scheme-dark-in-light 1.5
+0-23	ccddeex240
+24-68	ccddeex30 dd4400x60 121212x90 ccddeex60
+69-143	ccddeex30 121212x150 ccddeex60
+144-179	ccddeex240
+# scheme-dark-in-dark 1.5
+0-23	ccddeex240
+24-68	ccddeex30 dd4400x60 ccddeex150
+69-179	ccddeex240
+# scheme-light-in-dark 1.5
+0-23	ccddeex240
+24-68	ccddeex30 dd4400x60 ffffffx90 ccddeex60
+69-143	ccddeex30 ffffffx150 ccddeex60
+144-179	ccddeex240
+# object 1.5
+0-23	ccddeex240
+24-35	ccddeex30 22aa77x150 ccddeex60
+36-65	ccddeex30 22aa77x15 dd4400x45 22aa77x90 ccddeex60
+66-125	ccddeex30 22aa77x150 ccddeex60
+126-143	ccddeex30 22aa77x132 0000ccx18 ccddeex60
+144-179	ccddeex240
+# embed 1.5
+0-23	ccddeex240
+24-35	ccddeex30 22aa77x150 ccddeex60
+36-65	ccddeex30 22aa77x15 dd4400x45 22aa77x90 ccddeex60
+66-125	ccddeex30 22aa77x150 ccddeex60
+126-143	ccddeex30 22aa77x132 0000ccx18 ccddeex60
+144-179	ccddeex240
+# sandbox 1.5
+0-23	ccddeex240
+24-35	ccddeex30 22aa77x150 ccddeex60
+36-65	ccddeex30 22aa77x15 dd4400x45 22aa77x90 ccddeex60
+66-125	ccddeex30 22aa77x150 ccddeex60
+126-143	ccddeex30 22aa77x132 0000ccx18 ccddeex60
+144-179	ccddeex240
+# data-url 1.5
+0-23	ccddeex240
+24-68	ccddeex30 ffaa00x60 006633x90 ccddeex60
+69-143	ccddeex30 006633x150 ccddeex60
+144-179	ccddeex240
+# written 1.5
+0-23	ccddeex240
+24-113	ccddeex30 ffaa00x38 330066x112 ccddeex60
+114-143	ccddeex30 330066x150 ccddeex60
+144-179	ccddeex240
+# transform-inside 1.5
+0-23	ccddeex240
+24-30	ccddeex30 22aa77x150 ccddeex60
+31-31	ccddeex30 22aa77x82 197f8cx1 1155a1x29 197f8cx1 22aa77x37 ccddeex60
+32-38	ccddeex30 22aa77x82 1155a1x1 0000ccx29 1155a1x1 22aa77x37 ccddeex60
+39-60	ccddeex30 22aa77x45 dd4400x30 22aa77x7 1155a1x1 0000ccx29 1155a1x1 22aa77x37 ccddeex60
+61-61	ccddeex30 22aa77x45 dd4400x30 22aa77x7 197f8cx1 1155a1x29 197f8cx1 22aa77x37 ccddeex60
+62-98	ccddeex30 22aa77x45 dd4400x30 22aa77x75 ccddeex60
+99-143	ccddeex30 22aa77x150 ccddeex60
+144-179	ccddeex240
+# translate 1.5
+0-36	ccddeex240
+37-37	ccddeex49 c1dae6x1 a1d0d0x149 c1dae6x1 ccddeex40
+38-48	ccddeex49 a1d0d0x1 22aa77x149 a1d0d0x1 ccddeex40
+49-49	ccddeex49 a1d0d0x1 22aa77x14 519059x1 80773bx44 519059x1 22aa77x89 a1d0d0x1 ccddeex40
+50-78	ccddeex49 a1d0d0x1 22aa77x14 80773bx1 dd4400x44 80773bx1 22aa77x89 a1d0d0x1 ccddeex40
+79-79	ccddeex49 a1d0d0x1 22aa77x14 519059x1 80773bx44 519059x1 22aa77x89 a1d0d0x1 ccddeex40
+80-138	ccddeex49 a1d0d0x1 22aa77x149 a1d0d0x1 ccddeex40
+139-139	ccddeex49 a1d0d0x1 22aa77x131 197f8cx1 1155a1x17 8cb6d0x1 ccddeex40
+140-156	ccddeex49 a1d0d0x1 22aa77x131 1155a1x1 0000ccx17 789ccfx1 ccddeex40
+157-157	ccddeex49 c1dae6x1 a1d0d0x131 8cb6d0x1 789ccfx17 b4cce4x1 ccddeex40
+158-179	ccddeex240
+# scale 1.5
+0-21	ffffffx225 ccddeex15
+22-22	ffffffx12 c7eaddx90 ffffffx123 ccddeex15
+23-39	ffffffx12 22aa77x90 ffffffx15 22aa77x90 ffffffx18 ccddeex15
+40-40	ffffffx12 22aa77x22 519059x1 80773bx67 ffffffx15 22aa77x90 ffffffx18 ccddeex15
+41-84	ffffffx12 22aa77x22 80773bx1 dd4400x67 ffffffx15 22aa77x22 80773bx1 dd4400x67 ffffffx18 ccddeex15
+85-85	ffffffx12 22aa77x22 519059x1 80773bx67 ffffffx15 22aa77x22 80773bx1 dd4400x67 ffffffx18 ccddeex15
+86-107	ffffffx12 22aa77x90 ffffffx15 22aa77x90 ffffffx18 ccddeex15
+108-108	ffffffx12 22aa77x63 0000ccx27 ffffffx15 22aa77x63 1155a1x27 ffffffx18 ccddeex15
+109-134	ffffffx12 22aa77x63 0000ccx27 ffffffx15 22aa77x63 0000ccx27 ffffffx18 ccddeex15
+135-135	ffffffx117 22aa76x63 1155a1x27 ffffffx18 ccddeex15
+136-179	ffffffx225 ccddeex15
+# rotate 1.5
+0-1	ccddeex240
+2-2	ccddeex54 c8dcecx1 51b897x1 a3d1d1x1 c8dcecx1 ccddeex182
+3-3	ccddeex54 a1d0d0x1 22aa77x3 69bfa9x1 b1d5dbx1 cbddedx1 ccddeex179
+4-4	ccddeex54 4bb694x1 22aa77x5 2bac7dx1 7fc6b8x1 bbd8e2x1 ccddeex177
+5-5	ccddeex53 c1dae6x1 22aa77x9 3bb189x1 92cbc6x1 c3dae8x1 ccddeex174
+6-6	ccddeex53 8cc9c1x1 22aa77x12 50b898x1 a3d1d1x1 c8dcecx1 ccddeex171
+7-7	ccddeex53 37b086x1 22aa77x15 69bfa9x1 b1d5dbx1 cbddedx1 ccddeex168
+8-8	ccddeex52 bbd8e2x1 22aa77x18 2bac7dx1 7fc6b8x1 bbd8e2x1 ccddeex166
+9-9	ccddeex52 7bc5b5x1 22aa77x21 3bb189x1 92cbc6x1 c3dae8x1 ccddeex163
+10-10	ccddeex51 cadcedx1 28ac7cx1 22aa77x24 50b898x1 a3d1d1x1 c8dcecx1 ccddeex160
+11-11	ccddeex51 aad3d7x1 22aa77x28 69bfa9x1 b1d5dbx1 cbddedx1 ccddeex157
+12-12	ccddeex51 5fbca2x1 22aa77x30 2bac7dx1 7fc6b8x1 bbd8e2x1 ccddeex155
+13-13	ccddeex50 c8dbebx1 22aa77x34 3bb189x1 92cbc6x1 c3dae8x1 ccddeex152
+14-14	ccddeex50 a1d0d0x1 22aa77x37 50b898x1 a3d1d1x1 c8dcecx1 ccddeex149
+15-15	ccddeex50 4bb694x1 22aa77x40 69bfa9x1 b1d5dbx1 cbddedx1 ccddeex146
+16-16	ccddeex49 c1dae6x1 22aa77x43 2bac7dx1 7fc6b8x1 bbd8e2x1 ccddeex144
+17-17	ccddeex49 89c9bfx1 22aa77x46 3bb189x1 92cbc6x1 c3dae8x1 ccddeex141
+18-18	ccddeex49 31ae82x1 22aa77x14 32a16cx1 8f6e31x1 4c935cx1 22aa77x32 50b898x1 a3d1d1x1 c8dcecx1 ccddeex138
+19-19	ccddeex48 b8d7e0x1 22aa77x15 747d42x1 dd4400x2 be5413x1 7a793ex1 379d69x1 22aa77x32 69bfa9x1 b1d5dbx1 cbddedx1 ccddeex135
+20-20	ccddeex48 7bc5b5x1 22aa77x15 b45a1ax1 dd4400x4 dc4400x1 ad5e1ex1 698349x1 2ca470x1 22aa77x31 2bac7dx1 7fc6b8x1 bbd8e2x1 ccddeex133
+21-21	ccddeex47 cadcedx1 28ac7cx1 22aa77x14 3b9c67x1 dc4400x1 dd4400x7 d74604x1 9c6628x1 588b54x1 23a876x1 22aa77x31 3bb189x1 92cbc6x1 c3dae8x1 ccddeex130
+22-22	ccddeex47 aad3d7x1 22aa77x15 80773bx1 dd4400x11 c94e0cx1 867236x1 429762x1 22aa77x32 50b898x1 a3d1d1x1 c8dcecx1 ccddeex127
+23-23	ccddeex47 5abb9ex1 22aa77x14 22a976x1 c35110x1 dd4400x14 bb5615x1 767b41x1 33a06bx1 22aa77x32 69bfa9x1 b1d5dbx1 cbddedx1 ccddeex124
+24-24	ccddeex46 c7dbebx1 22aa77x15 519059x1 dd4400x17 db4401x1 a96021x1 64854cx1 27a673x1 22aa77x31 2bac7dx1 7fc6b8x1 bbd8e2x1 ccddeex122
+25-25	ccddeex46 a1d0d0x1 22aa77x15 916d30x1 dd4400x20 d14906x1 946b2ex1 4f905ax1 22a976x1 22aa77x31 3bb189x1 92cbc6x1 c3dae8x1 ccddeex119
+26-26	ccddeex46 4bb694x1 22aa77x14 26a774x1 cd4d0ax1 dd4400x23 c7500ex1 827539x1 3a9d67x1 22aa77x32 50b898x1 a3d1d1x1 c8dcecx1 ccddeex116
+27-27	ccddeex45 c1dae6x1 22aa77x15 5c8951x1 dd4400x27 b15b1bx1 6d8047x1 2ea26fx1 22aa77x32 69bfa9x1 b1d5dbx1 cbddedx1 ccddeex113
+28-28	ccddeex45 89c9bfx1 22aa77x15 a26425x1 dd4400x29 d74603x1 a16526x1 5c8951x1 27a774x1 22aa77x31 2cad7ex1 81c7bax1 bdd9e3x1 ccddeex111
+29-29	ccddeex45 31ae82x1 22aa77x14 32a16cx1 d84502x1 dd4400x32 cf4b08x1 906e31x1 4b935cx1 22aa77x32 3db28ax1 95cdc7x1 c4dae8x1 ccddeex108
+30-30	ccddeex44 b8d7e0x1 22aa77x15 747d42x1 dd4400x36 be5413x1 7a793ex1 379d69x1 22aa77x32 53b899x1 a4d1d3x1 c9dcecx1 ccddeex105
+31-31	ccddeex44 7bc5b5x1 22aa77x15 b45a1ax1 dd4400x38 dc4400x1 ad5e1ex1 698349x1 2ca470x1 22aa77x31 23aa78x1 6cc0abx1 b2d5dcx1 cbddedx1 ccddeex102
+32-32	ccddeex43 cadcedx1 28ac7cx1 22aa77x14 3b9c67x1 dc4400x1 dd4400x41 d74604x1 9c6628x1 588b54x1 23a876x1 22aa77x31 2cad7ex1 81c7bax1 bdd9e3x1 ccddeex100
+33-33	ccddeex43 aad3d7x1 22aa77x15 81763ax1 dd4400x45 c94e0cx1 867236x1 32a16cx1 22aa77x32 3db28ax1 95cdc7x1 c4dae8x1 ccddeex97
+34-34	ccddeex43 5abb9ex1 22aa77x14 22a976x1 c35110x1 dd4400x46 d84502x1 32a16cx1 22aa77x35 53b899x1 a4d1d3x1 c9dcecx1 ccddeex94
+35-35	ccddeex42 c6dbeax1 22aa77x15 519059x1 dd4400x47 a26425x1 22aa77x38 23aa78x1 6cc0abx1 b2d5dcx1 cbddedx1 ccddeex91
+36-36	ccddeex42 9ecfcex1 22aa77x15 916d30x1 dd4400x47 5c8951x1 22aa77x41 2cad7ex1 81c7bax1 bdd9e3x1 ccddeex89
+37-37	ccddeex42 4bb694x1 22aa77x14 26a774x1 cd4d0ax1 dd4400x46 cd4d0ax1 26a774x1 22aa77x44 3db28ax1 95cdc7x1 c4dae8x1 ccddeex86
+38-38	ccddeex41 c1dae6x1 22aa77x15 5c8951x1 dd4400x47 916d30x1 22aa77x48 53b899x1 a4d1d3x1 c9dcecx1 ccddeex83
+39-39	ccddeex41 89c9bfx1 22aa77x15 a26425x1 dd4400x47 519059x1 22aa77x50 23aa78x1 6cc0abx1 b2d5dcx1 cbddedx1 ccddeex80
+40-40	ccddeex40 cbddedx1 31ae82x1 22aa77x14 32a16cx1 d84502x1 dd4400x46 c35110x1 22a976x1 22aa77x53 2cad7ex1 81c7bax1 bdd9e3x1 ccddeex78
+41-41	ccddeex40 b8d7e0x1 22aa77x15 747d42x1 dd4400x47 80773bx1 22aa77x57 3db28ax1 95cdc7x1 c4dae8x1 ccddeex75
+42-42	ccddeex40 7bc5b5x1 22aa77x15 b45a1ax1 dd4400x46 dc4400x1 3b9c67x1 22aa77x60 53b899x1 a4d1d3x1 c9dcecx1 ccddeex72
+43-43	ccddeex39 cadcedx1 28ac7cx1 22aa77x14 3b9c67x1 dc4400x1 dd4400x46 b45a1ax1 22aa77x63 23aa78x1 6cc0abx1 b2d5dcx1 cbddedx1 ccddeex69
+44-44	ccddeex39 aad3d7x1 22aa77x15 80773bx1 dd4400x47 747d42x1 22aa77x66 2cad7ex1 81c7bax1 bdd9e3x1 ccddeex67
+45-45	ccddeex39 5abb9ex1 22aa77x14 22a976x1 c35110x1 dd4400x46 d84502x1 32a16cx1 22aa77x69 3db28ax1 95cdc7x1 c4dae8x1 ccddeex64
+46-46	ccddeex38 c5dbe9x1 22aa77x15 32a16cx1 b25a1ax1 dd4400x46 a26425x1 22aa77x73 53b899x1 a4d1d3x1 c9dcecx1 ccddeex61
+47-47	ccddeex38 9aceccx1 22aa77x17 3a9d67x1 7e773cx1 c25110x1 dd4400x43 5c8951x1 22aa77x75 23aa78x1 6cc0abx1 b2d5dcx1 cbddedx1 ccddeex58
+48-48	ccddeex38 4bb694x1 22aa77x20 4f905ax1 946b2ex1 d14906x1 dd4400x39 cd4d0ax1 26a774x1 22aa77x78 2cad7ex1 81c7bax1 bdd9e3x1 ccddeex56
+49-49	ccddeex37 c1dae6x1 22aa77x23 27a673x1 60874fx1 a56223x1 d94502x1 dd4400x36 916d30x1 22aa77x82 3db28ax1 95cdc7x1 c4dae8x1 ccddeex53
+50-50	ccddeex37 89c9bfx1 22aa77x26 31a16dx1 717e44x1 b75918x1 dd4400x34 519059x1 22aa77x85 53b899x1 a4d1d3x1 c9dcecx1 ccddeex50
+51-51	ccddeex36 cbddedx1 31ae82x1 22aa77x29 3d9a65x1 867236x1 c94e0cx1 dd4400x30 c35110x1 22a976x1 22aa77x87 23aa78x1 6cc0abx1 b2d5dcx1 cbddedx1 ccddeex47
+52-52	ccddeex36 b5d6dex1 22aa77x32 23a876x1 538e57x1 98692bx1 d44805x1 dd4400x27 80773bx1 22aa77x91 2cad7ex1 81c7bax1 bdd9e3x1 ccddeex45
+53-53	ccddeex36 77c4b2x1 22aa77x35 2aa571x1 64854cx1 a96021x1 db4401x1 dd4400x23 dc4400x1 3b9c67x1 22aa77x94 59bb9ex1 ccddeex44
+54-54	ccddeex35 cadcedx1 28ac7cx1 22aa77x38 33a06bx1 7a793ex1 be5413x1 dd4400x21 b45a1ax1 22aa77x95 95cdc8x1 ccddeex44
+55-55	ccddeex35 aad3d7x1 22aa77x42 47955fx1 8b7034x1 cd4d0ax1 dd4400x18 747d42x1 22aa77x95 c5dbe9x1 ccddeex44
+56-56	ccddeex35 5abb9ex1 22aa77x44 25a875x1 588b54x1 9c6628x1 d74604x1 dd4400x14 d84502x1 32a16cx1 22aa77x94 5abb9ex1 ccddeex45
+57-57	ccddeex34 c5dbe9x1 22aa77x48 2ca470x1 6d8047x1 b15b1bx1 dd4400x12 a26425x1 22aa77x95 aad3d7x1 ccddeex45
+58-58	ccddeex34 9aceccx1 22aa77x51 3a9d67x1 7e773cx1 c25110x1 dd4400x9 5c8951x1 22aa77x94 28ac7cx1 cadcedx1 ccddeex45
+59-59	ccddeex34 4bb694x1 22aa77x54 4b935cx1 906e31x1 cf4b08x1 dd4400x5 d34806x1 26a774x1 22aa77x94 73c2b0x1 ccddeex46
+60-60	ccddeex33 c1dae6x1 22aa77x57 27a774x1 60874fx1 a56223x1 d94502x1 dd4400x2 96692cx1 22aa77x95 b3d5ddx1 ccddeex46
+61-61	ccddeex33 89c9bfx1 22aa77x60 31a16dx1 717e44x1 b75918x1 519059x1 22aa77x94 31ae82x1 cbddedx1 ccddeex46
+62-62	ccddeex32 cbddedx1 31ae82x1 22aa77x158 89c9bfx1 ccddeex47
+63-63	ccddeex32 b3d5ddx1 22aa77x159 c1dae6x1 ccddeex47
+64-64	ccddeex32 73c2b0x1 22aa77x158 3cb28ax1 ccddeex48
+65-65	ccddeex31 cadcedx1 28ac7cx1 22aa77x158 95cdc8x1 ccddeex48
+66-66	ccddeex31 aad3d7x1 22aa77x159 c5dbe9x1 ccddeex48
+67-67	ccddeex31 5abb9ex1 22aa77x158 5abb9ex1 ccddeex49
+68-68	ccddeex30 c5dbe9x1 22aa77x159 aad3d7x1 ccddeex49
+69-69	ccddeex30 95cdc8x1 22aa77x158 28ac7cx1 cadcedx1 ccddeex49
+70-70	ccddeex30 3cb28ax1 22aa77x158 73c2b0x1 ccddeex50
+71-71	ccddeex29 c1dae6x1 22aa77x159 b3d5ddx1 ccddeex50
+72-72	ccddeex29 89c9bfx1 22aa77x158 31ae82x1 cbddedx1 ccddeex50
+73-73	ccddeex28 cbddedx1 31ae82x1 22aa77x158 89c9bfx1 ccddeex51
+74-74	ccddeex28 b3d5ddx1 22aa77x159 c1dae6x1 ccddeex51
+75-75	ccddeex28 6fc1adx1 22aa77x158 4bb694x1 ccddeex52
+76-76	ccddeex27 cadcedx1 26ac7ax1 22aa77x158 9aceccx1 ccddeex52
+77-77	ccddeex27 aad3d7x1 22aa77x159 c5dbe9x1 ccddeex52
+78-78	ccddeex27 5abb9ex1 22aa77x158 5abb9ex1 ccddeex53
+79-79	ccddeex26 c5dbe9x1 22aa77x159 aad3d7x1 ccddeex53
+80-80	ccddeex26 95cdc8x1 22aa77x158 28ac7cx1 cadcedx1 ccddeex53
+81-81	ccddeex26 3cb28ax1 22aa77x158 7bc5b5x1 ccddeex54
+82-82	ccddeex25 c1dae6x1 22aa77x159 b8d7e0x1 ccddeex54
+83-83	ccddeex25 89c9bfx1 22aa77x158 31ae82x1 cbddedx1 ccddeex54
+84-84	ccddeex24 cbddedx1 31ae82x1 22aa77x158 89c9bfx1 ccddeex55
+85-85	ccddeex24 b3d5ddx1 22aa77x159 c1dae6x1 ccddeex55
+86-86	ccddeex24 6bbfaax1 22aa77x158 3cb28ax1 ccddeex56
+87-87	ccddeex23 cadcedx1 23aa78x1 22aa77x158 95cdc8x1 ccddeex56
+88-88	ccddeex23 aad3d7x1 22aa77x159 c5dbe9x1 ccddeex56
+89-89	ccddeex23 5abb9ex1 22aa77x158 5abb9ex1 ccddeex57
+90-90	ccddeex22 c5dbe9x1 22aa77x159 aad3d7x1 ccddeex57
+91-91	ccddeex22 95cdc8x1 22aa77x158 28ac7cx1 cadcedx1 ccddeex57
+92-92	ccddeex22 3cb28ax1 22aa77x158 73c2b0x1 ccddeex58
+93-93	ccddeex21 c1dae6x1 22aa77x159 b3d5ddx1 ccddeex58
+94-94	ccddeex21 89c9bfx1 22aa77x158 31ae82x1 cbddedx1 ccddeex58
+95-95	ccddeex20 cbddedx1 31ae82x1 22aa77x158 89c9bfx1 ccddeex59
+96-96	ccddeex20 b3d5ddx1 22aa77x159 c1dae6x1 ccddeex59
+97-97	ccddeex20 6bbfaax1 22aa77x158 4bb694x1 ccddeex60
+98-98	ccddeex19 cadcedx1 23aa78x1 22aa77x158 9aceccx1 ccddeex60
+99-99	ccddeex19 aad3d7x1 22aa77x159 c5dbe9x1 ccddeex60
+100-100	ccddeex19 5abb9ex1 22aa77x158 5abb9ex1 ccddeex61
+101-101	ccddeex18 c5dbe9x1 22aa77x159 aad3d7x1 ccddeex61
+102-102	ccddeex18 95cdc8x1 22aa77x158 28ac7cx1 cadcedx1 ccddeex61
+103-103	ccddeex18 3cb28ax1 22aa77x158 7bc5b5x1 ccddeex62
+104-104	ccddeex17 c1dae6x1 22aa77x159 b8d7e0x1 ccddeex62
+105-105	ccddeex17 89c9bfx1 22aa77x158 31ae82x1 cbddedx1 ccddeex62
+106-106	ccddeex16 cbddedx1 31ae82x1 22aa77x158 89c9bfx1 ccddeex63
+107-107	ccddeex16 b3d5ddx1 22aa77x159 c1dae6x1 ccddeex63
+108-108	ccddeex16 6bbfaax1 22aa77x158 4bb694x1 ccddeex64
+109-109	ccddeex15 cadcedx1 23aa78x1 22aa77x158 9aceccx1 ccddeex64
+110-110	ccddeex15 aad3d7x1 22aa77x159 c5dbe9x1 ccddeex64
+111-111	ccddeex15 5abb9ex1 22aa77x158 5abb9ex1 ccddeex65
+112-112	ccddeex14 c5dbe9x1 22aa77x159 aad3d7x1 ccddeex65
+113-113	ccddeex14 95cdc8x1 22aa77x158 28ac7cx1 cadcedx1 ccddeex65
+114-114	ccddeex14 59bb9ex1 22aa77x158 77c4b3x1 ccddeex66
+115-115	ccddeex15 bdd9e3x1 81c7bax1 2cad7ex1 22aa77x155 b8d7e0x1 ccddeex66
+116-116	ccddeex17 cbddedx1 b2d5dcx1 6cc0abx1 23aa78x1 22aa77x151 31ae82x1 cbddedx1 ccddeex66
+117-117	ccddeex20 c9dcecx1 a4d1d3x1 53b899x1 22aa77x149 89c9bfx1 ccddeex67
+118-118	ccddeex23 c4dae8x1 95cdc7x1 3db28ax1 22aa77x146 c1dae6x1 ccddeex67
+119-119	ccddeex26 bdd9e3x1 81c7bax1 2cad7ex1 22aa77x142 4bb694x1 ccddeex68
+120-120	ccddeex28 cbddedx1 b2d5dcx1 6cc0abx1 23aa78x1 22aa77x139 a1d0d0x1 ccddeex68
+121-121	ccddeex31 c9dcecx1 a4d1d3x1 53b899x1 22aa77x137 c7dbebx1 ccddeex68
+122-122	ccddeex34 c4dae8x1 95cdc7x1 3db28ax1 22aa77x133 5abb9ex1 ccddeex69
+123-123	ccddeex37 bdd9e3x1 81c7bax1 2cad7ex1 22aa77x130 aad3d7x1 ccddeex69
+124-124	ccddeex39 cbddedx1 b2d5dcx1 6cc0abx1 23aa78x1 22aa77x126 28ac7cx1 cadcedx1 ccddeex69
+125-125	ccddeex42 c9dcecx1 a4d1d3x1 53b899x1 22aa77x124 7bc5b5x1 ccddeex70
+126-126	ccddeex45 c4dae8x1 95cdc7x1 3db28ax1 22aa77x121 bbd8e2x1 ccddeex70
+127-127	ccddeex48 bdd9e3x1 81c7bax1 2cad7ex1 22aa77x117 31ae82x1 ccddeex71
+128-128	ccddeex50 cbddedx1 b2d5dcx1 6cc0abx1 23aa78x1 22aa77x114 89c9bfx1 ccddeex71
+129-129	ccddeex53 c9dcecx1 a4d1d3x1 53b899x1 22aa77x112 c1dae6x1 ccddeex71
+130-130	ccddeex56 c4dae8x1 95cdc7x1 3db28ax1 22aa77x108 4bb694x1 ccddeex72
+131-131	ccddeex59 bdd9e3x1 81c7bax1 2cad7ex1 22aa77x105 a1d0d0x1 ccddeex72
+132-132	ccddeex61 cbddedx1 b2d5dcx1 6cc0abx1 23aa78x1 22aa77x102 c7dbebx1 ccddeex72
+133-133	ccddeex64 c9dcecx1 a4d1d3x1 53b899x1 22aa77x99 5abb9ex1 ccddeex73
+134-134	ccddeex67 c4dae8x1 95cdc7x1 3db28ax1 22aa77x96 aad3d7x1 ccddeex73
+135-135	ccddeex70 bbd8e2x1 7fc6b8x1 2bac7dx1 22aa77x92 28ac7cx1 cadcedx1 ccddeex73
+136-136	ccddeex72 cbddedx1 b1d5dbx1 69bfa9x1 22aa77x90 7bc5b5x1 ccddeex74
+137-137	ccddeex75 c8dcecx1 a3d1d1x1 50b898x1 22aa77x87 bbd8e2x1 ccddeex74
+138-138	ccddeex78 c3dae8x1 92cbc6x1 3bb189x1 22aa77x83 31ae82x1 ccddeex75
+139-139	ccddeex81 bbd8e2x1 7fc6b8x1 2bac7dx1 22aa77x80 89c9bfx1 ccddeex75
+140-140	ccddeex83 cbddedx1 b1d5dbx1 69bfa9x1 22aa77x78 c1dae6x1 ccddeex75
+141-141	ccddeex86 c8dcecx1 a3d1d1x1 50b898x1 22aa77x74 4bb694x1 ccddeex76
+142-142	ccddeex89 c3dae8x1 92cbc6x1 3bb189x1 22aa77x71 a1d0d0x1 ccddeex76
+143-143	ccddeex92 bbd8e2x1 7fc6b8x1 2bac7dx1 22aa77x48 20a27bx1 051bbex1 0f4fa4x1 1c8c85x1 22aa77x15 23aa78x1 c8dcecx1 ccddeex76
+144-144	ccddeex94 cbddedx1 b1d5dbx1 69bfa9x1 22aa77x46 166f94x1 0000ccx3 061ebdx1 125a9ex1 1e9680x1 22aa77x12 62bda5x1 ccddeex77
+145-145	ccddeex97 c8dcecx1 a3d1d1x1 50b898x1 22aa77x43 0a35b2x1 0000ccx5 0001cbx1 0829b7x1 146699x1 1f9e7dx1 22aa77x9 aad3d7x1 ccddeex77
+146-146	ccddeex100 c3dae8x1 92cbc6x1 3bb189x1 22aa77x39 1f9b7ex1 0003cax1 0000ccx8 0004cax1 0a35b2x1 167193x1 20a47ax1 22aa77x5 28ac7cx1 cadcedx1 ccddeex77
+147-147	ccddeex103 bbd8e2x1 7fc6b8x1 2bac7dx1 22aa77x36 135f9cx1 0000ccx12 0109c6x1 0c40acx1 187c8dx1 21a778x1 22aa77x2 7bc5b5x1 ccddeex78
+148-148	ccddeex105 cbddedx1 b1d5dbx1 69bfa9x1 22aa77x34 061fbcx1 0000ccx15 020ec5x1 0e47a8x1 1a848ax1 bbd8e2x1 ccddeex78
+149-149	ccddeex108 c8dcecx1 a3d1d1x1 50b898x1 22aa77x30 1c8f84x1 0000ccx18 091dc1x1 ccddeex79
+150-150	ccddeex111 c3dae8x1 92cbc6x1 3bb189x1 22aa77x27 1155a1x1 0000ccx18 5e86c6x1 ccddeex79
+151-151	ccddeex114 bbd8e2x1 7fc6b8x1 2bac7dx1 22aa77x23 21a977x1 0417c0x1 0000ccx18 b7cfe5x1 ccddeex79
+152-152	ccddeex116 cbddedx1 b1d5dbx1 69bfa9x1 22aa77x21 197f8cx1 0000ccx18 1330bdx1 ccddeex80
+153-153	ccddeex119 c8dcecx1 a3d1d1x1 50b898x1 22aa77x18 0c3facx1 0000ccx18 789ccfx1 ccddeex80
+154-154	ccddeex122 c3dae8x1 92cbc6x1 3bb189x1 22aa77x14 21a678x1 0108c8x1 0000ccx17 0001cbx1 c4d8ebx1 ccddeex80
+155-155	ccddeex125 bbd8e2x1 7fc6b8x1 2bac7dx1 22aa77x11 177491x1 0000ccx18 284dbcx1 ccddeex81
+156-156	ccddeex127 cbddedx1 b1d5dbx1 69bfa9x1 22aa77x9 0a35b2x1 0000ccx18 8eb0d5x1 ccddeex81
+157-157	ccddeex130 c8dcecx1 a3d1d1x1 50b898x1 22aa77x5 1f9b7ex1 0003cax1 0000ccx17 0107c9x1 c9dbedx1 ccddeex81
+158-158	ccddeex133 c3dae8x1 92cbc6x1 3bb189x1 22aa77x2 135f9cx1 0000ccx18 4067c0x1 ccddeex82
+159-159	ccddeex136 bbd8e2x1 7fc6b8x1 0a29b9x1 0000ccx18 a8c2dfx1 ccddeex82
+160-160	ccddeex138 c9dbedx1 8da9d8x1 2340c0x1 0001cbx1 0000ccx14 091dc1x1 ccddeex83
+161-161	ccddeex141 c2d5ebx1 7495cfx1 1127c0x1 0000ccx12 5e86c6x1 ccddeex83
+162-162	ccddeex144 b6cce6x1 5a7ec8x1 0614c4x1 0000ccx9 b6cee4x1 ccddeex83
+163-163	ccddeex147 a6c0e0x1 4166c1x1 0107c9x1 0000ccx5 122dbex1 ccddeex84
+164-164	ccddeex149 cadcedx1 93b1d9x1 294cbex1 0001cbx1 0000ccx2 789ccfx1 ccddeex84
+165-165	ccddeex152 c4d8ebx1 7b9ed0x1 1633bdx1 c4d8ebx1 ccddeex84
+166-179	ccddeex240
+# rotate-cross 1.5
+0-1	ccddeex240
+2-2	ccddeex54 add3d8x1 41b38dx1 7fc6b8x1 bdd8e4x1 ccddeex182
+3-3	ccddeex54 6dc0abx1 22aa77x2 24ab78x1 50b897x1 8fcac3x1 c5dbeax1 ccddeex179
+4-4	ccddeex54 31ae81x1 22aa77x5 2aad7cx1 60bda3x1 9fcfcfx1 cbddedx1 ccddeex176
+5-5	ccddeex53 a2d1d0x1 22aa77x9 34b083x1 70c2adx1 afd5dax1 ccddeex174
+6-6	ccddeex53 62bda4x1 22aa77x12 41b38dx1 7fc6b8x1 bdd8e4x1 ccddeex171
+7-7	ccddeex52 c4dbe9x1 2bac7cx1 22aa77x14 24ab78x1 50b897x1 8fcac3x1 c5dbeax1 ccddeex168
+8-8	ccddeex52 8ccac1x1 22aa77x18 2aad7cx1 60bda3x1 9fcfcfx1 cbddedx1 ccddeex165
+9-9	ccddeex52 4cb795x1 22aa77x21 34b083x1 70c2adx1 afd5dax1 ccddeex163
+10-10	ccddeex51 bed9e4x1 23aa78x1 22aa77x24 41b38dx1 7fc6b8x1 bdd8e4x1 ccddeex160
+11-11	ccddeex51 81c7bax1 22aa77x27 24ab78x1 50b897x1 8fcac3x1 c5dbeax1 ccddeex157
+12-12	ccddeex51 42b48dx1 22aa77x30 2aad7cx1 60bda3x1 9fcfcfx1 cbddedx1 ccddeex154
+13-13	ccddeex50 add3d8x1 22aa77x34 34b083x1 70c2adx1 afd5dax1 ccddeex152
+14-14	ccddeex50 6dc0abx1 22aa77x37 41b38dx1 7fc6b8x1 bdd8e4x1 ccddeex149
+15-15	ccddeex49 c9ddecx1 31ae81x1 22aa77x39 24ab78x1 50b897x1 8fcac3x1 c5dbeax1 ccddeex146
+16-16	ccddeex49 9ccfcdx1 22aa77x43 2aad7cx1 60bda3x1 9fcfcfx1 cbddedx1 ccddeex143
+17-17	ccddeex49 62bda4x1 22aa77x46 34b083x1 70c2adx1 afd5dax1 ccddeex141
+18-18	ccddeex48 c4dbe9x1 2bac7cx1 22aa77x14 2ca571x1 6f8046x1 2fa36ex1 22aa77x32 41b38dx1 7fc6b8x1 bdd8e4x1 ccddeex138
+19-19	ccddeex48 8ccac1x1 22aa77x15 6f8046x1 dd4400x2 9f6627x1 5f8950x1 22aa77x32 24ab78x1 50b897x1 8fcac3x1 c5dbeax1 ccddeex135
+20-20	ccddeex48 4cb795x1 22aa77x15 af5d1dx1 dd4400x4 cf4c09x1 8f6f32x1 4f915ax1 22aa77x32 2aad7cx1 60bda3x1 9fcfcfx1 cbddedx1 ccddeex132
+21-21	ccddeex47 bed9e4x1 23aa78x1 22aa77x14 3f9a64x1 dd4400x8 bf5413x1 7f773cx1 3f9a65x1 22aa77x32 34b083x1 70c2adx1 afd5dax1 ccddeex130
+22-22	ccddeex47 81c7bax1 22aa77x15 7f773cx1 dd4400x11 af5d1dx1 6f8046x1 2fa36fx1 22aa77x32 41b38dx1 7fc6b8x1 bdd8e4x1 ccddeex127
+23-23	ccddeex47 42b48dx1 22aa77x15 bf5413x1 dd4400x14 9f6628x1 5f8950x1 22aa77x32 24ab78x1 50b897x1 8fcac3x1 c5dbeax1 ccddeex124
+24-24	ccddeex46 add3d8x1 22aa77x15 4f915ax1 dd4400x17 ce4c09x1 8e6f32x1 4e925bx1 22aa77x32 2aad7cx1 60bda3x1 9fcfcfx1 cbddedx1 ccddeex121
+25-25	ccddeex46 6dc0abx1 22aa77x15 8f6e31x1 dd4400x20 be5514x1 7e783cx1 3e9b65x1 22aa77x32 34b083x1 70c2adx1 afd5dax1 ccddeex119
+26-26	ccddeex45 c9ddecx1 31ae81x1 22aa77x15 cf4b09x1 dd4400x23 ae5e1ex1 6e8147x1 2ea36fx1 22aa77x32 41b38dx1 7fc6b8x1 bdd8e4x1 ccddeex116
+27-27	ccddeex45 9ccfcdx1 22aa77x15 608850x1 dd4400x27 9e6628x1 5e8951x1 22aa77x32 24ab78x1 50b897x1 8fcac3x1 c5dbeax1 ccddeex113
+28-28	ccddeex45 62bda4x1 22aa77x15 a06627x1 dd4400x29 ce4c0ax1 8e6f32x1 4e925bx1 22aa77x32 2aad7cx1 60bda3x1 9fcfcfx1 cbddedx1 ccddeex110
+29-29	ccddeex44 c4dbe9x1 2bac7cx1 22aa77x14 30a26ex1 dd4400x33 be5514x1 7e783dx1 3e9b65x1 22aa77x32 34b083x1 70c2adx1 afd5dax1 ccddeex108
+30-30	ccddeex44 8ccac1x1 22aa77x15 708046x1 dd4400x36 ad5e1ex1 6d8147x1 2da470x1 22aa77x32 41b38dx1 7fc6b8x1 bdd8e4x1 ccddeex105
+31-31	ccddeex44 4cb795x1 22aa77x15 b05d1dx1 dd4400x39 9d6729x1 5d8a51x1 22aa77x32 24ab78x1 50b897x1 8fcac3x1 c5dbeax1 ccddeex102
+32-32	ccddeex43 b7d6dfx1 23aa78x1 22aa77x14 409a64x1 dd4400x42 cd4d0ax1 8d7033x1 4d925cx1 22aa77x32 2aad7cx1 60bda3x1 9fcfcfx1 cbddedx1 ccddeex99
+33-33	ccddeex43 7cc5b6x1 22aa77x15 80773bx1 dd4400x45 bd5614x1 7d783dx1 2da470x1 22aa77x32 34b083x1 70c2adx1 afd5dax1 ccddeex97
+34-34	ccddeex43 42b48dx1 22aa77x15 c05413x1 dd4400x46 db4501x1 2ba571x1 22aa77x35 41b38dx1 7fc6b8x1 bdd8e4x1 ccddeex94
+35-35	ccddeex42 add3d8x1 22aa77x15 50915ax1 dd4400x47 9b682ax1 22aa77x38 24ab78x1 50b897x1 8fcac3x1 c5dbeax1 ccddeex91
+36-36	ccddeex42 6dc0abx1 22aa77x15 906e31x1 dd4400x47 5b8b53x1 22aa77x41 2aad7cx1 60bda3x1 9fcfcfx1 cbddedx1 ccddeex88
+37-37	ccddeex41 c9ddecx1 31ae81x1 22aa77x15 d04b08x1 dd4400x46 cb4e0bx1 22aa77x45 34b083x1 70c2adx1 afd5dax1 ccddeex86
+38-38	ccddeex41 97cec9x1 22aa77x15 60884fx1 dd4400x47 8b7134x1 22aa77x48 41b38dx1 7fc6b8x1 bdd8e4x1 ccddeex83
+39-39	ccddeex41 5dbba0x1 22aa77x15 a06527x1 dd4400x47 4b945dx1 22aa77x50 24ab78x1 50b897x1 8fcac3x1 c5dbeax1 ccddeex80
+40-40	ccddeex40 c4dbe9x1 2bac7cx1 22aa77x14 30a26ex1 dd4400x47 bb5716x1 22aa77x54 2aad7cx1 60bda3x1 9fcfcfx1 cbddedx1 ccddeex77
+41-41	ccddeex40 8ccac1x1 22aa77x15 707f45x1 dd4400x47 7b7a3ex1 22aa77x57 34b083x1 70c2adx1 afd5dax1 ccddeex75
+42-42	ccddeex40 4cb795x1 22aa77x15 b05c1cx1 dd4400x47 3b9c67x1 22aa77x60 41b38dx1 7fc6b8x1 bdd8e4x1 ccddeex72
+43-43	ccddeex39 b7d6dfx1 23aa78x1 22aa77x14 419964x1 dd4400x47 ab5f20x1 22aa77x63 24ab78x1 50b897x1 8fcac3x1 c5dbeax1 ccddeex69
+44-44	ccddeex39 7cc5b6x1 22aa77x15 81763bx1 dd4400x47 6b8249x1 22aa77x66 2aad7cx1 60bda3x1 9fcfcfx1 cbddedx1 ccddeex66
+45-45	ccddeex39 42b48dx1 22aa77x15 c15412x1 dd4400x46 db4502x1 2ba571x1 22aa77x69 34b083x1 70c2adx1 afd5dax1 ccddeex64
+46-46	ccddeex38 add3d8x1 22aa77x15 3a9d68x1 c25311x1 dd4400x46 9b682ax1 22aa77x73 41b38dx1 7fc6b8x1 bdd8e4x1 ccddeex61
+47-47	ccddeex38 6dc0abx1 22aa77x17 529058x1 926d30x1 d24a07x1 dd4400x43 5b8b53x1 22aa77x75 24ab78x1 50b897x1 8fcac3x1 c5dbeax1 ccddeex58
+48-48	ccddeex37 c9ddecx1 31ae81x1 22aa77x20 62874ex1 a26425x1 dd4400x40 ca4e0cx1 22aa77x79 2aad7cx1 60bda3x1 9fcfcfx1 cbddedx1 ccddeex55
+49-49	ccddeex37 97cec9x1 22aa77x23 32a16dx1 727e44x1 b25b1bx1 dd4400x37 8a7135x1 22aa77x82 34b083x1 70c2adx1 afd5dax1 ccddeex53
+50-50	ccddeex37 5dbba0x1 22aa77x26 439862x1 83753ax1 c25211x1 dd4400x34 4a945dx1 22aa77x85 41b38dx1 7fc6b8x1 bdd8e4x1 ccddeex50
+51-51	ccddeex36 c4dbe9x1 2bac7cx1 22aa77x29 538f58x1 936d2fx1 d34a07x1 dd4400x30 ba5716x1 22aa77x88 24ab78x1 50b897x1 8fcac3x1 c5dbeax1 ccddeex47
+52-52	ccddeex36 8ccac1x1 22aa77x32 23aa76x1 63874ex1 a36425x1 dd4400x28 7a7a3fx1 22aa77x91 2aad7cx1 60bda3x1 9fcfcfx1 cbddedx1 ccddeex44
+53-53	ccddeex36 4ab693x1 22aa77x35 33a16cx1 737e43x1 b35b1bx1 dd4400x25 3a9d68x1 22aa77x94 5dbca0x1 ccddeex44
+54-54	ccddeex35 b7d6dfx1 23aa78x1 22aa77x38 439862x1 837539x1 c35210x1 dd4400x21 aa6020x1 22aa77x95 a0d0cfx1 ccddeex44
+55-55	ccddeex35 77c3b3x1 22aa77x42 538f58x1 936c2fx1 d34906x1 dd4400x18 6a8349x1 22aa77x94 23aa78x1 c8dcebx1 ccddeex44
+56-56	ccddeex35 3cb289x1 22aa77x44 24a976x1 64864dx1 a36325x1 dd4400x15 da4602x1 2aa672x1 22aa77x94 6ac0a9x1 ccddeex45
+57-57	ccddeex34 add3d8x1 22aa77x48 34a06cx1 747d43x1 b45b1ax1 dd4400x12 9a692bx1 22aa77x95 afd4d9x1 ccddeex45
+58-58	ccddeex34 6dc0abx1 22aa77x51 449861x1 847539x1 c45210x1 dd4400x9 5a8b53x1 22aa77x94 26ab7ax1 cbddedx1 ccddeex45
+59-59	ccddeex33 c9ddecx1 31ae81x1 22aa77x54 548f57x1 946c2ex1 d44906x1 dd4400x5 ca4f0cx1 22aa77x95 7bc5b6x1 ccddeex46
+60-60	ccddeex33 97cec9x1 22aa77x57 24a976x1 64864dx1 a46324x1 dd4400x3 8a7135x1 22aa77x95 bad8e1x1 ccddeex46
+61-61	ccddeex33 5dbba0x1 22aa77x60 34a06bx1 747d43x1 b45a1ax1 4a945ex1 22aa77x94 3ab188x1 cbdcedx1 ccddeex46
+62-62	ccddeex32 c4dbe9x1 2bac7cx1 22aa77x158 92ccc5x1 ccddeex47
+63-63	ccddeex32 8ccac1x1 22aa77x159 c2dae7x1 ccddeex47
+64-64	ccddeex32 4cb795x1 22aa77x158 4eb696x1 ccddeex48
+65-65	ccddeex31 b7d6dfx1 23aa78x1 22aa77x158 a0d0cfx1 ccddeex48
+66-66	ccddeex31 77c3b3x1 22aa77x158 23aa78x1 c8dcebx1 ccddeex48
+67-67	ccddeex31 3cb289x1 22aa77x158 6ac1aax1 ccddeex49
+68-68	ccddeex30 add3d8x1 22aa77x159 afd4d9x1 ccddeex49
+69-69	ccddeex30 6dc0abx1 22aa77x158 26ab7ax1 cbddedx1 ccddeex49
+70-70	ccddeex29 c9ddecx1 31ae81x1 22aa77x158 7cc5b6x1 ccddeex50
+71-71	ccddeex29 97cec9x1 22aa77x159 bad8e1x1 ccddeex50
+72-72	ccddeex29 57b99cx1 22aa77x158 3bb289x1 ccddeex51
+73-73	ccddeex28 c4dbe9x1 26ab7ax1 22aa77x158 93cbc6x1 ccddeex51
+74-74	ccddeex28 8ccac1x1 22aa77x159 c2dae7x1 ccddeex51
+75-75	ccddeex28 4cb795x1 22aa77x158 4fb796x1 ccddeex52
+76-76	ccddeex27 b7d6dfx1 23aa78x1 22aa77x158 a1d1d0x1 ccddeex52
+77-77	ccddeex27 77c3b3x1 22aa77x158 23aa78x1 c8dcebx1 ccddeex52
+78-78	ccddeex27 38b187x1 22aa77x158 6ac0aax1 ccddeex53
+79-79	ccddeex26 a7d2d5x1 22aa77x159 b1d4dbx1 ccddeex53
+80-80	ccddeex26 6dc0abx1 22aa77x158 26ab7ax1 ccddeex54
+81-81	ccddeex25 c9ddecx1 31ae81x1 22aa77x158 7dc6b7x1 ccddeex54
+82-82	ccddeex25 97cec9x1 22aa77x159 bad8e2x1 ccddeex54
+83-83	ccddeex25 57b99cx1 22aa77x158 3cb289x1 ccddeex55
+84-84	ccddeex24 c4dbe9x1 26ab7ax1 22aa77x158 94ccc7x1 ccddeex55
+85-85	ccddeex24 8ccac1x1 22aa77x159 c4dce9x1 ccddeex55
+86-86	ccddeex24 4cb795x1 22aa77x158 53b899x1 ccddeex56
+87-87	ccddeex23 b7d6dfx1 23aa78x1 22aa77x158 a1d0cfx1 ccddeex56
+88-88	ccddeex23 77c3b3x1 22aa77x158 23aa78x1 c8dcebx1 ccddeex56
+89-89	ccddeex23 38b187x1 22aa77x158 6bc0abx1 ccddeex57
+90-90	ccddeex22 a7d2d5x1 22aa77x159 b1d4dbx1 ccddeex57
+91-91	ccddeex22 6dc0abx1 22aa77x158 26ab7ax1 ccddeex58
+92-92	ccddeex21 c9ddecx1 31ae81x1 22aa77x158 7dc6b6x1 ccddeex58
+93-93	ccddeex21 97cec9x1 22aa77x159 bad8e2x1 ccddeex58
+94-94	ccddeex21 57b99cx1 22aa77x158 3cb189x1 ccddeex59
+95-95	ccddeex20 bed9e4x1 26ab7ax1 22aa77x158 94ccc7x1 ccddeex59
+96-96	ccddeex20 87c9bex1 22aa77x159 c4dbe9x1 ccddeex59
+97-97	ccddeex20 4cb795x1 22aa77x158 53b899x1 ccddeex60
+98-98	ccddeex19 b7d6dfx1 23aa78x1 22aa77x158 a2d1d0x1 ccddeex60
+99-99	ccddeex19 77c3b3x1 22aa77x158 23aa78x1 c8dcebx1 ccddeex60
+100-100	ccddeex19 38b187x1 22aa77x158 6bbfaax1 ccddeex61
+101-101	ccddeex18 a7d2d5x1 22aa77x159 b2d5dcx1 ccddeex61
+102-102	ccddeex18 6dc0abx1 22aa77x158 2bac7cx1 ccddeex62
+103-103	ccddeex17 c9ddecx1 31ae81x1 22aa77x158 82c6bax1 ccddeex62
+104-104	ccddeex17 97cec9x1 22aa77x159 bad8e2x1 ccddeex62
+105-105	ccddeex17 57b99cx1 22aa77x158 3cb288x1 ccddeex63
+106-106	ccddeex16 bed9e4x1 26ab7ax1 22aa77x158 94ccc7x1 ccddeex63
+107-107	ccddeex16 87c9bex1 22aa77x159 c4dbe9x1 ccddeex63
+108-108	ccddeex16 4cb795x1 22aa77x158 53b899x1 ccddeex64
+109-109	ccddeex15 b7d6dfx1 23aa78x1 22aa77x158 a2d1d0x1 ccddeex64
+110-110	ccddeex15 77c3b3x1 22aa77x158 23aa78x1 c8dcebx1 ccddeex64
+111-111	ccddeex15 38b187x1 22aa77x158 6cbfabx1 ccddeex65
+112-112	ccddeex14 a2d1d0x1 22aa77x159 b2d5dcx1 ccddeex65
+113-113	ccddeex14 67bea7x1 22aa77x158 2bac7cx1 ccddeex66
+114-114	ccddeex14 46b590x1 22aa77x158 82c7bax1 ccddeex66
+115-115	ccddeex15 bad9e2x1 7ec6b8x1 27ab7ax1 22aa77x155 bbd8e3x1 ccddeex66
+116-116	ccddeex17 cbdcedx1 afd5dax1 68bfa8x1 22aa77x152 3cb289x1 ccddeex67
+117-117	ccddeex20 c8dcebx1 a1d0cfx1 4fb796x1 22aa77x149 95ccc7x1 ccddeex67
+118-118	ccddeex23 c3dae7x1 90cbc4x1 38b186x1 22aa77x146 c4dbe9x1 ccddeex67
+119-119	ccddeex26 bad8e1x1 7dc5b7x1 27ab7ax1 22aa77x142 59bb9ex1 ccddeex68
+120-120	ccddeex28 cbdcedx1 afd5dax1 68bfa8x1 22aa77x140 a4d1d2x1 ccddeex68
+121-121	ccddeex31 c8dcebx1 a1d1d0x1 4fb797x1 22aa77x136 23aa78x1 c8dcebx1 ccddeex68
+122-122	ccddeex34 c3dae7x1 90ccc4x1 38b186x1 22aa77x133 6dc0acx1 ccddeex69
+123-123	ccddeex37 bad8e1x1 7dc5b7x1 27ab7ax1 22aa77x130 b2d5dcx1 ccddeex69
+124-124	ccddeex39 cbdcedx1 afd4d9x1 68bfa8x1 22aa77x127 2bac7cx1 ccddeex70
+125-125	ccddeex42 c8dcebx1 a0d0cfx1 4eb796x1 22aa77x124 82c7b9x1 ccddeex70
+126-126	ccddeex45 c3dae8x1 8fcbc4x1 37b085x1 22aa77x121 bbd8e3x1 ccddeex70
+127-127	ccddeex47 cbddedx1 bad8e1x1 7dc6b7x1 27ab7ax1 22aa77x117 3db38ax1 ccddeex71
+128-128	ccddeex50 cbdcedx1 afd4d9x1 67bfa7x1 22aa77x115 95ccc7x1 ccddeex71
+129-129	ccddeex53 c8dcebx1 a0d0cfx1 4eb796x1 22aa77x112 c4dbe9x1 ccddeex71
+130-130	ccddeex56 c2dae7x1 90cbc4x1 37b186x1 22aa77x108 58ba9dx1 ccddeex72
+131-131	ccddeex58 cbddeex1 b9d7e1x1 7cc5b6x1 27ab7ax1 22aa77x105 a4d1d2x1 ccddeex72
+132-132	ccddeex61 cbddedx1 aed4d9x1 67bea7x1 22aa77x102 23aa78x1 c9ddecx1 ccddeex72
+133-133	ccddeex64 c8dcebx1 9fd0cex1 4db796x1 22aa77x99 6cc0abx1 ccddeex73
+134-134	ccddeex67 c2dae7x1 8fcac3x1 36b085x1 22aa77x96 b3d5dcx1 ccddeex73
+135-135	ccddeex69 cbddeex1 b9d7e1x1 7cc5b6x1 27ab7ax1 22aa77x92 2bac7cx1 ccddeex74
+136-136	ccddeex72 cbddedx1 aed4d9x1 66bfa6x1 22aa77x90 86c8bdx1 ccddeex74
+137-137	ccddeex75 c7dbeax1 9fd0cex1 4db796x1 22aa77x87 bdd8e3x1 ccddeex74
+138-138	ccddeex78 c2dae7x1 8fcac3x1 36b085x1 22aa77x83 3eb38ax1 ccddeex75
+139-139	ccddeex80 cbddeex1 b9d7e1x1 7cc5b6x1 27ab7ax1 22aa77x80 96cdc8x1 ccddeex75
+140-140	ccddeex83 cbddedx1 aed4d9x1 66bfa6x1 22aa77x78 c4dbe9x1 ccddeex75
+141-141	ccddeex86 c7dceax1 9fcfcfx1 4db796x1 22aa77x74 59ba9ex1 ccddeex76
+142-142	ccddeex89 c2dae7x1 8fcac3x1 36b085x1 22aa77x71 a8d2d5x1 ccddeex76
+143-143	ccddeex92 b8d7e0x1 7bc4b5x1 27ab7ax1 22aa77x48 20a07cx1 0519c0x1 1153a3x1 1c8d86x1 22aa77x15 23aa78x1 caddecx1 ccddeex76
+144-144	ccddeex94 cbddedx1 add3d8x1 65bfa6x1 22aa77x46 146699x1 0000ccx3 0827b8x1 13619bx1 1f9c7ex1 22aa77x12 6dc1acx1 ccddeex77
+145-145	ccddeex97 c7dceax1 9fcfcfx1 4cb895x1 22aa77x43 092cb6x1 0000ccx6 0b36b1x1 167094x1 22aa77x10 b3d5dcx1 ccddeex77
+146-146	ccddeex100 c2dae7x1 8ecac2x1 35af84x1 22aa77x39 1d9183x1 0000ccx9 020ac7x1 0e45aax1 197f8dx1 22aa77x6 2bac7cx1 ccddeex78
+147-147	ccddeex103 b8d7e0x1 7bc4b5x1 27ab7ax1 22aa77x36 1157a0x1 0000ccx12 0519bfx1 1153a2x1 1c8d85x1 22aa77x3 86c8bdx1 ccddeex78
+148-148	ccddeex105 cbddedx1 add3d8x1 64bea5x1 22aa77x34 061dbdx1 0000ccx15 0828b8x1 14629bx1 1f9c7ex1 bed9e4x1 ccddeex78
+149-149	ccddeex108 c7dceax1 9ecfcex1 4cb794x1 22aa77x30 1a838bx1 0000ccx18 2224d2x1 ccddeex79
+150-150	ccddeex111 c1d9e6x1 8ecbc2x1 35af84x1 22aa77x27 0f49a8x1 0000ccx18 8a95e3x1 ccddeex79
+151-151	ccddeex114 b8d7e0x1 7ac4b4x1 27ab7ax1 22aa77x24 030ec5x1 0000ccx18 c2d3ecx1 ccddeex79
+152-152	ccddeex116 cbddedx1 add4d8x1 63bda5x1 22aa77x21 177492x1 0000ccx18 4248d7x1 ccddeex80
+153-153	ccddeex119 c7dceax1 9ecfcex1 4bb694x1 22aa77x18 0c3aafx1 0000ccx18 a0ade7x1 ccddeex80
+154-154	ccddeex122 c1d9e6x1 8ecbc2x1 34af83x1 22aa77x14 209f7cx1 0000ccx18 0101ccx1 c9daedx1 ccddeex80
+155-155	ccddeex125 bad8e1x1 7dc6b7x1 27ac7ax1 22aa77x11 146599x1 0000ccx18 5a62dbx1 ccddeex81
+156-156	ccddeex127 cbdcedx1 afd4d9x1 67bea7x1 23aa78x1 22aa77x8 092bb6x1 0000ccx18 adbbe9x1 ccddeex81
+157-157	ccddeex130 c8dcebx1 a0d0cfx1 4eb696x1 22aa77x5 1d9184x1 0000ccx18 0a0bcdx1 cbdceex1 ccddeex81
+158-158	ccddeex133 c3dae7x1 8fcbc4x1 35af85x1 22aa77x2 1157a1x1 0000ccx18 7882e0x1 ccddeex82
+159-159	ccddeex136 bad8e1x1 7cc6b6x1 0c23bfx1 0000ccx18 bcccebx1 ccddeex82
+160-160	ccddeex138 cadbeex1 a8b6e8x1 5258dax1 0101ccx1 0000ccx14 2224d2x1 ccddeex83
+161-161	ccddeex141 c7d8edx1 96a3e4x1 3438d6x1 0000ccx12 8a96e3x1 ccddeex83
+162-162	ccddeex144 bfcfebx1 828de2x1 1618d0x1 0000ccx9 c3d3edx1 ccddeex83
+163-163	ccddeex146 cbdceex1 b5c4eax1 6b74dex1 0607ccx1 0000ccx5 4349d7x1 ccddeex84
+164-164	ccddeex149 cadbeex1 a7b5e7x1 5158d9x1 0101ccx1 0000ccx2 a1aee7x1 ccddeex84
+165-165	ccddeex152 c6d7ecx1 96a3e5x1 3438d6x1 cadaeex1 ccddeex84
+166-179	ccddeex240
+# perspective 1.5
+0-20	ccddeex240
+21-21	ccddeex30 86c8bdx1 71c1aex1 90cbc4x1 afd5dax1 ccddeex206
+22-22	ccddeex30 6dc0abx1 22aa77x3 27ab7bx1 44b48fx1 63bda5x1 82c7bax1 a3d0d1x1 c2dae7x1 ccddeex200
+23-23	ccddeex30 72c2afx1 22aa77x9 36b085x1 55b99bx1 75c2b1x1 95ccc8x1 b3d6ddx1 ccddeex195
+24-24	ccddeex30 77c3b3x1 22aa77x14 2bac7dx1 4ab693x1 69bfa9x1 88c9bfx1 a9d2d6x1 c7dbebx1 ccddeex189
+25-25	ccddeex30 7cc5b6x1 22aa77x19 24ab78x1 3bb288x1 5bbb9fx1 7bc5b5x1 9acecbx1 bad8e2x1 ccddeex184
+26-26	ccddeex30 81c7bax1 22aa77x25 2eae80x1 4eb796x1 6dc0acx1 8ccac1x1 acd4d7x1 c9ddecx1 ccddeex178
+27-27	ccddeex30 87c9bex1 22aa77x30 26ab7ax1 42b48dx1 61bca3x1 81c6b9x1 a0d0cfx1 c1dae6x1 ccddeex173
+28-28	ccddeex30 8ccac1x1 22aa77x36 34b083x1 53b899x1 73c2b0x1 92ccc6x1 b2d5dcx1 ccddeex168
+29-29	ccddeex30 92ccc5x1 22aa77x41 2aad7cx1 48b691x1 67bea7x1 86c8bdx1 a6d2d4x1 c5dbeax1 ccddeex162
+30-30	ccddeex30 97cec9x1 22aa77x46 23aa78x1 3ab188x1 59ba9ex1 79c5b4x1 99cdcax1 b8d7e0x1 ccddeex157
+31-31	ccddeex30 9ccfcdx1 22aa77x52 2eae80x1 4eb796x1 6dc0acx1 8ccac1x1 acd4d7x1 c8dcebx1 ccddeex151
+32-32	ccddeex30 a2d1d0x1 22aa77x57 25aa79x1 40b38cx1 5fbca2x1 7ec6b8x1 9fcfcfx1 c1dae6x1 ccddeex146
+33-33	ccddeex30 a7d2d5x1 22aa77x63 34b083x1 53b899x1 73c2b0x1 92ccc6x1 b2d5dcx1 cbddedx1 ccddeex140
+34-34	ccddeex30 add3d8x1 22aa77x14 7a7a3fx1 cb4e0cx1 a36325x1 7c793ex1 558e57x1 2ea470x1 22aa77x48 28ac7bx1 45b58fx1 65bea6x1 85c7bcx1 a4d1d2x1 c4dbe9x1 ccddeex135
+35-35	ccddeex30 b2d5dcx1 22aa77x14 717f45x1 dd4400x6 c05412x1 99692bx1 717f45x1 4a945ex1 22aa77x49 38b186x1 57b99cx1 77c3b3x1 96cdc8x1 b6d7dex1 ccddeex130
+36-36	ccddeex30 b7d7dfx1 22aa77x14 67844bx1 dd4400x12 b55a19x1 8e6f32x1 66854cx1 3e9b65x1 22aa77x48 2cad7ex1 4cb794x1 6bbfaax1 8bc9c1x1 aad3d6x1 c7dcebx1 ccddeex124
+37-37	ccddeex30 bdd8e4x1 22aa77x14 5d8a51x1 dd4400x17 d24a07x1 ab5f20x1 837539x1 5b8b53x1 33a16cx1 22aa77x47 24ab79x1 3eb38ax1 5dbba0x1 7dc6b7x1 9ccfcdx1 bfdae5x1 ccddeex119
+38-38	ccddeex30 c2dae7x1 22aa77x14 548f57x1 dd4400x23 c8500dx1 a06527x1 787b41x1 4f915ax1 27a774x1 22aa77x47 31af81x1 51b897x1 71c1aex1 90cbc4x1 b0d5dax1 cbdcedx1 ccddeex113
+39-39	ccddeex30 c8dcebx1 22aa77x14 4a945ex1 dd4400x29 bd5514x1 956b2ex1 6c8248x1 449862x1 22aa77x47 27ab7bx1 44b48fx1 63bda5x1 82c7bax1 a3d0d1x1 c4dbe9x1 ccddeex108
+40-40	ccddeex31 22aa77x14 409964x1 dd4400x34 db4501x1 b25b1bx1 897235x1 61884fx1 389e69x1 22aa77x47 38b186x1 57b99cx1 77c3b3x1 96cdc8x1 b6d7dex1 ccddeex103
+41-41	ccddeex31 27ab7bx1 22aa77x13 379f6ax1 dd4400x40 d04b08x1 3f9a65x1 22aa77x49 2bac7dx1 4ab693x1 69bfa9x1 88c9bfx1 a9d2d6x1 c7dbebx1 ccddeex97
+42-42	ccddeex31 31af81x1 22aa77x13 2da470x1 dd4400x41 608850x1 22aa77x54 24ab78x1 3bb288x1 5bbb9fx1 7bc5b5x1 9acecbx1 bad8e2x1 ccddeex92
+43-43	ccddeex31 37b086x1 22aa77x13 24a976x1 dd4400x41 757c42x1 22aa77x60 30ae81x1 4fb896x1 6fc1adx1 8fcac3x1 aed4d9x1 c9ddecx1 ccddeex86
+44-44	ccddeex31 3cb289x1 22aa77x14 da4502x1 dd4400x40 8b7134x1 22aa77x65 26ab7ax1 42b48dx1 61bca3x1 81c6b9x1 a0d0cfx1 c3dbe8x1 ccddeex81
+45-45	ccddeex31 42b48dx1 22aa77x14 d14b08x1 dd4400x40 a06527x1 22aa77x70 29ac7bx1 ccddeex81
+46-46	ccddeex31 47b590x1 22aa77x14 c7500ex1 dd4400x40 b55a19x1 22aa77x71 cbdcedx1 ccddeex80
+47-47	ccddeex31 4cb795x1 22aa77x14 bd5514x1 dd4400x40 cb4e0cx1 22aa77x71 bbd7e2x1 ccddeex80
+48-48	ccddeex31 52b998x1 22aa77x14 b35b1ax1 dd4400x41 22aa77x71 9ccfccx1 ccddeex80
+49-49	ccddeex31 57b99cx1 22aa77x14 aa6021x1 dd4400x41 22aa77x71 6ac0a9x1 ccddeex80
+50-50	ccddeex31 5dbba0x1 22aa77x14 a06527x1 dd4400x41 369f6bx1 22aa77x70 31af81x1 ccddeex80
+51-51	ccddeex31 62bda4x1 22aa77x14 976a2dx1 dd4400x41 4b945dx1 22aa77x71 ccddeex80
+52-52	ccddeex31 67bea7x1 22aa77x14 8d7033x1 dd4400x41 60884fx1 22aa77x71 c3dae8x1 ccddeex79
+53-53	ccddeex31 6dc0abx1 22aa77x14 847539x1 dd4400x41 757d42x1 22aa77x71 aad3d6x1 ccddeex79
+54-54	ccddeex31 72c2afx1 22aa77x14 7a7a3fx1 dd4400x41 8a7135x1 22aa77x71 7ec7b8x1 ccddeex79
+55-55	ccddeex31 77c3b3x1 22aa77x14 717f45x1 dd4400x41 a06627x1 22aa77x71 42b38fx1 ccddeex79
+56-56	ccddeex31 7cc5b6x1 22aa77x14 67844bx1 dd4400x41 b55a1ax1 22aa77x71 24ab78x1 ccddeex79
+57-57	ccddeex31 81c7bax1 22aa77x14 5e8951x1 dd4400x41 c94f0cx1 22aa77x72 c8dcebx1 ccddeex78
+58-58	ccddeex31 87c9bex1 22aa77x14 548f57x1 dd4400x42 22aa77x72 b4d6ddx1 ccddeex78
+59-59	ccddeex31 8ccac1x1 22aa77x14 4b945dx1 dd4400x42 22aa77x72 8fcbc4x1 ccddeex78
+60-60	ccddeex31 92ccc5x1 22aa77x15 3b9c67x1 5a8b53x1 797b40x1 986a2cx1 b75918x1 d74804x1 dd4400x36 369f6ax1 22aa77x71 5bbc9ex1 ccddeex78
+61-61	ccddeex31 97cec9x1 22aa77x22 419963x1 61884fx1 80773bx1 9f6627x1 bf5513x1 dd4400x30 4b935dx1 22aa77x71 29ac7bx1 ccddeex78
+62-62	ccddeex31 9ccfcdx1 22aa77x28 28a673x1 48955fx1 67844bx1 877337x1 a66223x1 c6510fx1 dd4400x23 60884fx1 22aa77x72 ccddeex78
+63-63	ccddeex31 a2d1d0x1 22aa77x35 2fa36fx1 4e925bx1 6e8147x1 8e6f32x1 ae5e1ex1 ce4c0ax1 dd4400x16 757d42x1 22aa77x72 bdd9e3x1 ccddeex77
+64-64	ccddeex31 a7d2d5x1 22aa77x42 35a06bx1 558e57x1 757d42x1 956b2ex1 b55a19x1 d54805x1 dd4400x9 8a7135x1 22aa77x72 a0d0cfx1 ccddeex77
+65-65	ccddeex31 add3d8x1 22aa77x49 3c9c67x1 5c8a52x1 7c793ex1 9c6729x1 bd5615x1 dd4400x3 9f6628x1 22aa77x72 70c1adx1 ccddeex77
+66-66	ccddeex31 b2d5dcx1 22aa77x56 429862x1 548f57x1 22aa77x72 31af81x1 ccddeex77
+67-67	ccddeex31 b7d7dfx1 22aa77x131 ccddeex77
+68-68	ccddeex31 bdd8e4x1 22aa77x131 c5dbe9x1 ccddeex76
+69-69	ccddeex31 c2dae7x1 22aa77x131 aed4d9x1 ccddeex76
+70-70	ccddeex31 c8dcebx1 22aa77x131 8ccac1x1 ccddeex76
+71-71	ccddeex32 22aa77x131 55b99bx1 ccddeex76
+72-72	ccddeex32 27ab7bx1 22aa77x130 29ac7bx1 ccddeex76
+73-73	ccddeex32 2cad7ex1 22aa77x131 cbddedx1 ccddeex75
+74-74	ccddeex32 31af81x1 22aa77x131 bad8e2x1 ccddeex75
+75-75	ccddeex32 3cb289x1 22aa77x131 9ccfccx1 ccddeex75
+76-76	ccddeex32 42b48dx1 22aa77x131 6bc0abx1 ccddeex75
+77-77	ccddeex32 47b590x1 22aa77x131 31af81x1 ccddeex75
+78-78	ccddeex32 4cb795x1 22aa77x132 ccddeex75
+79-79	ccddeex32 52b998x1 22aa77x132 c2dae7x1 ccddeex74
+80-80	ccddeex32 57b99cx1 22aa77x132 a9d2d5x1 ccddeex74
+81-81	ccddeex32 5dbba0x1 22aa77x132 7ec6b8x1 ccddeex74
+82-82	ccddeex32 62bda4x1 22aa77x132 45b490x1 ccddeex74
+83-83	ccddeex32 67bea7x1 22aa77x132 24ab78x1 ccddeex74
+84-84	ccddeex32 6dc0abx1 22aa77x133 c8dcebx1 ccddeex73
+85-85	ccddeex32 72c2afx1 22aa77x133 b3d5ddx1 ccddeex73
+86-86	ccddeex32 77c3b3x1 22aa77x133 8fcac4x1 ccddeex73
+87-87	ccddeex32 7cc5b6x1 22aa77x133 5dbba0x1 ccddeex73
+88-88	ccddeex32 81c7bax1 22aa77x133 29ac7bx1 ccddeex73
+89-89	ccddeex32 87c9bex1 22aa77x134 cbddeex1 ccddeex72
+90-90	ccddeex32 8ccac1x1 22aa77x134 bed9e4x1 ccddeex72
+91-91	ccddeex32 92ccc5x1 22aa77x134 a0d0cfx1 ccddeex72
+92-92	ccddeex32 97cec9x1 22aa77x134 71c2afx1 ccddeex72
+93-93	ccddeex32 9ccfcdx1 22aa77x134 35b084x1 ccddeex72
+94-94	ccddeex32 a2d1d0x1 22aa77x135 ccddeex72
+95-95	ccddeex32 a7d2d5x1 22aa77x135 c4dbe9x1 ccddeex71
+96-96	ccddeex32 add3d8x1 22aa77x135 afd4d9x1 ccddeex71
+97-97	ccddeex32 b2d5dcx1 22aa77x135 8cc9c1x1 ccddeex71
+98-98	ccddeex32 b7d7dfx1 22aa77x135 56ba9cx1 ccddeex71
+99-99	ccddeex32 bdd8e4x1 22aa77x135 29ac7bx1 ccddeex71
+100-100	ccddeex32 c2dae7x1 22aa77x136 cbdcedx1 ccddeex70
+101-101	ccddeex32 c8dcebx1 22aa77x136 bad8e2x1 ccddeex70
+102-102	ccddeex33 22aa77x136 9ccfccx1 ccddeex70
+103-103	ccddeex33 27ab7bx1 22aa77x135 6cc0abx1 ccddeex70
+104-104	ccddeex33 2cad7ex1 22aa77x135 31af81x1 ccddeex70
+105-105	ccddeex33 31af81x1 22aa77x136 ccddeex70
+106-106	ccddeex33 37b086x1 22aa77x136 c2dbe8x1 ccddeex69
+107-107	ccddeex33 3cb289x1 22aa77x136 a9d2d6x1 ccddeex69
+108-108	ccddeex33 47b590x1 22aa77x136 7fc5b8x1 ccddeex69
+109-109	ccddeex33 4cb795x1 22aa77x136 47b691x1 ccddeex69
+110-110	ccddeex33 52b998x1 22aa77x136 24ab78x1 ccddeex69
+111-111	ccddeex33 57b99cx1 22aa77x137 c7dcebx1 ccddeex68
+112-112	ccddeex33 5dbba0x1 22aa77x137 b3d6ddx1 ccddeex68
+113-113	ccddeex33 62bda4x1 22aa77x137 90cbc5x1 ccddeex68
+114-114	ccddeex33 67bea7x1 22aa77x137 5dbca1x1 ccddeex68
+115-115	ccddeex33 6dc0abx1 22aa77x137 29ac7bx1 ccddeex68
+116-116	ccddeex33 72c2afx1 22aa77x138 ccddeex68
+117-117	ccddeex33 77c3b3x1 22aa77x138 bed9e4x1 ccddeex67
+118-118	ccddeex33 7cc5b6x1 22aa77x138 a0d0cfx1 ccddeex67
+119-119	ccddeex33 81c7bax1 22aa77x138 71c1afx1 ccddeex67
+120-120	ccddeex33 87c9bex1 22aa77x138 36b086x1 ccddeex67
+121-121	ccddeex33 8ccac1x1 22aa77x139 ccddeex67
+122-122	ccddeex33 92ccc5x1 22aa77x139 c4dae8x1 ccddeex66
+123-123	ccddeex33 97cec9x1 22aa77x139 aed4d8x1 ccddeex66
+124-124	ccddeex33 9ccfcdx1 22aa77x139 8ccac1x1 ccddeex66
+125-125	ccddeex33 a2d1d0x1 22aa77x139 58ba9dx1 ccddeex66
+126-126	ccddeex33 a7d2d5x1 22aa77x139 29ac7bx1 ccddeex66
+127-127	ccddeex33 add3d8x1 22aa77x125 1a838bx1 0518c0x1 0828b8x1 0b39b0x1 0f49a7x1 125a9fx1 156a97x1 197b8fx1 1c8c86x1 1f9c7ex1 22aa77x5 cbddedx1 ccddeex65
+128-128	ccddeex33 b2d5dcx1 22aa77x125 21a47ax1 0000ccx11 030fc5x1 0620bcx1 0a30b4x1 b8cce7x1 ccddeex65
+129-129	ccddeex33 b7d7dfx1 22aa77x126 0000ccx14 919de4x1 ccddeex65
+130-130	ccddeex33 bdd8e4x1 22aa77x126 051bbex1 0000ccx13 5960dbx1 ccddeex65
+131-131	ccddeex33 c2dae7x1 22aa77x126 0c3eadx1 0000ccx13 1214cex1 ccddeex65
+132-132	ccddeex33 c8dcebx1 22aa77x126 13619bx1 0000ccx14 ccddeex65
+133-133	ccddeex34 22aa77x126 1a848ax1 0000ccx14 bfcfecx1 ccddeex64
+134-134	ccddeex34 27ab7bx1 22aa77x125 21a778x1 0000ccx14 a1aee8x1 ccddeex64
+135-135	ccddeex34 c2dae7x1 bad8e2x1 b3d6ddx1 a9d3d5x1 a0d0cfx1 93cbc6x1 86c8bdx1 78c4b3x1 67bea7x1 55b99bx1 41b38cx1 2fae7fx1 24ab78x1 22aa77x114 0000ccx14 6f78dfx1 ccddeex64
+136-136	ccddeex47 c9dcebx1 c6dbeax1 c1dae6x1 bad8e2x1 b4d6ddx1 aad3d5x1 a0cfcfx1 92ccc6x1 85c7bcx1 76c3b3x1 66bfa6x1 54b99ax1 41b48dx1 2dae7ex1 22aa77x100 061fbdx1 0000ccx13 2e31d3x1 ccddeex64
+137-137	ccddeex62 caddecx1 c6dbeax1 c1dae6x1 bad8e2x1 b3d5dcx1 a9d2d6x1 9fcfcex1 92ccc6x1 85c7bbx1 75c2b1x1 64bea5x1 52b898x1 3eb28cx1 2bac7cx1 22aa77x85 0d42abx1 0000ccx13 0202ccx1 ccddeex64
+138-138	ccddeex77 caddecx1 c6dbeax1 c1dae6x1 bad8e2x1 b3d5ddx1 a9d3d6x1 9dcecex1 92ccc5x1 84c8bbx1 74c2b0x1 63bea5x1 52ba99x1 3eb38ax1 28ac7bx1 22aa77x70 14659ax1 0000ccx14 c6d7edx1 ccddeex63
+139-139	ccddeex92 caddecx1 c6dbeax1 c1dae6x1 bad8e2x1 b3d5dcx1 a9d2d5x1 9ececdx1 92ccc5x1 84c8bbx1 74c2b0x1 64bea5x1 50b897x1 3cb288x1 26aa7ax1 22aa77x55 1b8788x1 0000ccx14 aebce9x1 ccddeex63
+140-140	ccddeex107 caddecx1 c6dbeax1 c1dae6x1 bad8e2x1 b3d5dcx1 aad3d6x1 9ecfcex1 90cac4x1 82c7bax1 73c3b0x1 60bca3x1 4fb796x1 3ab187x1 26ab7ax1 22aa77x41 0000ccx14 848fe2x1 ccddeex63
+141-141	ccddeex122 caddecx1 c6dbeax1 c1dae6x1 bad8e2x1 b3d5dcx1 a9d2d6x1 9dcfcex1 90cac3x1 81c7b9x1 72c2afx1 60bda2x1 4cb795x1 38b187x1 27ab7ax1 22aa77x26 0000ccx14 484ed8x1 ccddeex63
+142-142	ccddeex137 caddecx1 c7dbebx1 c1dae6x1 bad8e2x1 b3d6dcx1 a8d2d6x1 9dcecdx1 8fcbc3x1 82c6bax1 71c0adx1 60bda2x1 4bb693x1 36b186x1 27ac7ax1 22aa77x11 0723bbx1 0000ccx13 0809cdx1 ccddeex63
+143-143	ccddeex152 caddecx1 c7dbebx1 c1dae6x1 bad8e2x1 b2d5dcx1 a8d2d5x1 9ccfcdx1 8fcbc3x1 81c7bax1 6fc1acx1 5079c1x1 2f33d4x1 1517cfx1 0708cdx1 0000ccx11 cadbeex1 ccddeex62
+144-144	ccddeex167 c9daedx1 c5d5eex1 beceecx1 b6c6ebx1 acbae9x1 a0ade7x1 929ee5x1 828ce2x1 6f78dfx1 5a62dax1 c1d1edx1 ccddeex62
+145-179	ccddeex240
+# cube 1.5
+0-11	ccddeex240
+12-12	ccddeex140 d0ddd9x1 ccddeex99
+13-13	ccddeex140 fcdd10x1 f1dd40x1 dedd98x1 cedde4x1 ccddeex96
+14-14	ccddeex140 fcdd0ex1 ffdd00x2 fddd0ax1 ecdd57x1 daddaex1 ccddecx1 ccddeex93
+15-15	ccddeex140 fcdd0ex1 ffdd00x5 fadd18x1 e8dd6cx1 d5ddc5x1 ccddeex91
+16-16	ccddeex140 fedd07x1 ffdd00x8 f6dd2bx1 e3dd82x1 d1ddd8x1 ccddeex88
+17-17	ccddeex140 ffdd00x11 ffdd02x1 f1dd40x1 dedd98x1 cedde4x1 ccddeex85
+18-18	ccddeex140 ffdd00x14 fddd0ax1 ecdd57x1 daddaex1 ccddecx1 ccddeex82
+19-19	ccddeex140 ffdd00x17 fadd18x1 e8dd6cx1 d4ddcbx1 ccddeex80
+20-20	ccddeex140 ffdd00x20 f5dd31x1 e2dd87x1 d0dedbx1 ccddeex77
+21-21	ccddeex140 ffdd00x22 fedc04x1 f0dd46x1 dddd9ex1 cedde7x1 ccddeex74
+22-22	ccddeex140 ffdd00x25 fcdd0dx1 ebdd5cx1 d9ddb3x1 ccddedx1 ccddeex71
+23-23	ccddeex140 ffdd00x28 f9dd1cx1 e7dd72x1 d4ddcbx1 ccddeex69
+24-24	ccddeex140 ffdd00x31 f5dd31x1 e2dd87x1 d0dedbx1 ccddeex66
+25-25	ccddeex140 ffdd00x33 fedc04x1 f0dd46x1 dddd9ex1 cedde7x1 ccddeex63
+26-26	ccddeex140 ffdd00x36 fcdd0dx1 ebdd5cx1 d9ddb3x1 ccddedx1 ccddeex60
+27-27	ccddeex140 ffdd00x39 f9dd1cx1 e7dd72x1 d4ddcbx1 ccddeex58
+28-28	ccddeex140 ffdd00x42 f5dd31x1 e2dd87x1 d0dedbx1 ccddeex55
+29-29	ccddeex140 ffdd00x44 fedc04x1 f0dd46x1 dddd9ex1 cedde7x1 ccddeex52
+30-30	ccddeex140 ffdd00x47 fcdd0dx1 ebdd5cx1 d9ddb3x1 ccddeex50
+31-31	ccddeex140 ffdd00x50 f8dc21x1 e5dd77x1 d3ddcfx1 ccddeex47
+32-32	ccddeex140 ffdd00x53 f3dd36x1 e1dd8dx1 cfdddex1 ccddeex44
+33-33	ccddeex140 ffdd00x55 fedc06x1 efdd4cx1 dcdda2x1 cddee8x1 ccddeex41
+34-34	ccddeex140 ffdd00x58 fbdd11x1 eadd61x1 d7deb9x1 ccddeex39
+35-35	ccddeex140 ffdd00x61 f8dc21x1 e5dd77x1 d3ddcfx1 ccddeex36
+36-36	ccddeex140 ffdd00x64 f3dd36x1 e1dd8dx1 cfdddex1 ccddeex33
+37-37	ccddeex140 ffdd00x65 ecd90bx1 c7d11fx1 99c85fx1 ccddeex32
+38-38	ccddeex140 ffdd00x59 e8d80dx1 c4cf21x1 9fc734x1 7bbe48x1 56b65bx1 32ae6fx1 22aa77x2 28ab74x1 ccddeex32
+39-39	ccddeex140 ffdd00x52 ffdd01x1 e5d70ex1 c1cf22x1 9dc635x1 78be49x1 54b55dx1 30ad70x1 22aa77x8 3cb06cx1 ccddeex32
+40-40	ccddeex140 ffdd00x46 ffdd01x1 e1d711x1 bdce24x1 98c638x1 74bc4bx1 4fb45fx1 2cad72x1 22aa77x14 55b664x1 ccddeex32
+41-41	ccddeex140 ffdd00x40 fddc02x1 dfd612x1 bace26x1 96c539x1 71bc4dx1 4db360x1 2aac73x1 22aa77x20 69bc60x1 ccddeex32
+42-42	ccddeex139 ccddecx1 ffdd00x34 fbdd03x1 dad514x1 b6cc28x1 91c43cx1 6dbc4fx1 49b363x1 28ab74x1 22aa77x26 7dc060x1 ccddeex32
+43-43	ccddeex139 cddeeax1 ffdd00x28 f9dc04x1 d8d415x1 b4cc29x1 90c33cx1 6bbb50x1 47b264x1 27ab75x1 22aa77x32 89c361x1 ccddeex32
+44-44	ccddeex139 cddde8x1 ffdd00x22 f8db05x1 d3d318x1 afca2cx1 8ac23fx1 66ba53x1 42b166x1 24ab76x1 22aa77x38 96c862x1 ccddeex32
+45-45	ccddeex139 cedde7x1 ffdd00x16 f4db07x1 d2d319x1 adcb2dx1 89c140x1 64b954x1 40b067x1 24ab76x1 22aa77x44 a2cb69x1 ccddeex32
+46-46	ccddeex139 cedde5x1 ffdd00x10 f2da07x1 ccd21cx1 a8c92fx1 83c043x1 5fb856x1 3baf6ax1 22aa77x51 aece71x1 ccddeex32
+47-47	ccddeex139 cedde3x1 ffdd00x4 eeda0ax1 cbd11dx1 a6c930x1 82c044x1 5db857x1 39b06bx1 22aa77x57 b8d17cx1 ccddeex32
+48-48	ccddeex138 bdd8e4x1 a2d0c5x1 a2c733x1 7dbf46x1 59b75ax1 35ae6dx1 22aa77x63 c0d48ax1 ccddeex32
+49-49	ccddeex132 bad8e2x1 9fcfcfx1 82c7bax1 67bea7x1 4ab693x1 2eae80x1 22aa77x69 c5d690x1 ccddeex32
+50-50	ccddeex126 b7d7dfx1 9bcfccx1 7fc6b8x1 63bda5x1 47b590x1 2bac7dx1 22aa77x75 cbd899x1 ccddeex32
+51-51	ccddeex119 cbddedx1 b5d7dex1 99cecax1 7dc6b7x1 61bca3x1 45b490x1 2aad7cx1 22aa77x81 cedba8x1 ccddeex32
+52-52	ccddeex113 cbdcedx1 b2d5dcx1 95cdc8x1 7ac5b4x1 5ebca1x1 42b48dx1 27ac7ax1 22aa77x87 d1dbb8x1 ccddeex32
+53-53	ccddeex107 c9ddecx1 b0d5dax1 94ccc7x1 77c4b3x1 5cbc9fx1 40b38cx1 27ab7ax1 22aa77x93 d1dcc8x1 ccddeex32
+54-54	ccddeex101 c7dcebx1 aed4d9x1 92ccc6x1 77c3b2x1 5abb9ex1 3fb28bx1 26ab7ax1 22aa77x99 d0dcd7x1 ccddeex32
+55-55	ccddeex95 c7dbebx1 aad3d6x1 8fcac3x1 72c2afx1 56ba9cx1 3bb188x1 24ab78x1 22aa77x105 cfdddfx1 ccddeex32
+56-56	ccddeex93 b0d5dbx1 39b087x1 22aa77x112 cedde7x1 ccddeex32
+57-57	ccddeex93 add3d8x1 22aa77x112 28ab74x1 ccddeex33
+58-58	ccddeex93 add3d8x1 22aa77x112 38b06dx1 ccddeex33
+59-59	ccddeex93 add3d8x1 22aa77x56 3c9c66x1 5b8b53x1 797a3fx1 717f45x1 22aa77x52 50b666x1 ccddeex33
+60-60	ccddeex93 b2d5dcx1 22aa77x50 34a06bx1 529058x1 717f45x1 8f6e32x1 ae5e1ex1 cc4d0bx1 dd4400x3 9b682ax1 22aa77x52 66ba61x1 ccddeex33
+61-61	ccddeex93 b7d7dfx1 22aa77x44 2ca571x1 4a945ex1 68844ax1 867337x1 a56324x1 c35211x1 dd4400x9 976a2dx1 22aa77x52 74be5fx1 ccddeex33
+62-62	ccddeex93 b7d7dfx1 22aa77x38 24a976x1 429963x1 608850x1 7e783dx1 9c682ax1 ba5716x1 d84703x1 dd4400x14 936c2fx1 22aa77x52 82c25fx1 ccddeex33
+63-63	ccddeex93 b7d7dfx1 22aa77x33 399d68x1 578d55x1 757d42x1 936c2fx1 b15c1cx1 cf4c09x1 dd4400x20 8f6f32x1 22aa77x52 93c662x1 ccddeex33
+64-64	ccddeex93 bdd8e4x1 22aa77x27 31a26dx1 4f925ax1 6d8148x1 8a7135x1 a86122x1 c6510fx1 dd4400x26 8b7134x1 22aa77x52 a0ca68x1 ccddeex33
+65-65	ccddeex93 c2dae7x1 22aa77x21 29a672x1 479660x1 64864dx1 82763ax1 9f6627x1 bd5514x1 db4501x1 dd4400x31 877337x1 22aa77x52 adce72x1 ccddeex33
+66-66	ccddeex93 c2dae7x1 22aa77x16 3e9a65x1 5c8a52x1 797a40x1 976a2dx1 b45a1ax1 d24a07x1 dd4400x37 837539x1 22aa77x52 b5d177x1 ccddeex33
+67-67	ccddeex93 c2dae7x1 22aa77x15 727e44x1 dd4400x43 7f773cx1 22aa77x52 bdd27dx1 ccddeex33
+68-68	ccddeex93 c8dcebx1 22aa77x15 7a7a3fx1 dd4400x43 7b7a3fx1 22aa77x52 c5d58ax1 ccddeex33
+69-69	ccddeex94 22aa77x15 797b40x1 dd4400x43 777c41x1 22aa77x52 cad898x1 ccddeex33
+70-70	ccddeex94 22aa77x15 787b40x1 dd4400x43 737e44x1 22aa77x52 cedba8x1 ccddeex33
+71-71	ccddeex94 22aa77x15 777c41x1 dd4400x43 6f8046x1 22aa77x52 d0dab7x1 ccddeex33
+72-72	ccddeex94 27ab7bx1 22aa77x14 767c42x1 dd4400x43 6b8249x1 22aa77x52 d2dcbfx1 ccddeex33
+73-73	ccddeex94 2cad7ex1 22aa77x14 747d43x1 dd4400x43 67854bx1 22aa77x52 d3dcc9x1 ccddeex33
+74-74	ccddeex94 2cad7ex1 22aa77x14 737e43x1 dd4400x43 63874ex1 22aa77x52 d1ddd8x1 ccddeex33
+75-75	ccddeex94 2cad7ex1 22aa77x14 727e44x1 dd4400x43 5f8950x1 22aa77x52 cedde7x1 ccddeex33
+76-76	ccddeex94 31af81x1 22aa77x14 717f45x1 dd4400x43 5a8b53x1 22aa77x51 28ab74x1 ccddeex34
+77-77	ccddeex94 37b086x1 22aa77x14 708045x1 dd4400x43 568d56x1 22aa77x51 36af6ex1 ccddeex34
+78-78	ccddeex94 37b086x1 22aa77x14 6f8046x1 dd4400x43 529058x1 22aa77x51 45b369x1 ccddeex34
+79-79	ccddeex94 37b086x1 22aa77x14 6d8147x1 dd4400x43 4e925bx1 22aa77x51 56b763x1 ccddeex34
+80-80	ccddeex94 3cb289x1 22aa77x14 6c8148x1 dd4400x43 4a945dx1 22aa77x51 6bbc60x1 ccddeex34
+81-81	ccddeex94 42b48dx1 22aa77x14 6b8248x1 dd4400x43 469660x1 22aa77x51 7fc261x1 ccddeex34
+82-82	ccddeex94 42b48dx1 22aa77x14 6a8349x1 dd4400x43 429963x1 22aa77x51 8fc563x1 ccddeex34
+83-83	ccddeex94 42b48dx1 22aa77x14 69834ax1 dd4400x43 3e9b65x1 22aa77x51 9eca69x1 ccddeex34
+84-84	ccddeex94 47b590x1 22aa77x14 68844bx1 dd4400x43 3a9d68x1 22aa77x51 a8cc6dx1 ccddeex34
+85-85	ccddeex94 4cb795x1 22aa77x14 66854bx1 dd4400x43 369f6ax1 22aa77x51 b1ce71x1 ccddeex34
+86-86	ccddeex94 4cb795x1 22aa77x14 65854cx1 dd4400x43 32a16dx1 22aa77x51 bbd27dx1 ccddeex34
+87-87	ccddeex94 4cb795x1 22aa77x14 64864dx1 dd4400x43 2ea470x1 22aa77x51 c3d58ax1 ccddeex34
+88-88	ccddeex94 52b998x1 22aa77x14 63874ex1 dd4400x43 29a672x1 22aa77x51 c9d898x1 ccddeex34
+89-89	ccddeex94 57b99cx1 22aa77x14 62874ex1 dd4400x43 25a875x1 22aa77x51 ccdaa7x1 ccddeex34
+90-90	ccddeex94 57b99cx1 22aa77x14 61884fx1 dd4400x43 22aa77x52 d0dcafx1 ccddeex34
+91-91	ccddeex94 57b99cx1 22aa77x14 5f8950x1 dd4400x38 c25311x1 9d6729x1 787b40x1 538f58x1 2ea36fx1 22aa77x52 d2dcb8x1 ccddeex34
+92-92	ccddeex94 57b99cx1 22aa77x14 5e8951x1 dd4400x33 c6510fx1 a16526x1 7c793ex1 578d55x1 32a16dx1 22aa77x57 d2ddc8x1 ccddeex34
+93-93	ccddeex94 5dbba0x1 22aa77x14 5d8a51x1 dd4400x28 ca4f0cx1 a56324x1 80773bx1 5c8b52x1 379f6ax1 22aa77x62 d1ddd8x1 ccddeex34
+94-94	ccddeex94 62bda4x1 22aa77x14 5c8a52x1 dd4400x23 cd4d0ax1 a96021x1 847438x1 608850x1 3b9c67x1 22aa77x67 cedde7x1 ccddeex34
+95-95	ccddeex94 62bda4x1 22aa77x14 5b8b53x1 dd4400x18 d14b08x1 ad5e1fx1 887236x1 64864dx1 3f9a64x1 22aa77x71 28ab74x1 ccddeex35
+96-96	ccddeex94 62bda4x1 22aa77x14 598c54x1 dd4400x13 d44906x1 b05c1cx1 8c7033x1 68844bx1 449862x1 22aa77x76 2fad71x1 ccddeex35
+97-97	ccddeex94 67bea7x1 22aa77x14 588c54x1 dd4400x8 d84703x1 b45a1ax1 906e31x1 6c8248x1 48955fx1 24a976x1 22aa77x80 38af6dx1 ccddeex35
+98-98	ccddeex94 6dc0abx1 22aa77x14 578d55x1 dd4400x3 db4501x1 b85818x1 946c2fx1 708045x1 4c935cx1 28a773x1 22aa77x85 51b564x1 ccddeex35
+99-99	ccddeex94 6dc0abx1 22aa77x14 4c935cx1 986a2cx1 747d43x1 50915ax1 2ca471x1 22aa77x90 67bc61x1 ccddeex35
+100-100	ccddeex94 6dc0abx1 22aa77x109 7bc060x1 ccddeex35
+101-101	ccddeex94 72c2afx1 22aa77x109 89c461x1 ccddeex35
+102-102	ccddeex94 77c3b3x1 22aa77x109 95c761x1 ccddeex35
+103-103	ccddeex94 77c3b3x1 22aa77x109 a3cb68x1 ccddeex35
+104-104	ccddeex94 77c3b3x1 22aa77x109 aece71x1 ccddeex35
+105-105	ccddeex94 7cc5b6x1 22aa77x109 b8d17cx1 ccddeex35
+106-106	ccddeex94 81c7bax1 22aa77x109 c0d489x1 ccddeex35
+107-107	ccddeex94 81c7bax1 22aa77x109 c6d790x1 ccddeex35
+108-108	ccddeex94 81c7bax1 22aa77x109 cbd798x1 ccddeex35
+109-109	ccddeex94 87c9bex1 22aa77x109 cedaa8x1 ccddeex35
+110-110	ccddeex94 8ccac1x1 22aa77x109 d1dbb8x1 ccddeex35
+111-111	ccddeex94 8ccac1x1 22aa77x109 d2ddc8x1 ccddeex35
+112-112	ccddeex94 8ccac1x1 22aa77x109 d1ddd8x1 ccddeex35
+113-113	ccddeex94 92ccc5x1 22aa77x109 cfdddfx1 ccddeex35
+114-114	ccddeex94 97cec9x1 22aa77x109 ccddeex36
+115-115	ccddeex94 97cec9x1 22aa77x108 28ab74x1 ccddeex36
+116-116	ccddeex94 97cec9x1 22aa77x108 36af6ex1 ccddeex36
+117-117	ccddeex94 9ccfcdx1 22aa77x108 4cb467x1 ccddeex36
+118-118	ccddeex94 a2d1d0x1 22aa77x108 64ba63x1 ccddeex36
+119-119	ccddeex94 a2d1d0x1 22aa77x108 72be60x1 ccddeex36
+120-120	ccddeex94 a2d1d0x1 22aa77x108 82c15fx1 ccddeex36
+121-121	ccddeex94 a7d2d5x1 22aa77x108 92c562x1 ccddeex36
+122-122	ccddeex94 add3d8x1 22aa77x108 a0cb69x1 ccddeex36
+123-123	ccddeex94 add3d8x1 22aa77x108 adce72x1 ccddeex36
+124-124	ccddeex94 add3d8x1 22aa77x108 b6d17cx1 ccddeex36
+125-125	ccddeex94 b2d5dcx1 22aa77x108 bed482x1 ccddeex36
+126-126	ccddeex94 b7d7dfx1 22aa77x108 c5d589x1 ccddeex36
+127-127	ccddeex94 b7d7dfx1 22aa77x108 cad898x1 ccddeex36
+128-128	ccddeex94 b7d7dfx1 22aa77x108 cedaa8x1 ccddeex36
+129-129	ccddeex94 bdd8e4x1 22aa77x108 d1dbb8x1 ccddeex36
+130-130	ccddeex94 c2dae7x1 22aa77x108 d2dcbfx1 ccddeex36
+131-131	ccddeex94 c2dae7x1 22aa77x108 d3ddc8x1 ccddeex36
+132-132	ccddeex94 c2dae7x1 22aa77x108 d1ddd8x1 ccddeex36
+133-133	ccddeex94 c8dcebx1 22aa77x108 cedde7x1 ccddeex36
+134-134	ccddeex95 22aa77x107 28ab74x1 ccddeex37
+135-135	ccddeex95 22aa77x107 36af6ex1 ccddeex37
+136-136	ccddeex95 22aa77x107 42b26ax1 ccddeex37
+137-137	ccddeex95 27ab7bx1 22aa77x105 1d9184x1 487d80x1 ccddeex37
+138-138	ccddeex95 2cad7ex1 22aa77x101 1e9880x1 156798x1 0b37b0x1 0107c9x1 0000ccx1 534b98x1 ccddeex37
+139-139	ccddeex95 2cad7ex1 22aa77x97 209f7dx1 166f95x1 0d3fadx1 030ec5x1 0000ccx5 696090x1 ccddeex37
+140-140	ccddeex95 2cad7ex1 22aa77x93 21a679x1 187691x1 0e46a9x1 0416c1x1 0000ccx9 7e758bx1 ccddeex37
+141-141	ccddeex95 31af81x1 22aa77x92 061dbdx1 0000ccx13 8f878ax1 ccddeex37
+142-142	ccddeex95 37b086x1 22aa77x92 0000ccx14 9c9489x1 ccddeex37
+143-143	ccddeex95 37b086x1 22aa77x92 0000ccx14 a79f89x1 ccddeex37
+144-144	ccddeex95 37b086x1 22aa77x91 22a977x1 0000ccx14 b3ad8fx1 ccddeex37
+145-145	ccddeex95 3cb289x1 22aa77x91 20a17cx1 0000ccx14 bdb997x1 ccddeex37
+146-146	ccddeex95 42b48dx1 22aa77x91 1e9880x1 0000ccx14 c5c4a1x1 ccddeex37
+147-147	ccddeex95 42b48dx1 22aa77x91 1d8f85x1 0000ccx14 cacdadx1 ccddeex37
+148-148	ccddeex95 42b48dx1 22aa77x91 1b8689x1 0000ccx14 ced3b3x1 ccddeex37
+149-149	ccddeex95 47b590x1 22aa77x91 197d8dx1 0000ccx14 d0d6bax1 ccddeex37
+150-150	ccddeex95 4cb795x1 22aa77x91 177592x1 0000ccx14 d2dacax1 ccddeex37
+151-151	ccddeex95 4cb795x1 22aa77x91 166c96x1 0000ccx14 d1ddd8x1 ccddeex37
+152-152	ccddeex95 4cb795x1 22aa77x91 14639bx1 0000ccx14 cedde7x1 ccddeex37
+153-153	ccddeex95 52b998x1 22aa77x91 125a9fx1 0000ccx13 0606cax1 ccddeex38
+154-154	ccddeex95 57b99cx1 22aa77x91 1051a3x1 0000ccx10 1f22d1x1 7a84e0x1 b4c3eax1 ccddeex39
+155-155	ccddeex95 57b99cx1 22aa77x91 0e48a8x1 0000ccx6 0203ccx1 5b63dbx1 a2b0e7x1 c7d8edx1 ccddeex42
+156-156	ccddeex95 57b99cx1 22aa77x91 0d3facx1 0000ccx3 373cd5x1 8b97e2x1 becdecx1 ccddeex46
+157-157	ccddeex95 5dbba0x1 22aa77x91 2048b8x1 7079dfx1 aebde8x1 cbdceex1 ccddeex49
+158-158	ccddeex95 62bda4x1 22aa77x87 24ab78x1 67bfa8x1 a5d1d3x1 c7dbeax1 ccddeex53
+159-159	ccddeex95 62bda4x1 22aa77x84 49b693x1 91cbc4x1 bed8e4x1 ccddeex57
+160-160	ccddeex95 62bda4x1 22aa77x80 2dae7ex1 7bc5b5x1 b0d5dbx1 cbdcedx1 ccddeex60
+161-161	ccddeex95 67bea7x1 22aa77x77 5fbda2x1 9fcfcfx1 c4dbe8x1 ccddeex64
+162-162	ccddeex95 6dc0abx1 22aa77x73 43b38fx1 8bc9c0x1 bad8e2x1 ccddeex68
+163-163	ccddeex95 6dc0abx1 22aa77x69 27ab7ax1 74c3b0x1 add3d8x1 c9ddecx1 ccddeex71
+164-164	ccddeex95 6dc0abx1 22aa77x66 58ba9dx1 9acecbx1 c1d9e6x1 ccddeex75
+165-165	ccddeex95 72c2afx1 22aa77x62 39b188x1 85c8bcx1 b6d7dex1 ccddeex79
+166-166	ccddeex95 77c3b3x1 22aa77x58 25aa79x1 6dc1abx1 a8d2d5x1 c8dbebx1 ccddeex82
+167-167	ccddeex95 77c3b3x1 22aa77x55 51b897x1 96ccc8x1 bed9e4x1 ccddeex86
+168-168	ccddeex95 77c3b3x1 22aa77x51 33b082x1 7fc5b8x1 b2d5dcx1 cbdcecx1 ccddeex89
+169-169	ccddeex95 7cc5b6x1 22aa77x47 24ab78x1 65bfa6x1 a3d0d0x1 c4dbe9x1 ccddeex93
+170-170	ccddeex95 81c7bax1 22aa77x44 4ab693x1 91cbc4x1 bcd8e3x1 ccddeex97
+171-171	ccddeex95 81c7bax1 22aa77x40 2dae7fx1 79c4b3x1 b0d5dax1 c9dcecx1 ccddeex100
+172-172	ccddeex95 81c7bax1 22aa77x36 23aa78x1 5ebca1x1 9ecfcex1 c2dae7x1 ccddeex104
+173-173	ccddeex95 87c9bex1 22aa77x33 41b38cx1 8ac9c0x1 b7d6e0x1 ccddeex108
+174-174	ccddeex95 8ccac1x1 22aa77x29 27ac7ax1 75c3b1x1 abd4d7x1 c7dceax1 ccddeex111
+175-175	ccddeex95 8ccac1x1 22aa77x26 58ba9dx1 98cdcax1 c0d9e5x1 ccddeex115
+176-176	ccddeex95 8ccac1x1 22aa77x22 3ab188x1 84c8bbx1 b5d7dex1 cbddedx1 ccddeex118
+177-177	ccddeex95 92ccc5x1 22aa77x18 25aa79x1 6bbfabx1 a5d1d3x1 c6dbeax1 ccddeex122
+178-178	ccddeex95 97cec9x1 22aa77x15 51b998x1 95ccc7x1 bdd9e4x1 cbddeex1 ccddeex125
+179-179	ccddeex95 97cec9x1 22aa77x11 33b083x1 7ec6b8x1 b1d4dbx1 caddecx1 ccddeex129
+# backface 1.5
+0-179	ccddeex240
+# viewport-units 1.5
+0-23	ccddeex240
+24-91	ccddeex30 dd4400x90 ffffffx90 ccddeex30
+92-121	ccddeex30 0000ccx45 ffffffx135 ccddeex30
+122-158	ccddeex30 ffffffx180 ccddeex30
+159-179	ccddeex240

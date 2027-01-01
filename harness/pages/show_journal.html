@@ -1,0 +1,105 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>show_journal</title>
+<style>body{margin:0;font:16px sans-serif}.b{width:40px;height:20px;background:#48c}.far{margin-top:5000px}</style>
+<div id="box" class="b"></div><div id="text">0</div><div id="far" class="b far"></div>
+<script>
+// Журнал порядка и счётчиков для `./x sites show`: времён в нём нет, только порядок, заданный спецификациями.
+// Потоки независимы, поэтому у каждого своя строка: чей таймер раньше у разных цепочек, решают часы машины.
+// Поэтому и строки в итоге стоят по имени, а не по первому событию.
+'use strict';
+const box = document.getElementById('box'), text = document.getElementById('text'), far = document.getElementById('far');
+const J = {}, clock = {n: 0, back: 0, early: 0, last: performance.now(), tl: 0, tlBack: 0, kinds: ''};
+const put = (k, v) => (J[k] ||= []).push(v);
+const tick = (due = 0) => {
+  const t = performance.now();
+  clock.n++;
+  if (t < clock.last) clock.back++;
+  if (due && t < due - 1) clock.early++;
+  clock.last = t;
+  return t;
+};
+const later = (f, ms) => { const due = performance.now() + ms; return setTimeout(() => { tick(due); f(); }, ms); };
+
+// Таймеры 0/4/16/50 мс: цепочка с микрозадачей и правкой DOM на каждом шаге.
+const chain = (ms, n) => new Promise(done => {
+  let i = 0;
+  const step = () => {
+    put('t' + ms, 'T' + i);
+    queueMicrotask(() => put('t' + ms, 'm' + i));
+    if (ms === 50) text.textContent = 'шаг ' + i;
+    if (++i < n) later(step, ms); else later(done, 0);
+  };
+  later(step, ms);
+});
+// Равный срок — порядок постановки; меньший срок раньше большего.
+const order = () => new Promise(done => {
+  [[8, 'a'], [8, 'b'], [2, 'c'], [30, 'd'], [2, 'e']].forEach(([ms, k]) => later(() => put('due', k), ms));
+  later(done, 30);
+});
+// setInterval: число вызовов до снятия.
+const interval = () => new Promise(done => {
+  let i = 0;
+  const id = setInterval(() => { tick(); put('interval', i); if (++i === 20) { clearInterval(id); done(); } }, 16);
+});
+// Кадр: rAF, затем ResizeObserver, затем IntersectionObserver; MutationObserver — микрозадачей после правки.
+const frames = n => new Promise(done => {
+  let i = 0;
+  const log = k => put('frame', k + i);
+  new MutationObserver(r => log('M' + r.length + '/')).observe(box, {attributes: true});
+  new ResizeObserver(e => log('R' + e.length + ':' + e[0].contentRect.width + '/')).observe(box);
+  new IntersectionObserver(e => log('I' + e.length + ':' + e[0].isIntersecting + '/')).observe(far);
+  const frame = t => {
+    tick();
+    if (t < clock.tl) clock.tlBack++;
+    clock.tl = t;
+    if (t !== document.timeline.currentTime) clock.kinds = 'rAF и timeline разошлись';
+    log('F');
+    if (i++ >= n) { later(done, 0); return; }
+    box.style.width = 40 + i + 'px';
+    far.style.marginTop = i % 2 ? '10px' : '5000px';
+    put('frame', 'w' + box.offsetWidth);
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+});
+// Правка по таймеру без rAF: сколько раз и с чем сработали наблюдатели, если между правками проходит кадр.
+const quiet = n => new Promise(done => {
+  const el = document.createElement('div');
+  el.className = 'b';
+  document.body.prepend(el);
+  let i = 0;
+  new ResizeObserver(e => { tick(); put('quiet', 'R' + e[0].contentRect.width); if (i < n) later(step, 50); else later(done, 0); }).observe(el);
+  const step = () => { put('quiet', 'T' + i); el.style.width = 100 + ++i + 'px'; };
+});
+// Редкие таймеры без rAF: в таком простое окно могло бы считать раскладку само.
+const idle = () => new Promise(done => {
+  const el = document.createElement('div');
+  el.className = 'b';
+  document.body.prepend(el);
+  const waits = [1200, 300, 300, 300];
+  let i = 0;
+  new MutationObserver(r => put('idle', 'M' + r.length)).observe(el, {attributes: true});
+  new ResizeObserver(e => { tick(); put('idle', 'R' + e[0].contentRect.width); }).observe(el);
+  new IntersectionObserver(e => put('idle', 'I' + e.length + ':' + e[0].intersectionRect.width)).observe(el);
+  const step = () => {
+    put('idle', 'T' + i);
+    el.style.width = 200 + i + 'px';
+    if (++i < waits.length) later(step, waits[i]); else later(done, 300);
+  };
+  later(step, waits[0]);
+});
+const events = () => {
+  for (const k of ['visibilitychange', 'pageshow', 'pagehide', 'freeze', 'resume']) document.addEventListener(k, () => put('window', k));
+  for (const k of ['resize', 'focus', 'blur', 'scroll', 'mousemove', 'pointermove', 'pageshow', 'pagehide']) addEventListener(k, () => put('window', k), true);
+};
+events();
+globalThis.__JOURNAL = Promise.all([
+  chain(0, 60), chain(4, 60), chain(16, 40), chain(50, 24), order(), interval(), frames(40), quiet(12),
+]).then(idle).then(() => JSON.stringify({
+  ...Object.fromEntries(Object.keys(J).sort().map(k => [k, J[k]])),
+  clock: {back: clock.back, early: clock.early, tlBack: clock.tlBack, kinds: clock.kinds, n: clock.n},
+  page: [document.visibilityState, document.hasFocus(), innerWidth, innerHeight, outerWidth, outerHeight, scrollX, scrollY, devicePixelRatio],
+  entries: performance.getEntries().map(e => e.entryType + ' ' + e.name).sort(),
+}));
+</script>

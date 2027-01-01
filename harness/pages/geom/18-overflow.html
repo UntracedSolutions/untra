@@ -1,0 +1,27 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>overflow</title>
+<style>
+body { margin: 10px; font: 14px/1.4 sans-serif; }
+.o { width: 250px; height: 80px; border: 1px solid #000; margin-bottom: 12px; }
+.hidden { overflow: hidden; } .scroll { overflow: scroll; } .auto { overflow: auto; } .x { overflow-x: auto; overflow-y: hidden; white-space: nowrap; }
+.clip { overflow: clip; }
+.ell { width: 200px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border: 1px solid #999; margin-bottom: 12px; }
+.inner { width: 400px; height: 30px; background: #fdd; }
+.vis { overflow: visible; height: 30px; }
+.gutter { scrollbar-gutter: stable; overflow: auto; }
+.thin { scrollbar-width: thin; overflow: scroll; }
+.none { scrollbar-width: none; overflow: scroll; }
+</style>
+<div class="o hidden">Hidden overflow: this text is too long for the box and the rest of it is cut off at the bottom edge of the box. More text. More text. More text.</div>
+<div class="o scroll">Scroll overflow always shows scrollbars and the content box shrinks by the scrollbar width.<div class="inner"></div></div>
+<div class="o auto">Auto overflow shows scrollbars only when needed. This text is long enough to need a vertical scrollbar in a box that is only eighty pixels tall.</div>
+<div class="o auto">Auto overflow with short text.</div>
+<div class="o x">No wrap horizontal scroll: a very long line that does not wrap and scrolls sideways.</div>
+<div class="o clip">Clip overflow: the content is clipped without making a scroll container. More text. More text. More text. More text.</div>
+<div class="ell">Ellipsis text overflow on a long single line of text</div>
+<div class="o vis">Visible overflow: content spills out below the box and overlaps what follows it.</div>
+<div class="o gutter">stable gutter</div>
+<div class="o thin">thin scrollbars<div class="inner"></div></div>
+<div class="o none">no scrollbars<div class="inner"></div></div>
+<p>After the boxes.</p>

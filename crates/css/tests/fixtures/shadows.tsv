@@ -1,0 +1,138 @@
+box-shadow	3px 4px	3px 4px	rgb(18, 52, 86) 3px 4px 0px 0px
+box-shadow	red 3px 4px	red 3px 4px	rgb(255, 0, 0) 3px 4px 0px 0px
+box-shadow	3px 4px red inset	red 3px 4px inset	rgb(255, 0, 0) 3px 4px 0px 0px inset
+box-shadow	inset 3px 4px 5px 6px red	red 3px 4px 5px 6px inset	rgb(255, 0, 0) 3px 4px 5px 6px inset
+box-shadow	1px 2px 3px currentcolor	currentcolor 1px 2px 3px	rgb(18, 52, 86) 1px 2px 3px 0px
+box-shadow	1px 2px -3px red		none
+box-shadow	1px 2px 3px 4px 5px red		none
+box-shadow	1em 2px, none		none
+box-shadow	none	none	none
+box-shadow	calc(1px + 1px) 0 0 -3px #00f8	rgba(0, 0, 255, 0.533) calc(2px) 0px 0px -3px	rgba(0, 0, 255, 0.533) 2px 0px 0px -3px
+box-shadow	1px 2px, 3px 4px 5px blue	1px 2px, blue 3px 4px 5px	rgb(18, 52, 86) 1px 2px 0px 0px, rgb(0, 0, 255) 3px 4px 5px 0px
+box-shadow	red 1px 2px red		none
+box-shadow	0 0 3px 2px	0px 0px 3px 2px	rgb(18, 52, 86) 0px 0px 3px 2px
+box-shadow	INSET RED 1PX 2PX	red 1px 2px inset	rgb(255, 0, 0) 1px 2px 0px 0px inset
+box-shadow	inset 1px 2px 3px 4px	1px 2px 3px 4px inset	rgb(18, 52, 86) 1px 2px 3px 4px inset
+box-shadow	1px 2px 3px 4px inset, inset 5px 6px, red 7px 8px	1px 2px 3px 4px inset, 5px 6px inset, red 7px 8px	rgb(18, 52, 86) 1px 2px 3px 4px inset, rgb(18, 52, 86) 5px 6px 0px 0px inset, rgb(255, 0, 0) 7px 8px 0px 0px
+box-shadow	1em 2em 3em 4em	1em 2em 3em 4em	rgb(18, 52, 86) 10px 20px 30px 40px
+box-shadow	-1em -2em	-1em -2em	rgb(18, 52, 86) -10px -20px 0px 0px
+box-shadow	0 0 0 0 red	red 0px 0px 0px 0px	rgb(255, 0, 0) 0px 0px 0px 0px
+box-shadow	0 0	0px 0px	rgb(18, 52, 86) 0px 0px 0px 0px
+box-shadow	1px 2px calc(-3px)	1px 2px calc(-3px)	rgb(18, 52, 86) 1px 2px 0px 0px
+box-shadow	1px 2px calc(-3px) calc(-4px)	1px 2px calc(-3px) calc(-4px)	rgb(18, 52, 86) 1px 2px 0px -4px
+box-shadow	1px 2px calc(-0.5em + 1px)	1px 2px calc(-0.5em + 1px)	rgb(18, 52, 86) 1px 2px 0px 0px
+box-shadow	calc(1em + 2px) 3px	calc(1em + 2px) 3px	rgb(18, 52, 86) 12px 3px 0px 0px
+box-shadow	1px 2px calc(1px * NaN)	1px 2px calc(NaN * 1px)	rgb(18, 52, 86) 1px 2px 0px 0px
+box-shadow	min(1px, 1em) max(1px, 1em)	min(1px, 1em) max(1px, 1em)	rgb(18, 52, 86) 1px 10px 0px 0px
+box-shadow	1pt 1in 1cm	1pt 1in 1cm	rgb(18, 52, 86) 1.33333px 96px 37.7953px 0px
+box-shadow	1px 2px 1lh	1px 2px 1lh	rgb(18, 52, 86) 1px 2px 20px 0px
+box-shadow	10vw 1px	10vw 1px	rgb(18, 52, 86) 80px 1px 0px 0px
+box-shadow	light-dark(lime, red) 1px 2px	light-dark(lime, red) 1px 2px	rgb(0, 255, 0) 1px 2px 0px 0px
+box-shadow	1px 2px color-mix(in srgb, currentcolor, red)	color-mix(in srgb, currentcolor, red) 1px 2px	color(srgb 0.535294 0.101961 0.168627) 1px 2px 0px 0px
+box-shadow	1px 2px color-mix(in srgb, red, blue)	color-mix(in srgb, red, blue) 1px 2px	color(srgb 0.5 0 0.5) 1px 2px 0px 0px
+box-shadow	1px 2px GrayText	graytext 1px 2px	rgb(128, 128, 128) 1px 2px 0px 0px
+box-shadow	1px 2px transparent	transparent 1px 2px	rgba(0, 0, 0, 0) 1px 2px 0px 0px
+box-shadow	oklch(0.7 0.1 200) 1px 2px	oklch(0.7 0.1 200) 1px 2px	oklch(0.7 0.1 200) 1px 2px 0px 0px
+box-shadow	1px 2px rgb(from red r g b / 50%)	rgb(from red r g b / 50%) 1px 2px	color(srgb 1 0 0 / 0.5) 1px 2px 0px 0px
+box-shadow	1px 2px currentcolor inset	currentcolor 1px 2px inset	rgb(18, 52, 86) 1px 2px 0px 0px inset
+box-shadow	currentcolor inset 1px 2px	currentcolor 1px 2px inset	rgb(18, 52, 86) 1px 2px 0px 0px inset
+box-shadow	1px 2px /**/ red	red 1px 2px	rgb(255, 0, 0) 1px 2px 0px 0px
+box-shadow	1px 2px,		none
+box-shadow	1px 2px,,3px 4px		none
+box-shadow	,1px 2px		none
+box-shadow	1px, 2px		none
+box-shadow	inset		none
+box-shadow	inset none		none
+box-shadow	none, 1px 2px		none
+box-shadow	none none		none
+box-shadow	1px 2px 3%		none
+box-shadow	1 2		none
+box-shadow	1px 2px 3		none
+box-shadow	00ff00 1px 2px		none
+box-shadow	red 1px inset 2px		none
+box-shadow	1px 2px inset inset		none
+box-shadow	inset 1px 2px inset		none
+box-shadow	inset red 1px 2px blue		none
+box-shadow	1px red 2px		none
+box-shadow	1px 2px red 3px		none
+box-shadow	1px 2px red 3px 4px		none
+box-shadow	inset 1px 2px red 3px		none
+box-shadow	initial	initial	none
+box-shadow	inherit	inherit	none
+box-shadow	unset	unset	none
+box-shadow	var(--none)	var(--none)	none
+box-shadow	var(--s)	var(--s)	rgb(255, 0, 0) 1px 2px 0px 0px
+box-shadow	1px 2px var(--c)	1px 2px var(--c)	rgb(0, 0, 255) 1px 2px 0px 0px
+box-shadow	1px 2px 0.1px 0.123456789px	1px 2px 0.1px 0.123457px	rgb(18, 52, 86) 1px 2px 0.1px 0.123457px
+box-shadow	1px 2px 3px 1e10px	1px 2px 3px 1e+10px	rgb(18, 52, 86) 1px 2px 3px 1e+10px
+box-shadow	1px 2px infinite		none
+box-shadow	1px 2px calc(infinity * 1px)	1px 2px calc(infinity * 1px)	rgb(18, 52, 86) 1px 2px 3.40282e+38px 0px
+text-shadow	3px 4px	3px 4px	rgb(18, 52, 86) 3px 4px 0px
+text-shadow	red 3px 4px	red 3px 4px	rgb(255, 0, 0) 3px 4px 0px
+text-shadow	3px 4px red inset		none
+text-shadow	inset 3px 4px 5px 6px red		none
+text-shadow	1px 2px 3px currentcolor	currentcolor 1px 2px 3px	rgb(18, 52, 86) 1px 2px 3px
+text-shadow	1px 2px -3px red		none
+text-shadow	1px 2px 3px 4px 5px red		none
+text-shadow	1em 2px, none		none
+text-shadow	none	none	none
+text-shadow	calc(1px + 1px) 0 0 -3px #00f8		none
+text-shadow	1px 2px, 3px 4px 5px blue	1px 2px, blue 3px 4px 5px	rgb(18, 52, 86) 1px 2px 0px, rgb(0, 0, 255) 3px 4px 5px
+text-shadow	red 1px 2px red		none
+text-shadow	0 0 3px 2px		none
+text-shadow	INSET RED 1PX 2PX		none
+text-shadow	inset 1px 2px 3px 4px		none
+text-shadow	1px 2px 3px 4px inset, inset 5px 6px, red 7px 8px		none
+text-shadow	1em 2em 3em 4em		none
+text-shadow	-1em -2em	-1em -2em	rgb(18, 52, 86) -10px -20px 0px
+text-shadow	0 0 0 0 red		none
+text-shadow	0 0	0px 0px	rgb(18, 52, 86) 0px 0px 0px
+text-shadow	1px 2px calc(-3px)	1px 2px calc(-3px)	rgb(18, 52, 86) 1px 2px 0px
+text-shadow	1px 2px calc(-3px) calc(-4px)		none
+text-shadow	1px 2px calc(-0.5em + 1px)	1px 2px calc(-0.5em + 1px)	rgb(18, 52, 86) 1px 2px 0px
+text-shadow	calc(1em + 2px) 3px	calc(1em + 2px) 3px	rgb(18, 52, 86) 12px 3px 0px
+text-shadow	1px 2px calc(1px * NaN)	1px 2px calc(NaN * 1px)	rgb(18, 52, 86) 1px 2px 0px
+text-shadow	min(1px, 1em) max(1px, 1em)	min(1px, 1em) max(1px, 1em)	rgb(18, 52, 86) 1px 10px 0px
+text-shadow	1pt 1in 1cm	1pt 1in 1cm	rgb(18, 52, 86) 1.33333px 96px 37.7953px
+text-shadow	1px 2px 1lh	1px 2px 1lh	rgb(18, 52, 86) 1px 2px 20px
+text-shadow	10vw 1px	10vw 1px	rgb(18, 52, 86) 80px 1px 0px
+text-shadow	light-dark(lime, red) 1px 2px	light-dark(lime, red) 1px 2px	rgb(0, 255, 0) 1px 2px 0px
+text-shadow	1px 2px color-mix(in srgb, currentcolor, red)	color-mix(in srgb, currentcolor, red) 1px 2px	color(srgb 0.535294 0.101961 0.168627) 1px 2px 0px
+text-shadow	1px 2px color-mix(in srgb, red, blue)	color-mix(in srgb, red, blue) 1px 2px	color(srgb 0.5 0 0.5) 1px 2px 0px
+text-shadow	1px 2px GrayText	graytext 1px 2px	rgb(128, 128, 128) 1px 2px 0px
+text-shadow	1px 2px transparent	transparent 1px 2px	rgba(0, 0, 0, 0) 1px 2px 0px
+text-shadow	oklch(0.7 0.1 200) 1px 2px	oklch(0.7 0.1 200) 1px 2px	oklch(0.7 0.1 200) 1px 2px 0px
+text-shadow	1px 2px rgb(from red r g b / 50%)	rgb(from red r g b / 50%) 1px 2px	color(srgb 1 0 0 / 0.5) 1px 2px 0px
+text-shadow	1px 2px currentcolor inset		none
+text-shadow	currentcolor inset 1px 2px		none
+text-shadow	1px 2px /**/ red	red 1px 2px	rgb(255, 0, 0) 1px 2px 0px
+text-shadow	1px 2px,		none
+text-shadow	1px 2px,,3px 4px		none
+text-shadow	,1px 2px		none
+text-shadow	1px, 2px		none
+text-shadow	inset		none
+text-shadow	inset none		none
+text-shadow	none, 1px 2px		none
+text-shadow	none none		none
+text-shadow	1px 2px 3%		none
+text-shadow	1 2		none
+text-shadow	1px 2px 3		none
+text-shadow	00ff00 1px 2px		none
+text-shadow	red 1px inset 2px		none
+text-shadow	1px 2px inset inset		none
+text-shadow	inset 1px 2px inset		none
+text-shadow	inset red 1px 2px blue		none
+text-shadow	1px red 2px		none
+text-shadow	1px 2px red 3px		none
+text-shadow	1px 2px red 3px 4px		none
+text-shadow	inset 1px 2px red 3px		none
+text-shadow	initial	initial	none
+text-shadow	inherit	inherit	none
+text-shadow	unset	unset	none
+text-shadow	var(--none)	var(--none)	none
+text-shadow	var(--s)	var(--s)	rgb(255, 0, 0) 1px 2px 0px
+text-shadow	1px 2px var(--c)	1px 2px var(--c)	rgb(0, 0, 255) 1px 2px 0px
+text-shadow	1px 2px 0.1px 0.123456789px		none
+text-shadow	1px 2px 3px 1e10px		none
+text-shadow	1px 2px infinite		none
+text-shadow	1px 2px calc(infinity * 1px)	1px 2px calc(infinity * 1px)	rgb(18, 52, 86) 1px 2px 3.40282e+38px

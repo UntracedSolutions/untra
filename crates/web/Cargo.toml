@@ -1,0 +1,24 @@
+[package]
+name = "untra-web"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+untra-js.workspace = true
+untra-bindings.workspace = true
+untra-url.workspace = true
+untra-crypto.workspace = true
+getrandom = "=0.2.17"
+url = "=2.5.8"
+serde_json = { version = "=1.0.154", features = ["unbounded_depth"] }
+encoding_rs = "=0.8.35"
+flate2 = "=1.1.11"
+
+[dev-dependencies]
+workspace-hack = { version = "0.1", path = "../workspace-hack" }
+untra-js = { workspace = true, features = ["testing"] }

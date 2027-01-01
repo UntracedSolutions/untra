@@ -1,0 +1,28 @@
+<!doctype html><html><body><pre id=o>pending</pre><script>
+// Сценарии осциллятора: sha256 сырых float32 выхода. Один сценарий на
+// загрузку: `oscillator.html#<имя>` (иначе --dump-dom срабатывает раньше).
+const cases = [
+ {name:'triangle10000', sr:44100, len:1024, f:c=>{const o=c.createOscillator(); o.type='triangle'; o.frequency.value=10000; return o;}},
+ {name:'sine440', sr:44100, len:512, f:c=>c.createOscillator()},
+ {name:'sawtooth48k', sr:48000, len:512, f:c=>{const o=c.createOscillator(); o.type='sawtooth'; o.frequency.value=1234.5; return o;}},
+ {name:'square30', sr:44100, len:512, f:c=>{const o=c.createOscillator(); o.type='square'; o.frequency.value=30; return o;}},
+ {name:'triangle96k', sr:96000, len:256, f:c=>{const o=c.createOscillator(); o.type='triangle'; o.frequency.value=10000; return o;}},
+ {name:'sine2hz', sr:44100, len:1024, f:c=>{const o=c.createOscillator(); o.frequency.value=2; return o;}},
+ {name:'sine1hz', sr:44100, len:1024, f:c=>{const o=c.createOscillator(); o.frequency.value=1; return o;}},
+ {name:'detune_start_stop', sr:44100, len:1024, start:0.001, stop:0.01, f:c=>{const o=c.createOscillator(); o.detune.value=700; return o;}},
+ {name:'custom_set_at_time', sr:44100, len:1024, f:c=>{const o=c.createOscillator(); o.setPeriodicWave(c.createPeriodicWave(new Float32Array([0,0.5,0.2]),new Float32Array([0,1,0.3]))); o.frequency.value=3000; o.frequency.setValueAtTime(5000,300/44100); return o;}},
+ {name:'custom_no_norm', sr:44100, len:512, f:c=>{const o=c.createOscillator(); o.setPeriodicWave(c.createPeriodicWave(new Float32Array([0,0,0,0.25]),new Float32Array([0,1,0,0]),{disableNormalization:true})); o.frequency.value=700; return o;}},
+];
+async function run(){
+ const r={};
+ for (const k of cases.filter(k=>k.name===location.hash.slice(1))) {
+  const c=new OfflineAudioContext(1,k.len,k.sr);
+  const o=k.f(c); o.connect(c.destination); o.start(k.start||0); if (k.stop) o.stop(k.stop);
+  const b=await c.startRendering();
+  const h=await crypto.subtle.digest('SHA-256',new Uint8Array(b.getChannelData(0).buffer.slice(0)));
+  r[k.name]=[...new Uint8Array(h)].map(x=>x.toString(16).padStart(2,'0')).join('');
+ }
+ document.getElementById('o').textContent=JSON.stringify(r);
+}
+run().catch(e=>document.getElementById('o').textContent='ERR '+e);
+</script></body></html>

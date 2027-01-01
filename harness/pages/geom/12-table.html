@@ -1,0 +1,20 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>table</title>
+<style>
+body { margin: 10px; font: 14px sans-serif; }
+table { margin-bottom: 16px; }
+.b, .b td, .b th { border: 1px solid #444; }
+.c { border-collapse: collapse; } .c td, .c th { border: 2px solid #444; padding: 4px 8px; }
+.w { width: 500px; } .fixed { table-layout: fixed; width: 400px; }
+.sp { border-spacing: 6px 3px; }
+td.r { text-align: right; } th { background: #eee; }
+</style>
+<table class="b"><tr><th>Head</th><th>Second head</th></tr><tr><td>a</td><td>b</td></tr><tr><td>longer cell content</td><td>c</td></tr></table>
+<table class="c w"><caption>Caption of the table</caption><thead><tr><th>Name</th><th>Qty</th><th>Price</th></tr></thead><tbody><tr><td>Apples</td><td class="r">3</td><td class="r">1.20</td></tr><tr><td>Pears in a basket with a long name that wraps</td><td class="r">10</td><td class="r">4.00</td></tr></tbody><tfoot><tr><td colspan="2">Total</td><td class="r">5.20</td></tr></tfoot></table>
+<table class="b fixed"><colgroup><col style="width:100px"><col><col style="width:20%"></colgroup><tr><td>fixed 100</td><td>auto</td><td>20%</td></tr><tr><td>x</td><td>y</td><td>z</td></tr></table>
+<table class="b sp"><tr><td rowspan="2">rowspan 2</td><td>b</td><td>c</td></tr><tr><td colspan="2">colspan 2</td></tr><tr><td>d</td><td>e</td><td>f</td></tr></table>
+<table class="c"><tr><td style="height:60px;vertical-align:top">top</td><td style="vertical-align:middle">middle</td><td style="vertical-align:bottom">bottom</td><td>baseline</td></tr></table>
+<table class="b" style="width:100%"><tr><td style="width:30%">30%</td><td>rest</td><td style="width:50px">50</td></tr></table>
+<div style="display:table;width:300px"><div style="display:table-row"><div style="display:table-cell;border:1px solid red">css table</div><div style="display:table-cell;border:1px solid red">cell 2</div></div></div>
+<table class="b"><tr><td><table class="b"><tr><td>nested</td><td>table</td></tr></table></td><td>outer</td></tr></table>

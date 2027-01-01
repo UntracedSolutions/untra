@@ -1,0 +1,6 @@
+# Profile::hash примеров Windows с media из linux-chrome157-draft.json; сняты с файлов pc/main 5481f612a.
+windows-x64-cft157-ref-amd-graphite.json 36cc3363273d5d2079bfe14b63e3deba379a045364b2ff41ae27d48d6ac54ccb
+windows-x64-cft157-ref-nvidia-graphite.json 91a2a1dc083d47545b176900f661e08ba96fbc4c8e1d1cba30ae66de7b8674e2
+windows-x64-cft157-ref.json 57e6a2e1af5b2d8d16eaeef27b6a196555a015c452617df9a4d0f4584c9a5609
+windows-x64-chrome157-nogpu.json 44d3b1afcb7cb9aaf1781bbea25b8a2398dd36205392893a8510c8285cdd3b63
+windows-x64-chrome157.json 82f229a799acbc1b2c10e83ad6a0166a038dcd66d5c07eaeea5906e1060710fc

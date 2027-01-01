@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><style>
+body { margin: 0; width: 960px; background: #ccddee }
+.c { float: left; position: relative; z-index: 0; width: 160px; height: 120px; overflow: hidden }
+iframe { border: 0; width: 100px; height: 80px }
+.a { position: absolute; left: 20px; top: 16px }
+.b { position: absolute }
+</style></head><body>
+<div class="c" id="invert"><iframe class="a" src="/solid" style="filter:invert(1)"></iframe></div>
+<div class="c" id="invert-clear" style="background:#fd8"><iframe class="a" src="/clear" style="filter:invert(1)"></iframe></div>
+<div class="c" id="invert-cross"><iframe class="a" src="%CROSS%/solid" style="filter:invert(1)"></iframe></div>
+<div class="c" id="invert-half" style="background:#fd8"><iframe class="a" src="/half" style="filter:invert(1);background:#f8c"></iframe></div>
+<div class="c" id="chain"><iframe class="a" src="/solid" style="filter:grayscale(.5) hue-rotate(90deg) contrast(1.4) opacity(.7)"></iframe></div>
+<div class="c" id="blur"><iframe class="a" src="/solid" style="filter:blur(3px)"></iframe></div>
+<div class="c" id="shadow-clear"><iframe class="a" src="/clear" style="filter:drop-shadow(30px 20px 0 #808)"></iframe></div>
+<div class="c" id="shadow-border"><iframe class="a" src="/clear" style="border:4px solid #06c;padding:4px;width:80px;height:60px;filter:drop-shadow(10px 8px 0 #808)"></iframe></div>
+<div class="c" id="shadow-clip"><div class="a" style="width:80px;height:60px;overflow:hidden"><iframe class="" src="/solid" style="width:60px;height:40px;filter:drop-shadow(12px 10px 0 #808)"></iframe></div></div>
+<div class="c" id="shadow-past-clip"><div class="a" style="width:110px;height:90px;overflow:hidden;background:#fff"><iframe class="" src="/solid" style="position:absolute;left:-105px;top:5px;filter:drop-shadow(115px 0 0 #808)"></iframe></div></div>
+<div class="c" id="shadow-past-window"><div style="position:absolute;left:-130px;top:16px"><iframe class="" src="/solid" style="filter:drop-shadow(140px 0 0 #808)"></iframe></div></div>
+<div class="c" id="fraction"><iframe class="a" src="/solid" style="left:20.4px;top:16.6px;filter:invert(1)"></iframe></div>
+<div class="c" id="fraction-clear"><iframe class="a" src="/root-invert" style="left:20.3px;top:16.3px;width:90.5px;height:70.47px"></iframe></div>
+<div class="c" id="scaled"><iframe class="a" src="/solid" style="width:60px;height:50px;transform:scale(1.5);transform-origin:0 0;filter:drop-shadow(8px 6px 0 #808)"></iframe></div>
+<div class="c" id="opacity-invert"><iframe class="a" src="/solid" style="opacity:.5;filter:invert(1)"></iframe></div>
+<div class="c" id="opacity-clear" style="background:#fd8"><iframe class="a" src="/clear" style="opacity:.5;background:#f8c"></iframe></div>
+<div class="c" id="multiply" style="background:#fd8"><iframe class="a" src="/solid" style="mix-blend-mode:multiply"></iframe></div>
+<div class="c" id="difference-clear" style="background:#fd8"><iframe class="a" src="/clear" style="mix-blend-mode:difference"></iframe></div>
+<div class="c" id="multiply-cross" style="background:#fd8"><iframe class="a" src="%CROSS%/solid" style="mix-blend-mode:multiply"></iframe></div>
+<div class="c" id="multiply-half" style="background:#fd8"><iframe class="a" src="/half" style="mix-blend-mode:multiply;opacity:.6"></iframe></div>
+<div class="c" id="multiply-invert-half" style="background:#fd8"><iframe class="a" src="/solid" style="mix-blend-mode:multiply;opacity:.7;filter:invert(1)"></iframe></div>
+<div class="c" id="plus-lighter" style="background:#fd8"><iframe class="a" src="/solid" style="mix-blend-mode:plus-lighter;opacity:.5"></iframe></div>
+<div class="c" id="in-mix" style="background:#fd8"><iframe class="a" src="/mix"></iframe></div>
+<div class="c" id="in-mix-ground" style="background:#fd8"><iframe class="a" src="/mix-ground"></iframe></div>
+<div class="c" id="in-root-mix" style="background:#fd8"><iframe class="a" src="/root-mix"></iframe></div>
+<div class="c" id="in-root-mix-ground" style="background:#fd8"><iframe class="a" src="/root-mix-ground"></iframe></div>
+<div class="c" id="in-root-mix-half" style="background:#fd8"><iframe class="a" src="/root-mix-half"></iframe></div>
+<div class="c" id="in-body-mix" style="background:#fd8"><iframe class="a" src="/body-mix"></iframe></div>
+<div class="c" id="in-root-invert" style="background:#fd8"><iframe class="a" src="/root-invert"></iframe></div>
+<div class="c" id="in-root-invert-clear" style="background:#fd8"><iframe class="a" src="/root-invert-clear"></iframe></div>
+<div class="c" id="in-root-shadow" style="background:#fd8"><iframe class="a" src="/root-shadow"></iframe></div>
+<div class="c" id="in-root-half" style="background:#fd8"><iframe class="a" src="/root-half"></iframe></div>
+<div class="c" id="in-root-invert-scrolled" style="background:#fd8"><iframe class="a" src="/root-invert-scrolled"></iframe></div>
+<div class="c" id="in-root-invert-turned" style="background:#fd8"><iframe class="a" src="/root-invert-turned"></iframe></div>
+<div class="c" id="in-root-invert-fixed" style="background:#fd8"><iframe class="a" src="/root-invert-fixed"></iframe></div>
+<div class="c" id="in-body-invert" style="background:#fd8"><iframe class="a" src="/body-invert"></iframe></div>
+<div class="c" id="in-past-edge" style="background:#fd8"><iframe class="a" src="/past-edge"></iframe></div>
+<div class="c" id="in-effects-nested" style="background:#fd8"><iframe class="a" src="/effects-nested"></iframe></div>
+<div class="c" id="in-frame-past-edge" style="background:#fd8"><iframe class="a" src="/frame-past-edge"></iframe></div>
+<div class="c" id="in-top-mix" style="background:#fd8"><iframe class="a" src="/top-mix"></iframe></div>
+<div class="c" id="in-top-mix-clear" style="background:#fd8"><iframe class="a" src="/top-mix-clear"></iframe></div>
+<div class="c" id="in-mix-cross" style="background:#fd8"><iframe class="a" src="%CROSS%/mix"></iframe></div>
+<div class="c" id="in-root-invert-cross" style="background:#fd8"><iframe class="a" src="%CROSS%/root-invert"></iframe></div>
+<div class="c" id="group-invert" style="background:#fd8"><div class="a" style="width:120px;height:90px;filter:invert(1)"><iframe class="" src="/solid" style="position:absolute;left:5px;top:5px;width:90px;height:70px;"></iframe><div style="position:absolute;left:70px;top:50px;width:40px;height:30px;background:#0af"></div></div><div class="b" style="left:100px;top:5px;width:30px;height:30px;background:#0a0;mix-blend-mode:difference"></div></div>
+<div class="c" id="group-invert-mix" style="background:#fd8"><div class="a" style="width:120px;height:90px;filter:invert(1)"><iframe class="" src="/mix" style="position:absolute;left:5px;top:5px;width:90px;height:70px;"></iframe><div style="position:absolute;left:70px;top:50px;width:40px;height:30px;background:#0af"></div></div><div class="b" style="left:100px;top:5px;width:30px;height:30px;background:#0a0;mix-blend-mode:difference"></div></div>
+<div class="c" id="group-invert-root-mix" style="background:#fd8"><div class="a" style="width:120px;height:90px;filter:invert(1)"><iframe class="" src="/root-mix" style="position:absolute;left:5px;top:5px;width:90px;height:70px;"></iframe><div style="position:absolute;left:70px;top:50px;width:40px;height:30px;background:#0af"></div></div><div class="b" style="left:100px;top:5px;width:30px;height:30px;background:#0a0;mix-blend-mode:difference"></div></div>
+<div class="c" id="group-shadow-clear" style="background:#fd8"><div class="a" style="width:120px;height:90px;filter:drop-shadow(12px 9px 0 #808)"><iframe class="" src="/clear" style="position:absolute;left:5px;top:5px;width:90px;height:70px;"></iframe><div style="position:absolute;left:70px;top:50px;width:40px;height:30px;background:#0af"></div></div><div class="b" style="left:100px;top:5px;width:30px;height:30px;background:#0a0;mix-blend-mode:difference"></div></div>
+<div class="c" id="group-all" style="background:#fd8"><div class="a" style="width:120px;height:90px;opacity:.7;mix-blend-mode:multiply;filter:hue-rotate(90deg)"><iframe class="" src="/root-invert" style="position:absolute;left:5px;top:5px;width:90px;height:70px;"></iframe><div style="position:absolute;left:70px;top:50px;width:40px;height:30px;background:#0af"></div></div><div class="b" style="left:100px;top:5px;width:30px;height:30px;background:#0a0;mix-blend-mode:difference"></div></div>
+<div class="c" id="group-inner-mix" style="background:#fd8"><div class="a" style="width:120px;height:90px;opacity:.7"><iframe class="" src="/solid" style="position:absolute;left:5px;top:5px;width:90px;height:70px;mix-blend-mode:multiply"></iframe><div style="position:absolute;left:70px;top:50px;width:40px;height:30px;background:#0af"></div></div><div class="b" style="left:100px;top:5px;width:30px;height:30px;background:#0a0;mix-blend-mode:difference"></div></div>
+<div class="c" id="group-hidden" style="background:#fd8"><div class="a" style="width:120px;height:90px;filter:invert(1)"><iframe class="" src="/solid" style="position:absolute;left:5px;top:5px;width:90px;height:70px;visibility:hidden;background:#f00"></iframe><div style="position:absolute;left:70px;top:50px;width:40px;height:30px;background:#0af"></div></div><div class="b" style="left:100px;top:5px;width:30px;height:30px;background:#0a0;mix-blend-mode:difference"></div></div>
+<div class="c" id="group-none" style="background:#fd8"><div class="a" style="width:120px;height:90px;filter:invert(1)"><iframe class="" src="/solid" style="position:absolute;left:5px;top:5px;width:90px;height:70px;display:none"></iframe><div style="position:absolute;left:70px;top:50px;width:40px;height:30px;background:#0af"></div></div><div class="b" style="left:100px;top:5px;width:30px;height:30px;background:#0a0;mix-blend-mode:difference"></div></div>
+<div class="c" id="group-blank" style="background:#fd8"><div class="a" style="width:120px;height:90px;filter:invert(1)"><iframe style="position:absolute;left:5px;top:5px;width:90px;height:70px;background:#9c3"></iframe><div style="position:absolute;left:70px;top:50px;width:40px;height:30px;background:#0af"></div></div><div class="b" style="left:100px;top:5px;width:30px;height:30px;background:#0a0;mix-blend-mode:difference"></div></div>
+<div class="c" id="group-empty" style="background:#fd8"><div class="a" style="width:120px;height:90px;filter:drop-shadow(12px 9px 0 #808);mix-blend-mode:multiply"><iframe class="" src="/solid" style="position:absolute;left:5px;top:5px;width:90px;height:70px;width:0;border:4px solid #06c"></iframe><div style="position:absolute;left:70px;top:50px;width:40px;height:30px;background:#0af"></div></div><div class="b" style="left:100px;top:5px;width:30px;height:30px;background:#0a0;mix-blend-mode:difference"></div></div>
+<div class="c" id="shadow-border-5"><iframe class="a" src="/clear" style="border:5px solid #06c;padding:4px;width:80px;height:60px;filter:drop-shadow(10px 8px 0 #808)"></iframe></div>
+<div class="c" id="fraction-clear-up"><iframe class="a" src="/root-invert" style="left:20.3px;top:16.6px;width:90.5px;height:70.4px"></iframe></div>
+</body></html>

@@ -1,0 +1,8 @@
+nothing => i,1,i1|,0,-0 ; i,0,i1|,1,-0
+one file => i,1,i1|,0,-0 ; ,0,-0|i,1,i1
+empty list => i,1,i1|,0,-0 ; ,0,-0|i,1,i1
+null => i,1,i1|,0,-0 ; i,0,i1|,1,-0
+own list => i,1,i1|,0,-0 ; ,0,-0|i,1,i1
+layout before => i,1,i1|,0,-0 ; i,0,i1|,1,-0
+second write => i,1,i1|,0,-0 ; i,0,i1|,1,-0
+text field => i,1,i1|,0,-0 ; i,0,i1|,1,-0

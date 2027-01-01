@@ -1,0 +1,35 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>flex row</title>
+<style>
+body { margin: 10px; font: 14px sans-serif; }
+.f { display: flex; width: 600px; border: 1px solid #000; margin-bottom: 12px; }
+.f > div { background: #cde; border: 1px solid #579; padding: 4px; }
+.jc-sb { justify-content: space-between; } .jc-c { justify-content: center; } .jc-se { justify-content: space-evenly; } .jc-e { justify-content: flex-end; } .jc-sa { justify-content: space-around; }
+.ai-c { align-items: center; height: 80px; } .ai-e { align-items: flex-end; height: 80px; } .ai-b { align-items: baseline; } .ai-s { align-items: stretch; height: 60px; }
+.g1 { flex: 1; } .g2 { flex: 2; } .g0 { flex: 0 0 100px; } .basis { flex-basis: 30%; }
+.wrap { flex-wrap: wrap; } .wrap > div { width: 130px; }
+.gap { gap: 10px 20px; }
+.shrink > div { width: 250px; } .ns { flex-shrink: 0; }
+.big { font-size: 24px; }
+.auto-m > :last-child { margin-left: auto; }
+.rev { flex-direction: row-reverse; }
+.inline { display: inline-flex; width: auto; }
+</style>
+<div class="f jc-sb"><div>one</div><div>two</div><div>three</div></div>
+<div class="f jc-c"><div>one</div><div>two</div></div>
+<div class="f jc-se"><div>one</div><div>two</div><div>three</div></div>
+<div class="f jc-sa"><div>one</div><div>two</div><div>three</div></div>
+<div class="f jc-e"><div>end</div></div>
+<div class="f ai-c"><div>centre</div><div>with<br>two lines</div></div>
+<div class="f ai-e"><div>end</div><div>end tall<br>x</div></div>
+<div class="f ai-b"><div class="big">Big</div><div>small baseline</div><div style="padding-top:20px">padded</div></div>
+<div class="f ai-s"><div>stretch</div><div style="align-self:center">self centre</div><div style="align-self:flex-start">self start</div></div>
+<div class="f"><div class="g1">grow 1</div><div class="g2">grow 2</div><div class="g0">fixed 100</div></div>
+<div class="f"><div class="basis">basis 30%</div><div class="g1">rest</div></div>
+<div class="f wrap gap"><div>a</div><div>b</div><div>c</div><div>d</div><div>e</div><div>f</div><div>g</div></div>
+<div class="f shrink"><div>shrinks</div><div>shrinks</div><div class="ns">no shrink</div></div>
+<div class="f auto-m"><div>left</div><div>left</div><div>pushed right</div></div>
+<div class="f rev"><div>1</div><div>2</div><div>3</div></div>
+<div class="f inline"><div>inline</div><div>flex</div></div> text after inline-flex
+<div class="f"><div>Long text inside a flex item that has to wrap because its siblings take space too, and the flex algorithm has to measure it.</div><div>Second long item with some words in it to measure min-content and max-content sizes.</div></div>

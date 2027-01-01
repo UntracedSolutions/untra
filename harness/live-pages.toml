@@ -1,0 +1,73 @@
+# Страницы `./x live`: по одной на хост, без входа, общедоступные. Порядок — порядок прогона.
+
+[[page]]
+kind = "энциклопедия"
+url = "https://en.wikipedia.org/wiki/Rust_(programming_language)"
+
+[[page]]
+kind = "документация"
+url = "https://docs.python.org/3/tutorial/index.html"
+
+[[page]]
+kind = "документация"
+url = "https://developer.mozilla.org/en-US/docs/Web/HTML"
+
+[[page]]
+kind = "документация"
+url = "https://doc.rust-lang.org/book/"
+
+[[page]]
+kind = "документация"
+url = "https://go.dev/doc/"
+
+[[page]]
+kind = "документация"
+url = "https://www.sqlite.org/docs.html"
+
+[[page]]
+kind = "новости"
+url = "https://www.bbc.com/news"
+
+[[page]]
+kind = "новости"
+url = "https://www.theguardian.com/international"
+
+[[page]]
+kind = "новости"
+url = "https://www.france24.com/en/"
+
+[[page]]
+kind = "новости"
+url = "https://news.ycombinator.com/"
+
+[[page]]
+kind = "блог"
+url = "https://blog.rust-lang.org/"
+
+[[page]]
+kind = "блог"
+url = "https://martinfowler.com/"
+
+[[page]]
+kind = "блог"
+url = "https://jvns.ca/"
+
+[[page]]
+kind = "блог"
+url = "https://danluu.com/"
+
+[[page]]
+kind = "каталог с подгрузкой при прокрутке"
+url = "https://quotes.toscrape.com/scroll"
+
+[[page]]
+kind = "каталог"
+url = "https://books.toscrape.com/"
+
+[[page]]
+kind = "форма поиска по сайту"
+url = "https://www.gutenberg.org/"
+
+[[page]]
+kind = "форма поиска по сайту"
+url = "https://docs.rs/"

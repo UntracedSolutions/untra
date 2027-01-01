@@ -1,0 +1,625 @@
+//! Малые команды CDP, которыми клиенты (Playwright `newContext`/`newPage`, Puppeteer `newPage`) начинают сессию:
+//! `Security.setIgnoreCertificateErrors`, `Page.setBypassCSP`, `Page.setFontFamilies`, `Page.bringToFront`,
+//! `Page.stopLoading`, `Page.setInterceptFileChooserDialog`, `Performance.enable/disable`, `Audits.enable/disable`, `Network.clearBrowserCache`,
+//! `Network.setBypassServiceWorker`, `Network.emulateNetworkConditions`, часть `Emulation.*` и права
+//! `Browser.grantPermissions/setPermission/resetPermissions`.
+//!
+//! Порядок и тексты ошибок — по Chromium 157: `security_handler.cc:168`, `page_handler.cc:1825,2044,2112`,
+//! `inspector_page_agent.cc:898,1774-1852`, `inspector_performance_agent.cc:83-176`, `inspector_audits_agent.cc:140-169`, `network_handler.cc:2320,2635,2717`,
+//! `emulation_handler.cc:574-660,910`, `browser_handler.cc:60-530`, `permission_overrides.cc:89-221`.
+//! Команда либо исполняется, либо хранит значение сессии и честно отвечает; чего движок не умеет (дросселирование),
+//! отклоняется явной ошибкой. Хранимое, но ещё не проведённое в загрузку/страницу, перечислено в SPEC.
+
+use std::collections::{BTreeSet, HashMap};
+use std::io::Write;
+use std::path::{Component, Path, PathBuf};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use serde_json::{Map, Value, json};
+use untra_cdp::{CdpError, PageReply};
+use untra_page::PermissionOverride;
+use untra_profile::types::PermissionState;
+use untra_url::{Origin, Url};
+
+use super::{CdpBackend, de_error, default_context_id, op, unsupported};
+use crate::netloader::NetLoader;
+
+/// Имена `Browser.PermissionType` (`browser_protocol.pdl`): те же, что у `FromProtocolPermissionType`. `midiSysex` раньше
+/// `midi`, как в `blink::PermissionType`: `grantPermissions` перебирает виды в этом порядке, и отказ в `midi` гасит sysex.
+const PERMISSION_TYPES: &[&str] = &[
+    "ar", "audioCapture", "automaticFullscreen", "backgroundFetch", "backgroundSync", "cameraPanTiltZoom", "capturedSurfaceControl",
+    "clipboardReadWrite", "clipboardSanitizedWrite", "displayCapture", "durableStorage", "geolocation", "handTracking", "idleDetection",
+    "keyboardLock", "localFonts", "localNetwork", "localNetworkAccess", "loopbackNetwork", "midiSysex", "midi", "nfc", "notifications",
+    "paymentHandler", "periodicBackgroundSync", "pointerLock", "protectedMediaIdentifier", "sensors", "smartCard", "speakerSelection",
+    "storageAccess", "topLevelStorageAccess", "videoCapture", "vr", "wakeLockScreen", "wakeLockSystem", "webAppInstallation", "webPrinting",
+    "windowManagement",
+];
+
+/// Состояние сессии цели: то, что клиент задал командами этого модуля.
+#[derive(Default)]
+struct SessionState {
+    bypass_service_worker: bool,
+    /// `Performance.enable`: `Some(threadTicks)`.
+    performance: Option<bool>,
+    /// `Page.setFontFamilies` (задаётся один раз за сессию).
+    fonts: Option<Value>,
+    touch_for_mouse: Option<String>,
+    idle: Option<(bool, bool)>,
+    visible_size: Option<(i64, i64)>,
+}
+
+/// Замены прав контекста браузера.
+#[derive(Default)]
+struct Permissions {
+    list: Vec<PermissionOverride>,
+    /// Соединения, которые их ставили: закрытие любого сбрасывает все замены контекста
+    /// (`BrowserHandler::Disable`, `contexts_with_overridden_permissions_`).
+    connections: BTreeSet<u64>,
+}
+
+#[derive(Default)]
+struct Inner {
+    sessions: HashMap<String, SessionState>,
+    /// Контекст браузера ("" — умолчательный) → замены прав.
+    permissions: HashMap<String, Permissions>,
+    /// `Browser.setDownloadBehavior`: контекст ("" — умолчательный) → (поведение, каталог).
+    downloads: HashMap<String, DownloadBehavior>,
+}
+
+#[derive(Default)]
+pub(super) struct Misc {
+    inner: Mutex<Inner>,
+}
+
+impl Misc {
+    fn lock(&self) -> std::sync::MutexGuard<'_, Inner> {
+        self.inner.lock().unwrap_or_else(|e| e.into_inner())
+    }
+}
+
+fn boolean(p: &Value, k: &str) -> Result<bool, CdpError> {
+    p.get(k).and_then(Value::as_bool).ok_or_else(|| de_error(k, "boolean value expected"))
+}
+
+fn number(p: &Value, k: &str) -> Result<f64, CdpError> {
+    p.get(k).and_then(Value::as_f64).ok_or_else(|| de_error(k, "double value expected"))
+}
+
+fn integer(p: &Value, k: &str) -> Result<i64, CdpError> {
+    p.get(k).and_then(Value::as_i64).ok_or_else(|| de_error(k, "integer value expected"))
+}
+
+/// `url::Origin::Create(GURL(s))`; непрозрачный — отказ (`ParseOriginString`, `browser_handler.cc:67`).
+fn parse_origin(s: &str) -> Result<String, CdpError> {
+    let o = Origin::from_url(&Url::parse(s));
+    if o.is_opaque() {
+        return Err(CdpError::invalid_params("Permission can't be granted to opaque origins."));
+    }
+    Ok(o.serialize())
+}
+
+/// `PermissionDescriptorToPermissionType` (`browser_handler.cc:140-250`): имя Permissions API → `Browser.PermissionType`.
+fn descriptor_type(d: &Value) -> Result<&'static str, CdpError> {
+    let name = d.get("name").and_then(Value::as_str).ok_or_else(|| de_error("permission.name", "string value expected"))?;
+    let flag = |k: &str| d.get(k).and_then(Value::as_bool).unwrap_or(false);
+    Ok(match name {
+        "geolocation" => "geolocation",
+        "camera" if flag("panTiltZoom") => "cameraPanTiltZoom",
+        "camera" => "videoCapture",
+        "microphone" => "audioCapture",
+        "notifications" => "notifications",
+        "persistent-storage" => "durableStorage",
+        "push" if flag("userVisibleOnly") => "notifications",
+        "push" => return Err(CdpError::invalid_params("Push Permission without userVisibleOnly:true isn't supported")),
+        "midi" if flag("sysex") => "midiSysex",
+        "midi" => "midi",
+        "background-sync" => "backgroundSync",
+        "ambient-light-sensor" | "accelerometer" | "gyroscope" | "magnetometer" => "sensors",
+        "clipboard-read" => "clipboardReadWrite",
+        "clipboard-write" if flag("allowWithoutSanitization") => "clipboardReadWrite",
+        "clipboard-write" => "clipboardSanitizedWrite",
+        "payment-handler" => "paymentHandler",
+        "background-fetch" => "backgroundFetch",
+        "idle-detection" => "idleDetection",
+        "periodic-background-sync" => "periodicBackgroundSync",
+        "screen-wake-lock" => "wakeLockScreen",
+        "system-wake-lock" => "wakeLockSystem",
+        "nfc" => "nfc",
+        "window-management" => "windowManagement",
+        "local-fonts" => "localFonts",
+        "display-capture" => "displayCapture",
+        "storage-access" => "storageAccess",
+        "top-level-storage-access" => "topLevelStorageAccess",
+        "captured-surface-control" => "capturedSurfaceControl",
+        "speaker-selection" => "speakerSelection",
+        "keyboard-lock" => "keyboardLock",
+        "pointer-lock" => "pointerLock",
+        "fullscreen" if flag("allowWithoutGesture") => "automaticFullscreen",
+        "fullscreen" => return Err(CdpError::invalid_params("Fullscreen Permission only supports allowWithoutGesture:true")),
+        "web-app-installation" => "webAppInstallation",
+        "local-network-access" => "localNetworkAccess",
+        "local-network" => "localNetwork",
+        "loopback-network" => "loopbackNetwork",
+        _ => return Err(CdpError::invalid_params(format!("Invalid PermissionDescriptor name: {name}"))),
+    })
+}
+
+fn protocol_type(t: &str) -> Result<&'static str, CdpError> {
+    PERMISSION_TYPES.iter().copied().find(|k| *k == t).ok_or_else(|| CdpError::invalid_params(format!("Unknown permission type: {t}")))
+}
+
+/// `PermissionOverrides::Set`: `midiSysex` сильнее `midi` (выдача sysex выдаёт и `midi`, отказ в `midi` отказывает и sysex).
+fn set_override(list: &mut Vec<PermissionOverride>, origins: &Option<(String, String)>, kind: &'static str, state: PermissionState) {
+    let mut set = |kind: &str| {
+        // Последняя запись действует: прежняя того же ключа уходит.
+        list.retain(|o| o.kind != kind || o.origins != *origins);
+        list.push(PermissionOverride { origins: origins.clone(), kind: kind.into(), state });
+    };
+    set(kind);
+    if kind == "midi" && state != PermissionState::Granted {
+        set("midiSysex");
+    } else if kind == "midiSysex" && state == PermissionState::Granted {
+        set("midi");
+    }
+}
+
+impl CdpBackend {
+    /// `FindBrowserContext`: умолчательный контекст или созданный `Target.createBrowserContext`.
+    fn misc_context(&self, p: &Value) -> Result<String, CdpError> {
+        let Some(id) = p.get("browserContextId").and_then(Value::as_str) else { return Ok(String::new()) };
+        if id == default_context_id() {
+            return Ok(String::new());
+        }
+        if self.lock().contexts.contains_key(id) {
+            return Ok(id.to_string());
+        }
+        Err(CdpError::invalid_params(format!("Failed to find browser context for id {id}")))
+    }
+
+    /// Браузерные команды прав; `None` — не из этого модуля.
+    pub(super) fn misc_browser(&self, connection: u64, method: &str, p: &Value) -> Option<Result<Value, CdpError>> {
+        let r = match method {
+            "Browser.setPermission" => self.misc_set_permission(connection, p),
+            "Browser.grantPermissions" => self.misc_grant_permissions(connection, p),
+            "Browser.resetPermissions" => self.misc_context(p).map(|ctx| {
+                let mut g = self.misc.lock();
+                if g.permissions.remove(&ctx).is_some() {
+                    self.misc_send_permissions(&g, &ctx);
+                }
+                json!({})
+            }),
+            _ => return None,
+        };
+        Some(r)
+    }
+
+    /// Меняет замены контекста от имени соединения и извещает его страницы.
+    fn misc_change_permissions(&self, connection: u64, ctx: &str, change: impl FnOnce(&mut Vec<PermissionOverride>)) {
+        let mut g = self.misc.lock();
+        let e = g.permissions.entry(ctx.to_string()).or_default();
+        e.connections.insert(connection);
+        change(&mut e.list);
+        self.misc_send_permissions(&g, ctx);
+    }
+
+    /// Замены контекста — всем его страницам, ответа не ждём. Замок `misc` держится: списки приходят
+    /// каждой странице в порядке команд.
+    fn misc_send_permissions(&self, g: &Inner, ctx: &str) {
+        let of = |e: &super::Entry| e.context.as_deref().filter(|c| *c != default_context_id()).unwrap_or_default() == ctx;
+        let targets: Vec<String> = self.lock().pages.iter().filter(|(_, e)| of(e)).map(|(id, _)| id.clone()).collect();
+        for t in targets {
+            self.misc_send_to(g, ctx, &t);
+        }
+    }
+
+    fn misc_send_to(&self, g: &Inner, ctx: &str, target: &str) {
+        let list = g.permissions.get(ctx).map(|p| p.list.clone()).unwrap_or_default();
+        // Ожидания нет: команда уже в очереди страницы, срок 0 — не ошибка.
+        let _ = self.call(target, Duration::ZERO, op::SetPermissions { list });
+    }
+
+    /// Новая страница получает замены своего контекста до первого документа.
+    pub(super) fn misc_page_created(&self, target: &str) {
+        let g = self.misc.lock();
+        let ctx = self.lock().pages.get(target).and_then(|e| e.context.clone()).filter(|c| *c != default_context_id()).unwrap_or_default();
+        if g.permissions.contains_key(&ctx) {
+            self.misc_send_to(&g, &ctx, target);
+        }
+    }
+
+    fn misc_set_permission(&self, connection: u64, p: &Value) -> Result<Value, CdpError> {
+        let ctx = self.misc_context(p)?;
+        let ty = descriptor_type(p.get("permission").filter(|v| v.is_object()).ok_or_else(|| de_error("permission", "object expected"))?)?;
+        let status = match p.get("setting").and_then(Value::as_str).ok_or_else(|| de_error("setting", "string value expected"))? {
+            "granted" => PermissionState::Granted,
+            "denied" => PermissionState::Denied,
+            "prompt" => PermissionState::Prompt,
+            s => return Err(CdpError::invalid_params(format!("Unknown permission setting: {s}"))),
+        };
+        let embedding = p.get("origin").and_then(Value::as_str).map(parse_origin).transpose()?;
+        // Встроенный источник учитывается, только если задан встраивающий; без него — встраивающий (`browser_handler.cc:437`).
+        let origins = match (embedding, p.get("embeddedOrigin").and_then(Value::as_str)) {
+            (Some(e), Some(s)) => Some((parse_origin(s)?, e)),
+            (e, _) => e.map(|e| (e.clone(), e)),
+        };
+        self.misc_change_permissions(connection, &ctx, |list| set_override(list, &origins, ty, status));
+        Ok(json!({}))
+    }
+
+    fn misc_grant_permissions(&self, connection: u64, p: &Value) -> Result<Value, CdpError> {
+        let list = p.get("permissions").and_then(Value::as_array).ok_or_else(|| de_error("permissions", "array expected"))?;
+        let ctx = self.misc_context(p)?;
+        let mut granted = Vec::new();
+        for t in list {
+            granted.push(protocol_type(t.as_str().ok_or_else(|| de_error("permissions", "string value expected"))?)?);
+        }
+        let origin = p.get("origin").and_then(Value::as_str).map(parse_origin).transpose()?;
+        let origins = origin.map(|o| (o.clone(), o));
+        // `GrantPermissions`: перечисленные — `granted`, все прочие — `denied`.
+        self.misc_change_permissions(connection, &ctx, |list| {
+            for &t in PERMISSION_TYPES {
+                set_override(list, &origins, t, if granted.contains(&t) { PermissionState::Granted } else { PermissionState::Denied });
+            }
+        });
+        Ok(json!({}))
+    }
+
+    /// `Browser.setDownloadBehavior` браузерной сессии: действует, пока живо подключение `connection`, которое его задало.
+    pub(super) fn misc_set_download_behavior(&self, connection: u64, p: &Value) -> Result<Value, CdpError> {
+        self.set_download_behavior(self.misc_context(p)?, DownloadOwner::Connection(connection), p)?;
+        Ok(json!({}))
+    }
+
+    /// `setDownloadBehavior` сессии страницы: `Page.*` — для контекста страницы (`page_handler.cc:1844`), `Browser.*` — для
+    /// названного или умолчательного, как у браузерной сессии. Действует, пока жива сессия.
+    pub(super) fn misc_page_download_behavior(&self, session: &str, target: &str, method: &str, p: &Value) -> Result<(), CdpError> {
+        let ctx = if method.starts_with("Page.") { self.download_context(target) } else { self.misc_context(p)? };
+        self.set_download_behavior(ctx, DownloadOwner::Session(session.to_string()), p)
+    }
+
+    /// Контекст страницы ключом `Inner::downloads`.
+    fn download_context(&self, target: &str) -> String {
+        let ctx = self.lock().pages.get(target).and_then(|e| e.context.clone());
+        ctx.filter(|c| *c != default_context_id()).unwrap_or_default()
+    }
+
+    /// Действует последнее заданное; с уходом задавшего — умолчание, а не прежнее
+    /// (`DevToolsDownloadManagerDelegate::ResetDownloadBehavior`).
+    fn set_download_behavior(&self, ctx: String, owner: DownloadOwner, p: &Value) -> Result<(), CdpError> {
+        let get = |k: &str| p.get(k).and_then(Value::as_str).unwrap_or_default().to_string();
+        let loader = self.context_parts((!ctx.is_empty()).then_some(ctx.as_str())).map(|p| p.0).ok_or_else(|| CdpError::server("Browser context not found"))?;
+        let behavior = get("behavior");
+        let allowed = matches!(behavior.as_str(), "allow" | "allowAndName");
+        let mut misc = self.misc.lock();
+        // Прежняя запись контекста снимает свой признак при удалении — новый ставится после.
+        misc.downloads.insert(ctx, DownloadBehavior { owner, behavior, dir: get("downloadPath"), loader: loader.clone() });
+        loader.allow_downloads(allowed);
+        Ok(())
+    }
+
+    pub(super) fn misc_forget_connection(&self, connection: u64) {
+        if connection == 0 {
+            return;
+        }
+        let mut g = self.misc.lock();
+        g.downloads.retain(|_, d| d.owner != DownloadOwner::Connection(connection));
+        let own: Vec<String> = g.permissions.iter().filter(|(_, p)| p.connections.contains(&connection)).map(|(c, _)| c.clone()).collect();
+        for ctx in own {
+            g.permissions.remove(&ctx);
+            self.misc_send_permissions(&g, &ctx);
+        }
+    }
+
+    /// Событие загрузки `name` по порядку Chrome (`devtools_instrumentation::WillBeginDownload`,
+    /// `devtools_instrumentation.cc:1421-1430`): `Browser.*` и `Page.*` сессиям страницы, затем `Browser.*` браузерным.
+    /// Кому из них — решает `eventsEnabled` сессии. `filePath` есть только у `Browser.*`.
+    pub(super) fn emit_download(&self, target: &str, name: &str, params: Value, path: Option<String>) {
+        let mut browser = params.clone();
+        if let Some(path) = path {
+            browser["filePath"] = json!(path);
+        }
+        let method = format!("Browser.{name}");
+        self.emit(target, &method, browser.clone());
+        self.emit(target, &format!("Page.{name}"), params);
+        if let Some(h) = self.hub.get() {
+            h.publish(None, untra_cdp::TargetEvent::Browser { method, params: browser });
+        }
+    }
+
+    /// Сохраняет тело ответа-загрузки по `Browser.setDownloadBehavior` и сообщает `downloadProgress`: `allowAndName` — файл
+    /// `<каталог>/<guid>`, `allow` — под предлагаемым именем (занятое — `имя (N).ext`), `deny` — отмена. Без заданного
+    /// поведения — только `downloadWillBegin`.
+    pub(super) fn save_download(&self, target: &str, guid: &str, body: Option<&[u8]>, name: &str) {
+        let ctx = self.download_context(target);
+        let Some((behavior, dir)) = self.misc.lock().downloads.get(&ctx).map(|d| (d.behavior.clone(), d.dir.clone())) else { return };
+        let file = match behavior.as_str() {
+            "allow" => Some(name),
+            "allowAndName" => Some(guid),
+            "deny" => None,
+            _ => return,
+        };
+        let total = body.map_or(0, <[u8]>::len);
+        let progress = |received: usize, state: &str, path: Option<String>| {
+            let params = json!({"guid": guid, "totalBytes": total, "receivedBytes": received, "state": state});
+            self.emit_download(target, "downloadProgress", params, path);
+        };
+        let (Some(file), Some(body)) = (file, body) else { return progress(0, "canceled", None) };
+        progress(0, "inProgress", None);
+        match write_new(Path::new(&dir), file, body) {
+            Ok(path) => progress(total, "completed", Some(path.to_string_lossy().into_owned())),
+            Err(e) => {
+                eprintln!("untra: download {file}: {e}");
+                progress(0, "canceled", None);
+            }
+        }
+    }
+
+    /// Контекст удалён (`Target.disposeBrowserContext`): его права уходят вместе с ним.
+    pub(super) fn misc_forget_context(&self, id: &str) {
+        self.misc.lock().downloads.remove(id);
+        self.misc.lock().permissions.remove(id);
+    }
+
+    pub(super) fn misc_session_closed(&self, session: &str) {
+        let mut g = self.misc.lock();
+        g.sessions.remove(session);
+        g.downloads.retain(|_, d| !matches!(&d.owner, DownloadOwner::Session(s) if s == session));
+    }
+
+    /// Команда сессии страницы; `None` — не из этого модуля.
+    pub(super) fn misc_command(&self, session: &str, target: &str, method: &str, p: &Value) -> Option<Result<PageReply, CdpError>> {
+        let with = |f: &mut dyn FnMut(&mut SessionState)| f(self.misc.lock().sessions.entry(session.to_string()).or_default());
+        let r: Result<(), CdpError> = match method {
+            // `SecurityHandler::SetIgnoreCertificateErrors`: режим «игнорировать всё»; ошибки сертификатов загрузчик не пропускает (SPEC cli).
+            // Проводки в загрузчик нет: `true` отклоняется явно (страница иначе молча режет скрипты или падает на сертификате), `false` — штатное состояние.
+            "Security.setIgnoreCertificateErrors" => match boolean(p, "ignore") {
+                Ok(true) => Err(unsupported("Ignoring certificate errors")),
+                r => r.map(drop),
+            },
+            "Page.setBypassCSP" => match boolean(p, "enabled") {
+                Ok(true) => Err(unsupported("Bypassing CSP")),
+                r => r.map(drop),
+            },
+            // `InputHandler::SetInterceptDrags`: движок начала перетаскивания (`dragstart` от мыши) не порождает (долг dom/input),
+            // поэтому `Input.dragIntercepted` не приходит; обычные нажатие и движение мыши с зажатой кнопкой работают.
+            "Input.setInterceptDrags" => boolean(p, "enabled").map(drop),
+            "Network.setBypassServiceWorker" => boolean(p, "bypass").map(|v| with(&mut |s| s.bypass_service_worker = v)),
+            // `PageHandler::BringToFront`: окна нет, цель остаётся единственной активной.
+            "Page.bringToFront" => Ok(()),
+            // `PageHandler::StopLoading` (`web_contents->Stop()`): вкладка перестаёт грузиться.
+            "Page.stopLoading" => {
+                self.cancel_name(target, false);
+                self.stop_loading(target);
+                Ok(())
+            }
+            // У `untra-net::Client` нет публичной очистки кэша (заявка `Client::clear_cache`): успех без очистки был бы ложным.
+            "Network.clearBrowserCache" => Err(unsupported("Clearing the browser cache")),
+            "Page.setInterceptFileChooserDialog" | "Page.enable" | "Page.disable" => return self.file_chooser_agent(session, target, method, p),
+            "Page.getResourceTree" | "Page.getResourceContent" => return Some(self.resources_command(session, target, method, p)),
+            "Network.emulateNetworkConditions" => self.misc_network_conditions(p),
+            "Page.setFontFamilies" => self.misc_fonts(session, p),
+            "Performance.enable" => self.misc_performance_enable(session, p),
+            "Performance.disable" => {
+                with(&mut |s| s.performance = None);
+                Ok(())
+            }
+            // `InspectorAuditsAgent::enable/disable` (`inspector_audits_agent.cc:140-169`): повтор — успех. Замечаний движок не
+            // собирает, поэтому `Audits.issueAdded` не приходит (долг в SPEC).
+            "Audits.enable" | "Audits.disable" => Ok(()),
+            "Emulation.setEmitTouchEventsForMouse" => boolean(p, "enabled").and_then(|on| {
+                let conf = match p.get("configuration").and_then(Value::as_str) {
+                    None | Some("mobile" | "desktop") => p.get("configuration").and_then(Value::as_str).unwrap_or("").to_string(),
+                    Some(_) => return Err(de_error("configuration", "enum value expected")),
+                };
+                with(&mut |s| s.touch_for_mouse = on.then(|| conf.clone()));
+                Ok(())
+            }),
+            "Emulation.setIdleOverride" => boolean(p, "isUserActive").and_then(|a| boolean(p, "isScreenUnlocked").map(|u| with(&mut |s| s.idle = Some((a, u))))),
+            "Emulation.clearIdleOverride" => {
+                with(&mut |s| s.idle = None);
+                Ok(())
+            }
+            "Emulation.clearGeolocationOverride" => Ok(()),
+            // Дросселирования ЦП нет: единица («без дросселирования») принимается, прочее — явный отказ.
+            "Emulation.setCPUThrottlingRate" => number(p, "rate").and_then(|r| if r == 1.0 { Ok(()) } else { Err(unsupported("CPU throttling")) }),
+            "Emulation.setVisibleSize" => integer(p, "width").and_then(|w| {
+                let h = integer(p, "height")?;
+                if w < 0 || h < 0 {
+                    return Err(CdpError::invalid_params("Width and height must be non-negative"));
+                }
+                with(&mut |s| s.visible_size = Some((w, h)));
+                Ok(())
+            }),
+            _ => return None,
+        };
+        Some(r.map(|()| PageReply { result: json!({}), ..Default::default() }))
+    }
+
+    /// `NetworkHandler::EmulateNetworkConditions` (`network_handler.cc:2635`): дросселирование включено при `offline`,
+    /// `latency > 0` или пропускной способности > 0. Без него — снятие (успех); с ним загрузчик не умеет — отказ.
+    fn misc_network_conditions(&self, p: &Value) -> Result<(), CdpError> {
+        let offline = boolean(p, "offline")?;
+        let latency = number(p, "latency")?;
+        let down = number(p, "downloadThroughput")?;
+        let up = number(p, "uploadThroughput")?;
+        if offline || latency > 0.0 || down > 0.0 || up > 0.0 {
+            return Err(unsupported("Network throttling and offline emulation"));
+        }
+        Ok(())
+    }
+
+    /// `InspectorPerformanceAgent::enable` (`inspector_performance_agent.cc:83`): повторный вызов с другим доменом времени — ошибка.
+    fn misc_performance_enable(&self, session: &str, p: &Value) -> Result<(), CdpError> {
+        let thread = match p.get("timeDomain").and_then(Value::as_str) {
+            None | Some("timeTicks") => false,
+            Some("threadTicks") => true,
+            Some(_) => return Err(CdpError::server("Invalid time domain specification.")),
+        };
+        let mut g = self.misc.lock();
+        let s = g.sessions.entry(session.to_string()).or_default();
+        match s.performance {
+            Some(cur) if cur != thread => Err(CdpError::server("Cannot change time domain while performance metrics collection is enabled.")),
+            _ => {
+                s.performance = Some(thread);
+                Ok(())
+            }
+        }
+    }
+
+    /// `InspectorPageAgent::setFontFamilies` (`inspector_page_agent.cc:1774-1852`): один раз за сессию; имя письма проверяется.
+    fn misc_fonts(&self, session: &str, p: &Value) -> Result<(), CdpError> {
+        let fams = p.get("fontFamilies").filter(|v| v.is_object()).ok_or_else(|| de_error("fontFamilies", "object expected"))?;
+        let check = |o: &Value, k: &str| -> Result<(), CdpError> {
+            for f in ["standard", "fixed", "serif", "sansSerif", "cursive", "fantasy", "math"] {
+                if o.get(f).is_some_and(|v| !v.is_string()) {
+                    return Err(de_error(&format!("{k}.{f}"), "string value expected"));
+                }
+            }
+            Ok(())
+        };
+        check(fams, "fontFamilies")?;
+        let mut scripts = Map::new();
+        for (i, e) in p.get("forScripts").and_then(Value::as_array).into_iter().flatten().enumerate() {
+            let name = e.get("script").and_then(Value::as_str).ok_or_else(|| de_error(&format!("forScripts[{i}].script"), "string value expected"))?;
+            check(e.get("fontFamilies").filter(|v| v.is_object()).ok_or_else(|| de_error(&format!("forScripts[{i}].fontFamilies"), "object expected"))?, &format!("forScripts[{i}].fontFamilies"))?;
+            // ICU `uscript_getCode`: коды ISO 15924 и названия письма — только буквы.
+            if name.is_empty() || !name.chars().all(|c| c.is_ascii_alphabetic() || c == '_' || c == ' ') {
+                return Err(CdpError::invalid_params(format!("Invalid script name: {name}")));
+            }
+            scripts.insert(name.to_string(), e["fontFamilies"].clone());
+        }
+        let mut g = self.misc.lock();
+        let s = g.sessions.entry(session.to_string()).or_default();
+        if s.fonts.is_some() {
+            return Err(CdpError::server("Font families can only be set once"));
+        }
+        s.fonts = Some(json!({"fontFamilies": fams, "forScripts": scripts}));
+        Ok(())
+    }
+}
+
+/// `errorText` отказа навигации: имя `net::ERR_…` из текста ошибки; ошибки соединения без имени (причина — в тексте
+/// системы или клиента) получают имя Chrome. Долг net: типизированная ошибка вместо разбора текста.
+pub(super) fn navigation_error_text(url: &str, e: &str) -> String {
+    let named = super::cdpnet::error_text(e);
+    if named.starts_with("net::ERR_") {
+        return named.to_string();
+    }
+    let has = |needles: &[&str]| needles.iter().any(|n| e.contains(n));
+    match () {
+        () if has(&["Connection refused", "os error 111", "os error 10061", "actively refused"]) => "net::ERR_CONNECTION_REFUSED",
+        () if has(&["dns error", "failed to lookup address", "os error 11001", "No such host"]) => "net::ERR_NAME_NOT_RESOLVED",
+        // Перенаправление из сети на `file:`; сам адрес `file:` без `fileloader` (`--engine process`) — схема
+        // неизвестна.
+        () if has(&["unsupported scheme: file"]) && !url.get(..5).is_some_and(|s| s.eq_ignore_ascii_case("file:")) => "net::ERR_UNSAFE_REDIRECT",
+        () if has(&["unsupported scheme"]) => "net::ERR_UNKNOWN_URL_SCHEME",
+        () => return named.to_string(),
+    }
+    .to_string()
+}
+
+/// Кто задал поведение загрузок: подключение (его браузерная сессия) или сессия страницы.
+#[derive(PartialEq)]
+enum DownloadOwner {
+    Connection(u64),
+    Session(String),
+}
+
+/// Поведение загрузок контекста и тот, кто его задал.
+struct DownloadBehavior {
+    owner: DownloadOwner,
+    behavior: String,
+    dir: String,
+    loader: Arc<NetLoader>,
+}
+
+/// Запись уходит (отключение клиента или его сессии, удаление контекста, замена) — разрешение читать тела загрузок кончается с ней.
+impl Drop for DownloadBehavior {
+    fn drop(&mut self) {
+        self.loader.allow_downloads(false);
+    }
+}
+
+/// Новый файл `dir/name`: имя — один компонент пути, существующий файл не затирается (`имя (1).ext`, как у Chrome).
+fn write_new(dir: &Path, name: &str, body: &[u8]) -> std::io::Result<PathBuf> {
+    let mut parts = Path::new(name).components();
+    if !matches!((parts.next(), parts.next()), (Some(Component::Normal(n)), None) if n == name) {
+        return Err(std::io::Error::other("file name is not a single path component"));
+    }
+    std::fs::create_dir_all(dir)?;
+    let dot = name.rfind('.').filter(|d| *d > 0).unwrap_or(name.len());
+    let dot = if name[..dot].ends_with(".tar") && dot > 4 { dot - 4 } else { dot };
+    let (stem, ext) = name.split_at(dot);
+    for n in 0..1000 {
+        let path = dir.join(if n == 0 { name.to_string() } else { format!("{stem} ({n}){ext}") });
+        match std::fs::File::create_new(&path) {
+            Ok(mut f) => {
+                if let Err(e) = f.write_all(body) {
+                    let _ = std::fs::remove_file(&path);
+                    return Err(e);
+                }
+                return Ok(path);
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(e) => return Err(e),
+        }
+    }
+    Err(std::io::ErrorKind::AlreadyExists.into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn descriptor_names_follow_chromium() {
+        assert_eq!(descriptor_type(&json!({"name": "camera"})).unwrap(), "videoCapture");
+        assert_eq!(descriptor_type(&json!({"name": "camera", "panTiltZoom": true})).unwrap(), "cameraPanTiltZoom");
+        assert_eq!(descriptor_type(&json!({"name": "midi", "sysex": true})).unwrap(), "midiSysex");
+        assert_eq!(descriptor_type(&json!({"name": "clipboard-write"})).unwrap(), "clipboardSanitizedWrite");
+        assert!(descriptor_type(&json!({"name": "push"})).is_err());
+        assert!(descriptor_type(&json!({"name": "fullscreen"})).is_err());
+        assert!(descriptor_type(&json!({"name": "nope"})).is_err());
+    }
+
+    #[test]
+    fn midi_sysex_coupling() {
+        let mut m = Vec::new();
+        let state = |m: &[PermissionOverride], k: &str| m.iter().filter(|o| o.kind == k).map(|o| o.state).collect::<Vec<_>>();
+        set_override(&mut m, &None, "midiSysex", PermissionState::Granted);
+        assert_eq!(state(&m, "midi"), [PermissionState::Granted]);
+        set_override(&mut m, &None, "midi", PermissionState::Denied);
+        assert_eq!(state(&m, "midiSysex"), [PermissionState::Denied]);
+        assert_eq!(m.len(), 2);
+        // `grantPermissions(["midiSysex"])` в Chrome 157: sysex перебирается первым, отказ в `midi` гасит и его.
+        for &t in PERMISSION_TYPES {
+            set_override(&mut m, &None, t, if t == "midiSysex" { PermissionState::Granted } else { PermissionState::Denied });
+        }
+        assert_eq!(state(&m, "midi"), [PermissionState::Denied]);
+        assert_eq!(state(&m, "midiSysex"), [PermissionState::Denied]);
+    }
+
+    /// Сессия закрыта — её записи нет: у каждого прямого соединения ключ свой, и записи копились бы до конца процесса.
+    #[test]
+    fn closed_session_leaves_no_record() {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../profile/examples/windows-x64-cft157-ref.json");
+        let profile = untra_profile::load(&std::fs::read_to_string(path).unwrap()).unwrap();
+        let loader = Arc::new(NetLoader::start(untra_net::Client::builder(profile.clone())).unwrap());
+        let storage = untra_page::StorageNamespace::with_backend(Arc::new(untra_web::MemoryBackend::new()));
+        let b = CdpBackend::new(loader, storage, Arc::new(profile), None);
+        for key in ["page:1", "page:2"] {
+            b.misc_command(key, "T", "Performance.enable", &json!({})).unwrap().unwrap();
+        }
+        untra_cdp::Backend::session_closed(&*b, "page:1", "T");
+        assert_eq!(b.misc.lock().sessions.keys().collect::<Vec<_>>(), ["page:2"]);
+    }
+
+    #[test]
+    fn opaque_origins_are_refused() {
+        assert_eq!(parse_origin("https://example.com/path").unwrap(), "https://example.com");
+        assert_eq!(parse_origin("http://localhost:8080/x").unwrap(), "http://localhost:8080");
+        assert!(parse_origin("about:blank").is_err());
+        assert!(parse_origin("").is_err());
+    }
+}

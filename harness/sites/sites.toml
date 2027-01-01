@@ -1,0 +1,222 @@
+# 30 сайтов для `./x sites`: список и сценарии в git, архивы ответов — в /Volumes/Untra/tmp/sites.
+# scenario — тело функции на JS (клик/ввод/прокрутка), возвращает true при выполненном условии.
+# skip — причина; такой сайт не записывается и не гоняется (проверки «вы не робот» не обходим).
+
+[[site]]
+name = "hn"
+url = "https://news.ycombinator.com/"
+kind = "новости"
+selectors = ["table#hnmain", ".titleline > a", "#hnmain .pagetop"]
+scenario = "var a=document.querySelectorAll('.athing');window.scrollTo(0,400);return a.length>10;"
+
+[[site]]
+name = "npr-text"
+url = "https://text.npr.org/"
+kind = "новости"
+selectors = ["h1", "ul", "a"]
+scenario = "var l=document.querySelectorAll('a[href]');return l.length>5;"
+
+[[site]]
+name = "cnn-lite"
+url = "https://lite.cnn.com/"
+kind = "новости"
+selectors = ["h2", "ul", "a"]
+scenario = "var l=document.querySelectorAll('a[href]');return l.length>5;"
+
+[[site]]
+name = "lobsters"
+url = "https://lobste.rs/"
+kind = "новости"
+selectors = ["ol.stories", ".story_liner", "header"]
+scenario = "var a=document.querySelectorAll('.story');window.scrollTo(0,300);return a.length>5;"
+
+[[site]]
+name = "wiki-rust"
+url = "https://en.wikipedia.org/wiki/Rust_(programming_language)"
+kind = "документация"
+selectors = ["h1", "#toc, .vector-toc", "#mw-content-text"]
+scenario = "var i=document.querySelector('input[name=search]');i.value='rust';i.dispatchEvent(new Event('input',{bubbles:true}));return i.value==='rust';"
+
+[[site]]
+name = "wiki-cat"
+url = "https://en.wikipedia.org/wiki/Cat"
+kind = "ленивая подгрузка"
+selectors = ["h1", ".infobox", "figure"]
+scenario = "window.scrollTo(0,3000);return window.scrollY>0;"
+
+[[site]]
+name = "wiki-video"
+url = "https://en.wikipedia.org/wiki/File:Big_Buck_Bunny_4K.webm"
+kind = "видео без проигрывания"
+selectors = ["h1", "#file", "video, .mw-tmh-player"]
+scenario = "var v=document.querySelector('video');return v?v.paused:true;"
+
+[[site]]
+name = "mdn-js"
+url = "https://developer.mozilla.org/en-US/docs/Web/JavaScript"
+kind = "документация"
+selectors = ["h1", "main", "nav"]
+scenario = "var l=document.querySelectorAll('a[href]');return l.length>20;"
+
+[[site]]
+name = "mdn-video"
+url = "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/video"
+kind = "видео без проигрывания"
+selectors = ["h1", "main"]
+scenario = "var d=document.querySelectorAll('details');if(d.length){d[0].open=true;}return document.querySelectorAll('pre').length>0;"
+
+[[site]]
+name = "docsrs"
+url = "https://docs.rs/serde/latest/serde/"
+kind = "документация"
+selectors = ["h1", "nav.sidebar", "main"]
+scenario = "var i=await waitFor(function(){return document.querySelector('input#nav-search[name=query]');},5000);if(!i)return false;i.focus();Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(i,'Serialize');i.dispatchEvent(new Event('input',{bubbles:true}));return i.value==='Serialize';"
+
+[[site]]
+name = "rust-book"
+url = "https://doc.rust-lang.org/book/"
+kind = "документация"
+selectors = ["#mdbook-sidebar, #sidebar", "#mdbook-content, #content", "h1"]
+scenario = "var a=document.querySelector('a.nav-chapters.next, a[rel=next]');return !!a;"
+
+[[site]]
+name = "react-dev"
+url = "https://react.dev/"
+kind = "SPA React"
+selectors = ["header", "main", "h1"]
+scenario = "var b=document.querySelector('button');if(b){b.click();}return document.querySelectorAll('a[href]').length>20;"
+
+[[site]]
+name = "vuejs"
+url = "https://vuejs.org/"
+kind = "SPA Vue"
+selectors = ["header", "main", "h1"]
+scenario = "var b=document.querySelector('button');if(b){b.click();}return document.querySelectorAll('a[href]').length>10;"
+
+[[site]]
+name = "svelte"
+url = "https://svelte.dev/"
+kind = "SPA Svelte"
+selectors = ["nav", "main", "h1"]
+scenario = "window.scrollTo(0,800);return document.querySelectorAll('a[href]').length>10;"
+
+[[site]]
+name = "angular"
+url = "https://angular.dev/"
+kind = "SPA Angular"
+selectors = ["header", "main", "h1"]
+scenario = "return document.querySelectorAll('a[href]').length>10;"
+
+[[site]]
+name = "todomvc-react"
+url = "https://todomvc.com/examples/react/dist/"
+kind = "SPA React"
+selectors = [".todoapp", "header.header", "input.new-todo"]
+scenario = "var i=await waitFor(function(){return document.querySelector('input.new-todo');},5000);if(!i)return false;i.focus();Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(i,'task');i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',code:'Enter',keyCode:13,bubbles:true}));return !!(await waitFor(function(){return document.querySelectorAll('.todo-list li').length===1;},5000));"
+
+[[site]]
+name = "todomvc-vue"
+url = "https://todomvc.com/examples/vue/dist/"
+kind = "SPA Vue"
+selectors = [".todoapp", "header.header", "input.new-todo"]
+scenario = "var i=await waitFor(function(){return document.querySelector('input.new-todo');},5000);if(!i)return false;i.focus();Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(i,'task');i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new KeyboardEvent('keyup',{key:'Enter',code:'Enter',keyCode:13,bubbles:true}));return !!(await waitFor(function(){return document.querySelectorAll('.todo-list li').length===1;},5000));"
+
+[[site]]
+name = "example"
+url = "https://example.com/"
+kind = "статика"
+selectors = ["h1", "p", "a"]
+scenario = "document.querySelector('a').click();return true;"
+
+[[site]]
+name = "httpbin-form"
+url = "https://httpbin.org/forms/post"
+kind = "форма"
+selectors = ["form", "input[name=custname]", "button"]
+scenario = "var i=document.querySelector('input[name=custname]');i.value='Ann';i.dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('input[value=large]').click();return i.value==='Ann'&&document.querySelector('input[value=large]').checked;"
+
+[[site]]
+name = "scrape-forms"
+url = "https://www.scrapethissite.com/pages/forms/"
+kind = "форма"
+selectors = ["form", "input[name=q]", "table"]
+scenario = "var i=document.querySelector('input[name=q]');i.value='new';i.dispatchEvent(new Event('input',{bubbles:true}));return i.value==='new';"
+
+[[site]]
+name = "books"
+url = "https://books.toscrape.com/"
+kind = "магазин"
+selectors = [".product_pod", "aside", "h1"]
+scenario = "var p=document.querySelectorAll('.product_pod');return p.length===20;"
+
+[[site]]
+name = "quotes"
+url = "https://quotes.toscrape.com/"
+kind = "магазин"
+selectors = [".quote", "h1", "nav"]
+scenario = "var q=document.querySelectorAll('.quote');return q.length===10;"
+
+[[site]]
+name = "quotes-js"
+url = "https://quotes.toscrape.com/js/"
+kind = "SPA React"
+selectors = [".quote", "h1"]
+scenario = "return document.querySelectorAll('.quote').length===10;"
+
+[[site]]
+name = "quotes-scroll"
+url = "https://quotes.toscrape.com/scroll"
+kind = "ленивая подгрузка"
+selectors = [".quote", "h1"]
+scenario = "var n=document.querySelectorAll('.quote').length;window.scrollTo(0,document.body.scrollHeight);return n>0;"
+
+[[site]]
+name = "webscraper-shop"
+url = "https://webscraper.io/test-sites/e-commerce/static"
+kind = "магазин"
+selectors = [".thumbnail", "h1", "nav"]
+scenario = "var t=document.querySelectorAll('.thumbnail');return t.length>=3;"
+
+[[site]]
+name = "bootstrap"
+url = "https://getbootstrap.com/"
+kind = "документация"
+selectors = ["header", "main", "h1"]
+scenario = "var b=document.querySelector('[data-bs-toggle]');if(b){b.click();}return !!document.querySelector('main');"
+
+[[site]]
+name = "nodejs"
+url = "https://nodejs.org/en"
+kind = "документация"
+selectors = ["header", "main", "h1"]
+scenario = "return document.querySelectorAll('a[href]').length>10;"
+
+[[site]]
+name = "python"
+url = "https://www.python.org/"
+kind = "документация"
+selectors = ["#touchnav-wrapper", "#content", "h1, .introduction"]
+scenario = "var i=document.querySelector('#id-search-field');i.value='async';i.dispatchEvent(new Event('input',{bubbles:true}));return i.value==='async';"
+
+[[site]]
+name = "go-dev"
+url = "https://go.dev/"
+kind = "документация"
+selectors = ["header", "main", "h1"]
+scenario = "return document.querySelectorAll('a[href]').length>10;"
+
+[[site]]
+name = "htmx"
+url = "https://htmx.org/"
+kind = "документация"
+selectors = ["header", "main", "h1"]
+scenario = "window.scrollTo(0,500);return document.querySelectorAll('a[href]').length>10;"
+
+[[site]]
+name = "nowsecure"
+url = "https://nowsecure.nl/"
+kind = "проверка «вы не робот»"
+selectors = []
+scenario = "return true;"
+skip = "страница за проверкой «вы не робот» (Cloudflare): не обходится, PLAN §8"
+

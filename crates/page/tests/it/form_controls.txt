@@ -1,0 +1,85 @@
+add => ["abcz",4,"<option id=\"o1\" name=\"n1\">a</option><optgroup id=\"og\"><option id=\"o2\">b</option></optgroup><option id=\"o3\">c</option><option>z</option>"]
+add idx => "zabc"
+add idx1 => "<option id=\"o1\" name=\"n1\">a</option><optgroup id=\"og\"><option>z</option><option id=\"o2\">b</option></optgroup><option id=\"o3\">c</option>"
+add idx99 => "abcz"
+add -1 => "abcz"
+add null => "abcz"
+add undefined => "abcz"
+add str idx => "azbc"
+add str => "zabc"
+add 1.7 => "azbc"
+add true => "azbc"
+add before el => !! NotFoundError: Failed to execute 'add' on 'HTMLSelectElement': The node before which the new node is to be inserted is not a child of this node.
+add before optgroup => "<option id=\"o1\" name=\"n1\">a</option><option>z</option><optgroup id=\"og\"><option id=\"o2\">b</option></optgroup><option id=\"o3\">c</option>"
+add before foreign => !! NotFoundError: Failed to execute 'add' on 'HTMLSelectElement': The node before which the new node is to be inserted is not a child of this node.
+add before self => "abc"
+add optgroup => <optgroup>
+add hr => !! TypeError: Failed to execute 'add' on 'HTMLSelectElement': The provided value is not of type '(HTMLOptGroupElement or HTMLOptionElement)'.
+add div => !! TypeError: Failed to execute 'add' on 'HTMLSelectElement': The provided value is not of type '(HTMLOptGroupElement or HTMLOptionElement)'.
+add none => !! TypeError: Failed to execute 'add' on 'HTMLSelectElement': 1 argument required, but only 0 present.
+add null el => !! TypeError: Failed to execute 'add' on 'HTMLSelectElement': The provided value is not of type '(HTMLOptGroupElement or HTMLOptionElement)'.
+add text => !! TypeError: Failed to execute 'add' on 'HTMLSelectElement': The provided value is not of type '(HTMLOptGroupElement or HTMLOptionElement)'.
+add ancestor => !! NotFoundError: Failed to execute 'add' on 'HTMLSelectElement': The node before which the new node is to be inserted is not a child of this node.
+add ret => undefined
+add before sel itself => !! NotFoundError: Failed to execute 'add' on 'HTMLSelectElement': The node before which the new node is to be inserted is not a child of this node.
+options.add el => !! NotFoundError: Failed to execute 'add' on 'HTMLOptionsCollection': The node before which the new node is to be inserted is not a child of this node.
+options.add foreign => !! NotFoundError: Failed to execute 'add' on 'HTMLOptionsCollection': The node before which the new node is to be inserted is not a child of this node.
+options.add -1 => "abcz"
+remove 0 => "bc"
+remove -1 => "abc"
+remove 99 => "abc"
+remove "1" => "ac"
+remove str => "bc"
+remove undefined => ["bc",true]
+remove null => ["bc",true]
+remove() => ["abc",false]
+remove opt => "bc"
+remove ret => undefined
+lengths => [1,0,1,1]
+namedItem id => <option#o2>
+namedItem name => <option#o1>
+namedItem none => null
+namedItem empty => null
+namedItem noarg => !! TypeError: Failed to execute 'namedItem' on 'HTMLSelectElement': 1 argument required, but only 0 present.
+sel.o1 => undefined
+remove selected => 0
+add selected => [0,[true,false,false,false]]
+fs.elements => [[object HTMLCollection]:<input#l1>,<input#a1>,<fieldset#f2>,<input#a2>,<button#a3>,<object#ob>,<output#ou>,<select#se>,<textarea#ta>,true,<input#a1>,<button#a3>,["0","1","2","3","4","5","6","7","8","l1","a1","n","f2","a2","a3","ob","ou","se","ta"],undefined]
+fs ce => [object HTMLCollection]:<x-g#xg>
+fs other form => [object HTMLCollection]:<input#w1>
+fs tag => "[object HTMLCollection]"
+form tag => "[object HTMLFormControlsCollection]"
+p none => [0,-1,1]
+p .5 => [0.5,0.5,1]
+p 5 max4 => [4,1,4]
+p -1 => [0,0,1]
+p junk => [0,0,1]
+p "1x" => [1,1,1]
+p " 1" => [0.5,0.5,1]
+p + => [0.5,0.5,1]
+p max0 => [0.5,0.5,1]
+p max-1 => [0.5,0.5,1]
+p empty => [0,0,1]
+p inf => [0,0,1]
+p e => [2,0.2,10]
+p "." => [5,0.5,10]
+p= .3 => [0.3,"0.3",0.3]
+p= -5 => [0,"0",0]
+p= 7 => [1,"7",1]
+p= NaN => !! TypeError: Failed to set the 'value' property on 'HTMLProgressElement': The provided double value is non-finite.
+p= Inf => !! TypeError: Failed to set the 'value' property on 'HTMLProgressElement': The provided double value is non-finite.
+p= str => [0.25,"0.25",0.25]
+p= abc => !! TypeError: Failed to set the 'value' property on 'HTMLProgressElement': The provided double value is non-finite.
+p= null => [0,"0",0]
+p= 1e21 => [1,"1e+21",1]
+p= 1e-7 => [1e-7,"1e-7",1e-7]
+p max=-1 => [5,"5"]
+p max=0 => [5,"5"]
+p max=NaN => !! TypeError: Failed to set the 'max' property on 'HTMLProgressElement': The provided double value is non-finite.
+p= -0 => [0,"0",0]
+title.text => ["a<!--c-->b","a<!--c-->b","a<!--c-->b","a<!--c-->bc","a<!--c-->bXc","q<b>",1,"q&lt;b&gt;","q<b>",0,"","null"]
+svg title => undefined
+style.disabled => [false,true,true,false,false,false,true,false]
+style detached => [false,false,false,false]
+style attr => [false,false]
+ta clone => ["q","abc","abc","q","","q","q","abc","abc","zz","q","q",0]

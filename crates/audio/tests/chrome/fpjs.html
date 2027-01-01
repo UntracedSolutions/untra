@@ -1,0 +1,24 @@
+<!doctype html><html><body><pre id=o>pending</pre><script>
+async function run(){
+ const c=new OfflineAudioContext(1,5000,44100);
+ const o=c.createOscillator(); o.type='triangle'; o.frequency.value=10000;
+ const k=c.createDynamicsCompressor();
+ k.threshold.value=-50; k.knee.value=40; k.ratio.value=12; k.attack.value=0; k.release.value=0.25;
+ o.connect(k); k.connect(c.destination); o.start(0);
+ const b=await c.startRendering(); const d=b.getChannelData(0);
+ let s=0; for(let i=4500;i<5000;i++) s+=Math.abs(d[i]);
+ // raw float bits hash
+ const u=new Uint8Array(d.buffer.slice(0)); const h=await crypto.subtle.digest('SHA-256',u);
+ const hex=[...new Uint8Array(h)].map(x=>x.toString(16).padStart(2,'0')).join('');
+ const first=[...d.slice(0,8)].join(',');
+ const r={sum:s,sha256:hex,first,reduction:k.reduction};
+ // analyser
+ const c2=new OfflineAudioContext(1,44100,44100);
+ const o2=c2.createOscillator(); o2.type='triangle'; o2.frequency.value=10000;
+ const an=c2.createAnalyser(); o2.connect(an); an.connect(c2.destination); o2.start(0);
+ await c2.startRendering(); const f=new Float32Array(an.frequencyBinCount); an.getFloatFrequencyData(f);
+ const hf=await crypto.subtle.digest('SHA-256',new Uint8Array(f.buffer)); r.analyser=[...new Uint8Array(hf)].map(x=>x.toString(16).padStart(2,'0')).join(''); r.analyser_first=[...f.slice(0,4)].join(',');
+ document.getElementById('o').textContent=JSON.stringify(r);
+}
+run().catch(e=>document.getElementById('o').textContent='ERR '+e);
+</script></body></html>

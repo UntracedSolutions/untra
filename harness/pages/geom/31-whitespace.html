@@ -1,0 +1,31 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>whitespace</title>
+<style>
+body { margin: 10px; font: 15px 'DejaVu Sans', sans-serif; }
+div { width: 220px; border: 1px solid #888; margin-bottom: 10px; }
+.pre { white-space: pre; } .pw { white-space: pre-wrap; } .pl { white-space: pre-line; } .nw { white-space: nowrap; } .bs { white-space: break-spaces; }
+.ba { word-break: break-all; } .ka { word-break: keep-all; } .ow { overflow-wrap: anywhere; } .bw { overflow-wrap: break-word; }
+.hy { hyphens: auto; } .tab { tab-size: 4; white-space: pre; }
+.mc { width: min-content; } .xc { width: max-content; } .fc { width: fit-content; }
+</style>
+<div class="pre">pre    keeps   spaces
+and newlines</div>
+<div class="pw">pre-wrap    keeps spaces but wraps the long lines of text when needed</div>
+<div class="pl">pre-line    collapses   spaces
+but keeps newlines</div>
+<div class="nw">nowrap keeps everything on one single line however long it is</div>
+<div class="bs">break-spaces      lets     spaces wrap</div>
+<div class="ba">break-all: Supercalifragilisticexpialidocious_and_more_letters</div>
+<div class="ka">keep-all: 日本語のテキストの改行</div>
+<div class="ow">anywhere: Supercalifragilisticexpialidocious_and_more_letters</div>
+<div class="bw">break-word: Supercalifragilisticexpialidocious_and_more_letters</div>
+<div>normal: Supercalifragilisticexpialidocious_and_more_letters</div>
+<div class="tab">a	b	c	tab-size</div>
+<div class="mc">min-content width box</div>
+<div class="xc">max-content width box with words</div>
+<div class="fc">fit-content</div>
+<div>soft&shy;hyphen&shy;ation in a long com&shy;pound&shy;word&shy;that&shy;needs&shy;breaking</div>
+<div>zero&#8203;width&#8203;space&#8203;break&#8203;opportunities&#8203;here</div>
+<div>non&nbsp;breaking&nbsp;spaces&nbsp;keep&nbsp;these&nbsp;words&nbsp;together</div>
+<div>emoji 😀 and symbols ✓ ✗ → ←</div>

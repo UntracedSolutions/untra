@@ -1,0 +1,32 @@
+<!DOCTYPE html><body><script>
+// Имя поля прочитано у формы из устаревшего кэша, затем поле возвращается к ней и снова уходит. Строка: чтения g|k.
+var R = [], n = 0;
+const nm = e => e === undefined ? '-' : e === null ? 'null' : e.dataset ? e.dataset.k : e.constructor.name;
+function run(name, ...steps) {
+  const h = document.createElement('div'); h.id = 'h' + ++n;
+  const s = h.attachShadow({ mode: 'open', slotAssignment: 'manual' });
+  s.innerHTML = '<form id=g><button name=a data-k=a></button></form><form id=k></form><slot></slot>';
+  const c = document.createElement('div'); c.append(h);
+  const mk = (t, k, at) => { const e = document.createElement(t); e.dataset.k = k; for (const x in at) e.setAttribute(x, at[x]); c.append(e); return e; };
+  const x = { h, s, c, g: s.children[0], k: s.children[1], slot: s.children[2], sel: mk('select', 'b', { name: 'b', form: h.id }), other: mk('form', 'f', { id: 'f' + n }),
+    svg: c.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'g')), dlg: mk('dialog', 'd'), pop: mk('div', 'p', { popover: 'manual' }), kid: h.appendChild(document.createElement('b')), plain: mk('div', 'q') };
+  const own = 'x-own' + n; customElements.define(own, class extends HTMLElement { static formAssociated = true; constructor() { super(); this.i = this.attachInternals(); } });
+  x.face = mk(own, 'z'); x.late = mk('x-late' + n, 'l');
+  s.referenceTarget = 'g'; document.body.append(c);
+  const form = f => [...f.elements].map(nm).join('+') + ',' + f.length + ',' + ['a', 'b'].map(m => nm(f[m]) + (m in f ? 1 : 0) + nm(f.elements.namedItem(m))).join('/');
+  const read = () => form(x.g) + '|' + form(x.k), out = [];
+  x.to = t => { s.referenceTarget = t; };
+  for (const f of steps) { if (f === 'read') { out.push(read()); continue; } if (typeof f === 'string') { x.to(f === 'null' ? null : f); continue; } try { f(x); } catch (e) { out.push(e.name); } }
+  R.push(name + ' => ' + out.join(' ; ')); c.remove();
+}
+const drop = x => x.plain.append(document.createElement('i'));
+run('stale name stays', 'read', 'k', 'read', drop, 'read');
+run('stale name, back', 'read', 'k', 'read', 'g', 'read', drop, 'read');
+run('stale name, back, away', 'read', 'k', 'read', 'g', 'k', 'read', drop, 'read');
+run('stale name, back, null', 'read', 'k', 'read', 'g', 'null', 'read', drop, 'read');
+run('stale name, back by attribute, away', 'read', 'k', 'read', x => x.sel.setAttribute('form', x.other.id), 'g', x => x.sel.setAttribute('form', x.h.id), x => x.sel.setAttribute('form', x.other.id), 'read');
+run('stale name, field into form, away', 'read', 'k', 'read', x => x.sel.removeAttribute('form'), x => x.g.append(x.sel), x => x.c.append(x.sel), 'read');
+run('stale name, back, removed', 'read', 'k', 'read', 'g', x => x.sel.remove(), 'read');
+run('stale name, removed', 'read', 'k', 'read', x => x.sel.remove(), 'read');
+run('stale name, host id away and back', 'read', 'k', 'read', 'g', x => { x.h.id = 'w' + n; }, 'read');
+</script></body>

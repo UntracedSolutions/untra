@@ -1,0 +1,40 @@
+<!doctype html>
+<!--
+Сцены эксперимента ADR 069 (canvas 2D: Skia CPU против Chrome). Каждая сцена — холст 160x100.
+Эталонные PNG получены из Chrome эталона (versions.toml, chrome_for_testing) локально, без сети:
+  LD_LIBRARY_PATH=/Volumes/Untra/tools/chrome-libs/root/usr/lib/x86_64-linux-gnu \
+  chrome --headless [--disable-gpu] --no-sandbox --user-data-dir=<tmp> --dump-dom file://<этот файл> \
+    | crates/gfx/tests/data/canvas/split.py crates/gfx/tests/data/canvas
+Тот же порядок операций повторяет tests/canvas.rs.
+-->
+<pre id=out></pre>
+<script>
+const W = 160, H = 100;
+const scenes = {
+  rects(c) { c.fillStyle = '#e03020'; c.fillRect(10, 10, 60, 40); c.fillStyle = 'rgba(20,80,200,0.5)'; c.fillRect(40.5, 30.25, 70, 50); c.clearRect(50, 40, 10, 10); },
+  triangle(c) { c.beginPath(); c.moveTo(20, 90); c.lineTo(80, 10); c.lineTo(140, 90); c.closePath(); c.fillStyle = '#3a7'; c.fill(); c.lineWidth = 6; c.lineJoin = 'round'; c.strokeStyle = '#123'; c.stroke(); },
+  arcs(c) { c.beginPath(); c.moveTo(70, 50); c.arc(50, 50, 30, 0, Math.PI * 1.5); c.closePath(); c.fillStyle = '#f80'; c.fill(); c.beginPath(); c.ellipse(115, 50, 35, 20, 0.5, 0, Math.PI * 2); c.lineWidth = 3; c.stroke(); },
+  curves(c) { c.beginPath(); c.moveTo(10, 80); c.bezierCurveTo(40, 0, 100, 120, 150, 20); c.quadraticCurveTo(100, 90, 20, 30); c.lineWidth = 4; c.lineCap = 'round'; c.setLineDash([12, 6]); c.lineDashOffset = 3; c.strokeStyle = '#a0c'; c.stroke(); },
+  linear(c) { const g = c.createLinearGradient(0, 0, 160, 100); g.addColorStop(0, 'red'); g.addColorStop(0.5, 'rgba(0,255,0,0.5)'); g.addColorStop(1, 'blue'); c.fillStyle = g; c.fillRect(0, 0, W, H); },
+  radial(c) { const g = c.createRadialGradient(60, 40, 5, 80, 50, 60); g.addColorStop(0, '#fff'); g.addColorStop(0.3, '#fc0'); g.addColorStop(1, '#036'); c.fillStyle = g; c.fillRect(0, 0, W, H); },
+  conic(c) { const g = c.createConicGradient(0.7, 80, 50); g.addColorStop(0, 'red'); g.addColorStop(0.33, 'lime'); g.addColorStop(0.66, 'blue'); g.addColorStop(1, 'red'); c.fillStyle = g; c.fillRect(0, 0, W, H); },
+  blend(c) { c.fillStyle = '#f2f'; c.fillRect(10, 10, 90, 60); c.globalAlpha = 0.7; c.globalCompositeOperation = 'multiply'; c.fillStyle = 'rgb(0,255,255)'; c.beginPath(); c.arc(90, 55, 40, 0, Math.PI * 2, true); c.fill(); c.globalCompositeOperation = 'xor'; c.fillStyle = '#ff0'; c.fillRect(70, 5, 80, 30); },
+  transform(c) { c.translate(80, 50); c.rotate(0.4); c.scale(1.5, 0.8); c.fillStyle = '#26a'; c.fillRect(-30, -20, 60, 40); c.setTransform(1, 0.2, -0.3, 1, 10, 5); c.strokeStyle = '#c33'; c.lineWidth = 2; c.strokeRect(20, 20, 50, 30); },
+  clip(c) { c.beginPath(); c.arc(80, 50, 40, 0, Math.PI * 2); c.clip(); c.fillStyle = '#4b4'; c.fillRect(0, 0, W, 50); c.fillStyle = '#44b'; c.fillRect(0, 50, W, 50); },
+  shadow(c) { c.shadowColor = 'rgba(0,0,0,0.6)'; c.shadowBlur = 8; c.shadowOffsetX = 5; c.shadowOffsetY = 4; c.fillStyle = '#e83'; c.fillRect(30, 20, 80, 50); },
+  text(c) { c.font = '18px "DejaVu Sans"'; c.fillStyle = '#069'; c.fillText('Cwm fjordbank glyphs', 4, 30); c.font = 'bold 22px "DejaVu Serif"'; c.strokeStyle = '#f60'; c.strokeText('mmmmmlli', 10, 70); },
+  imagedata(c) { c.fillStyle = 'rgba(200,100,50,0.4)'; c.fillRect(0, 0, 80, 100); const d = c.getImageData(10, 10, 40, 40); c.putImageData(d, 100, 30); const e = c.createImageData(20, 20); for (let i = 0; i < e.data.length; i += 4) { e.data[i] = i % 256; e.data[i + 3] = 128; } c.putImageData(e, 120, 5); },
+  winding(c) { c.fillStyle = '#c0c'; c.beginPath(); c.rect(10, 10, 80, 80); c.rect(30, 30, 40, 40); c.fill('evenodd'); c.beginPath(); c.roundRect(100, 15, 50, 70, [12, 4]); c.fillStyle = '#0aa'; c.fill(); },
+  conic_angles(c) { [9953376, 8483720, 7533543.5, 3167789.75, 2635840.75, 735585.25].forEach((a, i) => { const x = (i % 3) * 53, y = Math.floor(i / 3) * 50; const g = c.createConicGradient(a, x + 27, y + 25); g.addColorStop(0, '#000'); g.addColorStop(1, '#fff'); c.fillStyle = g; c.fillRect(x, y, 53, 50); }); },
+  copy(c) { c.fillStyle = '#d33'; c.fillRect(0, 0, W, H); c.beginPath(); c.rect(0, 0, 120, 100); c.clip(); c.shadowColor = 'rgba(0,0,0,0.8)'; c.shadowBlur = 6; c.shadowOffsetX = 8; c.shadowOffsetY = 6; c.globalCompositeOperation = 'copy'; c.globalAlpha = 0.8; c.fillStyle = '#28c'; c.beginPath(); c.arc(60, 50, 30, 0, Math.PI * 2); c.fill(); },
+  srcin_shadow(c) { c.fillStyle = '#c3c'; c.fillRect(20, 15, 100, 60); c.shadowColor = 'rgba(0,0,160,0.7)'; c.shadowBlur = 4; c.shadowOffsetX = 10; c.shadowOffsetY = 8; c.globalCompositeOperation = 'source-in'; c.fillStyle = '#fc0'; c.beginPath(); c.arc(90, 50, 35, 0, Math.PI * 2); c.fill(); },
+  multiply_shadow(c) { c.fillStyle = '#9e9'; c.fillRect(10, 10, 110, 70); c.shadowColor = 'rgba(200,0,0,0.6)'; c.shadowBlur = 5; c.shadowOffsetX = -6; c.shadowOffsetY = 7; c.globalCompositeOperation = 'multiply'; c.fillStyle = 'rgba(0,120,255,0.8)'; c.fillRect(50, 25, 90, 55); },
+  degenerate(c) { c.fillStyle = '#4a8'; c.fillRect(0, 0, W, H); const l = c.createLinearGradient(30, 30, 30, 30); l.addColorStop(0, 'red'); l.addColorStop(1, 'blue'); c.fillStyle = l; c.fillRect(10, 10, 60, 40); const r = c.createRadialGradient(100, 50, 10, 100, 50, 10); r.addColorStop(0, 'red'); c.fillStyle = r; c.fillRect(80, 10, 60, 40); c.fillStyle = c.createLinearGradient(0, 0, 100, 0); c.fillRect(10, 60, 60, 30); c.globalCompositeOperation = 'copy'; c.fillStyle = l; c.beginPath(); c.rect(90, 60, 60, 30); c.clip(); c.fillRect(0, 0, W, H); },
+};
+const out = {};
+for (const [name, f] of Object.entries(scenes)) {
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const c = cv.getContext('2d'); f(c); out[name] = cv.toDataURL();
+}
+document.getElementById('out').textContent = JSON.stringify(out);
+</script>

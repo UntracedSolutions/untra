@@ -1,0 +1,201 @@
+Источник: crates.io, http2 0.5.20 (https://github.com/0x676e67/http2), лицензия MIT.
+Скопировано из кэша cargo без изменений (каталоги benches, examples и Cargo.lock не взяты).
+
+Изменения Untra:
+- src/ext.rs: `StreamPriority` — приоритет HEADERS одного запроса (расширение запроса).
+- src/proto/streams/streams.rs: зависимость потока с `StreamPriority` как у
+  Chromium `Http2PriorityDependencies::OnStreamCreation` (`Inner::stream_dependency`),
+  поток без расширения — `headers_stream_dependency` соединения; тест `untra_tests`.
+- src/proto/streams/dependencies.rs (новый): перенос Chromium 157
+  net/spdy/http2_priority_dependencies.cc (`Http2PriorityDependencies`:
+  OnStreamCreation/OnStreamUpdate/OnStreamDestruction), тесты по
+  http2_priority_dependencies_unittest.cc с его ожиданиями.
+- src/ext.rs: `PriorityHandle` (расширение запроса) — смена приоритета после
+  отправки (`SpdyStream::SetPriority`); src/proto/streams/streams.rs:
+  `PriorityLink`, `Inner::update_priority` (`SpdySession::UpdateStreamPriority`,
+  spdy_session.cc:1231-1253) → `Send::update_priority` →
+  `Prioritize::update_priority`. Дерево зависимостей — в `Prioritize`; поток
+  входит в него при записи своего HEADERS (`Prioritize::pop_frame`, Chromium
+  `DoWrite` → `ActivateCreatedStream`, `CreateHeaders` → `OnStreamCreation`),
+  зависимость HEADERS берётся тогда же из `Stream::priority` (src/proto/streams/
+  stream.rs, новое поле): смена до записи HEADERS — в HEADERS, без PRIORITY.
+  Для активного потока — `OnStreamUpdate` и кадры PRIORITY
+  (`EnqueuePriorityFrame`, HIGHEST): `Prioritize::poll_complete` пишет их
+  раньше кадров потоков из очереди. Закрытые потоки выпадают из дерева перед
+  чтением; src/proto/mod.rs, streams/mod.rs — экспорт `PriorityLink`. Тесты на
+  провод: `untra_tests::handle_sends_priority_frames`,
+  `closed_stream_sends_nothing`, `set_before_headers_written`,
+  `priority_ahead_of_data`.
+- Cargo.toml, src/hpack/mod.rs: из dev-dependencies убраны недоступные офлайн
+  (quickcheck, env_logger 0.10) и ненужные модульным тестам; модуль
+  `hpack::test` (фикстуры fixtures/hpack не входят в пакет crates.io, fuzz — на
+  quickcheck) собирается только с `--cfg untra_upstream_hpack_tests` (объявлен в
+  `[lints.rust.unexpected_cfgs]`; с ним нужны фикстуры апстрима и quickcheck).
+- src/hpack/encoder.rs, src/hpack/table.rs, src/hpack/huffman/mod.rs: кодер HPACK
+  заменён переносом quiche `HpackEncoder`/`HpackHeaderTable` Chromium 157
+  (net/third_party/quiche/src/quiche/http2/hpack/hpack_encoder.cc,
+  hpack_header_table.cc; `HuffmanSize` — huffman/hpack_huffman_encoder.cc:32)
+  в режиме `SpdyFramer::ENABLE_COMPRESSION`: индексация `DefaultPolicy` (все
+  обычные поля — литерал 0x40, из псевдозаголовков только `:authority`, прочие
+  — 0x00 с номером имени; флаг `sensitive` и «никогда не индексировать» 0x10
+  не используются, предела «большие не индексировать» нет), номер имени —
+  статическая таблица раньше динамической, Хаффман только если код строго
+  короче, `cookie` режется на крошки по `;` (`CookieToCrumbs`), псевдозаголовки
+  — первыми, обновление размера таблицы — `ApplyHeaderTableSizeSetting`/
+  `MaybeEmitTableSize` (нижняя отметка, затем итоговый размер). Тесты кодера —
+  по hpack_encoder_test.cc. Из header.rs убраны ставшие ненужными
+  `skip_value_index`, `is_sensitive`, `value_eq`; ожидания
+  `frame::headers::test_nameless_header_at_resume` — под кодер quiche.
+- src/proto/connection.rs, src/proto/go_away.rs: GOAWAY клиента как у Chromium
+  157 `SpdySession::DoDrainSession` (net/spdy/spdy_session.cc:2723-2740):
+  штатное закрытие (нет потоков и ссылок; потоки завершились после GOAWAY
+  сервера) — без GOAWAY, сразу закрытие кодека (`close_gracefully`); ошибка
+  соединения — GOAWAY(last_stream_id = 0, код по `MapNetErrorToGoAwayStatus`,
+  spdy_session.cc:547-563 → `client_go_away_reason`, тест `maps_value` по
+  spdy_session_unittest.cc:6783). Сервер — как в апстриме.
+- src/proto/streams/prioritize.rs: DATA-кадр клиента не длиннее Chromium 157
+  `kMaxSpdyFrameChunkSize` = 16375 (net/spdy/spdy_session.h:76,
+  `CreateDataFrame` spdy_session.cc:1143) — min(max_frame_size пира, 16375).
+  Сервер — как в апстриме.
+- src/proto/streams/flow_control.rs, recv.rs: WINDOW_UPDATE приёма как у
+  Chromium `SpdySession::IncreaseRecvWindowSize` (spdy_session.cc:3377-3405) и
+  `SpdyStream::IncreaseRecvWindowSize` (spdy_stream.cc:259-297): при
+  освобождении байт решение слать, если неподтверждённых больше половины
+  максимума окна (соединение — цель `set_target_connection_window`, поток —
+  свой SETTINGS_INITIAL_WINDOW_SIZE) или с прошлого решения прошло ≥ 5 с
+  (`kDefaultTimeToBufferSmallWindowUpdates`, spdy_session.h:119); таймера нет,
+  как у Chromium. Приращение — неподтверждённые байты в момент решения;
+  начальное окно соединения — WINDOW_UPDATE сразу (spdy_session.cc:2289-2320).
+  Порог апстрима «остаток окна / 2» убран для обеих сторон. Часы — std
+  `Instant`. Тесты `flow_control::untra_tests` (время передаётся, без ожидания).
+- src/proto/streams/counts.rs: MAX_CONCURRENT_STREAMS клиента как у Chromium
+  `SpdySession::HandleSetting` (spdy_session.cc:2357-2360): min(значение,
+  `kMaxConcurrentStreamLimit` = 256, :383); без параметра остаётся прежний
+  предел (до SETTINGS — `initial_max_send_streams`, у wreq-proto 100 =
+  `kInitialMaxConcurrentStreams`, spdy_session.h:84). Сервер — как в
+  апстриме. Тесты `counts::untra_tests`.
+- src/proto/streams/write_queue.rs, prioritize.rs, send.rs, recv.rs,
+  store.rs, stream.rs: очередь записи клиента как Chromium 157
+  `SpdyWriteQueue` (net/spdy/spdy_write_queue.cc): уровни `RequestPriority`
+  (IDLE … HIGHEST; уровень потока — `ConvertSpdyPriorityToRequestPriority`
+  от срочности расширения или от веса `headers_stream_dependency` через
+  `Http2WeightToSpdy3Priority`), выдача из старшего непустого, внутри — FIFO.
+  Поток с кадрами стоит в очереди одной записью и после каждого кадра встаёт
+  в конец своего уровня (`SpdyStream` ставит следующий кадр после записи
+  предыдущего). Поток клиента в пределах SETTINGS_MAX_CONCURRENT_STREAMS
+  открыт и стоит в очереди с момента запроса (`TryCreateStream`,
+  spdy_session.cc:1694), освободившиеся места раздаются все сразу.
+  Ждущие места (pending_open) — по уровням, внутри уровня по порядку запросов
+  (`GetNextPendingStreamRequest`, :1805); смена приоритета переносит ждущего в
+  конец нового уровня (`ChangeStreamRequestPriority`, :1792). PRIORITY и WINDOW_UPDATE сессии — HIGHEST, WINDOW_UPDATE
+  потока — уровень потока без привязки к нему (`SendWindowUpdateFrame` →
+  `EnqueueSessionWrite`, spdy_session.cc:2460-2479;
+  spdy_stream.cc:486); решение о WINDOW_UPDATE ставится в очередь в момент
+  освобождения байт: сессии раньше потока (spdy_session.cc:3026). Смена
+  приоритета (`PriorityHandle::set`) переносит записи потока в конец нового
+  уровня (`ChangePriorityOfWritesForStream`, spdy_session.cc:1231-1253), при
+  том же уровне — ничего. Отмена записанного потока клиента (явный reset, ошибка
+  потока, брошенный handle) — `Prioritize::reset_written`, как
+  `ResetStreamIterator` (spdy_session.cc:1879): RST_STREAM (у брошенного
+  handle — CANCEL, spdy_stream.cc:604) в конец уровня потока без привязки к
+  нему, ждущие DATA и трейлеры удаляются, место освобождается сразу; уже
+  начатый кадр DATA дописывается. `stream_id()` до записи HEADERS —
+  предварительный номер, при записи он может смениться. Номер потока
+  назначается при записи HEADERS (`DoWrite` → `ActivateCreatedStream`):
+  `Key` хранилища держит порядковый номер записи (`key_id`, не номер потока
+  и не повторяется), а `Stream::id` записываемого потока меняется местами с
+  наименьшим номером среди потоков, чей HEADERS ещё не записан. Окно приёма потока клиента — сразу
+  SETTINGS_INITIAL_WINDOW_SIZE из настроек (spdy_session.cc:847). Очередь
+  записи у сервера та же, и порядок его кадров от апстрима отличается: все
+  потоки на одном уровне (LOWEST, приоритетов у него нет), WINDOW_UPDATE
+  потока стоит в общей очереди с DATA и пишется и для уже исчезнувшего
+  потока, поток из pending_open и RST_STREAM встают в конец (Untra сервером
+  работает только в тестах). Тесты `write_queue::untra_tests`.
+- src/proto/connection.rs, settings.rs, ping_pong.rs, go_away.rs, streams/:
+  SETTINGS, PING, их ACK и GOAWAY клиента — через очередь записи на HIGHEST
+  (`SessionFrame`; `EnqueueSessionWrite`, spdy_session.cc:2481-2485, :2547,
+  :2735-2740), чтение записи не ждёт. Закрытие дописывает очередь
+  (`State::Closing`; после ошибки чтения — `State::Draining`): кадры потоков
+  удалены, кадры сессии остаются (`DoDrainSession`, `PumpWriteLoop`, :2085).
+  Больше `kSpdySessionMaxQueuedCappedFrames` = 10000 ждущих RST_STREAM,
+  SETTINGS, PING, GOAWAY, WINDOW_UPDATE — соединение закрывается без GOAWAY
+  (:2558-2579). Сервер — как в апстриме.
+- src/proto/streams/*.rs, client.rs: поток клиента, закрытый до записи HEADERS
+  (`send_reset`, брошенные ссылки, GOAWAY, ошибка соединения), как у Chromium
+  157 `SpdyStream::Cancel` → `SpdySession::CloseCreatedStream`
+  (spdy_stream.cc:604, spdy_session.cc:1266, :1872): кадров нет, номер потока
+  не истрачен. `Send::close_unsent` меняет его номер на наибольший из ещё не
+  записанных и возвращает в `next_stream_id` (в т. ч. после исчерпания);
+  `Prioritize::close_unsent` снимает поток со всех очередей и возвращает
+  ёмкость; его кадры удаляет из буфера `drop_unsent_frames`. `SendRequest`
+  помнит ждущий поток ключом (`PendingOpen`), а не ссылкой, которая не давала
+  отменить брошенный запрос. `send_request` забирает номер только после
+  постановки запроса в очередь. GOAWAY сервера закрывает и все потоки без
+  записанного HEADERS (`StartGoingAway`, spdy_session.cc:1365). Номера
+  push-потоков сервера не меняются.
+- src/proto/streams/streams.rs (`Inner::is_inactive`), prioritize.rs, send.rs,
+  src/frame/window_update.rs, frame/mod.rs: кадры сервера для потока, которого
+  нет в `active_streams_` Chromium 157, клиент пропускает: HEADERS не записан,
+  поток закрыт (забыт или ещё удерживается handle), номер чётный и не открыт.
+  HEADERS и трейлеры (spdy_session.cc:3193; блок HPACK декодирован раньше),
+  RST_STREAM (:2890), WINDOW_UPDATE с любым приращением (:3148), DATA (:3035;
+  с заполнением возвращается в окно соединения, :3025, :3066). В апстриме —
+  RST_STREAM(STREAM_CLOSED) или ошибка соединения. Негодный блок заголовков
+  такого потока — RST_STREAM(PROTOCOL_ERROR) на IDLE (`OnStreamError`, :2837),
+  запись потока не создаётся, номера не расходуются
+  (`Prioritize::reset_inactive`). Приращение 0 проверяет не декодер, а
+  `recv_window_update`: у активного потока RST_STREAM(FLOW_CONTROL_ERROR)
+  (:3157), у номера 0 и у сервера — ошибка соединения (:3134). Остальное у
+  сервера — как в апстриме. Тесты `streams::untra_tests`.
+- src/codec/framed_write.rs, codec/mod.rs, src/proto/connection.rs: чтение
+  клиента уступает, как Chromium 157 `SpdySession::DoReadLoop`
+  (spdy_session.cc:1963-2013): прочитав за один `poll` больше 32 КБ
+  (`kYieldAfterBytesRead`, spdy_session.h:88) или через 20 мс
+  (`kYieldAfterDurationMilliseconds`, :89), соединение пишет очередь и
+  продолжает чтение в следующем `poll`. Если запись не закончена (сокет забит
+  или исчерпан бюджет задачи tokio), следующий `poll` начинает с неё. Сервер
+  и рукопожатие — без предела, как в апстриме.
+- src/proto/streams/prioritize.rs, send.rs: окно отправки потока клиента
+  меняют WINDOW_UPDATE и SETTINGS_INITIAL_WINDOW_SIZE, пока поток не закрыт, и
+  после конца запроса (`SpdyStream::AdjustSendWindowSize`, spdy_stream.cc:162);
+  переполнение от SETTINGS — GOAWAY без RST_STREAM
+  (`UpdateStreamsSendWindowSize`, spdy_session.cc:2415).
+- src/proto/ping_pong.rs, connection.rs: ACK на PING, которого клиент не ждёт,
+  — ошибка соединения PROTOCOL_ERROR; тело ожидаемого ACK не сверяется
+  (`SpdySession::OnPing`, spdy_session.cc:2861).
+- src/proto/streams/send.rs (`recv_go_away`): следующий GOAWAY с большим
+  last_stream_id клиент принимает (`SpdySession::OnGoAway`,
+  spdy_session.cc:2944), закрытые первым потоки закрыты.
+- src/proto/streams/recv.rs (`is_draining`), streams.rs: после ошибки
+  соединения клиент не ставит WINDOW_UPDATE в очередь (`EnqueueWrite`,
+  spdy_session.cc:2603).
+- src/frame/headers.rs, priority.rs, mod.rs, src/codec/framed_read.rs,
+  src/proto/streams/streams.rs: зависимость потока от себя в HEADERS и PRIORITY
+  клиент пропускает (Chromium принятых зависимостей не использует). Сервер
+  отвечает RST_STREAM(PROTOCOL_ERROR), как в апстриме, но проверка — после
+  разбора кадра; `Error::InvalidDependencyId` убран.
+- src/proto/streams/recv.rs, stream.rs, streams.rs: DATA до заголовков ответа,
+  DATA и HEADERS после его конца у ещё открытого потока клиента — RST_STREAM,
+  а не GOAWAY (`SpdyStream::OnDataReceived`, `OnHeadersReceived`,
+  spdy_stream.cc:425-456): PROTOCOL_ERROR до заголовков и после трейлеров,
+  STREAM_CLOSED после END_STREAM; пустой DATA без END_STREAM пропускается, окно
+  соединения возвращается.
+  Тесты этих пунктов — `streams::untra_tests`.
+- src/proto/preface_ping.rs (новый), src/client.rs (`Builder::preface_ping`,
+  по умолчанию выключен), src/proto/connection.rs, streams/prioritize.rs,
+  send.rs, streams.rs, write_queue.rs, src/codec/framed_write.rs (время
+  последнего чтения), src/error.rs (`Error::is_ping_failed`), Cargo.toml
+  (tokio `time`): PING клиента вместе с запросом, если сокет давно не читали,
+  и отказ сессии без ответа — Chromium 157 `SpdySession::MaybeSendPrefacePing`,
+  `WritePingFrame`, `CheckPingStatus` (spdy_session.cc:2448-2539). PING ставится
+  в очередь, когда HEADERS потока записан (:1088) и до его DATA (:1207);
+  отказ — GOAWAY(0, PROTOCOL_ERROR, "Failed ping.").
+  Тесты — `preface_ping::untra_tests`.
+- src/proto/streams/streams.rs, src/proto/connection.rs: RST_STREAM активного
+  потока и GOAWAY с HTTP_1_1_REQUIRED у клиента — отказ всего соединения
+  (`Error`: GOAWAY от сервера) без своего GOAWAY (`SpdySession::OnRstStream`,
+  `OnGoAway`, `DoDrainSession`, spdy_session.cc:2927, :2973, :2723-2740).
+  Тест — `streams::untra_tests::http_1_1_required_ends_the_session`.
+
+Тесты: cargo test --offline --manifest-path third_party/http2/Cargo.toml \
+  --target-dir target/http2 --lib (Cargo.lock после — удалить).

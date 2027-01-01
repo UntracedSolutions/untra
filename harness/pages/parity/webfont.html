@@ -1,0 +1,30 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>parity: webfont</title>
+<style>
+@font-face { font-family: KT; src: url(/font/KaTeX_Main-Regular.ttf); }
+@font-face { font-family: KW; src: url(/font/KaTeX_Main-Regular.woff); }
+@font-face { font-family: KW2; src: url(/font/KaTeX_Main-Regular.woff2); }
+@font-face { font-family: RB; src: url(/font/roboto-regular.woff2); }
+@font-face { font-family: IV; src: url(/font/Inter-VF.subset.ttf); font-weight: 100 900; }
+@font-face { font-family: AH; src: url(/font/Ahem.ttf); }
+@font-face { font-family: NO; src: url(/font/missing.woff2); }
+p { margin: 4px; } span { font-size: 27.3px; }
+</style>
+<pre id="rows"></pre>
+<script src="lib.js"></script>
+<script>
+(async () => {
+  const names = ['KT', 'KW', 'KW2', 'RB', 'IV', 'AH', 'NO'];
+  for (const n of names) {
+    try { await document.fonts.load(`20px ${n}`); } catch (e) { row(`load ${n}`, e.name); }
+  }
+  for (const n of names) for (const w of [400, 700]) {
+    const p = document.createElement('p'), s = document.createElement('span');
+    s.style.cssText = `font-family: ${n}, serif; font-weight: ${w}`; s.textContent = 'Hamburgefonstiv AVAT 012';
+    p.append(s); document.body.append(p);
+    const r = s.getBoundingClientRect(); row(`${n} ${w}`, [r.width, r.height, p.getBoundingClientRect().height]);
+  }
+  row('status', [...document.fonts].map((f) => `${f.family} ${f.status}`));
+})();
+</script>

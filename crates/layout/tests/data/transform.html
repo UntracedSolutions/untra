@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><style>
+body { margin: 20px; font: 14px "DejaVu Sans"; }
+.t { width: 100px; height: 50px; margin: 30px; }
+.in { width: 40px; height: 20px; margin-left: 10px; }
+</style></head><body>
+<div class="t" id="tr" style="transform: translate(20px, 10px)"></div>
+<div class="t" id="rot" style="transform: rotate(45deg)"></div>
+<div class="t" id="sc" style="transform: scale(1.5)"><div class="in" id="scin"></div>
+</div>
+<div class="t" id="sk" style="transform: skewX(20deg) skewY(5deg)"></div>
+<div class="t" id="skew" style="transform: skew(10deg, 0.1turn)"></div>
+<div class="t" id="orig" style="transform: rotate(30deg); transform-origin: 0 0"><div class="in" id="origin" style="transform: rotate(-30deg)"></div>
+</div>
+<div class="t" id="orig2" style="transform: rotate(30deg); transform-origin: right 10px"></div>
+<div class="t" id="pct" style="transform: translate(-50%, calc(10px - 50%)); position: relative; left: 50%"></div>
+<div class="t" id="combo" style="transform: translateX(10px) rotate(-15deg) scale(0.8)"></div>
+<div style="transform: scale(0.5); width: 300px" id="nest"><div id="nest2" style="width: 200px; height: 40px; transform: translateY(20px)"></div>
+</div>
+<div id="p" style="perspective: 400px"><div class="t" id="p1" style="transform: rotateY(40deg)"></div>
+</div>
+<div id="q" style="perspective: 200px; perspective-origin: 30px 100%; width: 200px"><div id="q1" style="transform-style: preserve-3d; width: 150px"><div class="t" id="q2" style="transform: translateZ(50px) rotateX(0.5rad)"></div>
+</div>
+</div>
+<div id="r" style="perspective: 200px; width: 200px"><div id="r1" style="transform-style: preserve-3d; overflow: hidden; width: 150px"><div class="t" id="r2" style="transform: translateZ(50px)"></div>
+</div>
+</div>
+<div id="u" style="transform-style: preserve-3d; transform: rotateY(50deg); width: 200px"><div class="t" id="u1" style="transform: rotateY(-50deg)"></div>
+</div>
+<div id="v" style="transform: rotateY(50deg); width: 200px"><div class="t" id="v1" style="transform: rotateY(-50deg)"></div>
+</div>
+<div class="t" id="mat" style="transform: matrix(1, 0.2, 0, 1, 5, 5)"></div>
+<div class="t" id="mat3" style="transform: matrix3d(1, 0, 0, 0.001, 0, 1, 0, 0, 0, 0, 1, 0, 5, 5, 0, 1)"></div>
+<div class="t" id="ind" style="translate: 15px 5px; rotate: 10deg; scale: 1.2"></div>
+<div class="t" id="ind2" style="translate: 50% 10%; rotate: x 60deg; scale: 120% 0.5"></div>
+<div class="t" id="ind3" style="rotate: 1 1 0 60deg; transform: perspective(100px) translateZ(20px)"></div>
+<div class="t" id="box" style="transform-box: content-box; padding: 5px 30px 7px 0; border-left: 9px solid; transform: rotate(90deg)"></div>
+<div class="t" id="zero" style="transform: scale(0)"><div class="in" id="zero1"></div>
+</div>
+<div class="t" id="sticky" style="transform: rotate(90deg); overflow: hidden"><div id="abs" style="position: fixed; left: 5px; top: 6px; width: 10px; height: 12px"></div>
+</div>
+<div id="line">Text <span id="sp">a<span id="rib" style="display: inline-block; transform: rotate(90deg)">rotated <span id="rin">inner</span></span></span> <span id="il" style="transform: rotate(90deg)">inline</span></div>
+<div class="t" id="will" style="will-change: transform; width: 33px"></div>
+<table style="transform: rotate(180deg)" id="tab"><tbody><tr id="row" style="transform: translateX(7px)"><td id="cell" style="transform: scale(2)">cell</td><td id="cell2">two</td></tr></tbody></table>
+</body></html>
+<!--
+800x5800
+tr: 70, 40, 100, 50
+rot: 46.96699142456055, 81.96699523925781, 106.06600952148438, 106.06600952148438
+sc: 25, 177.5, 150, 75
+scin: 40, 177.5, 60, 30
+sk: 39.30857849121094, 265.62554931640625, 121.38284301757812, 58.748870849609375
+skew: 45.591827392578125, 313.6728820800781, 108.81634521484375, 122.65423583984375
+orig: 25, 430, 111.6025390625, 93.30126953125
+origin: 50.98076248168945, 443.6602478027344, 39.999996185302734, 20
+orig2: 43.3974609375, 461.3397521972656, 111.6025390625, 93.30123901367188
+pct: 380, 575, 100, 50
+combo: 66.18658447265625, 665.3287353515625, 87.6268310546875, 59.342529296875
+nest: 95, 760, 150, 20
+nest2: 95, 770, 100, 20
+p: 20, 820, 760, 50
+p1: 32.140865325927734, 817.8157958984375, 125.62452697753906, 54.368408203125
+q: 20, 900, 200, 50
+q1: 20, 900, 150, 50
+q2: 50, 892.0447998046875, 144.91246032714844, 53.520263671875
+r: 20, 980, 200, 110
+r1: 20, 980, 150, 110
+r2: 50, 1010, 100, 50
+u: 55.72123718261719, 1120, 128.55752563476562, 50
+u1: 57.144248962402344, 1120, 99.99999237060547, 50
+v: 55.72123718261719, 1200, 128.55752563476562, 50
+v1: 86.4854507446289, 1200, 41.317596435546875, 50
+mat: 55, 1275, 100, 70
+mat3: 52.6315803527832, 1363.9473876953125, 99.74937438964844, 52.631591796875
+ind: 50.70208740234375, 1430.036865234375, 128.5958251953125, 79.92626953125
+ind2: 90, 1543.75, 120, 12.5
+ind3: 60.62181091308594, 1570.628173828125, 109.375, 78.125
+box: 77, 1651, 62, 139
+zero: 100, 1797, 0, 0
+zero1: 100, 1797, 0, 0
+sticky: 75, 1827, 50, 100
+abs: 107, 1832, 12, 10
+line: 20, 1932, 760, 16
+sp: 52.765625, 1932, 100.140625, 16
+rib: 99.1328125, 1894.2265625, 16, 91.546875
+rin: 99.1328125, 1949.7578125, 16, 36.015625
+il: 157.359375, 1932, 38.03125, 16
+will: 50, 1978, 33, 50
+tab: 20, 2058, 59.609375, 22
+row: 15, 2060, 55.609375, 18
+cell: 31.46875, 2051, 52.1875, 36
+cell2: 15, 2060, 27.515625, 18
+@100, 135: rot
+@52, 87: body
+@100, 93: body
+@28, 215: sc
+@70, 193: scin
+@36, 505: body
+@81, 477: orig2
+@35, 819: p1
+@45, 845: p1
+@42, 318: body
+@115, 1470: ind
+@107, 1968: rin
+@58, 2069: cell
+-->

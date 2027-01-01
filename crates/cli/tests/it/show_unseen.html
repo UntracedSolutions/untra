@@ -1,0 +1,48 @@
+<!DOCTYPE html><title>Unseen</title>
+<style>
+@font-face { font-family: W; src: url(/font.ttf) }
+body { margin: 0; font: 16px W, serif }
+#box { width: 100px; height: 20px; background: #3060c0; transition: width .5s }
+#box.wide { width: 300px }
+.gap { height: 4000px }
+#late { content-visibility: auto; contain-intrinsic-size: 10px 50px }
+</style>
+<div id=box></div><p id=count>0</p><div id=sized style="width:50px;height:10px"></div><div id=top></div>
+<div class=gap></div><div id=mark>mark</div><img loading=lazy id=near src=/near.png width=10 height=10>
+<div class=gap></div><div class=gap></div><div id=late>late</div><img loading=lazy src=/never.png width=10 height=10>
+<script>
+const log = [], put = s => log.push(s);
+const frame = () => new Promise(requestAnimationFrame);
+const two = async () => { await frame(); await frame(); await new Promise(r => setTimeout(r)) };
+const on = (t, e) => new Promise(r => t.addEventListener(e, r, { once: true }));
+for (const e of ['transitionrun', 'transitionstart', 'transitionend', 'transitioncancel']) box.addEventListener(e, () => put(e));
+for (const e of ['visibilitychange', 'fullscreenchange', 'selectionchange']) document.addEventListener(e, () => put(e));
+for (const e of ['resize', 'focus', 'blur', 'pageshow', 'load']) addEventListener(e, () => put(e));
+addEventListener('scroll', () => put('scroll ' + Math.round(scrollY)));
+late.addEventListener('contentvisibilityautostatechange', e => put('late skipped ' + e.skipped));
+near.addEventListener('load', () => put('near loaded'));
+// До `load` и шрифта порядок решает сеть: без окна он тоже бывает разным. Наблюдатели — после них.
+const watch = () => {
+new ResizeObserver(es => es.forEach(e => put('size ' + e.contentRect.width))).observe(sized);
+new IntersectionObserver(es => es.forEach(e => put(e.target.id + ' seen ' + e.isIntersecting))).observe(mark);
+new MutationObserver(m => put('changes ' + m.length)).observe(top_ = document.getElementById('top'), { childList: true });
+};
+const state = () => put([document.visibilityState, document.hasFocus(), innerWidth, innerHeight, outerWidth, outerHeight, devicePixelRatio, scrollY, document.fonts.status, document.getAnimations().length].join());
+const done = (async () => {
+  await on(window, 'load');
+  await document.fonts.load('16px W').then(f => put('font ' + f.length), e => put('font ' + e.name));
+  await two(); watch(); await two(); state();
+  box.className = 'wide';
+  await new Promise(r => setTimeout(r, 700)); put('box ' + getComputedStyle(box).width);
+  for (let i = 1; i <= 40; i++) { count.textContent = i; await frame() }
+  put('count ' + count.textContent);
+  sized.style.width = '80px'; await two(); state();
+  const near_ = near.complete ? null : on(near, 'load');
+  mark.scrollIntoView(); await two(); await near_; await two(); state();
+  const pad = document.createElement('div'); pad.style.height = '200px'; top_.append(pad); await two(); state();
+  scrollTo(0, 0); await two(); state();
+  put(performance.getEntriesByType('resource').map(e => new URL(e.name).pathname).join());
+  put('end');
+  return { log, dom: document.documentElement.outerHTML };
+})();
+</script>

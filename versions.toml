@@ -1,0 +1,65 @@
+# Единственный источник версий (ADR 009 п. 1).
+# Исключение по V8 — ADR 012: крейт v8 отстаёт от целевого Chrome.
+
+[chrome]
+version = "157.0.8103.78"
+tag = "157.0.8103.78"
+
+[v8]
+crate = "152.2.0"
+features = ["v8_enable_pointer_compression"]
+# ADR 012 п. 5: включено по умолчанию в V8 15.7 (Chrome 157), в крейте 15.2 — за флагами.
+# Пересматривать при каждом ./x bump по ./x shape --es.
+feature_flags = ["--js-joint-iteration", "--js-iterator-join", "--js-iterator-includes"]
+
+# ADR 019: порядок собственных ключей встроенных объектов как в V8 15.7 (Chrome 157); в крейте
+# 15.2 эти ключи стоят позже. Запись — [объект от глобального, ключ, ключ перед которым он стоит,
+# способ]; способ "move" — переопределить свойства объекта, "rebuild" — пересобрать объект, когда
+# после нужного места есть неконфигурируемые свойства (ADR 019 п. 5), "renumber" — перенумеровать
+# ключи глобального объекта (ADR 118; снять при V8 ≥ 15.7). Исполняются по порядку при
+# создании контекста. Копия — crates/page/src/lib.rs, V8_KEY_ORDER.
+# Пересматривать при каждом ./x bump по ./x shape --es; раздел пуст, когда порядок уже верный.
+[v8.key_order]
+moves = [
+  ["Math", "f16round", "fround", "rebuild"],
+  ["Math", "sumPrecise", "tan", "rebuild"],
+  ["DataView.prototype", "getFloat16", "getFloat32", "move"],
+  ["DataView.prototype", "setFloat16", "getFloat32", "move"],
+  ["Intl.Locale.prototype", "variants", "baseName", "move"],
+  ["globalThis", "SuppressedError", "globalThis", "renumber"],
+  ["globalThis", "Float16Array", "DataView", "renumber"],
+  ["globalThis", "DisposableStack", "decodeURI", "renumber"],
+  ["globalThis", "AsyncDisposableStack", "decodeURI", "renumber"],
+]
+
+# skia-safe и skia-bindings (ADR 009 п. 1): milestone — как у Chrome.
+[skia]
+crate = "0.157.0"
+
+# Клон WPT для harness/wpt (runner.py, diff.py): импорт Chromium 157.
+[wpt]
+commit = "245f4eb92d858312bafe5f761b10a626f338dd3a"
+dir = "/Volumes/Untra/refs/wpt-157"
+
+# Сеть (ADR 013): профиль TLS/HTTP2 — crates/net/src/chrome.rs, основа — wreq-util Chrome 149.
+[net]
+wreq = "6.0.0-rc.31"      # third_party/wreq (ADR 017)
+btls = "0.5.6"            # third_party/btls, third_party/btls-sys
+target_profile = "chrome157"
+
+# ADR 017: BoringSSL ревизии из DEPS Chromium тега [chrome].tag; исходники вне репозитория.
+[boringssl]
+revision = "5b83e5d1abf0ae0033ae52ab579d906b67633b2c"
+source = "/Volumes/Untra/refs/boringssl"
+
+# Инструменты на томе (ADR 011): /Volumes/Untra/tools/, архивы — рядом с каталогами Chrome или в tools/dl/.
+[tools.chrome_for_testing]
+version = "157.0.8103.78"
+dir = "/Volumes/Untra/tools/chrome/157.0.8103.78"   # chrome-mac-arm64/, chrome-linux64/
+sha256_mac_arm64 = "bf3b49d0fe62a62397e98641aa736ef813c46014f03ec13d4913442e6966c7fc"
+sha256_linux64 = "9223832977a13db3646201b1341c1f9cf08afa3ceae92540116d7b0c062364fb"
+
+[tools.lima]
+version = "2.3.0"
+dir = "/Volumes/Untra/tools/lima"
+home = "/Volumes/Untra/lima"

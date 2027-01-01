@@ -1,0 +1,12 @@
+{
+  "servers": {
+    "untra": {
+      "type": "stdio",
+      "command": "untra",
+      "args": ["mcp"],
+      "env": {
+        "UNTRA_PROFILE": "${env:UNTRA_PROFILE}"
+      }
+    }
+  }
+}

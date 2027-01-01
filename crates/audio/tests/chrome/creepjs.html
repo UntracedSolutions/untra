@@ -1,0 +1,21 @@
+<!doctype html><html><body><pre id=o>pending</pre><script>
+// Граф CreepJS-аудио (getRenderedBuffer): triangle 10 кГц -> компрессор ->
+// {analyser (без выхода), destination}, 5000 кадров при 44,1 кГц; суммы
+// модулей, как getSum, и sha256 сырых float32.
+const hex=async a=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new Uint8Array(a.buffer.slice(0))))].map(x=>x.toString(16).padStart(2,'0')).join('');
+const sum=a=>[...a].reduce((s,x)=>s+Math.abs(x),0);
+(async()=>{
+ const c=new OfflineAudioContext(1,5000,44100);
+ const an=c.createAnalyser(), o=c.createOscillator(), k=c.createDynamicsCompressor();
+ o.type='triangle'; o.frequency.value=10000;
+ k.threshold.value=-50; k.knee.value=40; k.attack.value=0;
+ o.connect(k); k.connect(an); k.connect(c.destination); o.start(0);
+ const b=await c.startRendering();
+ const f=new Float32Array(an.frequencyBinCount); an.getFloatFrequencyData(f);
+ const t=new Float32Array(an.fftSize); an.getFloatTimeDomainData(t);
+ const d=b.getChannelData(0);
+ document.getElementById('o').textContent=JSON.stringify({
+  sampleSum:sum(d.slice(4500,5000)), floatFrequencyDataSum:sum(f), floatTimeDomainDataSum:sum(t),
+  reduction:k.reduction, buffer:await hex(d), f:await hex(f), t:await hex(t)});
+})().catch(e=>document.getElementById('o').textContent='ERR '+e);
+</script></body></html>

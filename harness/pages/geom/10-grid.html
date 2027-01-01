@@ -1,0 +1,30 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>grid</title>
+<style>
+body { margin: 10px; font: 14px sans-serif; }
+.g { display: grid; width: 600px; border: 1px solid #000; margin-bottom: 14px; }
+.g > div { background: #dec; border: 1px solid #686; padding: 3px; }
+.t1 { grid-template-columns: 100px 1fr 2fr; gap: 8px; }
+.t2 { grid-template-columns: repeat(4, 1fr); grid-auto-rows: 40px; gap: 4px; }
+.t3 { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
+.t4 { grid-template-columns: 1fr 1fr 1fr; grid-template-rows: 50px auto 30px; }
+.span2 { grid-column: span 2; } .row2 { grid-row: span 2; }
+.place { grid-column: 2 / 4; grid-row: 1; }
+.t5 { grid-template-columns: auto auto 1fr; column-gap: 15px; }
+.t6 { grid-template-columns: 150px 150px; justify-content: center; align-items: center; height: 120px; }
+.t7 { grid-template-columns: minmax(50px, max-content) minmax(0, 1fr); }
+.t8 { grid-auto-flow: column; grid-template-rows: 30px 30px; }
+.t9 { grid-template-columns: repeat(3, 100px); justify-items: center; }
+.t10 { grid-template-columns: 1fr 1fr; grid-auto-flow: dense; } .wide { grid-column: span 2; }
+</style>
+<div class="g t1"><div>100px</div><div>1fr</div><div>2fr</div><div>a</div><div>b</div></div>
+<div class="g t2"><div class="span2">span 2</div><div>c</div><div>d</div><div class="row2">row 2</div><div>f</div><div>g</div><div>h</div><div>i</div></div>
+<div class="g t3"><div>1</div><div>2</div><div>3</div><div>4</div><div>5</div><div>6</div></div>
+<div class="g t4"><div>x</div><div class="place">placed 2/4</div><div>y</div><div>z long text in a cell that wraps over lines</div><div>w</div><div>v</div></div>
+<div class="g t5"><div>auto</div><div>auto wider</div><div>fill</div></div>
+<div class="g t6"><div>centred</div><div>items<br>two</div></div>
+<div class="g t7"><div>max-content label</div><div>Value text which may be long enough to wrap because the column is minmax zero one fr.</div><div>x</div><div>y</div></div>
+<div class="g t8"><div>1</div><div>2</div><div>3</div><div>4</div><div>5</div></div>
+<div class="g t9"><div>c1</div><div>c2 wider</div><div>c3</div></div>
+<div class="g t10"><div>a</div><div class="wide">wide</div><div>b</div><div>c</div></div>

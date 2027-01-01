@@ -1,0 +1,24 @@
+Untra: btls 0.5.6 (crates.io, Apache-2.0, LICENSE), ADR 017.
+
+Изменён только src/ssl/mod.rs (94 строки диффа):
+1. Удалено то, что существовало только в патчах btls к BoringSSL и чего нет
+   в ревизии Chrome 157: SslOptions::NO_PSK_DHE_KE,
+   ExtensionType::RECORD_SIZE_LIMIT, KeyShare::{X25519_KYBER768_DRAFT00,
+   P256_KYBER768_DRAFT00, FFDHE2048, FFDHE3072},
+   SslContextBuilder::{set_record_size_limit, set_delegated_credentials,
+   set_aes_hw_override, set_preserve_tls13_cipher_list,
+   set_extension_permutation}, SslRef::set_aes_hw_override.
+2. CertificateCompressionAlgorithm::ZSTD = 3 (RFC 8879) числом: в BoringSSL
+   нет константы TLSEXT_cert_compression_zstd.
+3. Добавлен доступ к штатным функциям BoringSSL:
+   SslContextBuilder::set_grease_sigalgs_enabled
+   (SSL_CTX_set_grease_sigalgs_enabled),
+   SslContextBuilder::set_requested_trust_anchors
+   (SSL_CTX_set1_requested_trust_anchors),
+   SslRef::set_server_padding_request (SSL_set_server_padding_request).
+Удалены каталоги test/ (тесты btls здесь не запускаются).
+4. SslRef::peer_signature_algorithm (SSL_get_peer_signature_algorithm): код схемы
+   подписи сервера для securityDetails.serverSignatureAlgorithm (crates/net).
+
+Убрано из пакета (№146): examples/, src/ssl/test/, src/x509/tests/ с их строками `mod` и секциями
+`[[example]]`, Cargo.toml.orig, .cargo-ok. Тесты собраться не могли: каталога test/ в копии нет.

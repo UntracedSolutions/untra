@@ -1,0 +1,23 @@
+# Вид CONNECT у Chrome/157.0.8103.78 (Chrome for Testing, windows-x64, chrome.exe через WSL).
+# Снято: ./x proxyleak collect-connect — --headless=new --user-agent=<UA профиля> --proxy-server=http://127.0.0.1:<порт ловушки>, переход на https://a.proxyleak.test:8443/.
+# [plain] — прокси без авторизации; [auth-1] — первый CONNECT к прокси с Basic (до 407, без Proxy-Authorization);
+# [auth-2] — повтор после 407 с Proxy-Authorization (user:pass, через CDP Fetch.authRequired). Порядок и значения заголовков — как пришли.
+[plain]
+CONNECT a.proxyleak.test:8443 HTTP/1.1
+Host: a.proxyleak.test:8443
+Proxy-Connection: keep-alive
+User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36
+
+[auth-1]
+CONNECT a.proxyleak.test:8443 HTTP/1.1
+Host: a.proxyleak.test:8443
+Proxy-Connection: keep-alive
+User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36
+
+[auth-2]
+CONNECT a.proxyleak.test:8443 HTTP/1.1
+Host: a.proxyleak.test:8443
+Proxy-Connection: keep-alive
+User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36
+Proxy-Authorization: Basic dXNlcjpwYXNz
+

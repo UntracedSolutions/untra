@@ -1,0 +1,87 @@
+<!DOCTYPE html><meta charset=utf-8><title>t</title><style>
+@font-face{font-family:L;src:url(/l.woff2)}
+@font-face{font-family:U;src:url(/u.woff2)}
+@font-face{font-family:E;src:url(/e-missing.woff2?d=150)}
+@font-face{font-family:N;src:local("No Such Font 157")}
+@font-face{font-family:R;src:url(/r1.woff2);unicode-range:U+41}
+@font-face{font-family:R;src:url(/r2.woff2);unicode-range:U+42-43}
+@font-face{font-family:W;src:url(/w4.woff2);font-weight:400}
+@font-face{font-family:W;src:url(/w7.woff2);font-weight:700}
+@font-face{font-family:V1;src:url(/v1.woff2)}
+@font-face{font-family:V2;src:url(/v2-missing.woff2?d=150)}
+@font-face{font-family:V3;src:url(/v3.woff2)}
+@font-face{font-family:V4;src:url(/v4.woff2)}
+@font-face{font-family:N2;src:local("No Such Font 157")}
+</style><body><script>
+const out={},F=document.fonts,sl=ms=>new Promise(r=>setTimeout(r,ms));
+const all=()=>[...F],nm=f=>f.family+(all().filter(g=>g.family===f.family).length>1?':'+all().filter(g=>g.family===f.family).indexOf(f):'');
+const er=e=>Object.prototype.toString.call(e)+' '+e.name+' '+(e.code??'')+' '+e.message;
+const res=p=>p.then(a=>a.map(nm).join()||'[]',er);
+const go=async(k,fn)=>{try{out[k]=await fn()}catch(e){out[k]='бросок '+er(e)}};
+// Порядок исполнения промиса против цепочки микрозадач и задач.
+const order=async(...args)=>{const l=[];const p=F.load(...args);p.then(()=>l.push('load'),()=>l.push('отказ'));
+ let m=Promise.resolve();for(let i=1;i<4;i++)m=m.then(()=>l.push('m'+i));setTimeout(()=>l.push('timeout'));await p.catch(()=>0);await sl(30);return l.join()};
+const ev=['loading','loadingdone','loadingerror'];
+async function run(){
+ await F.ready;
+ await go('форма',()=>{const d=Object.getOwnPropertyDescriptor(FontFaceSet.prototype,'load');return [d.value.length,d.value.name,d.writable,d.enumerable,d.configurable,String(d.value)].join('|')});
+ await go('ключи',()=>Object.getOwnPropertyNames(FontFaceSet.prototype).join());
+ await go('незагруженная',async()=>{const p=F.load('10px L');const s=[p instanceof Promise,nm(all()[0]),all()[0].status,F.status].join();const a=await p;return s+'|'+[Array.isArray(a),Object.isFrozen(a),Object.getPrototypeOf(a)===Array.prototype,a.length,a[0]===all()[0],a[0].status,F.status].join()});
+ await sl(50);
+ await go('загруженная: порядок',()=>order('10px L'));
+ await go('отсутствующая: порядок',()=>order('10px Nope'));
+ await go('шорткод: порядок',()=>order('zzz'));
+ await go('разные промисы и массивы',async()=>{const p=F.load('10px L'),q=F.load('10px L');return [p===q,(await p)===(await q)].join()});
+ await go('отсутствующая',()=>res(F.load('10px Nope')));
+ await go('родовое и системное',()=>res(F.load('10px serif, Arial')));
+ await go('ошибочная',async()=>{const p=F.load('10px E');const s=all()[2].status;const r=await res(p);return s+'|'+r+'|'+all()[2].status});
+ await sl(50);
+ await go('ошибочная повторно',()=>res(F.load('10px E')));
+ await go('ошибочная: порядок',()=>order('10px E'));
+ await go('ошибка та же, что у loaded',async()=>{const a=await F.load('10px E').catch(e=>e),b=await all()[2].loaded.catch(e=>e);return a===b});
+ await go('local без шрифта',async()=>{const p=F.load('10px N');const s=all()[3].status;return s+'|'+await res(p)});
+ await go('загруженная и ошибочная',()=>res(F.load('10px L, E')));
+ await go('диапазон: текст по умолчанию',()=>res(F.load('10px R')));
+ await go('диапазон: undefined',()=>res(F.load('10px R',undefined)));
+ await go('диапазон: пустой текст',()=>res(F.load('10px R','')));
+ await go('без диапазона: пустой текст',()=>res(F.load('10px L','')));
+ await go('диапазон: A',async()=>await res(F.load('10px R','xA'))+'|'+all().filter(f=>f.family==='R').map(f=>f.status));
+ await go('диапазон: BA',()=>res(F.load('10px R','BA')));
+ await go('начертания',async()=>[await res(F.load('10px W')),await res(F.load('bold 10px W')),await res(F.load('900 10px W'))].join('|'));
+ await go('порядок семейств',()=>res(F.load('10px U, Nope, L')));
+ await go('повтор семейства',()=>res(F.load('10px L, L')));
+ await go('регистр имени',()=>res(F.load('10px l')));
+ for(const s of ['','zzz','Arial','inherit','16px','var(--x)','10px inherit','10px L;','10px L !important',"it's"])await go('шорткод «'+s+'»',()=>res(F.load(s)));
+ await go('без аргументов',()=>res(F.load()));
+ await go('символ',()=>res(F.load(Symbol())));
+ await go('чужой this',()=>res(FontFaceSet.prototype.load.call({},'10px L')));
+ await go('события',async()=>{const l=[];await sl(50);
+  const h=e=>l.push(e.type+'['+e.fontfaces.map(nm)+']'+F.status);ev.forEach(t=>F.addEventListener(t,h));
+  const f=all();const a=f.find(x=>x.family==='V1'),b=f.find(x=>x.family==='V2');
+  a.loaded.then(()=>l.push('V1.loaded '+F.status));b.loaded.catch(()=>l.push('V2.loaded '+F.status));
+  F.load('10px V1, V2').catch(()=>l.push('load отказ '+F.status));l.push('синхронно '+F.status);F.ready.then(()=>l.push('ready '+F.status));
+  Promise.resolve().then(()=>l.push('микрозадача'));await sl(500);ev.forEach(t=>F.removeEventListener(t,h));return l.join('; ')});
+ await go('события без ошибки',async()=>{const l=[];F.onloading=e=>l.push(e.type);F.onloadingdone=e=>l.push(e.type+'['+e.fontfaces.map(nm)+']');F.onloadingerror=e=>l.push(e.type);
+  F.load('10px V3').then(()=>l.push('load'));F.ready.then(()=>l.push('ready'));await sl(300);return l.join('; ')});
+ await go('загруженная: событий нет',async()=>{const l=[];F.onloading=F.onloadingdone=e=>l.push(e.type);const r=F.ready;await F.load('10px L');await sl(100);const s=F.ready===r;F.onloading=F.onloadingdone=F.onloadingerror=null;return l.join()+'|'+s});
+ await go('событие',async()=>{const p=new Promise(r=>F.addEventListener('loadingdone',r,{once:true}));F.load('10px V4');const e=await p;
+  return [Object.prototype.toString.call(e),e instanceof FontFaceSetLoadEvent,e instanceof Event,e.bubbles,e.cancelable,e.composed,e.isTrusted,e.target===F,Object.isFrozen(e.fontfaces),e.fontfaces===e.fontfaces,e.fontfaces.length].join()});
+ await go('конструктор',()=>{const f=all()[0],a=[f],e=new FontFaceSetLoadEvent('x',{fontfaces:a,bubbles:true}),d=new FontFaceSetLoadEvent('y');
+  return [e.type,e.bubbles,e.isTrusted,e.fontfaces.length,e.fontfaces[0]===f,e.fontfaces===a,Object.isFrozen(e.fontfaces),e.fontfaces===e.fontfaces,d.fontfaces.length,Object.isFrozen(d.fontfaces),FontFaceSetLoadEvent.length,Object.getOwnPropertyNames(FontFaceSetLoadEvent.prototype).join()].join('|')});
+ await go('конструктор без типа',()=>String(new FontFaceSetLoadEvent()));
+ await go('конструктор: не грань',()=>String(new FontFaceSetLoadEvent('x',{fontfaces:[1]})));
+ await go('конструктор: не список',()=>String(new FontFaceSetLoadEvent('x',{fontfaces:1})));
+ await go('грань страницы',async()=>{const f=new FontFace('P','url(/p.woff2)');const a=await res(F.load('10px P'));F.add(f);const p=F.load('10px P');const s=f.status;const r=await p;const t=r.length===1&&r[0]===f;F.delete(f);return [a,s,f.status,t].join()});
+ await go('CSS раньше грани страницы',async()=>{const f=new FontFace('L','url(/p.woff2)');F.add(f);const r=await F.load('10px L');const t=r.map(x=>x===f).join();F.delete(f);return t});
+ await go('удалена во время загрузки',async()=>{const f=new FontFace('Q','url(/q.woff2)');F.add(f);const p=F.load('10px Q');F.delete(f);const r=await p;return [r.length,r[0]===f,f.status].join()});
+ await go('правка стиля до load',async()=>{const s=document.createElement('style');s.textContent='@font-face{font-family:Late;src:url(/late.woff2)}';document.head.append(s);const r=await res(F.load('10px Late'));s.remove();return r+'|'+await res(F.load('10px Late'))});
+ await go('правило снято во время загрузки',async()=>{const s=document.createElement('style');s.textContent='@font-face{font-family:Gone;src:url(/gone.woff2?d=100)}';document.head.append(s);const n=F.size,p=F.load('10px Gone'),f=all().find(x=>x.family==='Gone');s.remove();const l=[n-F.size,f.status,F.status];const r=await p;l.push(r.length,r[0]===f,f.status);await sl(100);return l.join()});
+ await go('мгновенная ошибка: порядок',async()=>{await sl(50);const l=[],h=e=>l.push(e.type+'['+e.fontfaces.map(nm)+']'+F.status);ev.forEach(t=>F.addEventListener(t,h));const f=all().find(x=>x.family==='N2');f.loaded.catch(()=>l.push('loaded'));
+  F.load('10px N2').catch(()=>l.push('load'));F.ready.then(()=>l.push('ready'));l.push(f.status+' '+F.status);Promise.resolve().then(()=>l.push('микрозадача'));await sl(100);ev.forEach(t=>F.removeEventListener(t,h));return l.join('; ')});
+ await go('снятый кадр',async()=>{const i=document.createElement('iframe');document.body.append(i);const g=i.contentDocument.fonts;const a=await g.load('10px Nope');i.remove();const p=g.load('10px Nope');return [a.length,String(p),g.status,g.size].join('|')});
+ await go('снятый кадр: шорткод',()=>{const i=document.createElement('iframe');document.body.append(i);const g=i.contentDocument.fonts;i.remove();return String(g.load('zzz'))});
+ await go('документ без окна',()=>{const g=new DOMParser().parseFromString('<p>','text/html').fonts;return g?String(g)+String(g.load('10px L')):String(g)});
+ await go('реалм массива кадра',async()=>{const i=document.createElement('iframe');document.body.append(i);const w=i.contentWindow;const p=w.document.fonts.load('10px Nope');const a=await p;const r=[p instanceof w.Promise,a instanceof w.Array].join();i.remove();return r});
+ window.done=JSON.stringify(out,null,1)}
+addEventListener('load',()=>run().catch(e=>window.done='СБОЙ '+e));
+</script>

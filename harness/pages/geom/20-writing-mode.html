@@ -1,0 +1,24 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>writing mode</title>
+<style>
+body { margin: 10px; font: 16px sans-serif; }
+.v { writing-mode: vertical-rl; height: 200px; border: 1px solid #000; display: inline-block; margin-right: 10px; vertical-align: top; }
+.vl { writing-mode: vertical-lr; height: 200px; border: 1px solid #000; display: inline-block; margin-right: 10px; vertical-align: top; }
+.up { text-orientation: upright; }
+.side { writing-mode: sideways-rl; height: 150px; display: inline-block; border: 1px solid #000; vertical-align: top; }
+.v p { margin: 0 8px; }
+.box { inline-size: 120px; block-size: 50px; background: #cde; margin-block: 6px; padding-inline-start: 10px; }
+.flexv { writing-mode: vertical-rl; display: flex; height: 160px; gap: 6px; border: 1px dashed #888; margin-top: 10px; }
+.flexv > div { background: #edc; padding: 4px; }
+.hc { text-combine-upright: all; }
+</style>
+<div class="v"><p>Vertical right to left text that wraps into columns.</p><p>Second paragraph.</p></div>
+<div class="vl"><p>Vertical left to right text.</p><div class="box">logical box</div></div>
+<div class="v up">Upright ABC 123</div>
+<div class="side">Sideways text</div>
+<div class="v">日本語の縦書き<span class="hc">12</span>月の文章です。</div>
+<div class="box">horizontal logical box</div>
+<div class="flexv"><div>flex</div><div>in vertical</div><div>writing mode</div></div>
+<p dir="rtl">Right to left paragraph direction with <span>inline span</span> at the end.</p>
+<p>Mixed <bdi>עברית</bdi> and <bdo dir="rtl">reversed</bdo> text.</p>

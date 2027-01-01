@@ -1,0 +1,29 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>inline</title>
+<style>
+body { margin: 10px; font: 16px sans-serif; width: 600px; }
+p { margin: 0 0 12px; }
+.lh1 { line-height: 1; } .lh2 { line-height: 2; } .lh30 { line-height: 30px; }
+.big { font-size: 28px; } .small { font-size: 11px; }
+.ib { display: inline-block; width: 80px; height: 30px; background: #cde; vertical-align: middle; }
+.ib2 { display: inline-block; padding: 5px; border: 1px solid #333; }
+.va-top { vertical-align: top; } .va-bot { vertical-align: bottom; } .va-tt { vertical-align: text-top; }
+.center { text-align: center; } .right { text-align: right; } .just { text-align: justify; }
+.indent { text-indent: 40px; }
+.ls { letter-spacing: 2px; } .ws { word-spacing: 8px; }
+</style>
+<p>Plain text with <em>emphasis</em>, <strong>strong text</strong>, <b>bold</b>, <i>italic</i>, <u>underline</u>, <s>strike</s>, <small>small</small>, <code>code</code>, <kbd>kbd</kbd>, <mark>mark</mark>, <a href="#x">a link</a> and <abbr title="abbr">ABBR</abbr>.</p>
+<p class="lh1">Line height one: the lines of this paragraph are packed tightly together because the line height equals the font size and the text wraps.</p>
+<p class="lh2">Line height two: the lines of this paragraph are spaced widely apart because the line height is twice the font size and the text wraps.</p>
+<p class="lh30">Fixed line height of thirty pixels with <span class="big">big</span> and <span class="small">small</span> text mixed in the same line.</p>
+<p>Inline blocks <span class="ib"></span> in the middle <span class="ib va-top"></span> top <span class="ib va-bot"></span> bottom <span class="ib va-tt"></span> text-top.</p>
+<p>Inline-block with text: <span class="ib2">boxed words that are inside</span> and after.</p>
+<p>H<sub>2</sub>O and E = mc<sup>2</sup> with sub and sup.<br>After a line break.<br><br>After two breaks.</p>
+<p class="center">Centred text line.</p>
+<p class="right">Right aligned text line.</p>
+<p class="just">Justified text: the spaces between words are stretched so that every line except the last fills the whole width of the paragraph box, which is six hundred pixels wide here.</p>
+<p class="indent">Indented first line of a paragraph that continues for a while to show the wrap of the second line without indentation.</p>
+<p class="ls">Letter spacing two pixels.</p>
+<p class="ws">Word spacing eight pixels between words.</p>
+<p><span style="font-size:20px">20px <span style="font-size:0.5em">half <span style="font-size:200%">double</span></span></span> nested sizes.</p>

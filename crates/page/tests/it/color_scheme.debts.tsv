@@ -1,0 +1,852 @@
+# страница	шаг	среда	вид	ключ	почему
+frames	0	dark	p	text 430,225	text/plain разбирается в режиме причуд: лишняя полоса прокрутки
+frames	0	light	p	text 430,225	text/plain разбирается в режиме причуд: лишняя полоса прокрутки
+frames	0	native	p	text 430,225	text/plain разбирается в режиме причуд: лишняя полоса прокрутки
+frames-dark	0	dark	p	text 430,225	text/plain разбирается в режиме причуд: лишняя полоса прокрутки
+frames-dark	0	light	p	text 430,225	text/plain разбирается в режиме причуд: лишняя полоса прокрутки
+frames-dark	0	native	p	text 430,225	text/plain разбирается в режиме причуд: лишняя полоса прокрутки
+frames-ld	0	dark	p	text 430,225	text/plain разбирается в режиме причуд: лишняя полоса прокрутки
+frames-ld	0	light	p	text 430,225	text/plain разбирается в режиме причуд: лишняя полоса прокрутки
+frames-ld	0	native	p	text 430,225	text/plain разбирается в режиме причуд: лишняя полоса прокрутки
+frames-meta	0	dark	p	text 430,225	text/plain разбирается в режиме причуд: лишняя полоса прокрутки
+frames-meta	0	light	p	text 430,225	text/plain разбирается в режиме причуд: лишняя полоса прокрутки
+frames-meta	0	native	p	text 430,225	text/plain разбирается в режиме причуд: лишняя полоса прокрутки
+inherit	0	light	v	#e::first-letter	буква внутри ::before наследует от него, у Chrome — от элемента
+inherit	0	light	v	mi	атрибут mathcolor не поддержан
+inherit	0	light	v	s1	css не разбирает значение свойства
+inherit	0	light	v	s3	css не разбирает значение свойства
+inherit	0	native	v	#e::first-letter	буква внутри ::before наследует от него, у Chrome — от элемента
+inherit	0	native	v	mi	атрибут mathcolor не поддержан
+inherit	0	native	v	s1	css не разбирает значение свойства
+inherit	0	native	v	s3	css не разбирает значение свойства
+ld	0	light	v	-webkit-text-stroke cur	css не разбирает значение свойства
+ld	0	light	v	-webkit-text-stroke ld	css не разбирает значение свойства
+ld	0	light	v	-webkit-text-stroke mix	css не разбирает значение свойства
+ld	0	light	v	-webkit-text-stroke sys	css не разбирает значение свойства
+ld	0	light	v	accent-color cur	css не разбирает значение свойства
+ld	0	light	v	accent-color ld	css не разбирает значение свойства
+ld	0	light	v	accent-color mix	css не разбирает значение свойства
+ld	0	light	v	accent-color sys	css не разбирает значение свойства
+ld	0	light	v	caret-color cur	css не разбирает значение свойства
+ld	0	light	v	caret-color ld	css не разбирает значение свойства
+ld	0	light	v	caret-color mix	css не разбирает значение свойства
+ld	0	light	v	caret-color sys	css не разбирает значение свойства
+ld	0	light	v	fill cur	css не разбирает значение свойства
+ld	0	light	v	fill ld	css не разбирает значение свойства
+ld	0	light	v	fill mix	css не разбирает значение свойства
+ld	0	light	v	fill sys	css не разбирает значение свойства
+ld	0	light	v	image shape-outside grad	css не разбирает значение свойства
+ld	0	light	v	image shape-outside img	css не разбирает значение свойства
+ld	0	light	v	image shape-outside img2	css не разбирает значение свойства
+ld	0	light	v	image shape-outside ingrad	css не разбирает значение свойства
+ld	0	light	v	image shape-outside nest	css не разбирает значение свойства
+ld	0	light	v	image shape-outside nn	css не разбирает значение свойства
+ld	0	light	v	image shape-outside set	css не разбирает значение свойства
+ld	0	light	v	shape-outside cur	css не разбирает значение свойства
+ld	0	light	v	shape-outside ld	css не разбирает значение свойства
+ld	0	light	v	shape-outside mix	css не разбирает значение свойства
+ld	0	light	v	shape-outside sys	css не разбирает значение свойства
+ld	0	light	v	stroke cur	css не разбирает значение свойства
+ld	0	light	v	stroke ld	css не разбирает значение свойства
+ld	0	light	v	stroke mix	css не разбирает значение свойства
+ld	0	light	v	stroke sys	css не разбирает значение свойства
+ld	0	light	v	text-emphasis cur	css не разбирает значение свойства
+ld	0	light	v	text-emphasis ld	css не разбирает значение свойства
+ld	0	light	v	text-emphasis mix	css не разбирает значение свойства
+ld	0	light	v	text-emphasis sys	css не разбирает значение свойства
+ld	0	native	v	-webkit-text-stroke cur	css не разбирает значение свойства
+ld	0	native	v	-webkit-text-stroke ld	css не разбирает значение свойства
+ld	0	native	v	-webkit-text-stroke mix	css не разбирает значение свойства
+ld	0	native	v	-webkit-text-stroke sys	css не разбирает значение свойства
+ld	0	native	v	accent-color cur	css не разбирает значение свойства
+ld	0	native	v	accent-color ld	css не разбирает значение свойства
+ld	0	native	v	accent-color mix	css не разбирает значение свойства
+ld	0	native	v	accent-color sys	css не разбирает значение свойства
+ld	0	native	v	caret-color cur	css не разбирает значение свойства
+ld	0	native	v	caret-color ld	css не разбирает значение свойства
+ld	0	native	v	caret-color mix	css не разбирает значение свойства
+ld	0	native	v	caret-color sys	css не разбирает значение свойства
+ld	0	native	v	fill cur	css не разбирает значение свойства
+ld	0	native	v	fill ld	css не разбирает значение свойства
+ld	0	native	v	fill mix	css не разбирает значение свойства
+ld	0	native	v	fill sys	css не разбирает значение свойства
+ld	0	native	v	image shape-outside grad	css не разбирает значение свойства
+ld	0	native	v	image shape-outside img	css не разбирает значение свойства
+ld	0	native	v	image shape-outside img2	css не разбирает значение свойства
+ld	0	native	v	image shape-outside ingrad	css не разбирает значение свойства
+ld	0	native	v	image shape-outside nest	css не разбирает значение свойства
+ld	0	native	v	image shape-outside nn	css не разбирает значение свойства
+ld	0	native	v	image shape-outside set	css не разбирает значение свойства
+ld	0	native	v	shape-outside cur	css не разбирает значение свойства
+ld	0	native	v	shape-outside ld	css не разбирает значение свойства
+ld	0	native	v	shape-outside mix	css не разбирает значение свойства
+ld	0	native	v	shape-outside sys	css не разбирает значение свойства
+ld	0	native	v	stroke cur	css не разбирает значение свойства
+ld	0	native	v	stroke ld	css не разбирает значение свойства
+ld	0	native	v	stroke mix	css не разбирает значение свойства
+ld	0	native	v	stroke sys	css не разбирает значение свойства
+ld	0	native	v	text-emphasis cur	css не разбирает значение свойства
+ld	0	native	v	text-emphasis ld	css не разбирает значение свойства
+ld	0	native	v	text-emphasis mix	css не разбирает значение свойства
+ld	0	native	v	text-emphasis sys	css не разбирает значение свойства
+meta-bad-first	0	light	p	in.b1 344,54	рисунок темы поля ввода
+meta-bad-first	0	light	p	in.k 300,20	рисунок темы поля ввода
+meta-bad-first	0	light	p	in.l1 301,38	рисунок темы поля ввода
+meta-bad-first	0	light	p	in.r1 386,38	рисунок темы поля ввода
+meta-bad-first	0	light	p	in.t1 344,21	рисунок темы поля ввода
+meta-bad-first	0	native	p	in.b1 344,54	рисунок темы поля ввода
+meta-bad-first	0	native	p	in.k 300,20	рисунок темы поля ввода
+meta-bad-first	0	native	p	in.l1 301,38	рисунок темы поля ввода
+meta-bad-first	0	native	p	in.r1 386,38	рисунок темы поля ввода
+meta-bad-first	0	native	p	in.t1 344,21	рисунок темы поля ввода
+meta-body	0	light	p	in.b1 344,54	рисунок темы поля ввода
+meta-body	0	light	p	in.k 300,20	рисунок темы поля ввода
+meta-body	0	light	p	in.l1 301,38	рисунок темы поля ввода
+meta-body	0	light	p	in.r1 386,38	рисунок темы поля ввода
+meta-body	0	light	p	in.t1 344,21	рисунок темы поля ввода
+meta-body	0	light	p	n 400,59	шрифты хоста теста не Windows: блок ниже на 1 px
+meta-body	0	native	p	in.b1 344,54	рисунок темы поля ввода
+meta-body	0	native	p	in.k 300,20	рисунок темы поля ввода
+meta-body	0	native	p	in.l1 301,38	рисунок темы поля ввода
+meta-body	0	native	p	in.r1 386,38	рисунок темы поля ввода
+meta-body	0	native	p	in.t1 344,21	рисунок темы поля ввода
+meta-body	0	native	p	n 400,59	шрифты хоста теста не Windows: блок ниже на 1 px
+meta-case	0	light	p	in.b1 344,54	рисунок темы поля ввода
+meta-case	0	light	p	in.k 300,20	рисунок темы поля ввода
+meta-case	0	light	p	in.l1 301,38	рисунок темы поля ввода
+meta-case	0	light	p	in.r1 386,38	рисунок темы поля ввода
+meta-case	0	light	p	in.t1 344,21	рисунок темы поля ввода
+meta-case	0	native	p	in.b1 344,54	рисунок темы поля ввода
+meta-case	0	native	p	in.k 300,20	рисунок темы поля ввода
+meta-case	0	native	p	in.l1 301,38	рисунок темы поля ввода
+meta-case	0	native	p	in.r1 386,38	рисунок темы поля ввода
+meta-case	0	native	p	in.t1 344,21	рисунок темы поля ввода
+meta-comma	0	light	p	in.b1 344,54	рисунок темы поля ввода
+meta-comma	0	light	p	in.k 300,20	рисунок темы поля ввода
+meta-comma	0	light	p	in.l1 301,38	рисунок темы поля ввода
+meta-comma	0	light	p	in.r1 386,38	рисунок темы поля ввода
+meta-comma	0	light	p	in.t1 344,21	рисунок темы поля ввода
+meta-comma	0	native	p	in.b1 344,54	рисунок темы поля ввода
+meta-comma	0	native	p	in.k 300,20	рисунок темы поля ввода
+meta-comma	0	native	p	in.l1 301,38	рисунок темы поля ввода
+meta-comma	0	native	p	in.r1 386,38	рисунок темы поля ввода
+meta-comma	0	native	p	in.t1 344,21	рисунок темы поля ввода
+meta-css	0	light	p	in.b1 344,54	рисунок темы поля ввода
+meta-css	0	light	p	in.k 300,20	рисунок темы поля ввода
+meta-css	0	light	p	in.l1 301,38	рисунок темы поля ввода
+meta-css	0	light	p	in.r1 386,38	рисунок темы поля ввода
+meta-css	0	light	p	in.t1 344,21	рисунок темы поля ввода
+meta-css	0	native	p	in.b1 344,54	рисунок темы поля ввода
+meta-css	0	native	p	in.k 300,20	рисунок темы поля ввода
+meta-css	0	native	p	in.l1 301,38	рисунок темы поля ввода
+meta-css	0	native	p	in.r1 386,38	рисунок темы поля ввода
+meta-css	0	native	p	in.t1 344,21	рисунок темы поля ввода
+meta-css2	0	light	p	in.b1 344,54	рисунок темы поля ввода
+meta-css2	0	light	p	in.k 300,20	рисунок темы поля ввода
+meta-css2	0	light	p	in.l1 301,38	рисунок темы поля ввода
+meta-css2	0	light	p	in.r1 386,38	рисунок темы поля ввода
+meta-css2	0	light	p	in.t1 344,21	рисунок темы поля ввода
+meta-css2	0	native	p	in.b1 344,54	рисунок темы поля ввода
+meta-css2	0	native	p	in.k 300,20	рисунок темы поля ввода
+meta-css2	0	native	p	in.l1 301,38	рисунок темы поля ввода
+meta-css2	0	native	p	in.r1 386,38	рисунок темы поля ввода
+meta-css2	0	native	p	in.t1 344,21	рисунок темы поля ввода
+meta-cssnormal	0	light	p	in.b1 344,54	рисунок темы поля ввода
+meta-cssnormal	0	light	p	in.k 300,20	рисунок темы поля ввода
+meta-cssnormal	0	light	p	in.l1 301,38	рисунок темы поля ввода
+meta-cssnormal	0	light	p	in.r1 386,38	рисунок темы поля ввода
+meta-cssnormal	0	light	p	in.t1 344,21	рисунок темы поля ввода
+meta-cssnormal	0	native	p	in.b1 344,54	рисунок темы поля ввода
+meta-cssnormal	0	native	p	in.k 300,20	рисунок темы поля ввода
+meta-cssnormal	0	native	p	in.l1 301,38	рисунок темы поля ввода
+meta-cssnormal	0	native	p	in.r1 386,38	рисунок темы поля ввода
+meta-cssnormal	0	native	p	in.t1 344,21	рисунок темы поля ввода
+meta-dark	0	light	p	in.b1 344,54	рисунок темы поля ввода
+meta-dark	0	light	p	in.k 300,20	рисунок темы поля ввода
+meta-dark	0	light	p	in.l1 301,38	рисунок темы поля ввода
+meta-dark	0	light	p	in.r1 386,38	рисунок темы поля ввода
+meta-dark	0	light	p	in.t1 344,21	рисунок темы поля ввода
+meta-dark	0	native	p	in.b1 344,54	рисунок темы поля ввода
+meta-dark	0	native	p	in.k 300,20	рисунок темы поля ввода
+meta-dark	0	native	p	in.l1 301,38	рисунок темы поля ввода
+meta-dark	0	native	p	in.r1 386,38	рисунок темы поля ввода
+meta-dark	0	native	p	in.t1 344,21	рисунок темы поля ввода
+meta-dark-light	0	light	p	in.b1 344,54	рисунок темы поля ввода
+meta-dark-light	0	light	p	in.k 300,20	рисунок темы поля ввода
+meta-dark-light	0	light	p	in.l1 301,38	рисунок темы поля ввода
+meta-dark-light	0	light	p	in.r1 386,38	рисунок темы поля ввода
+meta-dark-light	0	light	p	in.t1 344,21	рисунок темы поля ввода
+meta-dark-light	0	native	p	in.b1 344,54	рисунок темы поля ввода
+meta-dark-light	0	native	p	in.k 300,20	рисунок темы поля ввода
+meta-dark-light	0	native	p	in.l1 301,38	рисунок темы поля ввода
+meta-dark-light	0	native	p	in.r1 386,38	рисунок темы поля ввода
+meta-dark-light	0	native	p	in.t1 344,21	рисунок темы поля ввода
+meta-dyn	0	light	p	in.b1 344,54	рисунок темы поля ввода
+meta-dyn	0	light	p	in.k 300,20	рисунок темы поля ввода
+meta-dyn	0	light	p	in.l1 301,38	рисунок темы поля ввода
+meta-dyn	0	light	p	in.r1 386,38	рисунок темы поля ввода
+meta-dyn	0	light	p	in.t1 344,21	рисунок темы поля ввода
+meta-dyn	0	native	p	in.b1 344,54	рисунок темы поля ввода
+meta-dyn	0	native	p	in.k 300,20	рисунок темы поля ввода
+meta-dyn	0	native	p	in.l1 301,38	рисунок темы поля ввода
+meta-dyn	0	native	p	in.r1 386,38	рисунок темы поля ввода
+meta-dyn	0	native	p	in.t1 344,21	рисунок темы поля ввода
+meta-dyn	1	light	p	in.b1 344,54	рисунок темы поля ввода
+meta-dyn	1	light	p	in.k 300,20	рисунок темы поля ввода
+meta-dyn	1	light	p	in.l1 301,38	рисунок темы поля ввода
+meta-dyn	1	light	p	in.r1 386,38	рисунок темы поля ввода
+meta-dyn	1	light	p	in.t1 344,21	рисунок темы поля ввода
+meta-dyn	1	native	p	in.b1 344,54	рисунок темы поля ввода
+meta-dyn	1	native	p	in.k 300,20	рисунок темы поля ввода
+meta-dyn	1	native	p	in.l1 301,38	рисунок темы поля ввода
+meta-dyn	1	native	p	in.r1 386,38	рисунок темы поля ввода
+meta-dyn	1	native	p	in.t1 344,21	рисунок темы поля ввода
+meta-dyn	2	light	p	in.b1 344,54	рисунок темы поля ввода
+meta-dyn	2	light	p	in.k 300,20	рисунок темы поля ввода
+meta-dyn	2	light	p	in.l1 301,38	рисунок темы поля ввода
+meta-dyn	2	light	p	in.r1 386,38	рисунок темы поля ввода
+meta-dyn	2	light	p	in.t1 344,21	рисунок темы поля ввода
+meta-dyn	2	native	p	in.b1 344,54	рисунок темы поля ввода
+meta-dyn	2	native	p	in.k 300,20	рисунок темы поля ввода
+meta-dyn	2	native	p	in.l1 301,38	рисунок темы поля ввода
+meta-dyn	2	native	p	in.r1 386,38	рисунок темы поля ввода
+meta-dyn	2	native	p	in.t1 344,21	рисунок темы поля ввода
+meta-dyn	3	light	p	in.b1 344,54	рисунок темы поля ввода
+meta-dyn	3	light	p	in.k 300,20	рисунок темы поля ввода
+meta-dyn	3	light	p	in.l1 301,38	рисунок темы поля ввода
+meta-dyn	3	light	p	in.r1 386,38	рисунок темы поля ввода
+meta-dyn	3	light	p	in.t1 344,21	рисунок темы поля ввода
+meta-dyn	3	native	p	in.b1 344,54	рисунок темы поля ввода
+meta-dyn	3	native	p	in.k 300,20	рисунок темы поля ввода
+meta-dyn	3	native	p	in.l1 301,38	рисунок темы поля ввода
+meta-dyn	3	native	p	in.r1 386,38	рисунок темы поля ввода
+meta-dyn	3	native	p	in.t1 344,21	рисунок темы поля ввода
+meta-empty	0	light	p	in.b1 344,54	рисунок темы поля ввода
+meta-empty	0	light	p	in.k 300,20	рисунок темы поля ввода
+meta-empty	0	light	p	in.l1 301,38	рисунок темы поля ввода
+meta-empty	0	light	p	in.r1 386,38	рисунок темы поля ввода
+meta-empty	0	light	p	in.t1 344,21	рисунок темы поля ввода
+meta-empty	0	native	p	in.b1 344,54	рисунок темы поля ввода
+meta-empty	0	native	p	in.k 300,20	рисунок темы поля ввода
+meta-empty	0	native	p	in.l1 301,38	рисунок темы поля ввода
+meta-empty	0	native	p	in.r1 386,38	рисунок темы поля ввода
+meta-empty	0	native	p	in.t1 344,21	рисунок темы поля ввода
+meta-imp	0	light	p	in.b1 344,54	рисунок темы поля ввода
+meta-imp	0	light	p	in.k 300,20	рисунок темы поля ввода
+meta-imp	0	light	p	in.l1 301,38	рисунок темы поля ввода
+meta-imp	0	light	p	in.r1 386,38	рисунок темы поля ввода
+meta-imp	0	light	p	in.t1 344,21	рисунок темы поля ввода
+meta-imp	0	native	p	in.b1 344,54	рисунок темы поля ввода
+meta-imp	0	native	p	in.k 300,20	рисунок темы поля ввода
+meta-imp	0	native	p	in.l1 301,38	рисунок темы поля ввода
+meta-imp	0	native	p	in.r1 386,38	рисунок темы поля ввода
+meta-imp	0	native	p	in.t1 344,21	рисунок темы поля ввода
+meta-inherit	0	light	p	in.b1 344,54	рисунок темы поля ввода
+meta-inherit	0	light	p	in.k 300,20	рисунок темы поля ввода
+meta-inherit	0	light	p	in.l1 301,38	рисунок темы поля ввода
+meta-inherit	0	light	p	in.r1 386,38	рисунок темы поля ввода
+meta-inherit	0	light	p	in.t1 344,21	рисунок темы поля ввода
+meta-inherit	0	native	p	in.b1 344,54	рисунок темы поля ввода
+meta-inherit	0	native	p	in.k 300,20	рисунок темы поля ввода
+meta-inherit	0	native	p	in.l1 301,38	рисунок темы поля ввода
+meta-inherit	0	native	p	in.r1 386,38	рисунок темы поля ввода
+meta-inherit	0	native	p	in.t1 344,21	рисунок темы поля ввода
+meta-itemprop	0	light	p	in.b1 344,54	рисунок темы поля ввода
+meta-itemprop	0	light	p	in.k 300,20	рисунок темы поля ввода
+meta-itemprop	0	light	p	in.l1 301,38	рисунок темы поля ввода
+meta-itemprop	0	light	p	in.r1 386,38	рисунок темы поля ввода
+meta-itemprop	0	light	p	in.t1 344,21	рисунок темы поля ввода
+meta-itemprop	0	native	p	in.b1 344,54	рисунок темы поля ввода
+meta-itemprop	0	native	p	in.k 300,20	рисунок темы поля ввода
+meta-itemprop	0	native	p	in.l1 301,38	рисунок темы поля ввода
+meta-itemprop	0	native	p	in.r1 386,38	рисунок темы поля ввода
+meta-itemprop	0	native	p	in.t1 344,21	рисунок темы поля ввода
+meta-ld	0	light	p	in.b1 344,54	рисунок темы поля ввода
+meta-ld	0	light	p	in.k 300,20	рисунок темы поля ввода
+meta-ld	0	light	p	in.l1 301,38	рисунок темы поля ввода
+meta-ld	0	light	p	in.r1 386,38	рисунок темы поля ввода
+meta-ld	0	light	p	in.t1 344,21	рисунок темы поля ввода
+meta-ld	0	native	p	in.b1 344,54	рисунок темы поля ввода
+meta-ld	0	native	p	in.k 300,20	рисунок темы поля ввода
+meta-ld	0	native	p	in.l1 301,38	рисунок темы поля ввода
+meta-ld	0	native	p	in.r1 386,38	рисунок темы поля ввода
+meta-ld	0	native	p	in.t1 344,21	рисунок темы поля ввода
+meta-light	0	light	p	in.b1 344,54	рисунок темы поля ввода
+meta-light	0	light	p	in.k 300,20	рисунок темы поля ввода
+meta-light	0	light	p	in.l1 301,38	рисунок темы поля ввода
+meta-light	0	light	p	in.r1 386,38	рисунок темы поля ввода
+meta-light	0	light	p	in.t1 344,21	рисунок темы поля ввода
+meta-light	0	native	p	in.b1 344,54	рисунок темы поля ввода
+meta-light	0	native	p	in.k 300,20	рисунок темы поля ввода
+meta-light	0	native	p	in.l1 301,38	рисунок темы поля ввода
+meta-light	0	native	p	in.r1 386,38	рисунок темы поля ввода
+meta-light	0	native	p	in.t1 344,21	рисунок темы поля ввода
+meta-light-dark2	0	light	p	in.b1 344,54	рисунок темы поля ввода
+meta-light-dark2	0	light	p	in.k 300,20	рисунок темы поля ввода
+meta-light-dark2	0	light	p	in.l1 301,38	рисунок темы поля ввода
+meta-light-dark2	0	light	p	in.r1 386,38	рисунок темы поля ввода
+meta-light-dark2	0	light	p	in.t1 344,21	рисунок темы поля ввода
+meta-light-dark2	0	native	p	in.b1 344,54	рисунок темы поля ввода
+meta-light-dark2	0	native	p	in.k 300,20	рисунок темы поля ввода
+meta-light-dark2	0	native	p	in.l1 301,38	рисунок темы поля ввода
+meta-light-dark2	0	native	p	in.r1 386,38	рисунок темы поля ввода
+meta-light-dark2	0	native	p	in.t1 344,21	рисунок темы поля ввода
+meta-normal-first	0	light	p	in.b1 344,54	рисунок темы поля ввода
+meta-normal-first	0	light	p	in.k 300,20	рисунок темы поля ввода
+meta-normal-first	0	light	p	in.l1 301,38	рисунок темы поля ввода
+meta-normal-first	0	light	p	in.r1 386,38	рисунок темы поля ввода
+meta-normal-first	0	light	p	in.t1 344,21	рисунок темы поля ввода
+meta-normal-first	0	native	p	in.b1 344,54	рисунок темы поля ввода
+meta-normal-first	0	native	p	in.k 300,20	рисунок темы поля ввода
+meta-normal-first	0	native	p	in.l1 301,38	рисунок темы поля ввода
+meta-normal-first	0	native	p	in.r1 386,38	рисунок темы поля ввода
+meta-normal-first	0	native	p	in.t1 344,21	рисунок темы поля ввода
+meta-normal-tail	0	light	p	in.b1 344,54	рисунок темы поля ввода
+meta-normal-tail	0	light	p	in.k 300,20	рисунок темы поля ввода
+meta-normal-tail	0	light	p	in.l1 301,38	рисунок темы поля ввода
+meta-normal-tail	0	light	p	in.r1 386,38	рисунок темы поля ввода
+meta-normal-tail	0	light	p	in.t1 344,21	рисунок темы поля ввода
+meta-normal-tail	0	native	p	in.b1 344,54	рисунок темы поля ввода
+meta-normal-tail	0	native	p	in.k 300,20	рисунок темы поля ввода
+meta-normal-tail	0	native	p	in.l1 301,38	рисунок темы поля ввода
+meta-normal-tail	0	native	p	in.r1 386,38	рисунок темы поля ввода
+meta-normal-tail	0	native	p	in.t1 344,21	рисунок темы поля ввода
+meta-only-dark	0	light	p	in.b1 344,54	рисунок темы поля ввода
+meta-only-dark	0	light	p	in.k 300,20	рисунок темы поля ввода
+meta-only-dark	0	light	p	in.l1 301,38	рисунок темы поля ввода
+meta-only-dark	0	light	p	in.r1 386,38	рисунок темы поля ввода
+meta-only-dark	0	light	p	in.t1 344,21	рисунок темы поля ввода
+meta-only-dark	0	native	p	in.b1 344,54	рисунок темы поля ввода
+meta-only-dark	0	native	p	in.k 300,20	рисунок темы поля ввода
+meta-only-dark	0	native	p	in.l1 301,38	рисунок темы поля ввода
+meta-only-dark	0	native	p	in.r1 386,38	рисунок темы поля ввода
+meta-only-dark	0	native	p	in.t1 344,21	рисунок темы поля ввода
+meta-only-light	0	light	p	in.b1 344,54	рисунок темы поля ввода
+meta-only-light	0	light	p	in.k 300,20	рисунок темы поля ввода
+meta-only-light	0	light	p	in.l1 301,38	рисунок темы поля ввода
+meta-only-light	0	light	p	in.r1 386,38	рисунок темы поля ввода
+meta-only-light	0	light	p	in.t1 344,21	рисунок темы поля ввода
+meta-only-light	0	native	p	in.b1 344,54	рисунок темы поля ввода
+meta-only-light	0	native	p	in.k 300,20	рисунок темы поля ввода
+meta-only-light	0	native	p	in.l1 301,38	рисунок темы поля ввода
+meta-only-light	0	native	p	in.r1 386,38	рисунок темы поля ввода
+meta-only-light	0	native	p	in.t1 344,21	рисунок темы поля ввода
+meta-sepia	0	light	p	in.b1 344,54	рисунок темы поля ввода
+meta-sepia	0	light	p	in.k 300,20	рисунок темы поля ввода
+meta-sepia	0	light	p	in.l1 301,38	рисунок темы поля ввода
+meta-sepia	0	light	p	in.r1 386,38	рисунок темы поля ввода
+meta-sepia	0	light	p	in.t1 344,21	рисунок темы поля ввода
+meta-sepia	0	native	p	in.b1 344,54	рисунок темы поля ввода
+meta-sepia	0	native	p	in.k 300,20	рисунок темы поля ввода
+meta-sepia	0	native	p	in.l1 301,38	рисунок темы поля ввода
+meta-sepia	0	native	p	in.r1 386,38	рисунок темы поля ввода
+meta-sepia	0	native	p	in.t1 344,21	рисунок темы поля ввода
+meta-supported	0	light	p	in.b1 344,54	рисунок темы поля ввода
+meta-supported	0	light	p	in.k 300,20	рисунок темы поля ввода
+meta-supported	0	light	p	in.l1 301,38	рисунок темы поля ввода
+meta-supported	0	light	p	in.r1 386,38	рисунок темы поля ввода
+meta-supported	0	light	p	in.t1 344,21	рисунок темы поля ввода
+meta-supported	0	native	p	in.b1 344,54	рисунок темы поля ввода
+meta-supported	0	native	p	in.k 300,20	рисунок темы поля ввода
+meta-supported	0	native	p	in.l1 301,38	рисунок темы поля ввода
+meta-supported	0	native	p	in.r1 386,38	рисунок темы поля ввода
+meta-supported	0	native	p	in.t1 344,21	рисунок темы поля ввода
+meta-tail	0	light	p	in.b1 344,54	рисунок темы поля ввода
+meta-tail	0	light	p	in.k 300,20	рисунок темы поля ввода
+meta-tail	0	light	p	in.l1 301,38	рисунок темы поля ввода
+meta-tail	0	light	p	in.r1 386,38	рисунок темы поля ввода
+meta-tail	0	light	p	in.t1 344,21	рисунок темы поля ввода
+meta-tail	0	native	p	in.b1 344,54	рисунок темы поля ввода
+meta-tail	0	native	p	in.k 300,20	рисунок темы поля ввода
+meta-tail	0	native	p	in.l1 301,38	рисунок темы поля ввода
+meta-tail	0	native	p	in.r1 386,38	рисунок темы поля ввода
+meta-tail	0	native	p	in.t1 344,21	рисунок темы поля ввода
+mq	1	dark	v	log	CSS-переходы не исполняются: у Chrome цвет в обработчике — начало перехода, и есть события transition*
+mq	1	native	v	log	CSS-переходы не исполняются: у Chrome цвет в обработчике — начало перехода, и есть события transition*
+mq	2	dark	v	log	CSS-переходы не исполняются: у Chrome цвет в обработчике — начало перехода, и есть события transition*
+mq	2	light	v	log	CSS-переходы не исполняются: у Chrome цвет в обработчике — начало перехода, и есть события transition*
+mq	2	native	v	log	CSS-переходы не исполняются: у Chrome цвет в обработчике — начало перехода, и есть события transition*
+mq	4	dark	v	log	CSS-переходы не исполняются: у Chrome цвет в обработчике — начало перехода, и есть события transition*
+mq	4	light	v	log	CSS-переходы не исполняются: у Chrome цвет в обработчике — начало перехода, и есть события transition*
+mq	4	native	v	log	CSS-переходы не исполняются: у Chrome цвет в обработчике — начало перехода, и есть события transition*
+mq	5	dark	v	log	CSS-переходы не исполняются: у Chrome цвет в обработчике — начало перехода, и есть события transition*
+mq	5	light	v	log	CSS-переходы не исполняются: у Chrome цвет в обработчике — начало перехода, и есть события transition*
+mq	5	native	v	log	CSS-переходы не исполняются: у Chrome цвет в обработчике — начало перехода, и есть события transition*
+mq-load	1	dark	v	log	CSS-переходы не исполняются: у Chrome цвет в обработчике — начало перехода, и есть события transition*
+mq-load	1	native	v	log	CSS-переходы не исполняются: у Chrome цвет в обработчике — начало перехода, и есть события transition*
+mq-load	2	dark	v	log	CSS-переходы не исполняются: у Chrome цвет в обработчике — начало перехода, и есть события transition*
+mq-load	2	light	v	log	CSS-переходы не исполняются: у Chrome цвет в обработчике — начало перехода, и есть события transition*
+mq-load	2	native	v	log	CSS-переходы не исполняются: у Chrome цвет в обработчике — начало перехода, и есть события transition*
+mq-load	4	dark	v	log	CSS-переходы не исполняются: у Chrome цвет в обработчике — начало перехода, и есть события transition*
+mq-load	4	light	v	log	CSS-переходы не исполняются: у Chrome цвет в обработчике — начало перехода, и есть события transition*
+mq-load	4	native	v	log	CSS-переходы не исполняются: у Chrome цвет в обработчике — начало перехода, и есть события transition*
+mq-load	5	dark	v	log	CSS-переходы не исполняются: у Chrome цвет в обработчике — начало перехода, и есть события transition*
+mq-load	5	light	v	log	CSS-переходы не исполняются: у Chrome цвет в обработчике — начало перехода, и есть события transition*
+mq-load	5	native	v	log	CSS-переходы не исполняются: у Chrome цвет в обработчике — начало перехода, и есть события transition*
+nested-dark	0	dark	p	text 430,225	text/plain разбирается в режиме причуд: лишняя полоса прокрутки
+nested-dark	0	light	p	text 430,225	text/plain разбирается в режиме причуд: лишняя полоса прокрутки
+nested-dark	0	native	p	text 430,225	text/plain разбирается в режиме причуд: лишняя полоса прокрутки
+nested-light	0	dark	p	text 430,225	text/plain разбирается в режиме причуд: лишняя полоса прокрутки
+nested-light	0	light	p	text 430,225	text/plain разбирается в режиме причуд: лишняя полоса прокрутки
+nested-light	0	native	p	text 430,225	text/plain разбирается в режиме причуд: лишняя полоса прокрутки
+nested-normal	0	dark	p	text 430,225	text/plain разбирается в режиме причуд: лишняя полоса прокрутки
+nested-normal	0	light	p	text 430,225	text/plain разбирается в режиме причуд: лишняя полоса прокрутки
+nested-normal	0	native	p	text 430,225	text/plain разбирается в режиме причуд: лишняя полоса прокрутки
+parse	0	light	v	r cont	cssText правила @container хранится исходным текстом
+parse	0	light	v	r fpv	@font-palette-values: сериализация исходным текстом
+parse	0	light	v	v attr(data-s type(<custom-ident>))	attr(type()) не поддержан
+parse	0	light	v	v if(style(--d: dark): dark; else: light)	if() не поддержан
+parse	0	light	v	v revert-rule	вычисленное revert-rule остаётся словом
+parse	0	native	v	r cont	cssText правила @container хранится исходным текстом
+parse	0	native	v	r fpv	@font-palette-values: сериализация исходным текстом
+parse	0	native	v	v attr(data-s type(<custom-ident>))	attr(type()) не поддержан
+parse	0	native	v	v if(style(--d: dark): dark; else: light)	if() не поддержан
+parse	0	native	v	v revert-rule	вычисленное revert-rule остаётся словом
+root-body	0	dark	p	in.b1 344,54	рисунок темы поля ввода
+root-body	0	dark	p	in.k 300,20	рисунок темы поля ввода
+root-body	0	dark	p	in.l1 301,38	рисунок темы поля ввода
+root-body	0	dark	p	in.r1 386,38	рисунок темы поля ввода
+root-body	0	dark	p	in.t1 344,21	рисунок темы поля ввода
+root-body	0	light	p	in.b1 344,54	рисунок темы поля ввода
+root-body	0	light	p	in.k 300,20	рисунок темы поля ввода
+root-body	0	light	p	in.l1 301,38	рисунок темы поля ввода
+root-body	0	light	p	in.r1 386,38	рисунок темы поля ввода
+root-body	0	light	p	in.t1 344,21	рисунок темы поля ввода
+root-body	0	native	p	in.b1 344,54	рисунок темы поля ввода
+root-body	0	native	p	in.k 300,20	рисунок темы поля ввода
+root-body	0	native	p	in.l1 301,38	рисунок темы поля ввода
+root-body	0	native	p	in.r1 386,38	рисунок темы поля ввода
+root-body	0	native	p	in.t1 344,21	рисунок темы поля ввода
+root-bodybg	0	dark	p	in.b1 344,54	рисунок темы поля ввода
+root-bodybg	0	dark	p	in.k 300,20	рисунок темы поля ввода
+root-bodybg	0	dark	p	in.l1 301,38	рисунок темы поля ввода
+root-bodybg	0	dark	p	in.r1 386,38	рисунок темы поля ввода
+root-bodybg	0	dark	p	in.t1 344,21	рисунок темы поля ввода
+root-bodybg	0	light	p	in.b1 344,54	рисунок темы поля ввода
+root-bodybg	0	light	p	in.k 300,20	рисунок темы поля ввода
+root-bodybg	0	light	p	in.l1 301,38	рисунок темы поля ввода
+root-bodybg	0	light	p	in.r1 386,38	рисунок темы поля ввода
+root-bodybg	0	light	p	in.t1 344,21	рисунок темы поля ввода
+root-bodybg	0	native	p	in.b1 344,54	рисунок темы поля ввода
+root-bodybg	0	native	p	in.k 300,20	рисунок темы поля ввода
+root-bodybg	0	native	p	in.l1 301,38	рисунок темы поля ввода
+root-bodybg	0	native	p	in.r1 386,38	рисунок темы поля ввода
+root-bodybg	0	native	p	in.t1 344,21	рисунок темы поля ввода
+root-bodydarkbg	0	dark	p	in.b1 344,54	рисунок темы поля ввода
+root-bodydarkbg	0	dark	p	in.k 300,20	рисунок темы поля ввода
+root-bodydarkbg	0	dark	p	in.l1 301,38	рисунок темы поля ввода
+root-bodydarkbg	0	dark	p	in.r1 386,38	рисунок темы поля ввода
+root-bodydarkbg	0	dark	p	in.t1 344,21	рисунок темы поля ввода
+root-bodydarkbg	0	light	p	in.b1 344,54	рисунок темы поля ввода
+root-bodydarkbg	0	light	p	in.k 300,20	рисунок темы поля ввода
+root-bodydarkbg	0	light	p	in.l1 301,38	рисунок темы поля ввода
+root-bodydarkbg	0	light	p	in.r1 386,38	рисунок темы поля ввода
+root-bodydarkbg	0	light	p	in.t1 344,21	рисунок темы поля ввода
+root-bodydarkbg	0	native	p	in.b1 344,54	рисунок темы поля ввода
+root-bodydarkbg	0	native	p	in.k 300,20	рисунок темы поля ввода
+root-bodydarkbg	0	native	p	in.l1 301,38	рисунок темы поля ввода
+root-bodydarkbg	0	native	p	in.r1 386,38	рисунок темы поля ввода
+root-bodydarkbg	0	native	p	in.t1 344,21	рисунок темы поля ввода
+root-contents	0	dark	p	in.b1 344,54	рисунок темы поля ввода
+root-contents	0	dark	p	in.k 300,20	рисунок темы поля ввода
+root-contents	0	dark	p	in.l1 301,38	рисунок темы поля ввода
+root-contents	0	dark	p	in.r1 386,38	рисунок темы поля ввода
+root-contents	0	dark	p	in.t1 344,21	рисунок темы поля ввода
+root-contents	0	light	p	in.b1 344,54	рисунок темы поля ввода
+root-contents	0	light	p	in.k 300,20	рисунок темы поля ввода
+root-contents	0	light	p	in.l1 301,38	рисунок темы поля ввода
+root-contents	0	light	p	in.r1 386,38	рисунок темы поля ввода
+root-contents	0	light	p	in.t1 344,21	рисунок темы поля ввода
+root-contents	0	native	p	in.b1 344,54	рисунок темы поля ввода
+root-contents	0	native	p	in.k 300,20	рисунок темы поля ввода
+root-contents	0	native	p	in.l1 301,38	рисунок темы поля ввода
+root-contents	0	native	p	in.r1 386,38	рисунок темы поля ввода
+root-contents	0	native	p	in.t1 344,21	рисунок темы поля ввода
+root-dark	0	dark	p	in.b1 344,54	рисунок темы поля ввода
+root-dark	0	dark	p	in.k 300,20	рисунок темы поля ввода
+root-dark	0	dark	p	in.l1 301,38	рисунок темы поля ввода
+root-dark	0	dark	p	in.r1 386,38	рисунок темы поля ввода
+root-dark	0	dark	p	in.t1 344,21	рисунок темы поля ввода
+root-dark	0	light	p	in.b1 344,54	рисунок темы поля ввода
+root-dark	0	light	p	in.k 300,20	рисунок темы поля ввода
+root-dark	0	light	p	in.l1 301,38	рисунок темы поля ввода
+root-dark	0	light	p	in.r1 386,38	рисунок темы поля ввода
+root-dark	0	light	p	in.t1 344,21	рисунок темы поля ввода
+root-dark	0	native	p	in.b1 344,54	рисунок темы поля ввода
+root-dark	0	native	p	in.k 300,20	рисунок темы поля ввода
+root-dark	0	native	p	in.l1 301,38	рисунок темы поля ввода
+root-dark	0	native	p	in.r1 386,38	рисунок темы поля ввода
+root-dark	0	native	p	in.t1 344,21	рисунок темы поля ввода
+root-dyn	0	dark	p	in.b1 344,54	рисунок темы поля ввода
+root-dyn	0	dark	p	in.k 300,20	рисунок темы поля ввода
+root-dyn	0	dark	p	in.l1 301,38	рисунок темы поля ввода
+root-dyn	0	dark	p	in.r1 386,38	рисунок темы поля ввода
+root-dyn	0	dark	p	in.t1 344,21	рисунок темы поля ввода
+root-dyn	0	light	p	in.b1 344,54	рисунок темы поля ввода
+root-dyn	0	light	p	in.k 300,20	рисунок темы поля ввода
+root-dyn	0	light	p	in.l1 301,38	рисунок темы поля ввода
+root-dyn	0	light	p	in.r1 386,38	рисунок темы поля ввода
+root-dyn	0	light	p	in.t1 344,21	рисунок темы поля ввода
+root-dyn	0	native	p	in.b1 344,54	рисунок темы поля ввода
+root-dyn	0	native	p	in.k 300,20	рисунок темы поля ввода
+root-dyn	0	native	p	in.l1 301,38	рисунок темы поля ввода
+root-dyn	0	native	p	in.r1 386,38	рисунок темы поля ввода
+root-dyn	0	native	p	in.t1 344,21	рисунок темы поля ввода
+root-dyn	1	dark	p	in.b1 344,54	рисунок темы поля ввода
+root-dyn	1	dark	p	in.k 300,20	рисунок темы поля ввода
+root-dyn	1	dark	p	in.l1 301,38	рисунок темы поля ввода
+root-dyn	1	dark	p	in.r1 386,38	рисунок темы поля ввода
+root-dyn	1	dark	p	in.t1 344,21	рисунок темы поля ввода
+root-dyn	1	light	p	in.b1 344,54	рисунок темы поля ввода
+root-dyn	1	light	p	in.k 300,20	рисунок темы поля ввода
+root-dyn	1	light	p	in.l1 301,38	рисунок темы поля ввода
+root-dyn	1	light	p	in.r1 386,38	рисунок темы поля ввода
+root-dyn	1	light	p	in.t1 344,21	рисунок темы поля ввода
+root-dyn	1	native	p	in.b1 344,54	рисунок темы поля ввода
+root-dyn	1	native	p	in.k 300,20	рисунок темы поля ввода
+root-dyn	1	native	p	in.l1 301,38	рисунок темы поля ввода
+root-dyn	1	native	p	in.r1 386,38	рисунок темы поля ввода
+root-dyn	1	native	p	in.t1 344,21	рисунок темы поля ввода
+root-dyn	2	dark	p	in.b1 344,54	рисунок темы поля ввода
+root-dyn	2	dark	p	in.k 300,20	рисунок темы поля ввода
+root-dyn	2	dark	p	in.l1 301,38	рисунок темы поля ввода
+root-dyn	2	dark	p	in.r1 386,38	рисунок темы поля ввода
+root-dyn	2	dark	p	in.t1 344,21	рисунок темы поля ввода
+root-dyn	2	light	p	in.b1 344,54	рисунок темы поля ввода
+root-dyn	2	light	p	in.k 300,20	рисунок темы поля ввода
+root-dyn	2	light	p	in.l1 301,38	рисунок темы поля ввода
+root-dyn	2	light	p	in.r1 386,38	рисунок темы поля ввода
+root-dyn	2	light	p	in.t1 344,21	рисунок темы поля ввода
+root-dyn	2	native	p	in.b1 344,54	рисунок темы поля ввода
+root-dyn	2	native	p	in.k 300,20	рисунок темы поля ввода
+root-dyn	2	native	p	in.l1 301,38	рисунок темы поля ввода
+root-dyn	2	native	p	in.r1 386,38	рисунок темы поля ввода
+root-dyn	2	native	p	in.t1 344,21	рисунок темы поля ввода
+root-dyn	3	dark	p	in.b1 344,54	рисунок темы поля ввода
+root-dyn	3	dark	p	in.k 300,20	рисунок темы поля ввода
+root-dyn	3	dark	p	in.l1 301,38	рисунок темы поля ввода
+root-dyn	3	dark	p	in.r1 386,38	рисунок темы поля ввода
+root-dyn	3	dark	p	in.t1 344,21	рисунок темы поля ввода
+root-dyn	3	light	p	in.b1 344,54	рисунок темы поля ввода
+root-dyn	3	light	p	in.k 300,20	рисунок темы поля ввода
+root-dyn	3	light	p	in.l1 301,38	рисунок темы поля ввода
+root-dyn	3	light	p	in.r1 386,38	рисунок темы поля ввода
+root-dyn	3	light	p	in.t1 344,21	рисунок темы поля ввода
+root-dyn	3	native	p	in.b1 344,54	рисунок темы поля ввода
+root-dyn	3	native	p	in.k 300,20	рисунок темы поля ввода
+root-dyn	3	native	p	in.l1 301,38	рисунок темы поля ввода
+root-dyn	3	native	p	in.r1 386,38	рисунок темы поля ввода
+root-dyn	3	native	p	in.t1 344,21	рисунок темы поля ввода
+root-dyn	4	dark	p	in.b1 344,54	рисунок темы поля ввода
+root-dyn	4	dark	p	in.k 300,20	рисунок темы поля ввода
+root-dyn	4	dark	p	in.l1 301,38	рисунок темы поля ввода
+root-dyn	4	dark	p	in.r1 386,38	рисунок темы поля ввода
+root-dyn	4	dark	p	in.t1 344,21	рисунок темы поля ввода
+root-dyn	4	light	p	in.b1 344,54	рисунок темы поля ввода
+root-dyn	4	light	p	in.k 300,20	рисунок темы поля ввода
+root-dyn	4	light	p	in.l1 301,38	рисунок темы поля ввода
+root-dyn	4	light	p	in.r1 386,38	рисунок темы поля ввода
+root-dyn	4	light	p	in.t1 344,21	рисунок темы поля ввода
+root-dyn	4	native	p	in.b1 344,54	рисунок темы поля ввода
+root-dyn	4	native	p	in.k 300,20	рисунок темы поля ввода
+root-dyn	4	native	p	in.l1 301,38	рисунок темы поля ввода
+root-dyn	4	native	p	in.r1 386,38	рисунок темы поля ввода
+root-dyn	4	native	p	in.t1 344,21	рисунок темы поля ввода
+root-dyn	5	dark	p	in.b1 344,54	рисунок темы поля ввода
+root-dyn	5	dark	p	in.k 300,20	рисунок темы поля ввода
+root-dyn	5	dark	p	in.l1 301,38	рисунок темы поля ввода
+root-dyn	5	dark	p	in.r1 386,38	рисунок темы поля ввода
+root-dyn	5	dark	p	in.t1 344,21	рисунок темы поля ввода
+root-dyn	5	light	p	in.b1 344,54	рисунок темы поля ввода
+root-dyn	5	light	p	in.k 300,20	рисунок темы поля ввода
+root-dyn	5	light	p	in.l1 301,38	рисунок темы поля ввода
+root-dyn	5	light	p	in.r1 386,38	рисунок темы поля ввода
+root-dyn	5	light	p	in.t1 344,21	рисунок темы поля ввода
+root-dyn	5	native	p	in.b1 344,54	рисунок темы поля ввода
+root-dyn	5	native	p	in.k 300,20	рисунок темы поля ввода
+root-dyn	5	native	p	in.l1 301,38	рисунок темы поля ввода
+root-dyn	5	native	p	in.r1 386,38	рисунок темы поля ввода
+root-dyn	5	native	p	in.t1 344,21	рисунок темы поля ввода
+root-dyn	6	dark	p	in.b1 344,54	рисунок темы поля ввода
+root-dyn	6	dark	p	in.k 300,20	рисунок темы поля ввода
+root-dyn	6	dark	p	in.l1 301,38	рисунок темы поля ввода
+root-dyn	6	dark	p	in.r1 386,38	рисунок темы поля ввода
+root-dyn	6	dark	p	in.t1 344,21	рисунок темы поля ввода
+root-dyn	6	light	p	in.b1 344,54	рисунок темы поля ввода
+root-dyn	6	light	p	in.k 300,20	рисунок темы поля ввода
+root-dyn	6	light	p	in.l1 301,38	рисунок темы поля ввода
+root-dyn	6	light	p	in.r1 386,38	рисунок темы поля ввода
+root-dyn	6	light	p	in.t1 344,21	рисунок темы поля ввода
+root-dyn	6	native	p	in.b1 344,54	рисунок темы поля ввода
+root-dyn	6	native	p	in.k 300,20	рисунок темы поля ввода
+root-dyn	6	native	p	in.l1 301,38	рисунок темы поля ввода
+root-dyn	6	native	p	in.r1 386,38	рисунок темы поля ввода
+root-dyn	6	native	p	in.t1 344,21	рисунок темы поля ввода
+root-dyn	7	dark	p	in.b1 344,54	рисунок темы поля ввода
+root-dyn	7	dark	p	in.k 300,20	рисунок темы поля ввода
+root-dyn	7	dark	p	in.l1 301,38	рисунок темы поля ввода
+root-dyn	7	dark	p	in.r1 386,38	рисунок темы поля ввода
+root-dyn	7	dark	p	in.t1 344,21	рисунок темы поля ввода
+root-dyn	7	light	p	in.b1 344,54	рисунок темы поля ввода
+root-dyn	7	light	p	in.k 300,20	рисунок темы поля ввода
+root-dyn	7	light	p	in.l1 301,38	рисунок темы поля ввода
+root-dyn	7	light	p	in.r1 386,38	рисунок темы поля ввода
+root-dyn	7	light	p	in.t1 344,21	рисунок темы поля ввода
+root-dyn	7	native	p	in.b1 344,54	рисунок темы поля ввода
+root-dyn	7	native	p	in.k 300,20	рисунок темы поля ввода
+root-dyn	7	native	p	in.l1 301,38	рисунок темы поля ввода
+root-dyn	7	native	p	in.r1 386,38	рисунок темы поля ввода
+root-dyn	7	native	p	in.t1 344,21	рисунок темы поля ввода
+root-htmlbg	0	dark	p	in.b1 344,54	рисунок темы поля ввода
+root-htmlbg	0	dark	p	in.k 300,20	рисунок темы поля ввода
+root-htmlbg	0	dark	p	in.l1 301,38	рисунок темы поля ввода
+root-htmlbg	0	dark	p	in.r1 386,38	рисунок темы поля ввода
+root-htmlbg	0	dark	p	in.t1 344,21	рисунок темы поля ввода
+root-htmlbg	0	light	p	in.b1 344,54	рисунок темы поля ввода
+root-htmlbg	0	light	p	in.k 300,20	рисунок темы поля ввода
+root-htmlbg	0	light	p	in.l1 301,38	рисунок темы поля ввода
+root-htmlbg	0	light	p	in.r1 386,38	рисунок темы поля ввода
+root-htmlbg	0	light	p	in.t1 344,21	рисунок темы поля ввода
+root-htmlbg	0	native	p	in.b1 344,54	рисунок темы поля ввода
+root-htmlbg	0	native	p	in.k 300,20	рисунок темы поля ввода
+root-htmlbg	0	native	p	in.l1 301,38	рисунок темы поля ввода
+root-htmlbg	0	native	p	in.r1 386,38	рисунок темы поля ввода
+root-htmlbg	0	native	p	in.t1 344,21	рисунок темы поля ввода
+root-ld	0	dark	p	in.b1 344,54	рисунок темы поля ввода
+root-ld	0	dark	p	in.k 300,20	рисунок темы поля ввода
+root-ld	0	dark	p	in.l1 301,38	рисунок темы поля ввода
+root-ld	0	dark	p	in.r1 386,38	рисунок темы поля ввода
+root-ld	0	dark	p	in.t1 344,21	рисунок темы поля ввода
+root-ld	0	light	p	in.b1 344,54	рисунок темы поля ввода
+root-ld	0	light	p	in.k 300,20	рисунок темы поля ввода
+root-ld	0	light	p	in.l1 301,38	рисунок темы поля ввода
+root-ld	0	light	p	in.r1 386,38	рисунок темы поля ввода
+root-ld	0	light	p	in.t1 344,21	рисунок темы поля ввода
+root-ld	0	native	p	in.b1 344,54	рисунок темы поля ввода
+root-ld	0	native	p	in.k 300,20	рисунок темы поля ввода
+root-ld	0	native	p	in.l1 301,38	рисунок темы поля ввода
+root-ld	0	native	p	in.r1 386,38	рисунок темы поля ввода
+root-ld	0	native	p	in.t1 344,21	рисунок темы поля ввода
+root-light	0	dark	p	in.b1 344,54	рисунок темы поля ввода
+root-light	0	dark	p	in.k 300,20	рисунок темы поля ввода
+root-light	0	dark	p	in.l1 301,38	рисунок темы поля ввода
+root-light	0	dark	p	in.r1 386,38	рисунок темы поля ввода
+root-light	0	dark	p	in.t1 344,21	рисунок темы поля ввода
+root-light	0	light	p	in.b1 344,54	рисунок темы поля ввода
+root-light	0	light	p	in.k 300,20	рисунок темы поля ввода
+root-light	0	light	p	in.l1 301,38	рисунок темы поля ввода
+root-light	0	light	p	in.r1 386,38	рисунок темы поля ввода
+root-light	0	light	p	in.t1 344,21	рисунок темы поля ввода
+root-light	0	native	p	in.b1 344,54	рисунок темы поля ввода
+root-light	0	native	p	in.k 300,20	рисунок темы поля ввода
+root-light	0	native	p	in.l1 301,38	рисунок темы поля ввода
+root-light	0	native	p	in.r1 386,38	рисунок темы поля ввода
+root-light	0	native	p	in.t1 344,21	рисунок темы поля ввода
+root-none	0	dark	p	in.b1 344,54	рисунок темы поля ввода
+root-none	0	dark	p	in.k 300,20	рисунок темы поля ввода
+root-none	0	dark	p	in.l1 301,38	рисунок темы поля ввода
+root-none	0	dark	p	in.r1 386,38	рисунок темы поля ввода
+root-none	0	dark	p	in.t1 344,21	рисунок темы поля ввода
+root-none	0	light	p	in.b1 344,54	рисунок темы поля ввода
+root-none	0	light	p	in.k 300,20	рисунок темы поля ввода
+root-none	0	light	p	in.l1 301,38	рисунок темы поля ввода
+root-none	0	light	p	in.r1 386,38	рисунок темы поля ввода
+root-none	0	light	p	in.t1 344,21	рисунок темы поля ввода
+root-none	0	native	p	in.b1 344,54	рисунок темы поля ввода
+root-none	0	native	p	in.k 300,20	рисунок темы поля ввода
+root-none	0	native	p	in.l1 301,38	рисунок темы поля ввода
+root-none	0	native	p	in.r1 386,38	рисунок темы поля ввода
+root-none	0	native	p	in.t1 344,21	рисунок темы поля ввода
+root-onlylight	0	dark	p	in.b1 344,54	рисунок темы поля ввода
+root-onlylight	0	dark	p	in.k 300,20	рисунок темы поля ввода
+root-onlylight	0	dark	p	in.l1 301,38	рисунок темы поля ввода
+root-onlylight	0	dark	p	in.r1 386,38	рисунок темы поля ввода
+root-onlylight	0	dark	p	in.t1 344,21	рисунок темы поля ввода
+root-onlylight	0	light	p	in.b1 344,54	рисунок темы поля ввода
+root-onlylight	0	light	p	in.k 300,20	рисунок темы поля ввода
+root-onlylight	0	light	p	in.l1 301,38	рисунок темы поля ввода
+root-onlylight	0	light	p	in.r1 386,38	рисунок темы поля ввода
+root-onlylight	0	light	p	in.t1 344,21	рисунок темы поля ввода
+root-onlylight	0	native	p	in.b1 344,54	рисунок темы поля ввода
+root-onlylight	0	native	p	in.k 300,20	рисунок темы поля ввода
+root-onlylight	0	native	p	in.l1 301,38	рисунок темы поля ввода
+root-onlylight	0	native	p	in.r1 386,38	рисунок темы поля ввода
+root-onlylight	0	native	p	in.t1 344,21	рисунок темы поля ввода
+root-quirks	0	dark	p	in.b1 340,48	рисунок темы поля ввода
+root-quirks	0	dark	p	in.k 300,20	рисунок темы поля ввода
+root-quirks	0	dark	p	in.l1 301,35	рисунок темы поля ввода
+root-quirks	0	dark	p	in.r1 378,35	рисунок темы поля ввода
+root-quirks	0	dark	p	in.t1 340,21	рисунок темы поля ввода
+root-quirks	0	light	p	in.b1 340,48	рисунок темы поля ввода
+root-quirks	0	light	p	in.k 300,20	рисунок темы поля ввода
+root-quirks	0	light	p	in.l1 301,35	рисунок темы поля ввода
+root-quirks	0	light	p	in.r1 378,35	рисунок темы поля ввода
+root-quirks	0	light	p	in.t1 340,21	рисунок темы поля ввода
+root-quirks	0	native	p	in.b1 340,48	рисунок темы поля ввода
+root-quirks	0	native	p	in.k 300,20	рисунок темы поля ввода
+root-quirks	0	native	p	in.l1 301,35	рисунок темы поля ввода
+root-quirks	0	native	p	in.r1 378,35	рисунок темы поля ввода
+root-quirks	0	native	p	in.t1 340,21	рисунок темы поля ввода
+root-swap	0	dark	p	in.b1 344,54	рисунок темы поля ввода
+root-swap	0	dark	p	in.k 300,20	рисунок темы поля ввода
+root-swap	0	dark	p	in.l1 301,38	рисунок темы поля ввода
+root-swap	0	dark	p	in.r1 386,38	рисунок темы поля ввода
+root-swap	0	dark	p	in.t1 344,21	рисунок темы поля ввода
+root-swap	0	light	p	in.b1 344,54	рисунок темы поля ввода
+root-swap	0	light	p	in.k 300,20	рисунок темы поля ввода
+root-swap	0	light	p	in.l1 301,38	рисунок темы поля ввода
+root-swap	0	light	p	in.r1 386,38	рисунок темы поля ввода
+root-swap	0	light	p	in.t1 344,21	рисунок темы поля ввода
+root-swap	0	native	p	in.b1 344,54	рисунок темы поля ввода
+root-swap	0	native	p	in.k 300,20	рисунок темы поля ввода
+root-swap	0	native	p	in.l1 301,38	рисунок темы поля ввода
+root-swap	0	native	p	in.r1 386,38	рисунок темы поля ввода
+root-swap	0	native	p	in.t1 344,21	рисунок темы поля ввода
+root-trans	0	dark	p	in.b1 344,54	рисунок темы поля ввода
+root-trans	0	dark	p	in.k 300,20	рисунок темы поля ввода
+root-trans	0	dark	p	in.l1 301,38	рисунок темы поля ввода
+root-trans	0	dark	p	in.r1 386,38	рисунок темы поля ввода
+root-trans	0	dark	p	in.t1 344,21	рисунок темы поля ввода
+root-trans	0	light	p	in.b1 344,54	рисунок темы поля ввода
+root-trans	0	light	p	in.k 300,20	рисунок темы поля ввода
+root-trans	0	light	p	in.l1 301,38	рисунок темы поля ввода
+root-trans	0	light	p	in.r1 386,38	рисунок темы поля ввода
+root-trans	0	light	p	in.t1 344,21	рисунок темы поля ввода
+root-trans	0	native	p	in.b1 344,54	рисунок темы поля ввода
+root-trans	0	native	p	in.k 300,20	рисунок темы поля ввода
+root-trans	0	native	p	in.l1 301,38	рисунок темы поля ввода
+root-trans	0	native	p	in.r1 386,38	рисунок темы поля ввода
+root-trans	0	native	p	in.t1 344,21	рисунок темы поля ввода
+scroll-body	0	dark	p	thin.upg 112,147	сглаживание стрелки тонкой полосы
+scroll-body	0	light	p	thin.upg 112,147	сглаживание стрелки тонкой полосы
+scroll-body	0	native	p	thin.upg 112,147	сглаживание стрелки тонкой полосы
+scroll-dark	0	dark	p	thin.upg 112,147	сглаживание стрелки тонкой полосы
+scroll-dark	0	light	p	thin.upg 112,147	сглаживание стрелки тонкой полосы
+scroll-dark	0	native	p	thin.upg 112,147	сглаживание стрелки тонкой полосы
+scroll-htmlcol	0	dark	p	thin.upg 112,147	сглаживание стрелки тонкой полосы
+scroll-htmlcol	0	light	p	thin.upg 112,147	сглаживание стрелки тонкой полосы
+scroll-htmlcol	0	native	p	thin.upg 112,147	сглаживание стрелки тонкой полосы
+scroll-ld	0	dark	p	thin.upg 112,147	сглаживание стрелки тонкой полосы
+scroll-ld	0	light	p	thin.upg 112,147	сглаживание стрелки тонкой полосы
+scroll-ld	0	native	p	thin.upg 112,147	сглаживание стрелки тонкой полосы
+scroll-light	0	dark	p	thin.upg 112,147	сглаживание стрелки тонкой полосы
+scroll-light	0	light	p	thin.upg 112,147	сглаживание стрелки тонкой полосы
+scroll-light	0	native	p	thin.upg 112,147	сглаживание стрелки тонкой полосы
+scroll-mdark	0	dark	p	thin.upg 112,147	сглаживание стрелки тонкой полосы
+scroll-mdark	0	light	p	thin.upg 112,147	сглаживание стрелки тонкой полосы
+scroll-mdark	0	native	p	thin.upg 112,147	сглаживание стрелки тонкой полосы
+scroll-meta	0	dark	p	thin.upg 112,147	сглаживание стрелки тонкой полосы
+scroll-meta	0	light	p	thin.upg 112,147	сглаживание стрелки тонкой полосы
+scroll-meta	0	native	p	thin.upg 112,147	сглаживание стрелки тонкой полосы
+scroll-mlight	0	dark	p	thin.upg 112,147	сглаживание стрелки тонкой полосы
+scroll-mlight	0	light	p	thin.upg 112,147	сглаживание стрелки тонкой полосы
+scroll-mlight	0	native	p	thin.upg 112,147	сглаживание стрелки тонкой полосы
+scroll-monlylight	0	dark	p	thin.upg 112,147	сглаживание стрелки тонкой полосы
+scroll-monlylight	0	light	p	thin.upg 112,147	сглаживание стрелки тонкой полосы
+scroll-monlylight	0	native	p	thin.upg 112,147	сглаживание стрелки тонкой полосы
+scroll-none	0	dark	p	thin.upg 112,147	сглаживание стрелки тонкой полосы
+scroll-none	0	light	p	thin.upg 112,147	сглаживание стрелки тонкой полосы
+scroll-none	0	native	p	thin.upg 112,147	сглаживание стрелки тонкой полосы
+scroll-normalbg	0	dark	p	thin.upg 112,147	сглаживание стрелки тонкой полосы
+scroll-normalbg	0	light	p	thin.upg 112,147	сглаживание стрелки тонкой полосы
+scroll-normalbg	0	native	p	thin.upg 112,147	сглаживание стрелки тонкой полосы
+selection	0	light	p	#a 18,23	фон выделения на снимке не рисуется
+selection	0	light	p	#b 18,63	фон выделения на снимке не рисуется
+selection	0	native	p	#a 18,23	фон выделения на снимке не рисуется
+selection	0	native	p	#b 18,63	фон выделения на снимке не рисуется
+sysc	0	light	v	canvas ActiveBorder	контекст 2D не узнаёт тёмную схему <canvas> при пересчёте стиля
+sysc	0	light	v	canvas ActiveCaption	контекст 2D не узнаёт тёмную схему <canvas> при пересчёте стиля
+sysc	0	light	v	canvas ActiveText	контекст 2D не узнаёт тёмную схему <canvas> при пересчёте стиля
+sysc	0	light	v	canvas AppWorkspace	контекст 2D не узнаёт тёмную схему <canvas> при пересчёте стиля
+sysc	0	light	v	canvas Background	контекст 2D не узнаёт тёмную схему <canvas> при пересчёте стиля
+sysc	0	light	v	canvas ButtonBorder	контекст 2D не узнаёт тёмную схему <canvas> при пересчёте стиля
+sysc	0	light	v	canvas ButtonFace	контекст 2D не узнаёт тёмную схему <canvas> при пересчёте стиля
+sysc	0	light	v	canvas ButtonHighlight	контекст 2D не узнаёт тёмную схему <canvas> при пересчёте стиля
+sysc	0	light	v	canvas ButtonShadow	контекст 2D не узнаёт тёмную схему <canvas> при пересчёте стиля
+sysc	0	light	v	canvas ButtonText	контекст 2D не узнаёт тёмную схему <canvas> при пересчёте стиля
+sysc	0	light	v	canvas Canvas	контекст 2D не узнаёт тёмную схему <canvas> при пересчёте стиля
+sysc	0	light	v	canvas CanvasText	контекст 2D не узнаёт тёмную схему <canvas> при пересчёте стиля
+sysc	0	light	v	canvas CaptionText	контекст 2D не узнаёт тёмную схему <canvas> при пересчёте стиля
+sysc	0	light	v	canvas Field	контекст 2D не узнаёт тёмную схему <canvas> при пересчёте стиля
+sysc	0	light	v	canvas FieldText	контекст 2D не узнаёт тёмную схему <canvas> при пересчёте стиля
+sysc	0	light	v	canvas GrayText	контекст 2D не узнаёт тёмную схему <canvas> при пересчёте стиля
+sysc	0	light	v	canvas Highlight	контекст 2D не узнаёт тёмную схему <canvas> при пересчёте стиля
+sysc	0	light	v	canvas HighlightText	контекст 2D не узнаёт тёмную схему <canvas> при пересчёте стиля
+sysc	0	light	v	canvas InactiveBorder	контекст 2D не узнаёт тёмную схему <canvas> при пересчёте стиля
+sysc	0	light	v	canvas InactiveCaption	контекст 2D не узнаёт тёмную схему <canvas> при пересчёте стиля
+sysc	0	light	v	canvas InfoBackground	контекст 2D не узнаёт тёмную схему <canvas> при пересчёте стиля
+sysc	0	light	v	canvas InfoText	контекст 2D не узнаёт тёмную схему <canvas> при пересчёте стиля
+sysc	0	light	v	canvas LinkText	контекст 2D не узнаёт тёмную схему <canvas> при пересчёте стиля
+sysc	0	light	v	canvas Menu	контекст 2D не узнаёт тёмную схему <canvas> при пересчёте стиля
+sysc	0	light	v	canvas MenuText	контекст 2D не узнаёт тёмную схему <canvas> при пересчёте стиля
+sysc	0	light	v	canvas Scrollbar	контекст 2D не узнаёт тёмную схему <canvas> при пересчёте стиля
+sysc	0	light	v	canvas SelectedItem	контекст 2D не узнаёт тёмную схему <canvas> при пересчёте стиля
+sysc	0	light	v	canvas SelectedItemText	контекст 2D не узнаёт тёмную схему <canvas> при пересчёте стиля
+sysc	0	light	v	canvas ThreeDDarkShadow	контекст 2D не узнаёт тёмную схему <canvas> при пересчёте стиля
+sysc	0	light	v	canvas ThreeDFace	контекст 2D не узнаёт тёмную схему <canvas> при пересчёте стиля
+sysc	0	light	v	canvas ThreeDHighlight	контекст 2D не узнаёт тёмную схему <canvas> при пересчёте стиля
+sysc	0	light	v	canvas ThreeDLightShadow	контекст 2D не узнаёт тёмную схему <canvas> при пересчёте стиля
+sysc	0	light	v	canvas ThreeDShadow	контекст 2D не узнаёт тёмную схему <canvas> при пересчёте стиля
+sysc	0	light	v	canvas VisitedText	контекст 2D не узнаёт тёмную схему <canvas> при пересчёте стиля
+sysc	0	light	v	canvas Window	контекст 2D не узнаёт тёмную схему <canvas> при пересчёте стиля
+sysc	0	light	v	canvas WindowFrame	контекст 2D не узнаёт тёмную схему <canvas> при пересчёте стиля
+sysc	0	light	v	canvas WindowText	контекст 2D не узнаёт тёмную схему <canvas> при пересчёте стиля
+sysc	0	light	v	canvas dark color-mix(in srgb,Canvas,Canvas)	холст не знает color-mix()
+sysc	0	light	v	canvas dark light-dark(#010101,#020202)	холст не знает color-mix()
+sysc	0	light	v	canvas light color-mix(in srgb,Canvas,Canvas)	холст не знает color-mix()
+sysc	0	light	v	fg Highlight	в профиле нет раздела system_colors
+sysc	0	light	v	fg HighlightText	в профиле нет раздела system_colors
+sysc	0	light	v	sys Highlight	в профиле нет раздела system_colors
+sysc	0	light	v	sys HighlightText	в профиле нет раздела system_colors
+sysc	0	native	v	canvas ActiveBorder	контекст 2D не узнаёт тёмную схему <canvas> при пересчёте стиля
+sysc	0	native	v	canvas ActiveCaption	контекст 2D не узнаёт тёмную схему <canvas> при пересчёте стиля
+sysc	0	native	v	canvas ActiveText	контекст 2D не узнаёт тёмную схему <canvas> при пересчёте стиля
+sysc	0	native	v	canvas AppWorkspace	контекст 2D не узнаёт тёмную схему <canvas> при пересчёте стиля
+sysc	0	native	v	canvas Background	контекст 2D не узнаёт тёмную схему <canvas> при пересчёте стиля
+sysc	0	native	v	canvas ButtonBorder	контекст 2D не узнаёт тёмную схему <canvas> при пересчёте стиля
+sysc	0	native	v	canvas ButtonFace	контекст 2D не узнаёт тёмную схему <canvas> при пересчёте стиля
+sysc	0	native	v	canvas ButtonHighlight	контекст 2D не узнаёт тёмную схему <canvas> при пересчёте стиля
+sysc	0	native	v	canvas ButtonShadow	контекст 2D не узнаёт тёмную схему <canvas> при пересчёте стиля
+sysc	0	native	v	canvas ButtonText	контекст 2D не узнаёт тёмную схему <canvas> при пересчёте стиля
+sysc	0	native	v	canvas Canvas	контекст 2D не узнаёт тёмную схему <canvas> при пересчёте стиля
+sysc	0	native	v	canvas CanvasText	контекст 2D не узнаёт тёмную схему <canvas> при пересчёте стиля
+sysc	0	native	v	canvas CaptionText	контекст 2D не узнаёт тёмную схему <canvas> при пересчёте стиля
+sysc	0	native	v	canvas Field	контекст 2D не узнаёт тёмную схему <canvas> при пересчёте стиля
+sysc	0	native	v	canvas FieldText	контекст 2D не узнаёт тёмную схему <canvas> при пересчёте стиля
+sysc	0	native	v	canvas GrayText	контекст 2D не узнаёт тёмную схему <canvas> при пересчёте стиля
+sysc	0	native	v	canvas Highlight	контекст 2D не узнаёт тёмную схему <canvas> при пересчёте стиля
+sysc	0	native	v	canvas HighlightText	контекст 2D не узнаёт тёмную схему <canvas> при пересчёте стиля
+sysc	0	native	v	canvas InactiveBorder	контекст 2D не узнаёт тёмную схему <canvas> при пересчёте стиля
+sysc	0	native	v	canvas InactiveCaption	контекст 2D не узнаёт тёмную схему <canvas> при пересчёте стиля
+sysc	0	native	v	canvas InfoBackground	контекст 2D не узнаёт тёмную схему <canvas> при пересчёте стиля
+sysc	0	native	v	canvas InfoText	контекст 2D не узнаёт тёмную схему <canvas> при пересчёте стиля
+sysc	0	native	v	canvas LinkText	контекст 2D не узнаёт тёмную схему <canvas> при пересчёте стиля
+sysc	0	native	v	canvas Menu	контекст 2D не узнаёт тёмную схему <canvas> при пересчёте стиля
+sysc	0	native	v	canvas MenuText	контекст 2D не узнаёт тёмную схему <canvas> при пересчёте стиля
+sysc	0	native	v	canvas Scrollbar	контекст 2D не узнаёт тёмную схему <canvas> при пересчёте стиля
+sysc	0	native	v	canvas SelectedItem	контекст 2D не узнаёт тёмную схему <canvas> при пересчёте стиля
+sysc	0	native	v	canvas SelectedItemText	контекст 2D не узнаёт тёмную схему <canvas> при пересчёте стиля
+sysc	0	native	v	canvas ThreeDDarkShadow	контекст 2D не узнаёт тёмную схему <canvas> при пересчёте стиля
+sysc	0	native	v	canvas ThreeDFace	контекст 2D не узнаёт тёмную схему <canvas> при пересчёте стиля
+sysc	0	native	v	canvas ThreeDHighlight	контекст 2D не узнаёт тёмную схему <canvas> при пересчёте стиля
+sysc	0	native	v	canvas ThreeDLightShadow	контекст 2D не узнаёт тёмную схему <canvas> при пересчёте стиля
+sysc	0	native	v	canvas ThreeDShadow	контекст 2D не узнаёт тёмную схему <canvas> при пересчёте стиля
+sysc	0	native	v	canvas VisitedText	контекст 2D не узнаёт тёмную схему <canvas> при пересчёте стиля
+sysc	0	native	v	canvas Window	контекст 2D не узнаёт тёмную схему <canvas> при пересчёте стиля
+sysc	0	native	v	canvas WindowFrame	контекст 2D не узнаёт тёмную схему <canvas> при пересчёте стиля
+sysc	0	native	v	canvas WindowText	контекст 2D не узнаёт тёмную схему <canvas> при пересчёте стиля
+sysc	0	native	v	canvas dark color-mix(in srgb,Canvas,Canvas)	холст не знает color-mix()
+sysc	0	native	v	canvas dark light-dark(#010101,#020202)	холст не знает color-mix()
+sysc	0	native	v	canvas light color-mix(in srgb,Canvas,Canvas)	холст не знает color-mix()
+sysc	0	native	v	fg Highlight	в профиле нет раздела system_colors
+sysc	0	native	v	fg HighlightText	в профиле нет раздела system_colors
+sysc	0	native	v	sys Highlight	в профиле нет раздела system_colors
+sysc	0	native	v	sys HighlightText	в профиле нет раздела system_colors
+ua-dark	0	light	v	input[type=file]::file-selector-button	у Chrome это кнопка из дерева тени поля файла, у нас её нет
+ua-dark	0	light	v	input[type=file]:disabled::file-selector-button	у Chrome это кнопка из дерева тени поля файла, у нас её нет
+ua-dark	0	native	v	input[type=file]::file-selector-button	у Chrome это кнопка из дерева тени поля файла, у нас её нет
+ua-dark	0	native	v	input[type=file]:disabled::file-selector-button	у Chrome это кнопка из дерева тени поля файла, у нас её нет
+ua-light	0	light	v	input[type=file]::file-selector-button	у Chrome это кнопка из дерева тени поля файла, у нас её нет
+ua-light	0	light	v	input[type=file]:disabled::file-selector-button	у Chrome это кнопка из дерева тени поля файла, у нас её нет
+ua-light	0	native	v	input[type=file]::file-selector-button	у Chrome это кнопка из дерева тени поля файла, у нас её нет
+ua-light	0	native	v	input[type=file]:disabled::file-selector-button	у Chrome это кнопка из дерева тени поля файла, у нас её нет

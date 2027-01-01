@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><style>
+body { margin: 0; width: 960px; background: #ccddee }
+.c { float: left; position: relative; z-index: 0; width: 160px; height: 120px; overflow: hidden }
+iframe, object, embed { border: 0; width: 100px; height: 80px }
+.a { position: absolute; left: 20px; top: 16px }
+.b { position: absolute; width: 60px; height: 50px }
+</style></head><body>
+<div class="c" id="flow"><iframe src="/solid"></iframe></div>
+<div class="c" id="border-padding"><iframe class="a" src="/solid" style="border:6px solid #808;padding:9px 5px 3px 7px;background:#fd0"></iframe></div>
+<div class="c" id="shadow-open"><div><template shadowrootmode="open"><iframe src="/solid" style="border:0;width:100px;height:80px"></iframe></template></div></div>
+<div class="c" id="shadow-closed"><div data-closed="/cross-in-shadow"></div></div>
+<div class="c" id="srcdoc"><iframe class="a" srcdoc="<body style='margin:0;background:#063'><div style='width:40px;height:30px;background:#fa0'></div>"></iframe></div>
+<div class="c" id="peer"><iframe class="a" src="%PEER%/solid"></iframe></div>
+<div class="c" id="cross"><iframe class="a" src="%CROSS%/solid"></iframe></div>
+<div class="c" id="nested"><iframe class="a" src="/nested"></iframe></div>
+<div class="c" id="nested-cross"><iframe class="a" src="%CROSS%/nested"></iframe></div>
+<div class="c" id="scroll-to"><iframe class="a" src="/scroll"></iframe></div>
+<div class="c" id="scroll-anchor"><iframe class="a" src="/anchor#t"></iframe></div>
+<div class="c" id="scroll-fixed"><iframe class="a" src="/fixed"></iframe></div>
+<div class="c" id="clear"><iframe class="a" src="/clear"></iframe></div>
+<div class="c" id="clear-over-background"><iframe class="a" src="/clear" style="background:#f8c"></iframe></div>
+<div class="c" id="clear-cross"><iframe class="a" src="%CROSS%/clear" style="background:#f8c"></iframe></div>
+<div class="c" id="half"><div class="b" style="left:50px;top:40px;background:#ff0"></div><iframe class="a" src="/half"></iframe></div>
+<div class="c" id="blank"><iframe class="a" style="background:#9c3"></iframe></div>
+<div class="c" id="blank-plain"><iframe class="a"></iframe></div>
+<div class="c" id="radius"><iframe class="a" src="/solid" style="border-radius:20px"></iframe></div>
+<div class="c" id="radius-border-padding"><iframe class="a" src="/solid" style="border:6px solid #808;padding:4px;background:#fd0;border-radius:24px"></iframe></div>
+<div class="c" id="radius-cross"><iframe class="a" src="%CROSS%/solid" style="border-radius:20px"></iframe></div>
+<div class="c" id="fraction-down"><iframe class="a" src="/solid" style="left:20.4px;top:16.3px"></iframe></div>
+<div class="c" id="fraction-up"><iframe class="a" src="/solid" style="left:20.6px;top:16.7px"></iframe></div>
+<div class="c" id="fraction-size"><iframe class="a" src="/solid" style="left:20.3px;top:16.6px;width:90.5px;height:70.4px;background:#fd0"></iframe></div>
+<div class="c" id="fraction-nested"><iframe class="a" src="/fraction" style="left:20.4px;top:16.4px"></iframe></div>
+<div class="c" id="visibility-hidden"><iframe class="a" src="/solid" style="visibility:hidden;background:#fd0"></iframe></div>
+<div class="c" id="visibility-inside"><iframe class="a" src="/visible" style="visibility:hidden"></iframe></div>
+<div class="c" id="display-none"><iframe class="a" src="/solid" style="display:none"></iframe></div>
+<div class="c" id="z-order"><div class="b" style="left:5px;top:5px;z-index:1;background:#f00"></div><iframe class="a" src="/solid" style="z-index:2"></iframe><div class="b" style="left:90px;top:60px;z-index:3;background:#00f"></div></div>
+<div class="c" id="z-negative"><iframe class="a" src="/solid" style="z-index:-1"></iframe><div style="height:50px;margin:30px 0 0 60px;background:#0ff"></div></div>
+<div class="c" id="inner-z"><iframe class="a" src="/top-z"></iframe><div class="b" style="left:70px;top:30px;background:#0ff"></div></div>
+<div class="c" id="opacity"><iframe class="a" src="/solid" style="opacity:.5"></iframe></div>
+<div class="c" id="parent-opacity-clip"><div class="a" style="width:80px;height:60px;overflow:hidden;opacity:.9"><iframe src="/solid" style="margin:-4px 0 0 -4px"></iframe></div></div>
+<div class="c" id="clip-path"><iframe class="a" src="/solid" style="clip-path:inset(12px 20px 6px 4px)"></iframe></div>
+<div class="c" id="object-fit"><iframe class="a" src="/solid" style="object-fit:none;object-position:0 0;background:#fd0"></iframe></div>
+<div class="c" id="overflow-content"><iframe class="a" src="/big"></iframe></div>
+<div class="c" id="scroller"><div class="a" style="width:110px;height:90px;overflow:hidden;background:#fff" data-scroll="30"><div style="height:50px"></div><iframe src="/solid" style="display:block"></iframe><div style="height:200px"></div></div></div>
+<div class="c" id="scheme-dark-in-light"><iframe class="a" src="/dark"></iframe></div>
+<div class="c" id="scheme-dark-in-dark"><iframe class="a" src="/dark" style="color-scheme:dark"></iframe></div>
+<div class="c" id="scheme-light-in-dark"><iframe class="a" src="/clear" style="color-scheme:dark"></iframe></div>
+<div class="c" id="object"><object class="a" type="text/html" data="/solid"></object></div>
+<div class="c" id="embed"><embed class="a" type="text/html" src="/solid"></div>
+<div class="c" id="sandbox"><iframe class="a" sandbox src="/solid"></iframe></div>
+<div class="c" id="data-url"><iframe class="a" src="data:text/html,<body style='margin:0;background:%23063'><div style='width:40px;height:30px;background:%23fa0'>"></iframe></div>
+<div class="c" id="written"><iframe class="a" data-write="<body style='margin:0;background:#306'><div style='width:25px;height:60px;background:#fa0'></div>"></iframe></div>
+<div class="c" id="transform-inside"><iframe class="a" src="/turned"></iframe></div>
+<div class="c" id="translate"><iframe class="a" src="/solid" style="transform:translate(13px,9px)"></iframe></div>
+<div class="c" id="scale"><iframe src="/nested" style="transform:scale(1.5);transform-origin:0 0"></iframe></div>
+<div class="c" id="rotate"><iframe class="a" src="/solid" style="transform:rotate(20deg)"></iframe></div>
+<div class="c" id="rotate-cross"><iframe class="a" src="%CROSS%/solid" style="transform:rotate(20deg)"></iframe></div>
+<div class="c" id="perspective"><div style="perspective:300px"><div style="transform-style:preserve-3d;transform:rotate3d(1,1,0,40deg);margin:16px 0 0 20px;width:100px;height:80px"><iframe src="/solid"></iframe></div></div></div>
+<div class="c" id="cube"><div style="perspective:400px"><div style="position:relative;transform-style:preserve-3d;transform:rotateX(-20deg) rotateY(30deg);margin:20px 0 0 40px;width:80px;height:80px"><div class="b" style="width:80px;height:80px;background:#fd0;transform:rotateY(90deg) translateZ(40px)"></div><iframe src="/solid" style="position:absolute;width:80px;height:80px;transform:translateZ(40px)"></iframe></div></div></div>
+<div class="c" id="backface"><iframe class="a" src="/solid" style="transform:rotateY(180deg);backface-visibility:hidden"></iframe></div>
+<div class="c" id="viewport-units"><iframe class="a" src="/units" style="width:120px;height:90px"></iframe></div>
+<script>
+for (const e of document.querySelectorAll('[data-closed]')) {
+  const f = document.createElement('iframe');
+  f.src = '%CROSS%' + e.dataset.closed;
+  f.style.cssText = 'border:0;width:100px;height:80px';
+  e.attachShadow({ mode: 'closed' }).append(f);
+}
+for (const e of document.querySelectorAll('[data-write]')) {
+  const d = e.contentDocument;
+  d.open(); d.write('<!DOCTYPE html>' + e.dataset.write); d.close();
+}
+for (const e of document.querySelectorAll('[data-scroll]')) e.scrollTop = +e.dataset.scroll;
+</script>
+</body></html>

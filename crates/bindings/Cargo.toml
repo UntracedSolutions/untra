@@ -1,0 +1,21 @@
+[package]
+name = "untra-bindings"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+build = "build.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+untra-js.workspace = true
+untra-js-core.workspace = true
+
+[build-dependencies]
+toml = "0.9"
+
+[dev-dependencies]
+workspace-hack = { version = "0.1", path = "../workspace-hack" }
+untra-js = { workspace = true, features = ["testing"] }

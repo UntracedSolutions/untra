@@ -1,0 +1,45 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>input smoke</title>
+<style>
+html, body { margin: 0; padding: 0; }
+body { width: 780px; height: 2400px; position: relative; font: 16px/20px monospace; }
+button, input { position: absolute; box-sizing: border-box; margin: 0; padding: 0; font: inherit; }
+#go { left: 200px; top: 1300px; width: 160px; height: 48px; }
+#name { left: 200px; top: 1420px; width: 240px; height: 32px; border: 1px solid #000; }
+</style></head>
+<body>
+<button id="go" type="button">go</button>
+<input id="name" type="text">
+<script>
+'use strict';
+// Регистратор всех событий ввода: тип, цель, время кадра (timeStamp, мс), координаты, кнопки, клавиша.
+const LOG = [];
+const TYPES = ['pointerover', 'pointerenter', 'pointerdown', 'pointermove', 'pointerup', 'pointerout', 'pointerleave',
+  'mouseover', 'mouseenter', 'mousedown', 'mousemove', 'mouseup', 'mouseout', 'mouseleave', 'click', 'wheel', 'scroll',
+  'keydown', 'keypress', 'keyup', 'beforeinput', 'input', 'focus', 'blur', 'focusin', 'focusout'];
+function name(n) {
+  if (!n) return null;
+  if (n === window) return 'window';
+  if (n === document) return 'document';
+  return n.id || n.nodeName.toLowerCase();
+}
+function record(e) {
+  const r = { type: e.type, target: name(e.target), trusted: e.isTrusted, t: e.timeStamp };
+  if (e instanceof MouseEvent) {
+    Object.assign(r, { x: e.clientX, y: e.clientY, buttons: e.buttons, button: e.button });
+    if (e.type === 'mousedown' || e.type === 'mouseup' || e.type === 'click') {
+      const b = e.target.getBoundingClientRect();
+      r.rect = { left: b.left, top: b.top, width: b.width, height: b.height };
+    }
+  }
+  if (e instanceof WheelEvent) r.dy = e.deltaY;
+  if (e instanceof KeyboardEvent) Object.assign(r, { key: e.key, code: e.code });
+  LOG.push(r);
+}
+for (const t of TYPES) window.addEventListener(t, record, true);
+window.__dump = async function () {
+  await new Promise(r => setTimeout(r, 100));
+  return JSON.stringify({ log: LOG.slice(), name: document.getElementById('name').value, scrollY });
+};
+</script>
+</body></html>

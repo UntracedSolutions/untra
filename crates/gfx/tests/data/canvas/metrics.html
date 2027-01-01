@@ -1,0 +1,37 @@
+<!doctype html>
+<!--
+Эталон measureText (TextMetrics) Chrome 157 для tests/canvas_text.rs. Получен локально, без сети, тем же
+Chrome эталона, что сцены (scenes.html):
+  LD_LIBRARY_PATH=/Volumes/Untra/tools/chrome-libs/root/usr/lib/x86_64-linux-gnu \
+  chrome --headless --disable-gpu --no-sandbox --enable-blink-features=ExtendedTextMetrics --user-data-dir=<tmp> --dump-dom file://<этот файл> \
+    | python3 -I crates/gfx/tests/data/canvas/pre.py > crates/gfx/tests/data/canvas/metrics.json
+Ключ: шрифт|текст|textAlign|textBaseline|direction; значение — поля TextMetrics в порядке FIELDS.
+-->
+<pre id=out></pre>
+<script>
+const FIELDS = ['width', 'actualBoundingBoxLeft', 'actualBoundingBoxRight', 'fontBoundingBoxAscent',
+  'fontBoundingBoxDescent', 'actualBoundingBoxAscent', 'actualBoundingBoxDescent', 'emHeightAscent',
+  'emHeightDescent', 'hangingBaseline', 'alphabeticBaseline', 'ideographicBaseline'];
+const FONTS = ['16px "DejaVu Sans"', 'bold 22px "DejaVu Serif"', '13px "DejaVu Sans Mono"', 'italic 20px Ubuntu',
+  '15px "Ubuntu Sans"', '2px "DejaVu Sans"', '3.5px "DejaVu Sans"', '100px "DejaVu Sans"', '10.5px "DejaVu Serif"',
+  '300 18px Ubuntu'];
+const TEXTS = ['', ' ', '  ', 'Hello', 'Cwm fjordbank glyphs', 'a b', 'jgyÅ', 'fi ffl', ' x ', 'a\tb\nc',
+  'AVAV To', '—•“”'];
+const BASELINES = ['top', 'hanging', 'middle', 'alphabetic', 'ideographic', 'bottom'];
+const ALIGNS = ['start', 'end', 'left', 'right', 'center'];
+const c = document.createElement('canvas').getContext('2d');
+const out = { fields: FIELDS, items: {} };
+function rec(font, text, align, baseline, dir) {
+  c.font = font; c.textAlign = align; c.textBaseline = baseline; c.direction = dir;
+  const m = c.measureText(text);
+  out.items[[font, text, align, baseline, dir].join('|')] = FIELDS.map(f => m[f]);
+}
+for (const font of FONTS) for (const text of TEXTS) {
+  for (const b of BASELINES) rec(font, text, 'start', b, 'ltr');
+  for (const a of ALIGNS) if (a !== 'start') rec(font, text, a, 'alphabetic', 'ltr');
+  rec(font, text, 'start', 'alphabetic', 'rtl');
+  rec(font, text, 'end', 'alphabetic', 'rtl');
+}
+out.fonts = FONTS.map(f => { c.font = f; return c.font; });
+document.getElementById('out').textContent = JSON.stringify(out);
+</script>

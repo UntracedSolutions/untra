@@ -1,0 +1,155 @@
+{
+  "example": "examples/windows-x64-chrome157-nogpu.json",
+  "cases": [
+    {
+      "file": "tests/fixtures/ua-ch-os.json",
+      "rule": "ua-ch-os",
+      "host_arch": null
+    },
+    {
+      "file": "tests/fixtures/tls-http2-version.json",
+      "rule": "tls-http2-version",
+      "host_arch": null
+    },
+    {
+      "file": "tests/fixtures/fonts-os.json",
+      "rule": "fonts-os",
+      "host_arch": null
+    },
+    {
+      "file": "tests/fixtures/gpu-os.json",
+      "rule": "gpu-os",
+      "host_arch": null
+    },
+    {
+      "file": "tests/fixtures/window-screen.json",
+      "rule": "window-screen",
+      "host_arch": null
+    },
+    {
+      "file": "tests/fixtures/accept-language.json",
+      "rule": "accept-language",
+      "host_arch": null
+    },
+    {
+      "file": "tests/fixtures/closed-sets.json",
+      "rule": "closed-sets",
+      "host_arch": null
+    },
+    {
+      "file": "tests/fixtures/arch-host.json",
+      "rule": "arch-host",
+      "host_arch": "x86_64"
+    },
+    {
+      "file": "tests/fixtures/missing-field.json",
+      "rule": "load+schema",
+      "host_arch": null
+    },
+    {
+      "file": "tests/fixtures/unknown-field.json",
+      "rule": "load+schema",
+      "host_arch": null
+    },
+    {
+      "file": "tests/fixtures/missing-brand.json",
+      "rule": "load+schema",
+      "host_arch": null
+    },
+    {
+      "file": "tests/fixtures/refresh-rate-zero.json",
+      "rule": "schema+screen-refresh-rate+window-screen",
+      "host_arch": null
+    },
+    {
+      "file": "tests/fixtures/refresh-rate-negative.json",
+      "rule": "schema+screen-refresh-rate+window-screen",
+      "host_arch": null
+    },
+    {
+      "file": "tests/fixtures/webgl-snapshot.json",
+      "rule": "gpu-snapshot+webgl-snapshot",
+      "host_arch": null
+    },
+    {
+      "file": "tests/fixtures/hardware-concurrency.json",
+      "rule": "hardware-concurrency+gpu-machine",
+      "host_arch": null
+    },
+    {
+      "file": "tests/fixtures/screen-dpr.json",
+      "rule": "schema+screen-dpr+gpu-machine",
+      "host_arch": null
+    },
+    {
+      "file": "tests/fixtures/timezone-iana.json",
+      "rule": "timezone-iana",
+      "host_arch": null
+    },
+    {
+      "file": "tests/fixtures/languages-bcp47.json",
+      "rule": "languages-bcp47",
+      "host_arch": null
+    },
+    {
+      "file": "tests/fixtures/screen-refresh-rate.json",
+      "rule": "screen-refresh-rate",
+      "host_arch": null
+    },
+    {
+      "file": "tests/fixtures/gpu-partial.json",
+      "rule": "webgl-snapshot",
+      "host_arch": null
+    },
+    {
+      "file": "tests/fixtures/gpu-machine.json",
+      "rule": "gpu-machine",
+      "host_arch": null
+    },
+    {
+      "file": "tests/fixtures/platform-version-os.json",
+      "rule": "platform-version-os",
+      "host_arch": null
+    },
+    {
+      "file": "tests/fixtures/fonts-windows-version.json",
+      "rule": "fonts-windows-version",
+      "host_arch": null
+    },
+    {
+      "file": "tests/fixtures/screen-taskbar.json",
+      "rule": "screen-taskbar",
+      "host_arch": null
+    },
+    {
+      "file": "tests/fixtures/connection-ect.json",
+      "rule": "connection-ect",
+      "host_arch": null
+    },
+    {
+      "file": "tests/fixtures/window-chrome.json",
+      "rule": "window-chrome",
+      "host_arch": null
+    },
+    {
+      "file": "tests/fixtures/orientation.json",
+      "rule": "orientation",
+      "host_arch": null
+    },
+    {
+      "file": "tests/fixtures/touch-pointer.json",
+      "rule": "touch-pointer",
+      "host_arch": null
+    },
+    {
+      "file": "tests/fixtures/navigator-pdf.json",
+      "rule": "navigator-pdf",
+      "host_arch": null
+    },
+    {
+      "file": "tests/fixtures/locale-ui.json",
+      "rule": "locale-ui",
+      "host_arch": null
+    }
+  ]
+}

@@ -1,0 +1,781 @@
+diff --git a/BUILD.gn b/BUILD.gn
+index 69357c1b..a6ecb322 100644
+--- a/BUILD.gn
++++ b/BUILD.gn
+@@ -1333,6 +1333,9 @@ config("features") {
+   if (v8_use_host_cpu_arm_features) {
+     defines += [ "V8_USE_HOST_CPU_ARM_FEATURES" ]
+   }
++  if (v8_arm64_ah_safe_fp) {
++    defines += [ "V8_ARM64_AH_SAFE_FP" ]
++  }
+   if (v8_enable_seeded_array_index_hash) {
+     defines += [ "V8_ENABLE_SEEDED_ARRAY_INDEX_HASH" ]
+   }
+diff --git a/gni/v8.gni b/gni/v8.gni
+index b0dc87c8..d22e71da 100644
+--- a/gni/v8.gni
++++ b/gni/v8.gni
+@@ -124,6 +124,10 @@ declare_args() {
+   #(where target and host have the same CPU architecture but different CPUs).
+   v8_use_host_cpu_arm_features = true
+ 
++  # arm64: emit FP sign/min/max sequences that give the same bits under
++  # FPCR.AH=0 and FPCR.AH=1 (FEAT_AFP), matching x64 code generation.
++  v8_arm64_ah_safe_fp = true
++
+   # On non-Desktop platforms, enable explicit bounds checks in the Wasm
+   # interpreter, where the bounds checking is done in the instruction handler,
+   # not using an unhandled exception filter (which also doesn't work with
+diff --git a/src/codegen/arm64/constants-arm64.h b/src/codegen/arm64/constants-arm64.h
+index 64178319..2d1af486 100644
+--- a/src/codegen/arm64/constants-arm64.h
++++ b/src/codegen/arm64/constants-arm64.h
+@@ -32,6 +32,20 @@ namespace internal {
+ // between all Code objects in the range.
+ constexpr size_t kMaxPCRelativeCodeRangeInMB = 128;
+ 
++// With FPCR.AH=1 (FEAT_AFP) FNEG/FABS/FABD/FNMUL leave a NaN's sign unchanged
++// and FMAX/FMIN return the second operand for a NaN or two zeros. When set,
++// generated code gives x64's bits under FPCR.AH=1 and the bits of stock arm64
++// code under FPCR.AH=0: where the two differ it tests FPCR.AH of the executing
++// thread (bit kFpcrAhBit) and runs either the native instruction or a sequence
++// that computes what x64 does. FNEG/FABS are replaced by integer sign-bit
++// operations, which give the same bits as FNEG/FABS under FPCR.AH=0.
++#ifdef V8_ARM64_AH_SAFE_FP
++constexpr bool kArm64AhSafeFp = true;
++#else
++constexpr bool kArm64AhSafeFp = false;
++#endif
++constexpr int kFpcrAhBit = 1;
++
+ constexpr uint8_t kInstrSize = 4;
+ constexpr uint8_t kInstrSizeLog2 = 2;
+ constexpr uint8_t kLoadLiteralScaleLog2 = 2;
+diff --git a/src/codegen/arm64/macro-assembler-arm64-inl.h b/src/codegen/arm64/macro-assembler-arm64-inl.h
+index 97ff415f..59dfc67a 100644
+--- a/src/codegen/arm64/macro-assembler-arm64-inl.h
++++ b/src/codegen/arm64/macro-assembler-arm64-inl.h
+@@ -666,11 +666,6 @@ void MacroAssembler::Extr(const Register& rd, const Register& rn,
+   extr(rd, rn, rm, lsb);
+ }
+ 
+-void MacroAssembler::Fabs(const VRegister& fd, const VRegister& fn) {
+-  DCHECK(allow_macro_instructions());
+-  fabs(fd, fn);
+-}
+-
+ void MacroAssembler::Fadd(const VRegister& fd, const VRegister& fn,
+                           const VRegister& fm) {
+   DCHECK(allow_macro_instructions());
+@@ -781,24 +776,12 @@ void MacroAssembler::Fmadd(const VRegister& fd, const VRegister& fn,
+   fmadd(fd, fn, fm, fa);
+ }
+ 
+-void MacroAssembler::Fmax(const VRegister& fd, const VRegister& fn,
+-                          const VRegister& fm) {
+-  DCHECK(allow_macro_instructions());
+-  fmax(fd, fn, fm);
+-}
+-
+ void MacroAssembler::Fmaxnm(const VRegister& fd, const VRegister& fn,
+                             const VRegister& fm) {
+   DCHECK(allow_macro_instructions());
+   fmaxnm(fd, fn, fm);
+ }
+ 
+-void MacroAssembler::Fmin(const VRegister& fd, const VRegister& fn,
+-                          const VRegister& fm) {
+-  DCHECK(allow_macro_instructions());
+-  fmin(fd, fn, fm);
+-}
+-
+ void MacroAssembler::Fminnm(const VRegister& fd, const VRegister& fn,
+                             const VRegister& fm) {
+   DCHECK(allow_macro_instructions());
+diff --git a/src/codegen/arm64/macro-assembler-arm64.cc b/src/codegen/arm64/macro-assembler-arm64.cc
+index 0da0f6d5..1f254048 100644
+--- a/src/codegen/arm64/macro-assembler-arm64.cc
++++ b/src/codegen/arm64/macro-assembler-arm64.cc
+@@ -35,6 +35,13 @@
+ 
+ #define __ ACCESS_MASM(masm)
+ 
++#ifdef V8_ARM64_AH_SAFE_FP
++// Link-time marker for embedders: this V8 emits arm64 FP code that gives the
++// same bits under FPCR.AH=0 and FPCR.AH=1. An embedder that references it
++// fails to link against a V8 without the AH-safe code generation.
++extern "C" V8_EXPORT const uint32_t untra_v8_arm64_ah_safe_fp = 1;
++#endif
++
+ namespace v8 {
+ namespace internal {
+ 
+@@ -632,6 +639,283 @@ void MacroAssembler::Movi(const VRegister& vd, uint64_t imm, Shift shift,
+   }
+ }
+ 
++namespace {
++
++VRegister ByteLanes(const VRegister& v) {
++  return v.Is64Bits() ? v.V8B() : v.V16B();
++}
++
++VRegister AcquireLike(UseScratchRegisterScope* temps, const VRegister& v) {
++  return VRegister::Create(temps->AcquireQ().code(), v.SizeInBits(),
++                           v.LaneCount());
++}
++
++// Bits below the quiet bit of a NaN: sign, exponent and quiet bit are 13 bits
++// in a double, 10 in a float and 7 in a half (psrlq/psrld 13/10 on x64).
++int NaNPayloadShift(const VRegister& v) {
++  switch (v.LaneSizeInBits()) {
++    case kDRegSizeInBits:
++      return 13;
++    case kSRegSizeInBits:
++      return 10;
++    case kHRegSizeInBits:
++      return 7;
++    default:
++      UNREACHABLE();
++  }
++}
++
++}  // namespace
++
++void MacroAssembler::JumpIfFpcrAh(Label* target) {
++  UseScratchRegisterScope temps(this);
++  Register fpcr = temps.AcquireX();
++  Mrs(fpcr, FPCR);
++  Tbnz(fpcr, kFpcrAhBit, target);
++}
++
++void MacroAssembler::Fabd(const VRegister& fd, const VRegister& fn,
++                          const VRegister& fm) {
++  DCHECK(allow_macro_instructions());
++  if (!kArm64AhSafeFp) {
++    fabd(fd, fn, fm);
++    return;
++  }
++  // FABD keeps the sign of a NaN difference under FPCR.AH=1; x64 subtracts
++  // and clears the sign bit (andpd).
++  Label ah, done;
++  JumpIfFpcrAh(&ah);
++  fabd(fd, fn, fm);
++  B(&done);
++  Bind(&ah);
++  Fsub(fd, fn, fm);
++  Fabs(fd, fd);
++  Bind(&done);
++}
++
++void MacroAssembler::Fnmul(const VRegister& fd, const VRegister& fn,
++                           const VRegister& fm, FnmulOrigin origin) {
++  DCHECK(allow_macro_instructions());
++  if (!kArm64AhSafeFp) {
++    fnmul(fd, fn, fm);
++    return;
++  }
++  // FNMUL does not negate a NaN product under FPCR.AH=1; x64 multiplies and
++  // flips the sign bit (xorpd) of the value the graph negates.
++  Label ah, done;
++  JumpIfFpcrAh(&ah);
++  fnmul(fd, fn, fm);
++  B(&done);
++  Bind(&ah);
++  switch (origin) {
++    case FnmulOrigin::kNegOfMul:
++      Fmul(fd, fn, fm);
++      Fneg(fd, fd);
++      break;
++    case FnmulOrigin::kMulNegLhs:
++    case FnmulOrigin::kMulNegRhs: {
++      UseScratchRegisterScope temps(this);
++      VRegister negated = temps.AcquireSameSizeAs(fd);
++      Fneg(negated, fn);
++      if (origin == FnmulOrigin::kMulNegLhs) {
++        Fmul(fd, negated, fm);
++      } else {
++        Fmul(fd, fm, negated);
++      }
++      break;
++    }
++  }
++  Bind(&done);
++}
++
++void MacroAssembler::Fabs(const VRegister& fd, const VRegister& fn) {
++  DCHECK(allow_macro_instructions());
++  if (!kArm64AhSafeFp) {
++    fabs(fd, fn);
++    return;
++  }
++  // FABS keeps the sign of a NaN under FPCR.AH=1; clear the sign bit with
++  // integer operations, like andpd on x64.
++  if (fd.Is1D() || fd.Is1S()) {
++    UseScratchRegisterScope temps(this);
++    if (fd.Is1D()) {
++      Register t = temps.AcquireX();
++      Fmov(t, fn);
++      And(t, t, 0x7fff'ffff'ffff'ffffULL);
++      Fmov(fd, t);
++    } else {
++      Register t = temps.AcquireW();
++      Fmov(t, fn);
++      And(t, t, 0x7fff'ffffU);
++      Fmov(fd, t);
++    }
++    return;
++  }
++  VRegister d = fd.Is1H() ? fd.V4H() : fd;
++  VRegister n = fn.Is1H() ? fn.V4H() : fn;
++  Shl(d, n, 1);
++  Ushr(d, d, 1);
++}
++
++void MacroAssembler::Fneg(const VRegister& fd, const VRegister& fn) {
++  DCHECK(allow_macro_instructions());
++  if (!kArm64AhSafeFp) {
++    fneg(fd, fn);
++    return;
++  }
++  // FNEG keeps the sign of a NaN under FPCR.AH=1; flip the sign bit with
++  // integer operations, like xorpd on x64.
++  UseScratchRegisterScope temps(this);
++  if (fd.Is1D() || fd.Is1S()) {
++    if (fd.Is1D()) {
++      Register t = temps.AcquireX();
++      Fmov(t, fn);
++      Eor(t, t, 0x8000'0000'0000'0000ULL);
++      Fmov(fd, t);
++    } else {
++      Register t = temps.AcquireW();
++      Fmov(t, fn);
++      Eor(t, t, 0x8000'0000U);
++      Fmov(fd, t);
++    }
++    return;
++  }
++  VRegister d = fd.Is1H() ? fd.V4H() : fd;
++  VRegister n = fn.Is1H() ? fn.V4H() : fn;
++  VRegister sign = d != n ? d : AcquireLike(&temps, d);
++  Cmeq(sign, sign, sign);
++  Shl(sign, sign, d.LaneSizeInBits() - 1);
++  Eor(ByteLanes(d), ByteLanes(n), ByteLanes(sign));
++}
++
++void MacroAssembler::Fmax(const VRegister& fd, const VRegister& fn,
++                          const VRegister& fm) {
++  DCHECK(allow_macro_instructions());
++  if (!kArm64AhSafeFp || fd.Is1H()) {
++    fmax(fd, fn, fm);
++    return;
++  }
++  Label ah, done;
++  JumpIfFpcrAh(&ah);
++  fmax(fd, fn, fm);
++  B(&done);
++  Bind(&ah);
++  if (fd.IsScalar()) {
++    // x64 (kSSEFloat64Max, Liftoff): the larger value, +0 over -0, and 0/0
++    // for a NaN input. FMAXNM gives the first two independently of FPCR.AH.
++    Fcmp(fn, fm);
++    Fmaxnm(fd, fn, fm);
++    B(vc, &done);
++    Fmov(fd, fd.Is1D() ? xzr : wzr);
++    Fdiv(fd, fd, fd);
++    Bind(&done);
++    return;
++  }
++  // x64 F64x2Max/F32x4Max: maxpd in both operand orders, merge, canonicalize.
++  // maxpd(a, b) is a > b ? a : b.
++  UseScratchRegisterScope temps(this);
++  VRegister s = AcquireLike(&temps, fd);
++  VRegister t = fd != fn && fd != fm ? fd : AcquireLike(&temps, fd);
++  Fcmgt(s, fn, fm);
++  Bsl(ByteLanes(s), ByteLanes(fn), ByteLanes(fm));
++  Fcmgt(t, fm, fn);
++  Bsl(ByteLanes(t), ByteLanes(fm), ByteLanes(fn));
++  // Find discrepancies.
++  Eor(ByteLanes(t), ByteLanes(t), ByteLanes(s));
++  // Propagate NaNs, which may be non-canonical.
++  Orr(ByteLanes(s), ByteLanes(s), ByteLanes(t));
++  // Propagate sign discrepancy and (subtle) quiet NaNs.
++  Fsub(s, s, t);
++  // Canonicalize NaNs by clearing the payload. A NaN in t makes s a NaN, so
++  // cmpunordpd(t, s) is "s is NaN".
++  Fcmeq(t, s, s);
++  Mvn(ByteLanes(t), ByteLanes(t));
++  Ushr(t, t, NaNPayloadShift(t));
++  Bic(ByteLanes(fd), ByteLanes(s), ByteLanes(t));
++  Bind(&done);
++}
++
++void MacroAssembler::Fmin(const VRegister& fd, const VRegister& fn,
++                          const VRegister& fm) {
++  DCHECK(allow_macro_instructions());
++  if (!kArm64AhSafeFp || fd.Is1H()) {
++    fmin(fd, fn, fm);
++    return;
++  }
++  Label ah, done;
++  JumpIfFpcrAh(&ah);
++  fmin(fd, fn, fm);
++  B(&done);
++  Bind(&ah);
++  if (fd.IsScalar()) {
++    // x64 (kSSEFloat64Min, Liftoff): the smaller value, -0 over +0, and 0/0
++    // for a NaN input. FMINNM gives the first two independently of FPCR.AH.
++    Fcmp(fn, fm);
++    Fminnm(fd, fn, fm);
++    B(vc, &done);
++    Fmov(fd, fd.Is1D() ? xzr : wzr);
++    Fdiv(fd, fd, fd);
++    Bind(&done);
++    return;
++  }
++  // x64 F64x2Min/F32x4Min: the minimum with -0 below +0, and a NaN input gives
++  // a NaN with the sign set and an empty payload.
++  UseScratchRegisterScope temps(this);
++  VRegister ordered = AcquireLike(&temps, fd);
++  VRegister t = fd != fn && fd != fm ? fd : AcquireLike(&temps, fd);
++  Fcmeq(ordered, fn, fn);
++  Fcmeq(t, fm, fm);
++  And(ByteLanes(ordered), ByteLanes(ordered), ByteLanes(t));
++  Fminnm(fd, fn, fm);
++  Orn(ByteLanes(fd), ByteLanes(fd), ByteLanes(ordered));
++  Mvn(ByteLanes(ordered), ByteLanes(ordered));
++  Ushr(ordered, ordered, NaNPayloadShift(ordered));
++  Bic(ByteLanes(fd), ByteLanes(fd), ByteLanes(ordered));
++  Bind(&done);
++}
++
++void MacroAssembler::RelaxedFmin(const VRegister& vd, const VRegister& vn,
++                                 const VRegister& vm) {
++  DCHECK(allow_macro_instructions());
++  if (!kArm64AhSafeFp) {
++    fmin(vd, vn, vm);
++    return;
++  }
++  Label ah, done;
++  JumpIfFpcrAh(&ah);
++  fmin(vd, vn, vm);
++  B(&done);
++  Bind(&ah);
++  // minps/minpd(vn, vm) = vm > vn ? vn : vm.
++  UseScratchRegisterScope temps(this);
++  VRegister mask = vd != vn && vd != vm ? vd : AcquireLike(&temps, vd);
++  Fcmgt(mask, vm, vn);
++  Bsl(ByteLanes(mask), ByteLanes(vn), ByteLanes(vm));
++  if (mask != vd) Mov(ByteLanes(vd), ByteLanes(mask));
++  Bind(&done);
++}
++
++void MacroAssembler::RelaxedFmax(const VRegister& vd, const VRegister& vn,
++                                 const VRegister& vm) {
++  DCHECK(allow_macro_instructions());
++  if (!kArm64AhSafeFp) {
++    fmax(vd, vn, vm);
++    return;
++  }
++  Label ah, done;
++  JumpIfFpcrAh(&ah);
++  fmax(vd, vn, vm);
++  B(&done);
++  Bind(&ah);
++  // maxps/maxpd(vn, vm) = vn > vm ? vn : vm.
++  UseScratchRegisterScope temps(this);
++  VRegister mask = vd != vn && vd != vm ? vd : AcquireLike(&temps, vd);
++  Fcmgt(mask, vn, vm);
++  Bsl(ByteLanes(mask), ByteLanes(vn), ByteLanes(vm));
++  if (mask != vd) Mov(ByteLanes(vd), ByteLanes(mask));
++  Bind(&done);
++}
++
+ void MacroAssembler::Movi(const VRegister& vd, uint64_t hi, uint64_t lo) {
+   // TODO(v8:11033): Move 128-bit values in a more efficient way.
+   DCHECK(vd.Is128Bits());
+diff --git a/src/codegen/arm64/macro-assembler-arm64.h b/src/codegen/arm64/macro-assembler-arm64.h
+index 31b9c5be..7f337c77 100644
+--- a/src/codegen/arm64/macro-assembler-arm64.h
++++ b/src/codegen/arm64/macro-assembler-arm64.h
+@@ -336,7 +336,6 @@ class V8_EXPORT_PRIVATE MacroAssembler : public MacroAssemblerBase {
+   V(fminnmv, Fminnmv)            \
+   V(fminp, Fminp)                \
+   V(fminv, Fminv)                \
+-  V(fneg, Fneg)                  \
+   V(frecpe, Frecpe)              \
+   V(frecpx, Frecpx)              \
+   V(frinta, Frinta)              \
+@@ -428,7 +427,6 @@ class V8_EXPORT_PRIVATE MacroAssembler : public MacroAssemblerBase {
+   V(cmhs, Cmhs)                  \
+   V(cmtst, Cmtst)                \
+   V(eor, Eor)                    \
+-  V(fabd, Fabd)                  \
+   V(facge, Facge)                \
+   V(facgt, Facgt)                \
+   V(faddp, Faddp)                \
+@@ -442,7 +440,6 @@ class V8_EXPORT_PRIVATE MacroAssembler : public MacroAssemblerBase {
+   V(fmla, Fmla)                  \
+   V(fmls, Fmls)                  \
+   V(fmulx, Fmulx)                \
+-  V(fnmul, Fnmul)                \
+   V(frecps, Frecps)              \
+   V(frsqrts, Frsqrts)            \
+   V(mla, Mla)                    \
+@@ -1262,17 +1259,37 @@ class V8_EXPORT_PRIVATE MacroAssembler : public MacroAssemblerBase {
+                    const VRegister& fm);
+   inline void Fcmp(const VRegister& fn, const VRegister& fm);
+   inline void Fcmp(const VRegister& fn, double value);
+-  inline void Fabs(const VRegister& fd, const VRegister& fn);
++  // With kArm64AhSafeFp (see constants-arm64.h) Fabs, Fneg, Fabd, Fnmul, Fmax,
++  // Fmin and the relaxed variants give stock arm64 bits under FPCR.AH=0 and
++  // x64's bits under FPCR.AH=1.
++  void Fabs(const VRegister& fd, const VRegister& fn);
++  void Fneg(const VRegister& fd, const VRegister& fn);
++  void Fabd(const VRegister& fd, const VRegister& fn, const VRegister& fm);
++  // Which graph a scalar FNMUL stands for (instruction selector folds): x64
++  // computes it as written, with the sign flip on the marked value.
++  enum class FnmulOrigin {
++    kNegOfMul,   // -(fn * fm)
++    kMulNegLhs,  // (-fn) * fm
++    kMulNegRhs,  // fm * (-fn)
++  };
++  void Fnmul(const VRegister& fd, const VRegister& fn, const VRegister& fm,
++             FnmulOrigin origin = FnmulOrigin::kNegOfMul);
++  // Branches to |target| when FPCR.AH of the executing thread is set.
++  void JumpIfFpcrAh(Label* target);
+   inline void Fmul(const VRegister& fd, const VRegister& fn,
+                    const VRegister& fm);
+   inline void Fsub(const VRegister& fd, const VRegister& fn,
+                    const VRegister& fm);
+   inline void Fdiv(const VRegister& fd, const VRegister& fn,
+                    const VRegister& fm);
+-  inline void Fmax(const VRegister& fd, const VRegister& fn,
+-                   const VRegister& fm);
+-  inline void Fmin(const VRegister& fd, const VRegister& fn,
+-                   const VRegister& fm);
++  void Fmax(const VRegister& fd, const VRegister& fn, const VRegister& fm);
++  void Fmin(const VRegister& fd, const VRegister& fn, const VRegister& fm);
++  // Wasm relaxed min/max as on x64 (minps/minpd and maxps/maxpd):
++  // fn < fm ? fn : fm and fn > fm ? fn : fm per lane.
++  void RelaxedFmin(const VRegister& vd, const VRegister& vn,
++                   const VRegister& vm);
++  void RelaxedFmax(const VRegister& vd, const VRegister& vn,
++                   const VRegister& vm);
+   inline void Rbit(const Register& rd, const Register& rn);
+   inline void Rev(const Register& rd, const Register& rn);
+ 
+diff --git a/src/compiler/backend/arm64/code-generator-arm64.cc b/src/compiler/backend/arm64/code-generator-arm64.cc
+index e6f536cc..3cde4344 100644
+--- a/src/compiler/backend/arm64/code-generator-arm64.cc
++++ b/src/compiler/backend/arm64/code-generator-arm64.cc
+@@ -2308,7 +2308,9 @@ CodeGenerator::CodeGenResult CodeGenerator::AssembleArchInstruction(
+       break;
+     case kArm64Float32Fnmul: {
+       __ Fnmul(i.OutputFloat32Register(), i.InputFloat32Register(0),
+-               i.InputFloat32Register(1));
++               i.InputFloat32Register(1),
++               static_cast<MacroAssembler::FnmulOrigin>(
++                   MiscField::decode(instr->opcode())));
+       break;
+     }
+     case kArm64Float32Move:
+@@ -2384,7 +2386,9 @@ CodeGenerator::CodeGenResult CodeGenerator::AssembleArchInstruction(
+       break;
+     case kArm64Float64Fnmul:
+       __ Fnmul(i.OutputDoubleRegister(), i.InputDoubleRegister(0),
+-               i.InputDoubleRegister(1));
++               i.InputDoubleRegister(1),
++               static_cast<MacroAssembler::FnmulOrigin>(
++                   MiscField::decode(instr->opcode())));
+       break;
+     case kArm64Float32ToFloat64:
+       __ Fcvt(i.OutputDoubleRegister(), i.InputDoubleRegister(0).S());
+@@ -3098,6 +3102,8 @@ CodeGenerator::CodeGenResult CodeGenerator::AssembleArchInstruction(
+   }
+       SIMD_BINOP_LANE_SIZE_CASE(kArm64FMin, Fmin);
+       SIMD_BINOP_LANE_SIZE_CASE(kArm64FMax, Fmax);
++      SIMD_BINOP_LANE_SIZE_CASE(kArm64FRelaxedMin, RelaxedFmin);
++      SIMD_BINOP_LANE_SIZE_CASE(kArm64FRelaxedMax, RelaxedFmax);
+       SIMD_UNOP_LANE_SIZE_CASE(kArm64FAbs, Fabs);
+       SIMD_UNOP_LANE_SIZE_CASE(kArm64FSqrt, Fsqrt);
+       SIMD_BINOP_LANE_SIZE_CASE(kArm64FAdd, Fadd);
+diff --git a/src/compiler/backend/arm64/instruction-codes-arm64.h b/src/compiler/backend/arm64/instruction-codes-arm64.h
+index d2eb53ab..a7e1a167 100644
+--- a/src/compiler/backend/arm64/instruction-codes-arm64.h
++++ b/src/compiler/backend/arm64/instruction-codes-arm64.h
+@@ -148,6 +148,8 @@ namespace compiler {
+   V(Arm64FDiv)                          \
+   V(Arm64FMin)                          \
+   V(Arm64FMax)                          \
++  V(Arm64FRelaxedMin)                   \
++  V(Arm64FRelaxedMax)                   \
+   V(Arm64FEq)                           \
+   V(Arm64FNe)                           \
+   V(Arm64FLt)                           \
+diff --git a/src/compiler/backend/arm64/instruction-scheduler-arm64.cc b/src/compiler/backend/arm64/instruction-scheduler-arm64.cc
+index 2a7f231e..afb0fc0a 100644
+--- a/src/compiler/backend/arm64/instruction-scheduler-arm64.cc
++++ b/src/compiler/backend/arm64/instruction-scheduler-arm64.cc
+@@ -191,6 +191,8 @@ ArchInstResource InstructionScheduler::GetInstructionResource(
+     case kArm64FDiv:
+     case kArm64FMin:
+     case kArm64FMax:
++    case kArm64FRelaxedMin:
++    case kArm64FRelaxedMax:
+     case kArm64FEq:
+     case kArm64FNe:
+     case kArm64FLt:
+@@ -613,6 +615,8 @@ int InstructionScheduler::GetTargetInstructionFlags(
+     case kArm64FDiv:
+     case kArm64FMin:
+     case kArm64FMax:
++    case kArm64FRelaxedMin:
++    case kArm64FRelaxedMax:
+     case kArm64FEq:
+     case kArm64FNe:
+     case kArm64FLt:
+diff --git a/src/compiler/backend/arm64/instruction-selector-arm64.cc b/src/compiler/backend/arm64/instruction-selector-arm64.cc
+index 19bea28c..334c0e71 100644
+--- a/src/compiler/backend/arm64/instruction-selector-arm64.cc
++++ b/src/compiler/backend/arm64/instruction-selector-arm64.cc
+@@ -4809,9 +4809,11 @@ void InstructionSelector::VisitFloat32Mul(OpIndex node) {
+   const FloatBinopOp& mul = this->Get(node).template Cast<FloatBinopOp>();
+   const Operation& lhs = this->Get(mul.left());
+ 
++  // MiscField: MacroAssembler::FnmulOrigin (1 — (-in0) * in1, 2 —
++  // in1 * (-in0)) for the x64 sequence under FPCR.AH=1.
+   if (!ensure_deterministic_nan_ && lhs.Is<Opmask::kFloat32Negate>() &&
+       CanCover(node, mul.left())) {
+-    Emit(kArm64Float32Fnmul, g.DefineAsRegister(node),
++    Emit(kArm64Float32Fnmul | MiscField::encode(1), g.DefineAsRegister(node),
+          g.UseRegister(lhs.input(0)), g.UseRegister(mul.right()));
+     return;
+   }
+@@ -4819,7 +4821,7 @@ void InstructionSelector::VisitFloat32Mul(OpIndex node) {
+   const Operation& rhs = this->Get(mul.right());
+   if (!ensure_deterministic_nan_ && rhs.Is<Opmask::kFloat32Negate>() &&
+       CanCover(node, mul.right())) {
+-    Emit(kArm64Float32Fnmul, g.DefineAsRegister(node),
++    Emit(kArm64Float32Fnmul | MiscField::encode(2), g.DefineAsRegister(node),
+          g.UseRegister(rhs.input(0)), g.UseRegister(mul.left()));
+     return;
+   }
+@@ -4924,15 +4926,16 @@ void InstructionSelector::VisitFloat64Mul(OpIndex node) {
+   Arm64OperandGenerator g(this);
+   const FloatBinopOp& mul = this->Get(node).template Cast<FloatBinopOp>();
+   const Operation& lhs = this->Get(mul.left());
++  // MiscField: MacroAssembler::FnmulOrigin, as in VisitFloat32Mul.
+   if (lhs.Is<Opmask::kFloat64Negate>() && CanCover(node, mul.left())) {
+-    Emit(kArm64Float64Fnmul, g.DefineAsRegister(node),
++    Emit(kArm64Float64Fnmul | MiscField::encode(1), g.DefineAsRegister(node),
+          g.UseRegister(lhs.input(0)), g.UseRegister(mul.right()));
+     return;
+   }
+ 
+   const Operation& rhs = this->Get(mul.right());
+   if (rhs.Is<Opmask::kFloat64Negate>() && CanCover(node, mul.right())) {
+-    Emit(kArm64Float64Fnmul, g.DefineAsRegister(node),
++    Emit(kArm64Float64Fnmul | MiscField::encode(2), g.DefineAsRegister(node),
+          g.UseRegister(rhs.input(0)), g.UseRegister(mul.left()));
+     return;
+   }
+@@ -5217,15 +5220,15 @@ void InstructionSelector::VisitInt64AbsWithOverflow(OpIndex node) {
+   V(F64x2Add, kArm64FAdd, LaneSize::kL64)                          \
+   V(F64x2Sub, kArm64FSub, LaneSize::kL64)                          \
+   V(F64x2Div, kArm64FDiv, LaneSize::kL64)                          \
+-  V(F64x2RelaxedMin, kArm64FMin, LaneSize::kL64)                   \
+-  V(F64x2RelaxedMax, kArm64FMax, LaneSize::kL64)                   \
++  V(F64x2RelaxedMin, kArm64FRelaxedMin, LaneSize::kL64)            \
++  V(F64x2RelaxedMax, kArm64FRelaxedMax, LaneSize::kL64)            \
+   V(F32x4Min, kArm64FMin, LaneSize::kL32)                          \
+   V(F32x4Max, kArm64FMax, LaneSize::kL32)                          \
+   V(F32x4Add, kArm64FAdd, LaneSize::kL32)                          \
+   V(F32x4Sub, kArm64FSub, LaneSize::kL32)                          \
+   V(F32x4Div, kArm64FDiv, LaneSize::kL32)                          \
+-  V(F32x4RelaxedMin, kArm64FMin, LaneSize::kL32)                   \
+-  V(F32x4RelaxedMax, kArm64FMax, LaneSize::kL32)                   \
++  V(F32x4RelaxedMin, kArm64FRelaxedMin, LaneSize::kL32)            \
++  V(F32x4RelaxedMax, kArm64FRelaxedMax, LaneSize::kL32)            \
+   V(F16x8Add, kArm64FAdd, LaneSize::kL16)                          \
+   V(F16x8Sub, kArm64FSub, LaneSize::kL16)                          \
+   V(F16x8Div, kArm64FDiv, LaneSize::kL16)                          \
+diff --git a/src/compiler/simplified-operator-reducer.cc b/src/compiler/simplified-operator-reducer.cc
+index 1714eb3d..ede8a92f 100644
+--- a/src/compiler/simplified-operator-reducer.cc
++++ b/src/compiler/simplified-operator-reducer.cc
+@@ -17,6 +17,7 @@
+ #include "src/compiler/simplified-operator.h"
+ #include "src/heap/factory-inl.h"
+ #include "src/numbers/conversions-inl.h"
++#include "src/numbers/ieee754.h"
+ 
+ namespace v8 {
+ namespace internal {
+@@ -301,7 +302,7 @@ Reduction SimplifiedOperatorReducer::Reduce(Node* node) {
+     case IrOpcode::kNumberAbs: {
+       NumberMatcher m(node->InputAt(0));
+       if (m.HasResolvedValue()) {
+-        return ReplaceNumber(std::fabs(m.ResolvedValue()));
++        return ReplaceNumber(math::bitwise_abs(m.ResolvedValue()));
+       }
+       break;
+     }
+diff --git a/src/maglev/arm64/maglev-ir-arm64.cc b/src/maglev/arm64/maglev-ir-arm64.cc
+index 8db266fe..9fcc0839 100644
+--- a/src/maglev/arm64/maglev-ir-arm64.cc
++++ b/src/maglev/arm64/maglev-ir-arm64.cc
+@@ -878,7 +878,24 @@ void Float64Min::GenerateCode(MaglevAssembler* masm,
+   DoubleRegister right = ToDoubleRegister(RightInput());
+   DoubleRegister out = ToDoubleRegister(result());
+ 
+-  __ fmin(out, left, right);
++  if (kArm64AhSafeFp) {
++    // As Float64MinMaxHelper on x64: the smaller value with -0 below +0, and
++    // all-ones bits (pcmpeqd) for a NaN input. FMIN/FMAX differ under
++    // FPCR.AH=1; FMINNM does not.
++    // Under FPCR.AH=0 the native instruction, as stock arm64.
++    Label ah, done;
++    __ JumpIfFpcrAh(&ah);
++    __ fmin(out, left, right);
++    __ B(&done);
++    __ bind(&ah);
++    __ Fcmp(left, right);
++    __ Fminnm(out, left, right);
++    __ B(vc, &done);
++    __ Movi(out.V2D(), 0xffff'ffff'ffff'ffff);
++    __ bind(&done);
++  } else {
++    __ fmin(out, left, right);
++  }
+ }
+ 
+ void Float64Max::SetValueLocationConstraints() {
+@@ -902,7 +919,24 @@ void Float64Max::GenerateCode(MaglevAssembler* masm,
+   DoubleRegister right = ToDoubleRegister(RightInput());
+   DoubleRegister out = ToDoubleRegister(result());
+ 
+-  __ fmax(out, left, right);
++  if (kArm64AhSafeFp) {
++    // As Float64MinMaxHelper on x64: the larger value with +0 above -0, and
++    // all-ones bits (pcmpeqd) for a NaN input. FMIN/FMAX differ under
++    // FPCR.AH=1; FMAXNM does not.
++    // Under FPCR.AH=0 the native instruction, as stock arm64.
++    Label ah, done;
++    __ JumpIfFpcrAh(&ah);
++    __ fmax(out, left, right);
++    __ B(&done);
++    __ bind(&ah);
++    __ Fcmp(left, right);
++    __ Fmaxnm(out, left, right);
++    __ B(vc, &done);
++    __ Movi(out.V2D(), 0xffff'ffff'ffff'ffff);
++    __ bind(&done);
++  } else {
++    __ fmax(out, left, right);
++  }
+ }
+ 
+ int Float64Ieee754Unary::MaxCallStackArgs() const { return 0; }
+diff --git a/src/maglev/maglev-graph-optimizer.cc b/src/maglev/maglev-graph-optimizer.cc
+index 2e4407d7..216cbf89 100644
+--- a/src/maglev/maglev-graph-optimizer.cc
++++ b/src/maglev/maglev-graph-optimizer.cc
+@@ -22,6 +22,7 @@
+ #include "src/maglev/maglev-reducer-inl.h"
+ #include "src/maglev/maglev-reducer.h"
+ #include "src/maglev/maglev-tracer.h"
++#include "src/numbers/ieee754.h"
+ #include "src/objects/objects-inl.h"
+ 
+ namespace v8 {
+@@ -3101,7 +3102,8 @@ ProcessResult MaglevGraphOptimizer::VisitFloat64Abs(
+           UseRepresentation::kFloat64, node->input_node(0),
+           TaggedToFloat64ConversionType::kNumberOrOddball)) {
+     return ReplaceWith(
+-        reducer_.GetFloat64Constant(std::abs(cst.value().get_scalar())));
++        reducer_.GetFloat64Constant(
++            math::bitwise_abs(cst.value().get_scalar())));
+   }
+   return ProcessResult::kContinue;
+ }
+diff --git a/src/maglev/maglev-reducer-inl.h b/src/maglev/maglev-reducer-inl.h
+index 7e3cb806..58e09243 100644
+--- a/src/maglev/maglev-reducer-inl.h
++++ b/src/maglev/maglev-reducer-inl.h
+@@ -3769,7 +3769,7 @@ MaybeReduceResult MaglevReducer<BaseT>::TryFoldFloat64UnaryOperationForToNumber(
+   const double scalar = cst->get_scalar();
+   switch (kOperation) {
+     case Operation::kNegate:
+-      return GetNumberConstant(-scalar);
++      return GetNumberConstant(math::bitwise_negate(scalar));
+     case Operation::kIncrement:
+       return GetNumberConstant(scalar + 1);
+     case Operation::kDecrement:
+diff --git a/src/numbers/ieee754.h b/src/numbers/ieee754.h
+index 78116f60..0ba15236 100644
+--- a/src/numbers/ieee754.h
++++ b/src/numbers/ieee754.h
+@@ -5,9 +5,25 @@
+ #ifndef V8_NUMBERS_IEEE754_H_
+ #define V8_NUMBERS_IEEE754_H_
+ 
++#include <cstdint>
++
+ #include "src/base/macros.h"
+ namespace v8::internal::math {
+ 
++// -x and |x| as x64 computes them (xorpd/andpd): the sign bit of a NaN is
++// flipped or cleared as well. Clang lowers -x and std::abs(x), and also
++// sign-bit arithmetic on the bits of a double, to FNEG/FABS, which keep the
++// sign of a NaN under FPCR.AH=1 on arm64; the volatile read keeps the
++// operation on integer registers.
++inline double bitwise_negate(double x) {
++  volatile uint64_t bits = base::bit_cast<uint64_t>(x);
++  return base::bit_cast<double>(bits ^ (uint64_t{1} << 63));
++}
++inline double bitwise_abs(double x) {
++  volatile uint64_t bits = base::bit_cast<uint64_t>(x);
++  return base::bit_cast<double>(bits & ~(uint64_t{1} << 63));
++}
++
+ // Returns |x| to the power of |y|.
+ // The result of base ** exponent when base is 1 or -1 and exponent is
+ // +Infinity or -Infinity differs from IEEE 754-2008. The first edition
+diff --git a/src/wasm/baseline/arm64/liftoff-assembler-arm64-inl.h b/src/wasm/baseline/arm64/liftoff-assembler-arm64-inl.h
+index 31c0782a..142cda91 100644
+--- a/src/wasm/baseline/arm64/liftoff-assembler-arm64-inl.h
++++ b/src/wasm/baseline/arm64/liftoff-assembler-arm64-inl.h
+@@ -2854,13 +2854,13 @@ void LiftoffAssembler::emit_f64x2_pmax(LiftoffRegister dst, LiftoffRegister lhs,
+ void LiftoffAssembler::emit_f64x2_relaxed_min(LiftoffRegister dst,
+                                               LiftoffRegister lhs,
+                                               LiftoffRegister rhs) {
+-  Fmin(dst.fp().V2D(), lhs.fp().V2D(), rhs.fp().V2D());
++  RelaxedFmin(dst.fp().V2D(), lhs.fp().V2D(), rhs.fp().V2D());
+ }
+ 
+ void LiftoffAssembler::emit_f64x2_relaxed_max(LiftoffRegister dst,
+                                               LiftoffRegister lhs,
+                                               LiftoffRegister rhs) {
+-  Fmax(dst.fp().V2D(), lhs.fp().V2D(), rhs.fp().V2D());
++  RelaxedFmax(dst.fp().V2D(), lhs.fp().V2D(), rhs.fp().V2D());
+ }
+ 
+ void LiftoffAssembler::emit_f64x2_convert_low_i32x4_s(LiftoffRegister dst,
+@@ -2973,13 +2973,13 @@ void LiftoffAssembler::emit_f32x4_max(LiftoffRegister dst, LiftoffRegister lhs,
+ void LiftoffAssembler::emit_f32x4_relaxed_min(LiftoffRegister dst,
+                                               LiftoffRegister lhs,
+                                               LiftoffRegister rhs) {
+-  Fmin(dst.fp().V4S(), lhs.fp().V4S(), rhs.fp().V4S());
++  RelaxedFmin(dst.fp().V4S(), lhs.fp().V4S(), rhs.fp().V4S());
+ }
+ 
+ void LiftoffAssembler::emit_f32x4_relaxed_max(LiftoffRegister dst,
+                                               LiftoffRegister lhs,
+                                               LiftoffRegister rhs) {
+-  Fmax(dst.fp().V4S(), lhs.fp().V4S(), rhs.fp().V4S());
++  RelaxedFmax(dst.fp().V4S(), lhs.fp().V4S(), rhs.fp().V4S());
+ }
+ 
+ void LiftoffAssembler::emit_f32x4_pmin(LiftoffRegister dst, LiftoffRegister lhs,

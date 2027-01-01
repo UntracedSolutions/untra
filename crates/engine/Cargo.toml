@@ -1,0 +1,23 @@
+[package]
+name = "untra-engine"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+# `untra.dll` (ADR 130): экспорт без `unsafe` не записать, поэтому без `[lints] workspace = true` (там `forbid`);
+# вместо этого `deny`, `allow` у каждого экспорта и обоснование у каждого блока.
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+undocumented_unsafe_blocks = "deny"
+
+# Имя не `untra`: совпало бы с бинарником untra-cli (.pdb). В поставке файл называется untra.dll (build.ps1).
+[lib]
+name = "untra_engine"
+crate-type = ["cdylib"]
+
+[dependencies]
+untra-cli.workspace = true
+untra-launcher.workspace = true

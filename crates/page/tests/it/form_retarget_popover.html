@@ -1,0 +1,30 @@
+<!DOCTYPE html><body><script>
+// Списки форм прочитаны, цель сменилась, показан popover или dialog: стиль документа обновлён, у новых полей — внутренняя тень. Строка: чтения g|k после каждого шага.
+var R = [], n = 0;
+const nm = e => e === undefined ? '-' : e === null ? 'null' : e.dataset ? e.dataset.k : e.constructor.name;
+function run(name, ...steps) {
+  const h = document.createElement('div'); h.id = 'h' + ++n;
+  const s = h.attachShadow({ mode: 'open', slotAssignment: 'manual' });
+  s.innerHTML = '<form id=g><button name=a data-k=a></button></form><form id=k></form><slot></slot>';
+  const c = document.createElement('div'); c.append(h);
+  const mk = (t, k, at) => { const e = document.createElement(t); e.dataset.k = k; for (const x in at) e.setAttribute(x, at[x]); c.append(e); return e; };
+  const x = { h, s, c, g: s.children[0], k: s.children[1], slot: s.children[2], sel: mk('select', 'b', { name: 'b', form: h.id }), other: mk('form', 'f', { id: 'f' + n }),
+    svg: c.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'g')), dlg: mk('dialog', 'd'), pop: mk('div', 'p', { popover: 'manual' }), kid: h.appendChild(document.createElement('b')), plain: mk('div', 'q') };
+  const own = 'x-own' + n; customElements.define(own, class extends HTMLElement { static formAssociated = true; constructor() { super(); this.i = this.attachInternals(); } });
+  x.face = mk(own, 'z'); x.late = mk('x-late' + n, 'l');
+  s.referenceTarget = 'g'; document.body.append(c);
+  const form = f => [...f.elements].map(nm).join('+') + ',' + f.length + ',' + ['a', 'b'].map(m => nm(f[m]) + (m in f ? 1 : 0) + nm(f.elements.namedItem(m))).join('/');
+  const read = () => form(x.g) + '|' + form(x.k), out = [];
+  x.to = t => { s.referenceTarget = t; };
+  for (const f of steps) { if (f === 'read') { out.push(read()); continue; } if (typeof f === 'string') { x.to(f === 'null' ? null : f); continue; } try { f(x); } catch (e) { out.push(e.name); } }
+  R.push(name + ' => ' + out.join(' ; ')); c.remove();
+}
+const inp = v => x => { const e = x.inp = document.createElement('input'); e.dataset.k = 'i'; e.setAttribute('form', x.h.id); if (v) e.setAttribute('value', v); x.c.append(e); };
+run('popover shown', inp('d'), 'read', 'k', x => x.pop.showPopover(), 'read');
+run('popover shown, no fresh field', 'read', 'k', x => x.pop.showPopover(), 'read');
+run('popover shown and hidden before', inp('d'), 'read', x => { x.pop.showPopover(); x.pop.hidePopover(); }, 'k', 'read');
+run('dialog shown', inp('d'), 'read', 'k', x => x.dlg.show(), 'read');
+run('dialog shown modal', inp('d'), 'read', 'k', x => x.dlg.showModal(), 'read');
+run('dialog shown modal, no fresh field', 'read', 'k', x => x.dlg.showModal(), 'read');
+run('dialog closed', inp('d'), x => x.dlg.showModal(), 'read', 'k', x => x.dlg.close(), 'read');
+</script></body>

@@ -1,0 +1,25 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>pseudo and bidi</title>
+<style>
+body { margin: 10px; font: 15px/1.4 sans-serif; width: 600px; }
+.b::before { content: "Before: "; font-weight: bold; } .b::after { content: " :after"; color: #888; }
+.blk::before { content: ""; display: block; height: 20px; background: #fcc; }
+.abs { position: relative; } .abs::after { content: ""; position: absolute; inset: 0; border: 2px solid red; }
+.counter { counter-reset: n; } .counter p::before { counter-increment: n; content: counter(n) ". "; }
+.quote::before { content: open-quote; } .quote::after { content: close-quote; }
+.first::first-letter { font-size: 40px; float: left; line-height: 1; } .first::first-line { font-weight: bold; }
+.rtl { direction: rtl; border: 1px solid #000; margin: 6px 0; }
+.rtl-float > span { float: left; width: 60px; background: #eee; }
+</style>
+<p class="b">Generated content around this paragraph.</p>
+<div class="blk">Block pseudo-element above.</div>
+<p class="abs">Absolutely positioned pseudo-element overlay.</p>
+<div class="counter"><p>first</p><p>second</p><p>third</p></div>
+<p class="quote">Quoted by generated content</p>
+<p class="first">First letter is large and floats; the first line is bold. The rest of this text continues on further lines below the first one.</p>
+<div class="rtl">مرحبا بالعالم — right to left block with <span>English words</span> mixed in.</div>
+<div class="rtl"><span style="display:inline-block;width:100px;background:#def">ib</span> text</div>
+<div class="rtl rtl-float"><span>float</span> text in rtl with a float</div>
+<div class="rtl" style="display:flex;gap:6px"><span>flex 1</span><span>flex 2</span><span>flex 3</span></div>
+<div dir="rtl"><ul><li>rtl list item</li></ul></div>

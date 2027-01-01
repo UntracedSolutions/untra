@@ -1,0 +1,15 @@
+# Перевод строк — LF в хранилище и в рабочем дереве на любой ОС.
+* text=auto eol=lf
+
+# Чужие файлы хранятся байт в байт: у wreq-proto часть файлов с CRLF, у данных Chromium сверяется sha256.
+/third_party/wreq-proto/** -text
+/third_party/chromium-data/** -text
+
+# Эталоны Chrome сверяются по sha256 (meta.json).
+/reference/** -text
+
+# Сжатые тела ответов без расширения.
+/crates/net/tests/data/content-encoding/** -text
+
+*.a8 binary
+*.rgba binary

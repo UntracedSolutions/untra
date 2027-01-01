@@ -1,0 +1,913 @@
+# invert 1
+0-15	ccddeex160
+16-23	ccddeex20 dd5588x100 ccddeex40
+24-43	ccddeex20 dd5588x10 22bbffx30 dd5588x60 ccddeex40
+44-83	ccddeex20 dd5588x100 ccddeex40
+84-95	ccddeex20 dd5588x88 ffff33x12 ccddeex40
+96-119	ccddeex160
+# invert-clear 1
+0-15	ffdd88x160
+16-45	ffdd88x20 22bbffx40 ffdd88x100
+46-119	ffdd88x160
+# invert-cross 1
+0-15	ccddeex160
+16-23	ccddeex20 dd5588x100 ccddeex40
+24-43	ccddeex20 dd5588x10 22bbffx30 dd5588x60 ccddeex40
+44-83	ccddeex20 dd5588x100 ccddeex40
+84-95	ccddeex20 dd5588x88 ffff33x12 ccddeex40
+96-119	ccddeex160
+# invert-half 1
+0-15	ffdd88x160
+16-35	ffdd88x20 22bbffx20 80bb19x80 ffdd88x40
+36-95	ffdd88x20 80bb19x100 ffdd88x40
+96-119	ffdd88x160
+# chain 1
+0-15	ccddeex160
+16-23	ccddeex20 97a3ddx100 ccddeex40
+24-43	ccddeex20 97a3ddx10 489047x30 97a3ddx60 ccddeex40
+44-83	ccddeex20 97a3ddx100 ccddeex40
+84-95	ccddeex20 97a3ddx88 854247x12 ccddeex40
+96-119	ccddeex160
+# blur 1
+0-7	ccddeex160
+8-8	ccddeex20 cbdcedx2 cbddedx96 cbdcedx2 ccddeex40
+9-9	ccddeex16 cbdcedx1 cbddedx1 cbddeex1 cadcedx1 caddedx1 c9dcecx2 c9dcedx1 c8dbecx1 c9dcecx90 c8dbecx1 c9dcedx1 c9dcecx2 caddedx1 cadcedx1 cbddeex1 cbddedx1 cbdcedx1 ccddeex36
+10-10	ccddeex15 cbddedx1 cbddeex1 caddedx1 c9dcedx1 c9dcecx1 c8dbebx1 c7dbeax1 c6dbeax1 c5dbe9x2 c5dae9x1 c5dbe9x88 c5dae9x1 c5dbe9x2 c6dbeax1 c7dbeax1 c8dbebx1 c9dcecx1 c9dcedx1 caddedx1 cbddeex1 cbddedx1 ccddeex35
+11-11	ccddeex14 cbddedx1 cadcedx1 c9dcecx1 c9dbebx1 c7daeax1 c5dbe9x1 c5dbe8x1 c2d9e6x1 c1d9e6x1 c0dae6x1 bed8e5x1 bfd9e5x1 bfd8e4x88 bfd9e5x1 bed8e5x1 c0dae6x1 c1d9e6x1 c2d9e6x1 c5dbe8x1 c5dbe9x1 c7daeax1 c9dbebx1 c9dcecx1 cadcedx1 cbddedx1 ccddeex34
+12-12	ccddeex13 cbdcedx1 cbddeex1 c9dcecx1 c9dbebx1 c6dbeax1 c4dae7x1 c1d9e6x1 bfd8e4x1 bbd8e2x1 bad7e1x1 b7d6dfx1 b5d6dex2 b5d5ddx1 b5d5dex1 b5d6dex84 b5d5dex1 b5d5ddx1 b5d6dex2 b7d6dfx1 bad7e1x1 bbd8e2x1 bfd8e4x1 c1d9e6x1 c4dae7x1 c6dbeax1 c9dbebx1 c9dcecx1 cbddeex1 cbdcedx1 ccddeex33
+13-13	ccddeex13 cbddedx1 caddedx1 c9dcecx1 c6dbeax1 c3d9e7x1 bfd9e6x1 bbd8e2x1 b6d6dfx1 b2d6dcx1 aed4dax1 aad2d7x1 a9d3d5x1 a7d2d4x1 a6d1d3x1 a7d2d3x1 a6d1d3x84 a7d2d3x1 a6d1d3x1 a7d2d4x1 a9d3d5x1 aad2d7x1 aed4dax1 b2d6dcx1 b6d6dfx1 bbd8e2x1 bfd9e6x1 c3d9e7x1 c6dbeax1 c9dcecx1 caddedx1 cbddedx1 ccddeex33
+14-14	ccddeex13 cbddeex1 c9dcedx1 c7daeax1 c5dbe9x1 bfd8e4x1 bad7e1x1 b4d5ddx1 acd3d8x1 a6d1d3x1 a1d0d0x1 9bceccx1 99cecbx1 97ccc8x1 95ccc7x1 94ccc7x86 95ccc7x1 97ccc8x1 99cecbx1 9bceccx1 a1d0d0x1 a6d1d3x1 acd3d8x1 b4d5ddx1 bad7e1x1 bfd8e4x1 c5dbe9x1 c7daeax1 c9dcedx1 cbddeex1 ccddeex33
+15-15	ccddeex13 cadcedx1 c8dcecx1 c5dbe9x1 c2dbe7x1 bcd8e1x1 b3d5dcx1 abd3d7x1 a1d0d1x1 99cecax1 91cbc6x1 8bc9c0x1 87c8bdx1 84c7bbx1 82c7bax1 81c6b9x1 81c7b9x84 81c6b9x1 82c7bax1 84c7bbx1 87c8bdx1 8bc9c0x1 91cbc6x1 99cecax1 a1d0d1x1 abd3d7x1 b3d5dcx1 bcd8e1x1 c2dbe7x1 c5dbe9x1 c8dcecx1 cadcedx1 ccddeex33
+16-16	ccddeex12 cbddedx2 c8dbebx1 c5dae8x1 bfd8e5x1 b6d6dfx1 add4d9x1 a1d0d0x1 97ccc8x1 8ccac1x1 82c7bax1 79c4b4x1 74c3b2x1 71c1aex1 6fc1acx1 6dc0abx4 6ec0abx28 6dc0abx4 6dc0acx49 6dc1acx1 6ec1acx1 70c1aex1 74c3b2x1 79c4b4x1 82c7bax1 8ccac1x1 97ccc8x1 a1d0d0x1 add4d9x1 b6d6dfx1 bfd8e5x1 c5dae8x1 c8dbebx1 cbddedx2 ccddeex32
+17-17	ccddeex12 cbddedx1 cadcecx1 c7dbeax1 c3dae7x1 bbd8e2x1 b2d6dcx1 a6d1d3x1 99cecax1 8ccac1x1 7fc6b8x1 73c2b0x1 6abfa9x1 62bda4x1 5ebca1x1 5cbb9fx1 5bbb9fx1 5aba9ex1 5aba9dx1 5bba9dx2 5bb99dx2 5cb99dx1 5cb99cx20 5cb99dx1 5bb99dx2 5bba9dx2 5aba9dx1 5aba9ex2 59ba9ex1 59bb9ex48 5abb9fx1 5bbc9fx1 5ebca1x1 62bda4x1 6abfa9x1 73c2b0x1 7fc6b8x1 8ccac1x1 99cecax1 a6d1d3x1 b2d6dcx1 bbd8e2x1 c3dae7x1 c7dbeax1 cadcecx1 cbddedx1 ccddeex32
+18-18	ccddeex12 cbddedx1 cadcedx1 c6dbeax1 c1d9e6x1 bad8e1x1 aed5d9x1 a1cfcfx1 92cbc5x1 82c7bax1 73c2afx1 65bfa6x1 5abb9ex1 52b998x1 4db694x1 4bb592x1 4ab590x1 4bb590x1 4cb48fx1 4db48fx1 4db38ex1 4eb38ex1 4fb38ex1 4fb28dx1 50b28dx20 4fb28dx1 4fb38ex1 4eb38ex1 4db38ex1 4db48fx1 4cb48fx1 4bb590x1 4ab591x1 49b691x4 48b692x45 48b592x1 4ab693x1 4db795x1 52b999x1 5abb9ex1 65bfa6x1 73c2afx1 82c7bax1 92cbc5x1 a1cfcfx1 aed5d9x1 bad8e1x1 c1d9e6x1 c6dbeax1 cadcedx1 cbddedx1 ccddeex32
+19-19	ccddeex12 cbddedx1 caddedx1 c5dbe9x1 c1d9e6x1 b8d8e1x1 abd3d6x1 9ccecdx1 8ccbc1x1 79c4b5x1 6ac0a9x1 5abc9fx1 4eb796x1 46b590x1 41b28ax1 3db188x1 3eaf86x1 3eaf84x1 40ae83x1 42ad82x1 43ac81x1 45ab80x1 46aa7fx1 47aa7fx1 48aa7ex1 48a97ex18 48aa7ex1 47aa7fx1 46aa7fx1 45ab80x1 43ac81x1 42ad82x1 40ae83x1 3eaf84x1 3db085x1 3bb086x1 3ab187x3 39b187x45 3ab188x1 3bb28ax1 3fb28bx1 46b591x1 4eb796x1 5abc9fx1 6ac0a9x1 79c4b5x1 8ccbc1x1 9ccecdx1 abd3d6x1 b8d8e1x1 c1d9e6x1 c5dbe9x1 caddedx1 cbddedx1 ccddeex32
+20-20	ccddeex12 cbddedx1 c9dcecx1 c5dbeax1 c0d9e5x1 b7d7e0x1 a9d3d5x1 99cecbx1 87c9bex1 73c2b1x1 63bea5x1 52b999x1 45b38fx1 3db28ax1 37ae83x1 35ad80x1 36ab7ex1 38aa7bx1 3ba879x1 3ea777x1 41a575x1 43a474x1 46a272x1 47a171x1 48a171x1 49a170x1 49a070x16 49a170x1 48a171x1 47a171x1 46a272x1 43a474x1 41a575x1 3ea777x1 3ba879x1 38aa7bx1 35ab7dx1 33ad7ex1 31ad7fx1 30ae80x2 2faf81x45 30ae82x1 31af83x1 35af84x1 3cb38ax1 45b38fx1 52b99ax1 63bea5x1 73c2b1x1 87c9bex1 99cecbx1 a9d3d5x1 b7d7e0x1 c0d9e5x1 c5dbeax1 c9dcecx1 cbddedx1 ccddeex32
+21-21	ccddeex12 cbddedx1 c9dcecx1 c5dbe9x1 bfd8e5x1 b5d6dex1 a8d1d3x1 97ccc8x1 83c7bbx1 70c1aex1 5ebca1x1 4db796x1 40b28bx1 37af84x1 33ad7ex1 30a97ax1 33a777x1 36a574x1 3ba271x1 40a06dx1 459d6ax1 499b68x1 4c9966x1 4f9764x1 519663x1 529662x18 519663x1 4f9764x1 4c9966x1 499b68x1 459d6ax1 40a06dx1 3ba271x1 36a574x1 32a776x1 2ea978x1 2caa7ax1 2aab7bx1 29ac7cx46 2aac7dx1 2bac7dx1 30af80x1 35b085x1 3fb28bx1 4db796x1 5ebca1x1 70c1aex1 83c7bbx1 97ccc8x1 a8d1d3x1 b5d6dex1 bfd8e5x1 c5dbe9x1 c9dcecx1 cbddedx1 ccddeex32
+22-22	ccddeex12 cbddedx1 c9dcecx1 c5dbe9x1 bfd8e4x1 b5d7dfx1 a7d1d3x1 95ccc7x1 83c8bax1 6ec0acx1 5cbc9fx1 4ab693x1 3db088x1 34ae82x1 30aa7ax1 30a776x1 33a471x1 38a16cx1 3f9d68x1 479963x1 4d955fx1 54925bx1 598f58x1 5c8d55x1 5f8b54x1 608b53x1 618a52x16 608b53x1 5f8b54x1 5c8d55x1 598f58x1 54925bx1 4d955fx1 479963x1 3f9d68x1 38a16cx1 32a471x1 2da774x1 29a976x1 27aa77x1 25ab78x1 25ab79x1 24ab79x44 25ab7ax1 27ab7bx1 2bac7dx1 32b083x1 3cb188x1 4ab694x1 5cbc9fx1 6ec0acx1 83c8bax1 95ccc7x1 a7d1d3x1 b5d7dfx1 bfd8e4x1 c5dbe9x1 c9dcecx1 cbddedx1 ccddeex32
+23-23	ccddeex12 cbddedx1 c9dcecx1 c5dbe9x1 bfd8e4x1 b5d6dex1 a6d1d3x1 94ccc7x1 81c7b9x1 6dc1acx1 5abc9fx1 49b592x1 3bb087x1 33ac7fx1 30a979x1 30a572x1 36a16dx1 3e9c66x1 479761x1 51915ax1 5a8c54x1 63884fx1 6a844bx1 6f8147x1 727f45x1 747e44x1 757d43x16 747e44x1 727f45x1 6f8147x1 6a844bx1 63884fx1 5a8c54x1 51915ax1 479761x1 3e9c66x1 35a06cx1 2ea470x1 29a774x1 26a975x1 24a977x1 23aa78x45 24aa79x1 25ab7ax1 2aac7dx1 30ae82x1 3ab088x1 49b593x1 5abc9fx1 6dc1acx1 81c7b9x1 94ccc7x1 a6d1d3x1 b5d6dex1 bfd8e4x1 c5dbe9x1 c9dcecx1 cbddedx1 ccddeex32
+24-24	ccddeex12 cbddedx1 c9dcecx1 c5dbe9x1 bfd8e4x1 b5d6dex1 a6d1d3x1 94ccc7x1 81c7b9x1 6dc0acx1 59bb9ex1 49b691x1 3bb086x1 33ac7ex1 31a877x1 33a370x1 3a9e69x1 449861x1 50915ax1 5d8a52x1 68834ax1 737e43x1 7c793ex1 827539x1 877337x1 897236x1 8a7134x1 8b7134x14 8a7134x1 897236x1 877337x1 827539x1 7c793ex1 737e43x1 68834ax1 5d8a52x1 50915ax1 449861x1 399d68x1 31a26dx1 2aa672x1 26a874x1 24a976x1 23aa77x1 22aa77x44 23aa78x1 24ab79x1 29ac7cx1 2faf81x1 39b187x1 48b692x1 59bb9ex1 6dc0acx1 81c7b9x1 94ccc7x1 a6d1d3x1 b5d6dex1 bfd8e4x1 c5dbe9x1 c9dcecx1 cbddedx1 ccddeex32
+25-25	ccddeex12 cbddedx1 c9dcecx1 c5dbe9x1 bfd8e4x1 b5d6dex1 a6d1d3x1 94ccc7x1 81c7b9x1 6dc0acx1 59bb9ex1 49b691x1 3bb086x1 34ac7ex1 32a776x1 36a26ex1 3f9b66x1 4b945dx1 598c54x1 69844ax1 777b41x1 847538x1 8f6f32x1 966b2dx1 9b682ax1 9e6728x1 9f6527x1 a06527x14 9f6527x1 9e6728x1 9b682ax1 966b2dx1 8f6f32x1 847538x1 777b41x1 69844ax1 598c54x1 4b945dx1 3e9a65x1 34a16cx1 2ca571x1 27a774x1 24a976x1 23aa77x1 22aa77x44 23aa78x1 24ab79x1 29ac7cx1 2faf81x1 39b187x1 48b692x1 59bb9ex1 6dc0acx1 81c7b9x1 94ccc7x1 a6d1d3x1 b5d6dex1 bfd8e4x1 c5dbe9x1 c9dcecx1 cbddedx1 ccddeex32
+26-26	ccddeex12 cbddedx1 c9dcecx1 c5dbe9x1 bfd8e4x1 b5d6dex1 a6d1d3x1 94ccc7x1 81c7b9x1 6dc0acx1 59bb9ex1 49b691x1 3bb086x1 35ab7dx1 34a675x1 38a06dx1 439963x1 519059x1 62874fx1 747e43x1 847439x1 936d2fx1 9f6628x1 a86121x1 ae5e1ex1 b15c1cx1 b35b1ax16 b15c1cx1 ae5e1ex1 a86121x1 9f6628x1 936d2fx1 847439x1 747e43x1 62874fx1 519059x1 439863x1 369f6ax1 2ea470x1 27a773x1 24a875x1 23aa77x1 22aa77x44 23aa78x1 24ab79x1 29ac7cx1 2faf81x1 39b187x1 48b692x1 59bb9ex1 6dc0acx1 81c7b9x1 94ccc7x1 a6d1d3x1 b5d6dex1 bfd8e4x1 c5dbe9x1 c9dcecx1 cbddedx1 ccddeex32
+27-27	ccddeex12 cbddedx1 c9dcecx1 c5dbe9x1 bfd8e4x1 b5d6dex1 a6d1d3x1 94ccc7x1 81c7b9x1 6dc0acx1 59bb9ex1 49b691x1 3cb086x1 36ab7dx1 35a574x1 3a9f6bx1 469761x1 578e55x1 69834ax1 7c793dx1 8e6f32x1 9f6627x1 ad5e1fx1 b65918x1 bd5615x1 c05412x1 c25211x1 c35211x14 c25211x1 c05412x1 bd5615x1 b65918x1 ad5e1fx1 9f6627x1 8e6f32x1 7c793dx1 69834ax1 578e55x1 469661x1 389e68x1 2fa36fx1 28a773x1 25a875x1 23aa77x1 22aa77x44 23aa78x1 24ab79x1 29ac7cx1 2faf81x1 39b187x1 48b692x1 59bb9ex1 6dc0acx1 81c7b9x1 94ccc7x1 a6d1d3x1 b5d6dex1 bfd8e4x1 c5dbe9x1 c9dcecx1 cbddedx1 ccddeex32
+28-28	ccddeex12 cbddedx1 c9dcecx1 c5dbe9x1 bfd8e4x1 b5d6dex1 a6d1d3x1 94ccc7x1 81c7b9x1 6dc0acx1 59bb9ex1 49b691x1 3cb086x1 36aa7cx1 36a574x1 3c9e6ax1 49965fx1 5a8c53x1 6d8147x1 837639x1 966a2dx1 a76121x1 b65919x1 c05312x1 c8500ex1 cb4e0bx1 cd4c09x1 ce4c09x14 cd4c09x1 cb4e0bx1 c8500ex1 c05312x1 b65919x1 a76121x1 966a2dx1 837639x1 6d8147x1 5a8c53x1 49955fx1 3a9d67x1 30a36fx1 28a672x1 25a875x1 23aa77x1 22aa77x44 23aa78x1 24ab79x1 29ac7cx1 2faf81x1 39b187x1 48b692x1 59bb9ex1 6dc0acx1 81c7b9x1 94ccc7x1 a6d1d3x1 b5d6dex1 bfd8e4x1 c5dbe9x1 c9dcecx1 cbddedx1 ccddeex32
+29-29	ccddeex12 cbddedx1 c9dcecx1 c5dbe9x1 bfd8e4x1 b5d6dex1 a6d1d3x1 94ccc7x1 81c7b9x1 6dc0acx1 59bb9ex1 49b691x1 3cb086x1 37aa7cx1 36a473x1 3d9e6ax1 4a955ex1 5d8a52x1 717f45x1 877337x1 9b682ax1 ad5e1ex1 bd5515x1 c7500dx1 cf4c0ax1 d34a07x1 d54805x1 d64805x14 d54805x1 d34a07x1 cf4c0ax1 c7500dx1 bd5515x1 ad5e1ex1 9b682ax1 877337x1 717f45x1 5d8a52x1 4a945ex1 3b9d67x1 30a26ex1 29a672x1 25a875x1 23aa77x1 22aa77x44 23aa78x1 24ab79x1 29ac7cx1 2faf81x1 39b187x1 48b692x1 59bb9ex1 6dc0acx1 81c7b9x1 94ccc7x1 a6d1d3x1 b5d6dex1 bfd8e4x1 c5dbe9x1 c9dcecx1 cbddedx1 ccddeex32
+30-30	ccddeex12 cbddedx1 c9dcecx1 c5dbe9x1 bfd8e4x1 b5d6dex1 a6d1d3x1 94ccc7x1 81c7b9x1 6dc0acx1 59bb9ex1 49b691x1 3cb086x1 37aa7cx1 37a473x1 3e9d69x1 4b945dx1 5e8a51x1 737e44x1 897235x1 9e6628x1 b15c1bx1 c05313x1 cb4d0bx1 d34a07x1 d74804x1 d94602x1 da4602x14 d94602x1 d74804x1 d34a07x1 cb4d0bx1 c05313x1 b15c1bx1 9e6628x1 897235x1 737e44x1 5e8a51x1 4b935dx1 3c9c66x1 31a26ex1 29a672x1 25a875x1 23aa77x1 22aa77x44 23aa78x1 24ab79x1 29ac7cx1 2faf81x1 39b187x1 48b692x1 59bb9ex1 6dc0acx1 81c7b9x1 94ccc7x1 a6d1d3x1 b5d6dex1 bfd8e4x1 c5dbe9x1 c9dcecx1 cbddedx1 ccddeex32
+31-31	ccddeex12 cbddedx1 c9dcecx1 c5dbe9x1 bfd8e4x1 b5d6dex1 a6d1d3x1 94ccc7x1 81c7b9x1 6dc0acx1 59bb9ex1 49b691x1 3cb086x1 37aa7cx1 37a473x1 3e9d69x1 4c945dx1 5f8950x1 747d43x1 8b7134x1 9f6527x1 b25b1ax1 c25211x1 cd4c09x1 d54805x1 d94602x1 db4400x1 dc4400x14 db4400x1 d94602x1 d54805x1 cd4c09x1 c25211x1 b25b1ax1 9f6527x1 8b7134x1 747d43x1 5f8950x1 4c935dx1 3c9c66x1 31a26ex1 29a672x1 25a875x1 23aa77x1 22aa77x44 23aa78x1 24ab79x1 29ac7cx1 2faf81x1 39b187x1 48b692x1 59bb9ex1 6dc0acx1 81c7b9x1 94ccc7x1 a6d1d3x1 b5d6dex1 bfd8e4x1 c5dbe9x1 c9dcecx1 cbddedx1 ccddeex32
+32-35	ccddeex12 cbddedx1 c9dcecx1 c5dbe9x1 bfd8e4x1 b5d6dex1 a6d1d3x1 94ccc7x1 81c7b9x1 6dc0acx1 59bb9ex1 49b691x1 3cb086x1 37aa7cx1 37a473x1 3e9d69x1 4c945dx1 5f8950x1 747d43x1 8b7134x1 a06527x1 b35b1ax1 c35211x1 ce4c09x1 d64805x1 da4602x1 dc4400x1 dd4400x14 dc4400x1 da4602x1 d64805x1 ce4c09x1 c35211x1 b35b1ax1 a06527x1 8b7134x1 747d43x1 5f8950x1 4c935dx1 3c9c66x1 31a26ex1 29a672x1 25a875x1 23aa77x1 22aa77x44 23aa78x1 24ab79x1 29ac7cx1 2faf81x1 39b187x1 48b692x1 59bb9ex1 6dc0acx1 81c7b9x1 94ccc7x1 a6d1d3x1 b5d6dex1 bfd8e4x1 c5dbe9x1 c9dcecx1 cbddedx1 ccddeex32
+36-36	ccddeex12 cbddedx1 c9dcecx1 c5dbe9x1 bfd8e4x1 b5d6dex1 a6d1d3x1 94ccc7x1 81c7b9x1 6dc0acx1 59bb9ex1 49b691x1 3cb086x1 37aa7cx1 37a473x1 3e9d69x1 4c945dx1 5f8950x1 747d43x1 8b7134x1 9f6527x1 b25b1ax1 c25211x1 cd4c09x1 d54805x1 d94602x1 db4400x1 dc4400x14 db4400x1 d94602x1 d54805x1 cd4c09x1 c25211x1 b25b1ax1 9f6527x1 8b7134x1 747d43x1 5f8950x1 4c935dx1 3c9c66x1 31a26ex1 29a672x1 25a875x1 23aa77x1 22aa77x44 23aa78x1 24ab79x1 29ac7cx1 2faf81x1 39b187x1 48b692x1 59bb9ex1 6dc0acx1 81c7b9x1 94ccc7x1 a6d1d3x1 b5d6dex1 bfd8e4x1 c5dbe9x1 c9dcecx1 cbddedx1 ccddeex32
+37-37	ccddeex12 cbddedx1 c9dcecx1 c5dbe9x1 bfd8e4x1 b5d6dex1 a6d1d3x1 94ccc7x1 81c7b9x1 6dc0acx1 59bb9ex1 49b691x1 3cb086x1 37aa7cx1 37a473x1 3e9d69x1 4b945dx1 5e8a51x1 737e44x1 897235x1 9e6628x1 b15c1bx1 c05313x1 cb4d0bx1 d34a07x1 d74804x1 d94602x1 da4602x14 d94602x1 d74804x1 d34a07x1 cb4d0bx1 c05313x1 b15c1bx1 9e6628x1 897235x1 737e44x1 5e8a51x1 4b935dx1 3c9c66x1 31a26ex1 29a672x1 25a875x1 23aa77x1 22aa77x44 23aa78x1 24ab79x1 29ac7cx1 2faf81x1 39b187x1 48b692x1 59bb9ex1 6dc0acx1 81c7b9x1 94ccc7x1 a6d1d3x1 b5d6dex1 bfd8e4x1 c5dbe9x1 c9dcecx1 cbddedx1 ccddeex32
+38-38	ccddeex12 cbddedx1 c9dcecx1 c5dbe9x1 bfd8e4x1 b5d6dex1 a6d1d3x1 94ccc7x1 81c7b9x1 6dc0acx1 59bb9ex1 49b691x1 3cb086x1 37aa7cx1 36a473x1 3d9e6ax1 4a955ex1 5d8a52x1 717f45x1 877337x1 9b682ax1 ad5e1ex1 bd5515x1 c7500dx1 cf4c0ax1 d34a07x1 d54805x1 d64805x14 d54805x1 d34a07x1 cf4c0ax1 c7500dx1 bd5515x1 ad5e1ex1 9b682ax1 877337x1 717f45x1 5d8a52x1 4a945ex1 3b9d67x1 30a26ex1 29a672x1 25a875x1 23aa77x1 22aa77x44 23aa78x1 24ab79x1 29ac7cx1 2faf81x1 39b187x1 48b692x1 59bb9ex1 6dc0acx1 81c7b9x1 94ccc7x1 a6d1d3x1 b5d6dex1 bfd8e4x1 c5dbe9x1 c9dcecx1 cbddedx1 ccddeex32
+39-39	ccddeex12 cbddedx1 c9dcecx1 c5dbe9x1 bfd8e4x1 b5d6dex1 a6d1d3x1 94ccc7x1 81c7b9x1 6dc0acx1 59bb9ex1 49b691x1 3cb086x1 36aa7cx1 36a574x1 3c9e6ax1 49965fx1 5a8c53x1 6d8147x1 837639x1 966a2dx1 a76121x1 b65919x1 c05312x1 c8500ex1 cb4e0bx1 cd4c09x1 ce4c09x14 cd4c09x1 cb4e0bx1 c8500ex1 c05312x1 b65919x1 a76121x1 966a2dx1 837639x1 6d8147x1 5a8c53x1 49955fx1 3a9d67x1 30a36fx1 28a672x1 25a875x1 23aa77x1 22aa77x44 23aa78x1 24ab79x1 29ac7cx1 2faf81x1 39b187x1 48b692x1 59bb9ex1 6dc0acx1 81c7b9x1 94ccc7x1 a6d1d3x1 b5d6dex1 bfd8e4x1 c5dbe9x1 c9dcecx1 cbddedx1 ccddeex32
+40-40	ccddeex12 cbddedx1 c9dcecx1 c5dbe9x1 bfd8e4x1 b5d6dex1 a6d1d3x1 94ccc7x1 81c7b9x1 6dc0acx1 59bb9ex1 49b691x1 3cb086x1 36ab7dx1 35a574x1 3a9f6bx1 469761x1 578e55x1 69834ax1 7c793dx1 8e6f32x1 9f6627x1 ad5e1fx1 b65918x1 bd5615x1 c05412x1 c25211x1 c35211x14 c25211x1 c05412x1 bd5615x1 b65918x1 ad5e1fx1 9f6627x1 8e6f32x1 7c793dx1 69834ax1 578e55x1 469661x1 389e68x1 2fa36fx1 28a773x1 25a875x1 23aa77x1 22aa77x44 23aa78x1 24ab79x1 29ac7cx1 2faf81x1 39b187x1 48b692x1 59bb9ex1 6dc0acx1 81c7b9x1 94ccc7x1 a6d1d3x1 b5d6dex1 bfd8e4x1 c5dbe9x1 c9dcecx1 cbddedx1 ccddeex32
+41-41	ccddeex12 cbddedx1 c9dcecx1 c5dbe9x1 bfd8e4x1 b5d6dex1 a6d1d3x1 94ccc7x1 81c7b9x1 6dc0acx1 59bb9ex1 49b691x1 3bb086x1 35ab7dx1 34a675x1 38a06dx1 439963x1 519059x1 62874fx1 747e43x1 847439x1 936d2fx1 9f6628x1 a86121x1 ae5e1ex1 b15c1cx1 b35b1ax16 b15c1cx1 ae5e1ex1 a86121x1 9f6628x1 936d2fx1 847439x1 747e43x1 62874fx1 519059x1 439863x1 369f6ax1 2ea470x1 27a773x1 24a875x1 23aa77x1 22aa77x44 23aa78x1 24ab79x1 29ac7cx1 2faf81x1 39b187x1 48b692x1 59bb9ex1 6dc0acx1 81c7b9x1 94ccc7x1 a6d1d3x1 b5d6dex1 bfd8e4x1 c5dbe9x1 c9dcecx1 cbddedx1 ccddeex32
+42-42	ccddeex12 cbddedx1 c9dcecx1 c5dbe9x1 bfd8e4x1 b5d6dex1 a6d1d3x1 94ccc7x1 81c7b9x1 6dc0acx1 59bb9ex1 49b691x1 3bb086x1 34ac7ex1 32a776x1 36a26ex1 3f9b66x1 4b945dx1 598c54x1 69844ax1 777b41x1 847538x1 8f6f32x1 966b2dx1 9b682ax1 9e6728x1 9f6527x1 a06527x14 9f6527x1 9e6728x1 9b682ax1 966b2dx1 8f6f32x1 847538x1 777b41x1 69844ax1 598c54x1 4b945dx1 3e9a65x1 34a16cx1 2ca571x1 27a774x1 24a976x1 23aa77x1 22aa77x44 23aa78x1 24ab79x1 29ac7cx1 2faf81x1 39b187x1 48b692x1 59bb9ex1 6dc0acx1 81c7b9x1 94ccc7x1 a6d1d3x1 b5d6dex1 bfd8e4x1 c5dbe9x1 c9dcecx1 cbddedx1 ccddeex32
+43-43	ccddeex12 cbddedx1 c9dcecx1 c5dbe9x1 bfd8e4x1 b5d6dex1 a6d1d3x1 94ccc7x1 81c7b9x1 6dc0acx1 59bb9ex1 49b691x1 3bb086x1 33ac7ex1 31a877x1 33a370x1 3a9e69x1 449861x1 50915ax1 5d8a52x1 68834ax1 737e43x1 7c793ex1 827539x1 877337x1 897236x1 8a7134x1 8b7134x14 8a7134x1 897236x1 877337x1 827539x1 7c793ex1 737e43x1 68834ax1 5d8a52x1 50915ax1 449861x1 399d68x1 31a26dx1 2aa672x1 26a874x1 24a976x1 23aa77x1 22aa77x44 23aa78x1 24ab79x1 29ac7cx1 2faf81x1 39b187x1 48b692x1 59bb9ex1 6dc0acx1 81c7b9x1 94ccc7x1 a6d1d3x1 b5d6dex1 bfd8e4x1 c5dbe9x1 c9dcecx1 cbddedx1 ccddeex32
+44-44	ccddeex12 cbddedx1 c9dcecx1 c5dbe9x1 bfd8e4x1 b5d6dex1 a6d1d3x1 94ccc7x1 81c7b9x1 6dc0acx1 59bb9ex1 48b692x1 3ab187x1 33ad7fx1 2fa878x1 2fa572x1 35a06cx1 3d9b66x1 469660x1 509159x1 598c54x1 62874ex1 69834ax1 6e8147x1 717f45x1 737e43x1 747d43x16 737e43x1 717f45x1 6e8147x1 69834ax1 62874ex1 598c54x1 509159x1 469660x1 3d9b66x1 34a06cx1 2da470x1 29a673x1 25a875x1 23a976x1 22aa77x45 23aa78x1 24ab79x1 29ac7cx1 2faf81x1 39b187x1 48b692x1 59bb9ex1 6dc0acx1 81c7b9x1 94ccc7x1 a6d1d3x1 b5d6dex1 bfd8e4x1 c5dbe9x1 c9dcecx1 cbddedx1 ccddeex32
+45-45	ccddeex12 cbddedx1 c9dcecx1 c5dbe9x1 bfd8e4x1 b5d6dex1 a6d1d3x1 94ccc7x1 81c7b9x1 6dc0acx1 59bb9ex1 48b692x1 3ab187x1 32ad7fx1 2ea979x1 2ca674x1 30a36fx1 369f6ax1 3d9b66x1 449761x1 4b945dx1 519059x1 568d56x1 5a8b53x1 5d8a52x1 5e8951x1 5f8950x16 5e8951x1 5d8a52x1 5a8b53x1 568d56x1 519059x1 4b945dx1 449761x1 3d9b66x1 369f6ax1 30a36fx1 2aa571x1 27a774x1 24a975x1 23a976x1 22aa77x45 23aa78x1 24ab79x1 29ac7cx1 2faf81x1 39b187x1 48b692x1 59bb9ex1 6dc0acx1 81c7b9x1 94ccc7x1 a6d1d3x1 b5d6dex1 bfd8e4x1 c5dbe9x1 c9dcecx1 cbddedx1 ccddeex32
+46-46	ccddeex12 cbddedx1 c9dcecx1 c5dbe9x1 bfd8e4x1 b5d6dex1 a6d1d3x1 94ccc7x1 81c7b9x1 6dc0acx1 59bb9ex1 48b692x1 3ab187x1 31ae80x1 2caa7ax1 2aa875x1 2ca572x1 30a36ex1 34a06bx1 399d68x1 3e9b65x1 429862x1 469660x1 48955fx1 4a945ex1 4b945dx1 4b935dx1 4c935dx14 4b935dx1 4b945dx1 4a945ex1 48955fx1 469660x1 429862x1 3e9b65x1 399d68x1 34a06bx1 30a36ex1 2ba571x1 28a773x1 25a875x1 24a976x1 23aa77x1 22aa77x45 23aa78x1 24ab79x1 29ac7cx1 2faf81x1 39b187x1 48b692x1 59bb9ex1 6dc0acx1 81c7b9x1 94ccc7x1 a6d1d3x1 b5d6dex1 bfd8e4x1 c5dbe9x1 c9dcecx1 cbddedx1 ccddeex32
+47-47	ccddeex12 cbddedx1 c9dcecx1 c5dbe9x1 bfd8e4x1 b5d6dex1 a6d1d3x1 94ccc7x1 81c7b9x1 6dc0acx1 59bb9ex1 48b692x1 39b187x1 30ae80x1 2bab7bx1 28a977x1 29a774x1 2aa572x1 2da470x1 31a26ex1 33a06cx1 369f6ax1 389e69x1 3a9d68x1 3b9c67x1 3c9c67x1 3c9c66x16 3c9c67x1 3b9c67x1 3a9d68x1 389e69x1 369f6ax1 33a06cx1 31a26ex1 2da470x1 2aa572x1 28a773x1 26a875x1 24a976x1 23a976x1 22aa77x46 23aa78x1 24ab79x1 29ac7cx1 2faf81x1 39b187x1 48b692x1 59bb9ex1 6dc0acx1 81c7b9x1 94ccc7x1 a6d1d3x1 b5d6dex1 bfd8e4x1 c5dbe9x1 c9dcecx1 cbddedx1 ccddeex32
+48-48	ccddeex12 cbddedx1 c9dcecx1 c5dbe9x1 bfd8e4x1 b5d6dex1 a6d1d3x1 94ccc7x1 81c7b9x1 6dc0acx1 59bb9ex1 48b692x1 39b187x1 30af81x1 2aab7bx1 26aa78x1 26a876x1 27a774x1 29a673x1 2aa572x1 2ca571x1 2ea470x1 2fa36fx1 30a36ex1 30a26ex1 31a26ex18 30a26ex1 30a36ex1 2fa36fx1 2ea470x1 2ca571x1 2aa572x1 29a673x1 27a774x1 25a875x1 24a976x1 23a976x1 23aa77x1 22aa77x46 23aa78x1 24ab79x1 29ac7cx1 2faf81x1 39b187x1 48b692x1 59bb9ex1 6dc0acx1 81c7b9x1 94ccc7x1 a6d1d3x1 b5d6dex1 bfd8e4x1 c5dbe9x1 c9dcecx1 cbddedx1 ccddeex32
+49-49	ccddeex12 cbddedx1 c9dcecx1 c5dbe9x1 bfd8e4x1 b5d6dex1 a6d1d3x1 94ccc7x1 81c7b9x1 6dc0acx1 59bb9ex1 48b692x1 39b187x1 2faf81x1 2aac7cx1 25aa78x1 25a977x1 24a975x1 25a875x1 26a874x1 27a774x1 28a773x2 29a673x1 29a672x20 29a673x1 28a773x2 27a774x1 26a874x1 25a875x1 24a975x1 24a976x1 23a976x1 23aa77x1 22aa77x47 23aa78x1 24ab79x1 29ac7cx1 2faf81x1 39b187x1 48b692x1 59bb9ex1 6dc0acx1 81c7b9x1 94ccc7x1 a6d1d3x1 b5d6dex1 bfd8e4x1 c5dbe9x1 c9dcecx1 cbddedx1 ccddeex32
+50-50	ccddeex12 cbddedx1 c9dcecx1 c5dbe9x1 bfd8e4x1 b5d6dex1 a6d1d3x1 94ccc7x1 81c7b9x1 6dc0acx1 59bb9ex1 48b692x1 39b187x1 2faf81x1 29ac7cx1 24ab79x1 24aa78x1 23a976x2 24a976x3 25a975x2 25a875x20 25a975x2 24a976x3 23a976x2 23aa77x1 22aa77x49 23aa78x1 24ab79x1 29ac7cx1 2faf81x1 39b187x1 48b692x1 59bb9ex1 6dc0acx1 81c7b9x1 94ccc7x1 a6d1d3x1 b5d6dex1 bfd8e4x1 c5dbe9x1 c9dcecx1 cbddedx1 ccddeex32
+51-51	ccddeex12 cbddedx1 c9dcecx1 c5dbe9x1 bfd8e4x1 b5d6dex1 a6d1d3x1 94ccc7x1 81c7b9x1 6dc0acx1 59bb9ex1 48b692x1 39b187x1 2faf81x1 29ac7cx1 24ab79x1 23aa78x1 22aa77x4 23aa77x26 22aa77x54 23aa78x1 24ab79x1 29ac7cx1 2faf81x1 39b187x1 48b692x1 59bb9ex1 6dc0acx1 81c7b9x1 94ccc7x1 a6d1d3x1 b5d6dex1 bfd8e4x1 c5dbe9x1 c9dcecx1 cbddedx1 ccddeex32
+52-75	ccddeex12 cbddedx1 c9dcecx1 c5dbe9x1 bfd8e4x1 b5d6dex1 a6d1d3x1 94ccc7x1 81c7b9x1 6dc0acx1 59bb9ex1 48b692x1 39b187x1 2faf81x1 29ac7cx1 24ab79x1 23aa78x1 22aa77x84 23aa78x1 24ab79x1 29ac7cx1 2faf81x1 39b187x1 48b692x1 59bb9ex1 6dc0acx1 81c7b9x1 94ccc7x1 a6d1d3x1 b5d6dex1 bfd8e4x1 c5dbe9x1 c9dcecx1 cbddedx1 ccddeex32
+76-76	ccddeex12 cbddedx1 c9dcecx1 c5dbe9x1 bfd8e4x1 b5d6dex1 a6d1d3x1 94ccc7x1 81c7b9x1 6dc0acx1 59bb9ex1 48b692x1 39b187x1 2faf81x1 29ac7cx1 24ab79x1 23aa78x1 22aa77x82 22a977x2 23a978x1 24aa79x1 29ab7cx1 2fae81x1 39b087x1 48b592x1 59bb9ex1 6dc0acx1 81c7b9x1 94ccc7x1 a6d1d3x1 b5d6dex1 bfd8e4x1 c5dbe9x1 c9dcecx1 cbddedx1 ccddeex32
+77-77	ccddeex12 cbddedx1 c9dcecx1 c5dbe9x1 bfd8e4x1 b5d6dex1 a6d1d3x1 94ccc7x1 81c7b9x1 6dc0acx1 59bb9ex1 48b692x1 39b187x1 2faf81x1 29ac7cx1 24ab79x1 23aa78x1 22aa77x77 22a977x2 22a978x1 22a878x4 23a879x1 23a87ax1 28a97dx1 2fad82x1 39af88x1 48b493x1 59b99fx1 6dbeadx1 81c6bax1 94cbc7x1 a6d0d3x1 b5d6dex1 bfd8e4x1 c5dbe9x1 c9dcecx1 cbddedx1 ccddeex32
+78-78	ccddeex12 cbddedx1 c9dcecx1 c5dbe9x1 bfd8e4x1 b5d6dex1 a6d1d3x1 94ccc7x1 81c7b9x1 6dc0acx1 59bb9ex1 48b692x1 39b187x1 2faf81x1 29ac7cx1 24ab79x1 23aa78x1 22aa77x75 22a977x2 22a878x2 21a778x1 21a679x1 21a579x1 21a57ax1 21a47ax1 22a47bx1 23a57cx1 28a67fx1 2ea984x1 38ab8ax1 47b195x1 58b6a0x1 6cbcaex1 80c4bbx1 94cac8x1 a6cfd4x1 b5d5dex1 bfd7e4x1 c5dbe9x1 c9dcecx1 cbddedx1 ccddeex32
+79-79	ccddeex12 cbddedx1 c9dcecx1 c5dbe9x1 bfd8e4x1 b5d6dex1 a6d1d3x1 94ccc7x1 81c7b9x1 6dc0acx1 59bb9ex1 48b692x1 39b187x1 2faf81x1 29ac7cx1 24ab79x1 23aa78x1 22aa77x74 22a977x1 22a978x1 22a878x1 21a779x1 21a679x1 21a47ax1 20a27bx1 20a17cx1 20a07cx1 209e7dx1 219e7ex1 219e7fx1 269f82x1 2da387x1 37a58dx1 46ac97x1 57b2a3x1 6bb8b0x1 80c1bcx1 93c8c9x1 a5ced5x1 b5d4dfx1 bfd7e5x1 c5dae9x1 c9dcecx1 cbddedx1 ccddeex32
+80-80	ccddeex12 cbddedx1 c9dcecx1 c5dbe9x1 bfd8e4x1 b5d6dex1 a6d1d3x1 94ccc7x1 81c7b9x1 6dc0acx1 59bb9ex1 48b692x1 39b187x1 2faf81x1 29ac7cx1 24ab79x1 23aa78x1 22aa77x74 22a977x1 22a878x1 21a779x1 21a57ax1 20a27bx1 20a07cx1 1f9d7ex1 1f9a7fx1 1e9880x1 1e9681x1 1f9483x1 209584x1 259687x1 2b998cx1 359d91x1 44a49bx1 56aba6x1 6ab3b3x1 7fbdbex1 92c4cbx1 a5ccd6x1 b4d3e0x1 bfd6e5x1 c5dae9x1 c9dcecx1 cbddedx1 ccddeex32
+81-81	ccddeex12 cbddedx1 c9dcecx1 c5dbe9x1 bfd8e4x1 b5d6dex1 a6d1d3x1 94ccc7x1 81c7b9x1 6dc0acx1 59bb9ex1 48b692x1 39b187x1 2faf81x1 29ac7cx1 24ab79x1 23aa78x1 22aa77x73 22a977x1 22a878x1 21a779x1 21a57ax1 20a27bx1 209e7dx1 1f997fx1 1e9582x1 1d9084x1 1c8d86x1 1c8a87x1 1c8789x1 1d878bx1 22888ex1 288c92x1 339197x1 4299a1x1 54a1abx1 69abb6x1 7eb6c1x1 92c0cdx1 a4c9d7x1 b4d1e0x1 bed5e6x1 c5d9eax1 c9dbecx1 cbddedx1 ccddeex32
+82-82	ccddeex12 cbddedx1 c9dcecx1 c5dbe9x1 bfd8e4x1 b5d6dex1 a6d1d3x1 94ccc7x1 81c7b9x1 6dc0acx1 59bb9ex1 48b692x1 39b187x1 2faf81x1 29ac7cx1 24ab79x1 23aa78x1 22aa77x73 22a977x1 22a878x1 21a679x1 20a27bx1 1f9e7dx1 1e9880x1 1d9283x1 1c8b87x1 1b858ax1 1a7f8cx1 197a8fx1 197791x1 1a7793x1 1f7896x1 257c9ax1 30819fx1 408ba7x1 5296b1x1 67a1bbx1 7cafc5x1 90bad0x1 a3c5d9x1 b3cee2x1 bed4e6x1 c5d9eax1 c9dbecx1 cbddedx1 ccddeex32
+83-83	ccddeex12 cbddedx1 c9dcecx1 c5dbe9x1 bfd8e4x1 b5d6dex1 a6d1d3x1 94ccc7x1 81c7b9x1 6dc0acx1 59bb9ex1 48b692x1 39b187x1 2faf81x1 29ac7cx1 24ab79x1 23aa78x1 22aa77x73 22a977x1 22a778x1 21a47ax1 209f7cx1 1e997fx1 1d9283x1 1b8987x1 1a808cx1 187790x1 177094x1 156a97x1 15659ax1 16659cx1 1b66a0x1 216aa3x1 2c71a8x1 3d7cafx1 4f88b8x1 6596c1x1 7aa6cax1 8fb4d3x1 a2c0dbx1 b3cbe3x1 bed2e7x1 c5d8eax1 c9dbecx1 cbddedx1 ccddeex32
+84-84	ccddeex12 cbddedx1 c9dcecx1 c5dbe9x1 bfd8e4x1 b5d6dex1 a6d1d3x1 94ccc7x1 81c7b9x1 6dc0acx1 59bb9ex1 48b692x1 39b187x1 2faf81x1 29ac7cx1 24ab79x1 23aa78x1 22aa77x72 22a977x1 21a878x1 21a679x1 20a37bx1 1f9d7ex1 1e9582x1 1c8b87x1 1a808cx1 177592x1 156a97x1 13609cx1 1258a0x1 1253a3x1 1251a6x1 1752a9x1 1e58acx1 295fb0x1 396cb7x1 4c7bbex1 628bc6x1 799dcex1 8eadd6x1 a2bcdex1 b2c9e4x1 bdd1e8x1 c4d7ebx1 c8daedx1 cbdceex1 ccddeex32
+85-85	ccddeex12 cbddedx1 c9dcecx1 c5dbe9x1 bfd8e4x1 b5d6dex1 a6d1d3x1 94ccc7x1 81c7b9x1 6dc0acx1 59bb9ex1 48b692x1 39b187x1 2faf81x1 29ac7cx1 24ab79x1 23aa78x1 22aa77x72 22a977x1 21a878x1 21a579x1 20a17cx1 1f9a7fx1 1d9084x1 1b858ax1 187790x1 156a97x1 125c9dx1 1051a4x1 0e48a8x1 0e41acx1 0e3fafx1 1340b3x1 1a46b5x1 254fb9x1 365dbfx1 496dc5x1 6080ccx1 7794d3x1 8da7d9x1 a1b7e0x1 b2c6e5x1 bdcfe9x1 c4d6ebx1 c8daedx1 cbdceex1 ccddeex32
+86-86	ccddeex12 cbddedx1 c9dcecx1 c5dbe9x1 bfd8e4x1 b5d6dex1 a6d1d3x1 94ccc7x1 81c7b9x1 6dc0acx1 59bb9ex1 48b692x1 39b187x1 2faf81x1 29ac7cx1 24ab79x1 23aa78x1 22aa77x72 22a977x1 21a878x1 21a579x1 20a07cx1 1e9780x1 1c8c86x1 197f8dx1 167094x1 13609cx1 1051a3x1 0e43aax1 0b38b0x1 0b31b4x1 0b2fb7x1 1030bbx1 1736bdx1 223fc1x1 344fc5x1 4762cbx1 5e76d1x1 758dd7x1 8ba1dcx1 a0b3e2x1 b1c3e7x1 bdcee9x1 c4d6ebx1 c8daedx1 cbdceex1 ccddeex32
+87-87	ccddeex12 cbddedx1 c9dcecx1 c5dbe9x1 bfd8e4x1 b5d6dex1 a6d1d3x1 94ccc7x1 81c7b9x1 6dc0acx1 59bb9ex1 48b692x1 39b187x1 2faf81x1 29ac7cx1 24ab79x1 23aa78x1 22aa77x72 22a977x1 21a778x1 21a47ax1 1f9f7dx1 1e9581x1 1b8987x1 197b8fx1 156997x1 1258a0x1 0e47a8x1 0c38b0x1 092cb6x1 0824bax1 0821bex1 0d22c2x1 1429c3x1 2033c7x1 3244cbx1 4558d0x1 5d6ed4x1 7486dax1 8b9ddex1 9fb0e3x1 b1c1e7x1 bccdeax1 c4d5ecx1 c8d9edx1 cbdceex1 ccddeex32
+88-88	ccddeex12 cbddedx1 c9dcecx1 c5dbe9x1 bfd8e4x1 b5d6dex1 a6d1d3x1 94ccc7x1 81c7b9x1 6dc1acx1 5abc9fx1 49b593x1 3ab088x1 30ae82x1 2aac7dx1 25ab7ax1 24aa79x1 23aa78x72 23a978x1 22a878x1 22a47ax1 209e7ex1 1e9483x1 1c8789x1 197891x1 156699x1 1153a4x1 0e41acx1 0b31b4x1 0824bax1 071bbfx1 0819c3x1 0d1ac7x1 131fc8x1 1f2bcbx1 313ccfx1 4552d4x1 5c6ad7x1 7382dcx1 8a99e0x1 9faee4x1 b0c0e8x1 bccceax1 c4d5ecx1 c8d9edx1 cbdceex1 ccddeex32
+89-89	ccddeex12 cbddedx1 c9dcecx1 c5dbe9x1 bfd8e4x1 b5d7dfx1 a7d1d3x1 95ccc7x1 83c8bax1 6ec0acx1 5cbc9fx1 4ab694x1 3cb188x1 32b083x1 2bac7dx1 27ab7bx1 25ab7ax1 24ab79x72 24aa79x1 24a87ax1 24a57cx1 229f80x1 209584x1 1d878bx1 1a7794x1 16649cx1 1352a6x1 0f3fafx1 0c2fb7x1 0921bex1 0818c3x1 0914c7x1 0d15cax1 141cccx1 2027cex1 3139d2x1 4650d6x1 5c67d8x1 7581dex1 8a98e1x1 9faee5x1 b0c0e9x1 bccceax1 c4d4ecx1 c8d9edx1 cbdceex1 ccddeex32
+90-90	ccddeex12 cbddedx1 c9dcecx1 c5dbe9x1 bfd8e5x1 b5d6dex1 a8d1d3x1 97ccc8x1 83c7bbx1 70c1aex1 5ebca1x1 4db796x1 3fb28bx1 35b085x1 30af80x1 2bac7dx1 2aac7dx1 29ac7cx72 29ab7cx1 28a97dx1 28a67fx1 26a083x1 249688x1 21888ex1 1e7897x1 1a659fx1 1753aax1 1340b2x1 1030bbx1 0d22c1x1 0c19c6x1 0c15c9x1 1117cdx1 171ccdx1 2328d1x1 343ad5x1 4850d8x1 5e68dbx1 7580dfx1 8c98e2x1 a0aee5x1 b0bfe9x1 bcccebx1 c4d4ecx1 c8d9edx1 cbdceex1 ccddeex32
+91-91	ccddeex12 cbddedx1 c9dcecx1 c5dbeax1 c0d9e5x1 b7d7e0x1 a9d3d5x1 99cecbx1 87c9bex1 73c2b1x1 63bea5x1 52b99ax1 45b38fx1 3cb38ax1 35af84x1 31af83x1 30ae82x1 2faf81x72 2fae81x1 2eac81x1 2ea883x1 2da387x1 2b998cx1 288c92x1 257c9ax1 226aa2x1 1e57adx1 1a45b5x1 1736bdx1 1529c3x1 141fc8x1 141cccx1 181ccex1 1f24d1x1 2a2ed3x1 3a40d6x1 4e54dax1 626bdcx1 7984e1x1 8f9be4x1 a2b0e6x1 b2c1eax1 bdcdecx1 c4d5ecx1 c8d9edx1 cbdceex1 ccddeex32
+92-92	ccddeex12 cbddedx1 caddedx1 c5dbe9x1 c1d9e6x1 b8d8e1x1 abd3d6x1 9ccecdx1 8ccbc1x1 79c4b5x1 6ac0a9x1 5abc9fx1 4eb796x1 46b591x1 3fb28bx1 3bb28ax1 3ab188x1 39b187x73 38af88x1 38ab8ax1 37a68dx1 359d92x1 329198x1 3082a0x1 2c71a7x1 2960b1x1 254eb9x1 2340c0x1 2034c6x1 202acbx1 2028cfx1 2429d1x1 2b2fd3x1 3539d6x1 444ad8x1 565ddbx1 6972ddx1 7f8ae1x1 939fe4x1 a4b2e7x1 b4c3eax1 beceecx1 c4d5ecx1 c9daeex1 cbdceex1 ccddeex32
+93-93	ccddeex12 cbddedx1 cadcedx1 c6dbeax1 c1d9e6x1 bad8e1x1 aed5d9x1 a1cfcfx1 92cbc5x1 82c7bax1 73c2afx1 65bfa6x1 5abb9ex1 52b999x1 4db795x1 4ab693x1 48b592x1 48b692x72 48b592x1 48b492x1 48b194x1 46ac97x1 45a49bx1 4299a0x1 408ba7x1 3d7caex1 3a6cb7x1 375dbex1 3450c5x1 3245cax1 303ccdx1 3139d1x1 343ad4x1 3a40d4x1 4349d8x1 5158dax1 6169dcx1 737ddfx1 8691e3x1 98a4e4x1 a8b7e8x1 b6c5eax1 bfcfebx1 c5d6ecx1 c9daedx1 cbdceex1 ccddeex32
+94-94	ccddeex12 cbddedx1 cadcecx1 c7dbeax1 c3dae7x1 bbd8e2x1 b2d6dcx1 a6d1d3x1 99cecax1 8ccac1x1 7fc6b8x1 73c2b0x1 6abfa9x1 62bda4x1 5ebca1x1 5bbc9fx1 5abb9fx1 59bb9ex72 59ba9ex1 58b99fx1 58b6a0x1 57b2a3x1 56aaa6x1 54a1abx1 5296b1x1 4f88b7x1 4c7bbfx1 496dc5x1 4762cbx1 4558d0x1 4552d3x1 4650d5x1 4950d8x1 4d54d8x1 565ddbx1 6169dcx1 6f78dfx1 7f8ae1x1 8f9be4x1 9face6x1 adbce8x1 b8c8eax1 c1d1ecx1 c6d6ecx1 c9daedx1 cbdceex1 ccddeex32
+95-95	ccddeex12 cbddedx2 c8dbebx1 c5dae8x1 bfd8e5x1 b6d6dfx1 add4d9x1 a1d0d0x1 97ccc8x1 8ccac1x1 82c7bax1 79c4b4x1 74c3b2x1 70c1aex1 6ec1acx1 6dc1acx1 6dc0acx73 6cbeacx1 6cbcadx1 6bb9afx1 6ab3b2x1 69abb6x1 67a1bbx1 6596c0x1 628bc6x1 6080cbx1 5e76d1x1 5d6ed4x1 5c69d7x1 5d68d9x1 5f68dbx1 636cddx1 6972ddx1 737ddfx1 7f8ae1x1 8c97e3x1 99a6e5x1 a7b5e8x1 b2c1e9x1 bccbebx1 c3d3ecx1 c7d7ecx1 cadbeex1 cbdceex1 ccddeex32
+96-96	ccddeex13 cadcedx1 c8dcecx1 c5dbe9x1 c2dbe7x1 bcd8e1x1 b3d5dcx1 abd3d7x1 a1d0d1x1 99cecax1 91cbc6x1 8bc9c0x1 87c8bdx1 84c7bbx1 82c7bax1 81c6b9x1 81c7b9x72 81c6b9x1 81c6bax1 81c4bbx1 80c1bcx1 7fbcbfx1 7db6c2x1 7cafc6x1 7aa6cax1 799dcfx1 7794d3x1 768dd6x1 7487dax1 7382dbx1 7380ddx1 7580dfx1 7983dfx1 7e89e1x1 8691e3x1 8f9be4x1 99a6e5x1 a4b2e8x1 aebde8x1 b8c7eax1 c0d0ecx1 c4d5ecx1 c8d9eex1 cadbedx1 ccddeex33
+97-97	ccddeex13 cbddeex1 c9dcedx1 c7daeax1 c5dbe9x1 bfd8e4x1 bad7e1x1 b4d5ddx1 acd3d8x1 a6d1d3x1 a1d0d0x1 9bceccx1 99cecbx1 97ccc8x1 95ccc7x1 94ccc7x74 94cbc7x1 94cac8x1 93c8c9x1 92c5cbx1 91c0cdx1 90bad0x1 8fb4d3x1 8eadd6x1 8da7d9x1 8ca1dcx1 8b9ddex1 8a99e0x1 8a98e1x1 8c98e2x1 8f9be4x1 929ee4x1 99a5e6x1 9face6x1 a6b4e7x1 afbde9x1 b6c5e9x1 bcccebx1 c3d3ecx1 c6d6ecx1 c9daeex1 cbdceex1 ccddeex33
+98-98	ccddeex13 cbddedx1 caddedx1 c9dcecx1 c6dbeax1 c3d9e7x1 bfd9e6x1 bbd8e2x1 b6d6dfx1 b2d6dcx1 aed4dax1 aad2d7x1 a9d3d5x1 a7d2d4x1 a6d1d3x1 a7d2d3x1 a6d1d3x73 a5d0d4x1 a5cfd4x1 a5ced5x1 a4cbd6x1 a4c8d8x1 a3c5dax1 a2c0dcx1 a1bcdex1 a0b7e0x1 a0b3e2x1 9fb0e4x1 a0afe5x1 9faee5x1 a0afe6x1 a2b0e7x1 a4b2e7x1 a8b7e8x1 adbce9x1 b2c1e9x1 b8c7eax1 bdcdecx1 c1d1ebx1 c5d6ecx1 c8d9eex1 cadbeex1 cbdceex1 ccddeex33
+99-99	ccddeex13 cbdcedx1 cbddeex1 c9dcecx1 c9dbebx1 c6dbeax1 c4dae7x1 c1d9e6x1 bfd8e4x1 bbd8e2x1 bad7e1x1 b7d6dfx1 b5d6dex2 b5d5ddx1 b5d5dex1 b5d6dex72 b5d5dex3 b4d4dex1 b4d2dfx1 b4d0e0x1 b3cee1x1 b3cbe3x1 b2c8e4x1 b2c6e5x1 b1c3e7x1 b1c1e8x1 b0c0e8x1 b0bfe8x1 b0bfe9x1 b1c0e9x1 b3c2e9x1 b6c5eax1 b8c8eax1 bccbebx1 bfcfebx1 c2d2ebx1 c5d6ecx1 c8d8edx1 c9daedx1 cbdceex1 cbdcedx1 ccddeex33
+100-100	ccddeex14 cbddedx1 cadcedx1 c9dcecx1 c9dbebx1 c7daeax1 c5dbe9x1 c5dbe8x1 c2d9e6x1 c1d9e6x1 c0dae6x1 bed8e5x1 bfd9e5x1 bfd8e4x75 bfd8e5x2 bed7e5x2 bed5e6x1 bed4e7x1 bed3e7x1 bdd1e8x1 bdcfe9x1 bdceeax1 bccdeax1 bcccebx4 beceecx1 bfcfecx1 c0d0ebx1 c3d3ecx1 c4d5ecx1 c6d6ecx1 c8d8edx1 c9daedx1 cadbedx1 cbdceex1 ccddeex34
+101-101	ccddeex15 cbddedx1 cbddeex1 caddedx1 c9dcedx1 c9dcecx1 c8dbebx1 c7dbeax1 c6dbeax1 c5dbe9x2 c5dae9x1 c5dbe9x76 c5dae9x3 c5d9e9x1 c5d9eax1 c5d8eax1 c5d7ebx1 c4d6ebx2 c4d5ecx2 c4d4ecx2 c4d5ecx2 c5d6ecx1 c6d6ecx1 c7d7edx1 c8d9eex1 c9daeex1 cadbeex1 cbdceex2 ccddeex35
+102-102	ccddeex16 cbdcedx1 cbddedx1 cbddeex1 cadcedx1 caddedx1 c9dcecx2 c9dcedx1 c8dbecx1 c9dcecx78 c8dbecx5 c8daedx3 c8d9edx5 c9daeex2 c9daedx1 cadbeex1 cadbedx1 cbdceex2 cbdcedx1 ccddeex36
+103-103	ccddeex20 cbdcedx2 cbddedx82 cbddeex2 cbdceex13 cbdcedx1 ccddeex40
+104-119	ccddeex160
+# shadow-clear 1
+0-15	ccddeex160
+16-35	ccddeex20 dd4400x40 ccddeex100
+36-45	ccddeex20 dd4400x40 880088x30 ccddeex70
+46-65	ccddeex50 880088x40 ccddeex70
+66-119	ccddeex160
+# shadow-border 1
+0-15	ccddeex160
+16-19	ccddeex20 0066ccx96 ccddeex44
+20-23	ccddeex20 0066ccx4 ccddeex88 0066ccx4 ccddeex44
+24-27	ccddeex20 0066ccx4 ccddeex4 dd4400x40 880088x44 0066ccx4 880088x10 ccddeex34
+28-31	ccddeex20 0066ccx4 ccddeex4 dd4400x40 ccddeex44 0066ccx4 ccddeex6 880088x4 ccddeex34
+32-53	ccddeex20 0066ccx4 ccddeex4 dd4400x40 880088x10 ccddeex34 0066ccx4 ccddeex6 880088x4 ccddeex34
+54-61	ccddeex20 0066ccx4 ccddeex6 880088x4 ccddeex4 880088x40 ccddeex34 0066ccx4 ccddeex6 880088x4 ccddeex34
+62-87	ccddeex20 0066ccx4 ccddeex6 880088x4 ccddeex78 0066ccx4 ccddeex6 880088x4 ccddeex34
+88-91	ccddeex20 0066ccx96 ccddeex6 880088x4 ccddeex34
+92-95	ccddeex30 880088x4 ccddeex88 880088x4 ccddeex34
+96-99	ccddeex30 880088x96 ccddeex34
+100-119	ccddeex160
+# shadow-clip 1
+0-15	ccddeex160
+16-23	ccddeex20 22aa77x60 ccddeex80
+24-25	ccddeex20 22aa77x10 dd4400x30 22aa77x20 ccddeex80
+26-43	ccddeex20 22aa77x10 dd4400x30 22aa77x20 880088x12 ccddeex68
+44-55	ccddeex20 22aa77x48 0000ccx12 880088x12 ccddeex68
+56-65	ccddeex32 880088x60 ccddeex68
+66-119	ccddeex160
+# shadow-past-clip 1
+0-15	ccddeex160
+16-20	ccddeex20 ffffffx110 ccddeex30
+21-100	ccddeex20 ffffffx10 880088x100 ccddeex30
+101-105	ccddeex20 ffffffx110 ccddeex30
+106-119	ccddeex160
+# shadow-past-window 1
+0-15	ccddeex160
+16-95	ccddeex10 880088x100 ccddeex50
+96-119	ccddeex160
+# fraction 1
+0-16	ccddeex160
+17-24	ccddeex20 dd5588x100 ccddeex40
+25-44	ccddeex20 dd5588x10 22bbffx30 dd5588x60 ccddeex40
+45-84	ccddeex20 dd5588x100 ccddeex40
+85-96	ccddeex20 dd5588x88 ffff33x12 ccddeex40
+97-119	ccddeex160
+# fraction-clear 1
+0-15	ccddeex160
+16-55	ccddeex20 0022ffx50 111133x41 ccddeex49
+56-85	ccddeex20 111133x91 ccddeex49
+86-119	ccddeex160
+# scaled 1
+0-15	ccddeex160
+16-24	ccddeex20 22aa77x90 ccddeex50
+25-27	ccddeex20 22aa77x90 880088x12 ccddeex38
+28-57	ccddeex20 22aa77x15 dd4400x45 22aa77x30 880088x12 ccddeex38
+58-72	ccddeex20 22aa77x90 880088x12 ccddeex38
+73-90	ccddeex20 22aa77x72 0000ccx18 880088x12 ccddeex38
+91-99	ccddeex32 880088x90 ccddeex38
+100-119	ccddeex160
+# opacity-invert 1
+0-15	ccddeex160
+16-23	ccddeex20 d498bax100 ccddeex40
+24-43	ccddeex20 d498bax10 76cbf6x30 d498bax60 ccddeex40
+44-83	ccddeex20 d498bax100 ccddeex40
+84-95	ccddeex20 d498bax88 e5ee8fx12 ccddeex40
+96-119	ccddeex160
+# opacity-clear 1
+0-15	ffdd88x160
+16-45	ffdd88x20 ed8f43x40 ffb2aax60 ffdd88x40
+46-95	ffdd88x20 ffb2aax100 ffdd88x40
+96-119	ffdd88x160
+# multiply 1
+0-15	ffdd88x160
+16-23	ffdd88x20 229340x100 ffdd88x40
+24-43	ffdd88x20 229340x10 dd3b00x30 229340x60 ffdd88x40
+44-83	ffdd88x20 229340x100 ffdd88x40
+84-95	ffdd88x20 229340x88 00006dx12 ffdd88x40
+96-119	ffdd88x160
+# difference-clear 1
+0-15	ffdd88x160
+16-45	ffdd88x20 229988x40 ffdd88x100
+46-119	ffdd88x160
+# multiply-cross 1
+0-15	ffdd88x160
+16-23	ffdd88x20 229340x100 ffdd88x40
+24-43	ffdd88x20 229340x10 dd3b00x30 229340x60 ffdd88x40
+44-83	ffdd88x20 229340x100 ffdd88x40
+84-95	ffdd88x20 229340x88 00006dx12 ffdd88x40
+96-119	ffdd88x160
+# multiply-half 1
+0-15	ffdd88x160
+16-35	ffdd88x20 eb7c37x20 b29a88x80 ffdd88x40
+36-95	ffdd88x20 b29a88x100 ffdd88x40
+96-119	ffdd88x160
+# multiply-invert-half 1
+0-15	ffdd88x160
+16-23	ffdd88x20 e7765cx100 ffdd88x40
+24-43	ffdd88x20 e7765cx10 64b388x30 e7765cx60 ffdd88x40
+44-83	ffdd88x20 e7765cx100 ffdd88x40
+84-95	ffdd88x20 e7765cx88 ffdd3cx12 ffdd88x40
+96-119	ffdd88x160
+# plus-lighter 1
+0-15	ffdd88x160
+16-23	ffdd88x20 ffffc4x100 ffdd88x40
+24-43	ffdd88x20 ffffc4x10 ffff88x30 ffffc4x60 ffdd88x40
+44-83	ffdd88x20 ffffc4x100 ffdd88x40
+84-95	ffdd88x20 ffffc4x88 ffddeex12 ffdd88x40
+96-119	ffdd88x160
+# in-mix 1
+0-23	ffdd88x160
+24-35	ffdd88x30 ffdd00x40 ffdd88x90
+36-63	ffdd88x30 ffdd00x20 009300x20 00aaffx30 ffdd88x60
+64-75	ffdd88x50 00aaffx50 ffdd88x60
+76-119	ffdd88x160
+# in-mix-ground 1
+0-15	ffdd88x160
+16-23	ffdd88x20 eeeeccx100 ffdd88x40
+24-35	ffdd88x20 eeeeccx10 ffdd00x40 eeeeccx50 ffdd88x40
+36-63	ffdd88x20 eeeeccx10 ffdd00x20 009300x20 009fccx30 eeeeccx20 ffdd88x40
+64-75	ffdd88x20 eeeeccx30 009fccx50 eeeeccx20 ffdd88x40
+76-95	ffdd88x20 eeeeccx100 ffdd88x40
+96-119	ffdd88x160
+# in-root-mix 1
+0-15	ffdd88x160
+16-55	ffdd88x20 ffdd00x50 ffdd88x90
+56-119	ffdd88x160
+# in-root-mix-ground 1
+0-15	ffdd88x160
+16-55	ffdd88x20 ffdd00x50 eeeeccx50 ffdd88x40
+56-95	ffdd88x20 eeeeccx100 ffdd88x40
+96-119	ffdd88x160
+# in-root-mix-half 1
+0-15	ffdd88x160
+16-55	ffdd88x20 ffdd36x50 b29aacx50 ffdd88x40
+56-95	ffdd88x20 b29aacx100 ffdd88x40
+96-119	ffdd88x160
+# in-body-mix 1
+0-15	ffdd88x160
+16-55	ffdd88x20 889300x50 7f9f52x50 ffdd88x40
+56-65	ffdd88x20 7f9f52x100 ffdd88x40
+66-95	ffdd88x20 88aa66x100 ffdd88x40
+96-119	ffdd88x160
+# in-root-invert 1
+0-15	ffdd88x160
+16-55	ffdd88x20 0022ffx50 111133x50 ffdd88x40
+56-95	ffdd88x20 111133x100 ffdd88x40
+96-119	ffdd88x160
+# in-root-invert-clear 1
+0-15	ffdd88x160
+16-55	ffdd88x20 0022ffx50 ffdd88x90
+56-119	ffdd88x160
+# in-root-shadow 1
+0-15	ffdd88x160
+16-55	ffdd88x20 ffdd00x50 ffdd88x90
+56-60	ffdd88x160
+61-95	ffdd88x80 880088x40 ffdd88x40
+96-119	ffdd88x160
+# in-root-half 1
+0-15	ffdd88x160
+16-55	ffdd88x20 ffdd43x50 f6e5aax50 ffdd88x40
+56-95	ffdd88x20 f6e5aax100 ffdd88x40
+96-119	ffdd88x160
+# in-root-invert-scrolled 1
+0-15	ffdd88x160
+16-35	ffdd88x20 0022ffx100 ffdd88x40
+36-95	ffdd88x20 ff5500x40 111133x60 ffdd88x40
+96-119	ffdd88x160
+# in-root-invert-turned 1
+0-15	ffdd88x160
+16-25	ffdd88x20 111133x100 ffdd88x40
+26-45	ffdd88x20 111133x20 0022ffx25 111133x55 ffdd88x40
+46-95	ffdd88x20 111133x100 ffdd88x40
+96-119	ffdd88x160
+# in-root-invert-fixed 1
+0-15	ffdd88x160
+16-25	ffdd88x20 111133x100 ffdd88x40
+26-45	ffdd88x20 111133x60 ff5500x30 111133x10 ffdd88x40
+46-95	ffdd88x20 111133x100 ffdd88x40
+96-119	ffdd88x160
+# in-body-invert 1
+0-15	ffdd88x160
+16-55	ffdd88x20 0022ffx50 eeeeccx50 ffdd88x40
+56-95	ffdd88x20 eeeeccx100 ffdd88x40
+96-119	ffdd88x160
+# in-past-edge 1
+0-15	ffdd88x160
+16-23	ffdd88x20 ffffffx100 ffdd88x40
+24-53	ffdd88x20 ffffffx10 880088x40 ffffffx50 ffdd88x40
+54-55	ffdd88x20 ffffffx100 ffdd88x40
+56-65	ffdd88x20 ffffffx80 ffdd00x20 ffdd88x40
+66-85	ffdd88x20 ffffffx30 0066ccx40 ffffffx10 ffdd00x20 ffdd88x40
+86-95	ffdd88x20 ffffffx30 0066ccx40 ffffffx30 ffdd88x40
+96-119	ffdd88x160
+# in-effects-nested 1
+0-15	ffdd88x160
+16-28	ffdd88x20 ffcc88x100 ffdd88x40
+29-40	ffdd88x20 ffcc88x15 0022ffx40 ffcc88x45 ffdd88x40
+41-48	ffdd88x20 ffcc88x15 0022ffx20 ff6cffx10 224877x10 223900x10 228840x35 ffdd88x40
+49-68	ffdd88x20 ffcc88x15 0022ffx20 ff6cffx10 224877x10 dd1700x10 dd3700x20 228840x15 ffdd88x40
+69-70	ffdd88x20 ffcc88x35 ff5500x10 223900x20 228840x35 ffdd88x40
+71-78	ffdd88x20 ffcc88x45 228840x55 ffdd88x40
+79-90	ffdd88x20 ffcc88x45 228840x48 00006dx7 ffdd88x40
+91-95	ffdd88x20 ffcc88x100 ffdd88x40
+96-119	ffdd88x160
+# in-frame-past-edge 1
+0-15	ffdd88x160
+16-30	ffdd88x20 ffffffx100 ffdd88x40
+31-70	ffdd88x20 ffffffx15 880088x50 ffffffx35 ffdd88x40
+71-95	ffdd88x20 ffffffx100 ffdd88x40
+96-119	ffdd88x160
+# in-top-mix 1
+0-15	ffdd88x160
+16-25	ffdd88x20 eeeeccx100 ffdd88x40
+26-55	ffdd88x20 eeeeccx20 ee4433x40 eeeeccx40 ffdd88x40
+56-95	ffdd88x20 eeeeccx100 ffdd88x40
+96-119	ffdd88x160
+# in-top-mix-clear 1
+0-25	ffdd88x160
+26-55	ffdd88x40 00aaffx40 ffdd88x80
+56-119	ffdd88x160
+# in-mix-cross 1
+0-23	ffdd88x160
+24-35	ffdd88x30 ffdd00x40 ffdd88x90
+36-63	ffdd88x30 ffdd00x20 009300x20 00aaffx30 ffdd88x60
+64-75	ffdd88x50 00aaffx50 ffdd88x60
+76-119	ffdd88x160
+# in-root-invert-cross 1
+0-15	ffdd88x160
+16-55	ffdd88x20 0022ffx50 111133x50 ffdd88x40
+56-95	ffdd88x20 111133x100 ffdd88x40
+96-119	ffdd88x160
+# group-invert 1
+0-4	ffdd88x160
+5-20	ffdd88x100 ff3388x30 ffdd88x30
+21-28	ffdd88x25 dd5588x90 ff3388x15 ffdd88x30
+29-34	ffdd88x25 dd5588x10 22bbffx30 dd5588x50 ff3388x15 ffdd88x30
+35-48	ffdd88x25 dd5588x10 22bbffx30 dd5588x50 ffdd88x45
+49-65	ffdd88x25 dd5588x90 ffdd88x45
+66-90	ffdd88x25 dd5588x65 ff5500x40 ffdd88x30
+91-95	ffdd88x90 ff5500x40 ffdd88x30
+96-119	ffdd88x160
+# group-invert-mix 1
+0-4	ffdd88x160
+5-28	ffdd88x100 ff3388x30 ffdd88x30
+29-34	ffdd88x35 0022ffx40 ffdd88x25 ff3388x30 ffdd88x30
+35-40	ffdd88x35 0022ffx40 ffdd88x85
+41-65	ffdd88x35 0022ffx20 ff6cffx20 ff5500x30 ffdd88x55
+66-68	ffdd88x35 0022ffx20 ff6cffx20 ff5500x55 ffdd88x30
+69-80	ffdd88x55 ff5500x75 ffdd88x30
+81-95	ffdd88x90 ff5500x40 ffdd88x30
+96-119	ffdd88x160
+# group-invert-root-mix 1
+0-4	ffdd88x160
+5-20	ffdd88x100 ff3388x30 ffdd88x30
+21-34	ffdd88x25 0022ffx50 ffdd88x25 ff3388x30 ffdd88x30
+35-60	ffdd88x25 0022ffx50 ffdd88x85
+61-65	ffdd88x160
+66-95	ffdd88x90 ff5500x40 ffdd88x30
+96-119	ffdd88x160
+# group-shadow-clear 1
+0-4	ffdd88x160
+5-20	ffdd88x100 ff3388x30 ffdd88x30
+21-29	ffdd88x25 dd4400x40 ffdd88x35 ff3388x30 ffdd88x30
+30-34	ffdd88x25 dd4400x40 880088x12 ffdd88x23 ff3388x30 ffdd88x30
+35-50	ffdd88x25 dd4400x40 880088x12 ffdd88x83
+51-59	ffdd88x37 880088x40 ffdd88x83
+60-65	ffdd88x160
+66-74	ffdd88x90 00aaffx40 ffdd88x30
+75-95	ffdd88x90 00aaffx40 880088x12 ffdd88x18
+96-104	ffdd88x102 880088x40 ffdd88x18
+105-119	ffdd88x160
+# group-all 1
+0-4	ffdd88x160
+5-20	ffdd88x100 ff3388x30 ffdd88x30
+21-34	ffdd88x25 ff4249x50 704831x25 706231x15 ff3388x15 ffdd88x30
+35-60	ffdd88x25 ff4249x50 704831x40 ffdd88x45
+61-65	ffdd88x25 704831x90 ffdd88x45
+66-90	ffdd88x25 704831x65 ff7a88x40 ffdd88x30
+91-95	ffdd88x90 ff7a88x40 ffdd88x30
+96-119	ffdd88x160
+# group-inner-mix 1
+0-4	ffdd88x160
+5-20	ffdd88x100 ff3388x30 ffdd88x30
+21-28	ffdd88x25 63b97cx75 630f7cx15 ff3388x15 ffdd88x30
+29-34	ffdd88x25 63b97cx10 e77128x30 63b97cx35 630f7cx15 ff3388x15 ffdd88x30
+35-48	ffdd88x25 63b97cx10 e77128x30 63b97cx50 ffdd88x45
+49-65	ffdd88x25 63b97cx90 ffdd88x45
+66-90	ffdd88x25 63b97cx65 4bb9dbx40 ffdd88x30
+91-95	ffdd88x90 4bb9dbx40 ffdd88x30
+96-119	ffdd88x160
+# group-hidden 1
+0-4	ffdd88x160
+5-34	ffdd88x100 ff3388x30 ffdd88x30
+35-65	ffdd88x160
+66-95	ffdd88x90 ff5500x40 ffdd88x30
+96-119	ffdd88x160
+# group-none 1
+0-4	ffdd88x160
+5-34	ffdd88x100 ff3388x30 ffdd88x30
+35-65	ffdd88x160
+66-95	ffdd88x90 ff5500x40 ffdd88x30
+96-119	ffdd88x160
+# group-blank 1
+0-4	ffdd88x160
+5-20	ffdd88x100 ff3388x30 ffdd88x30
+21-34	ffdd88x25 6633ccx75 6677ccx15 ff3388x15 ffdd88x30
+35-65	ffdd88x25 6633ccx90 ffdd88x45
+66-90	ffdd88x25 6633ccx65 ff5500x40 ffdd88x30
+91-95	ffdd88x90 ff5500x40 ffdd88x30
+96-119	ffdd88x160
+# group-empty 1
+0-4	ffdd88x160
+5-20	ffdd88x100 ff3388x30 ffdd88x30
+21-29	ffdd88x25 00596dx8 ffdd88x67 ff3388x30 ffdd88x30
+30-34	ffdd88x25 00596dx8 ffdd88x4 880049x8 ffdd88x55 ff3388x30 ffdd88x30
+35-65	ffdd88x25 00596dx8 ffdd88x4 880049x8 ffdd88x115
+66-74	ffdd88x25 00596dx8 ffdd88x4 880049x8 ffdd88x45 009388x40 ffdd88x30
+75-95	ffdd88x25 00596dx8 ffdd88x4 880049x8 ffdd88x45 009388x40 880049x12 ffdd88x18
+96-98	ffdd88x25 00596dx8 ffdd88x4 880049x8 ffdd88x57 880049x40 ffdd88x18
+99-104	ffdd88x37 880049x8 ffdd88x57 880049x40 ffdd88x18
+105-107	ffdd88x37 880049x8 ffdd88x115
+108-119	ffdd88x160
+# shadow-border-5 1
+0-15	ccddeex160
+16-20	ccddeex20 0066ccx98 ccddeex42
+21-23	ccddeex20 0066ccx5 ccddeex88 0066ccx5 ccddeex42
+24-24	ccddeex20 0066ccx5 ccddeex5 880088x83 0066ccx5 880088x10 ccddeex32
+25-28	ccddeex20 0066ccx5 ccddeex4 dd4400x40 880088x44 0066ccx5 880088x10 ccddeex32
+29-32	ccddeex20 0066ccx5 ccddeex4 dd4400x40 ccddeex44 0066ccx5 ccddeex5 880088x5 ccddeex32
+33-54	ccddeex20 0066ccx5 ccddeex4 dd4400x40 880088x10 ccddeex34 0066ccx5 ccddeex5 880088x5 ccddeex32
+55-62	ccddeex20 0066ccx5 ccddeex5 880088x5 ccddeex4 880088x40 ccddeex34 0066ccx5 ccddeex5 880088x5 ccddeex32
+63-88	ccddeex20 0066ccx5 ccddeex5 880088x5 ccddeex78 0066ccx5 ccddeex5 880088x5 ccddeex32
+89-93	ccddeex20 0066ccx98 ccddeex5 880088x5 ccddeex32
+94-96	ccddeex30 880088x5 ccddeex88 880088x5 ccddeex32
+97-101	ccddeex30 880088x98 ccddeex32
+102-119	ccddeex160
+# fraction-clear-up 1
+0-16	ccddeex160
+17-56	ccddeex20 0022ffx50 111133x41 ccddeex49
+57-86	ccddeex20 111133x91 ccddeex49
+87-119	ccddeex160
+# invert 1.5
+0-23	ccddeex240
+24-35	ccddeex30 dd5588x150 ccddeex60
+36-65	ccddeex30 dd5588x15 22bbffx45 dd5588x90 ccddeex60
+66-125	ccddeex30 dd5588x150 ccddeex60
+126-143	ccddeex30 dd5588x132 ffff33x18 ccddeex60
+144-179	ccddeex240
+# invert-clear 1.5
+0-23	ffdd88x240
+24-68	ffdd88x30 22bbffx60 ffdd88x150
+69-179	ffdd88x240
+# invert-cross 1.5
+0-23	ccddeex240
+24-35	ccddeex30 dd5588x150 ccddeex60
+36-65	ccddeex30 dd5588x15 22bbffx45 dd5588x90 ccddeex60
+66-125	ccddeex30 dd5588x150 ccddeex60
+126-143	ccddeex30 dd5588x132 ffff33x18 ccddeex60
+144-179	ccddeex240
+# invert-half 1.5
+0-23	ffdd88x240
+24-53	ffdd88x30 22bbffx30 80bb19x120 ffdd88x60
+54-143	ffdd88x30 80bb19x150 ffdd88x60
+144-179	ffdd88x240
+# chain 1.5
+0-23	ccddeex240
+24-35	ccddeex30 97a3ddx150 ccddeex60
+36-65	ccddeex30 97a3ddx15 489047x45 97a3ddx90 ccddeex60
+66-125	ccddeex30 97a3ddx150 ccddeex60
+126-143	ccddeex30 97a3ddx132 854247x18 ccddeex60
+144-179	ccddeex240
+# blur 1.5
+0-13	ccddeex240
+14-14	ccddeex28 cbdcedx1 cbddedx2 cbddeex3 cadcedx142 cbddeex3 cbddedx2 cbdcedx1 ccddeex58
+15-15	ccddeex25 cbdcedx1 cbddedx1 cbddeex1 cadcedx2 caddedx1 c9dcecx2 c8dbecx1 c9dcecx142 c8dbecx1 c9dcecx2 caddedx1 cadcedx2 cbddeex1 cbddedx1 cbdcedx1 ccddeex55
+16-16	ccddeex23 cbdcedx1 cbddedx1 cbddeex1 cadcedx1 caddedx1 c9dcedx1 c9dcecx1 c9dbebx1 c8dbebx2 c7dbeax1 c6dbeax2 c6dceax1 c5dbe9x136 c6dceax1 c6dbeax2 c7dbeax1 c8dbebx2 c9dbebx1 c9dcecx1 c9dcedx1 caddedx1 cadcedx1 cbddeex1 cbddedx1 cbdcedx1 ccddeex53
+17-17	ccddeex22 cbdcedx1 cbddedx1 cadcedx1 caddedx1 c9dcedx1 c9dcecx1 c8dbebx1 c7dbeax1 c6dceax1 c5dbe9x1 c4dae8x2 c3dae7x1 c2d9e7x1 c2dae7x138 c2d9e7x1 c3dae7x1 c4dae8x2 c5dbe9x1 c6dceax1 c7dbeax1 c8dbebx1 c9dcecx1 c9dcedx1 caddedx1 cadcedx1 cbddedx1 cbdcedx1 ccddeex52
+18-18	ccddeex22 cbddedx1 cbddeex1 caddedx1 c8dbecx1 c9dbebx1 c7dbeax1 c5dbe9x1 c4dae8x1 c2d9e6x1 c1d9e6x1 bfd9e5x1 bfd8e4x1 bed8e4x1 bdd9e3x1 bcd9e3x1 bbd8e2x2 bbd7e1x1 bbd8e2x130 bbd7e1x1 bbd8e2x2 bcd9e3x1 bdd9e3x1 bed8e4x1 bfd8e4x1 bfd9e5x1 c1d9e6x1 c2d9e6x1 c4dae8x1 c5dbe9x1 c7dbeax1 c9dbebx1 c8dbecx1 caddedx1 cbddeex1 cbddedx1 ccddeex52
+19-19	ccddeex21 cbdcedx1 cbddeex1 cadcedx1 c8dbecx1 c9dcebx1 c6dbeax1 c5dbe9x1 c2d9e6x1 c0d9e6x1 bfd9e4x1 bbd8e2x1 b9d7e0x1 b8d7e1x1 b6d6dfx1 b5d5dex1 b5d5ddx1 b4d5ddx1 b3d5dcx1 b3d6dcx132 b3d5dcx1 b4d5ddx1 b5d5ddx1 b5d5dex1 b6d6dfx1 b8d7e1x1 b9d7e0x1 bbd8e2x1 bfd9e4x1 c0d9e6x1 c2d9e6x1 c5dbe9x1 c6dbeax1 c9dcebx1 c8dbecx1 cadcedx1 cbddeex1 cbdcedx1 ccddeex51
+20-20	ccddeex21 cbddedx1 cadcedx1 c9dcecx1 c9dcebx1 c6dbeax1 c4dae8x1 c2dae7x1 bed9e5x1 bbd8e2x1 b8d6e1x1 b5d5dex1 b2d5dcx1 b0d4dax1 aed4d9x1 abd3d7x1 abd2d6x1 aad2d6x1 a9d3d5x1 a8d2d5x132 a9d3d5x1 aad2d6x1 abd2d6x1 abd3d7x1 aed4d9x1 b0d4dax1 b2d5dcx1 b5d5dex1 b8d6e1x1 bbd8e2x1 bed9e5x1 c2dae7x1 c4dae8x1 c6dbeax1 c9dcebx1 c9dcecx1 cadcedx1 cbddedx1 ccddeex51
+21-21	ccddeex20 cbdcedx1 cbddeex1 c9dcecx2 c7dbeax1 c5dbe9x1 c2dae7x1 bfd9e5x1 bad8e1x1 b5d6dex1 b1d5dbx1 add4d8x1 a9d3d5x1 a6d1d4x1 a2d0d1x1 a1cfcfx1 9ecfcex1 9dcecdx1 9cceccx2 9ccecdx130 9cceccx2 9dcecdx1 9ecfcex1 a1cfcfx1 a2d0d1x1 a6d1d4x1 a9d3d5x1 add4d8x1 b1d5dbx1 b5d6dex1 bad8e1x1 bfd9e5x1 c2dae7x1 c5dbe9x1 c7dbeax1 c9dcecx2 cbddeex1 cbdcedx1 ccddeex50
+22-22	ccddeex20 cbdcedx1 cbddeex1 c9dcecx2 c5dbe9x1 c2d9e6x1 bfd9e5x1 bbd8e1x1 b4d6dex1 afd4dax1 aad2d6x1 a4d2d2x1 9fd0cex1 9bcecbx1 97ccc8x1 94ccc6x1 91ccc5x1 90cbc4x1 8ecac3x1 8dcac2x1 8dcac3x130 8dcac2x1 8ecac3x1 90cbc4x1 91ccc5x1 94ccc6x1 97ccc8x1 9bcecbx1 9fd0cex1 a4d2d2x1 aad2d6x1 afd4dax1 b4d6dex1 bbd8e1x1 bfd9e5x1 c2d9e6x1 c5dbe9x1 c9dcecx2 cbddeex1 cbdcedx1 ccddeex50
+23-23	ccddeex20 cbdcedx1 cadcedx1 c8dcecx1 c7dbeax1 c4dbe8x1 c0d9e6x1 bbd8e2x1 b6d6dex1 afd4dax1 a8d2d5x1 a2d0d1x1 9bcecbx1 94ccc7x1 8ecac3x1 8ac9bfx1 86c8bdx1 84c7bbx1 81c7b9x1 80c6b9x1 7fc6b9x1 7ec5b8x130 7fc6b9x1 80c6b9x1 81c7b9x1 84c7bbx1 86c8bdx1 8ac9bfx1 8ecac3x1 94ccc7x1 9bcecbx1 a2d0d1x1 a8d2d5x1 afd4dax1 b6d6dex1 bbd8e2x1 c0d9e6x1 c4dbe8x1 c7dbeax1 c8dcecx1 cadcedx1 cbdcedx1 ccddeex50
+24-24	ccddeex20 cbddeex1 cbddedx1 c9dbebx1 c6dbeax1 c2d9e7x1 bfd9e4x1 b8d6e1x1 b1d5dcx1 aad2d6x1 a1d0d0x1 99cecax1 91ccc5x1 89c9bfx1 83c8bax1 7dc5b7x1 79c4b3x1 74c2b1x1 73c2b0x1 70c1aex1 71c1adx1 70c2adx130 71c1adx1 70c1aex1 73c2b0x1 74c2b1x1 79c4b3x1 7dc5b7x1 83c8bax1 89c9bfx1 91ccc5x1 99cecax1 a1d0d0x1 aad2d6x1 b1d5dcx1 b8d6e1x1 bfd9e4x1 c2d9e7x1 c6dbeax1 c9dbebx1 cbddedx1 cbddeex1 ccddeex50
+25-25	ccddeex20 cbddeex1 cadcecx1 c8dbebx1 c5dae8x1 c1dae7x1 bcd9e3x1 b4d5dex1 add3d9x1 a4d1d3x1 9bcecbx1 91ccc5x1 87c8bex1 7ec5b8x1 77c4b3x1 70c1aex1 6bbfaax1 66bea7x1 64bea5x1 62bda4x2 60bda2x130 62bda4x2 64bea5x1 66bea7x1 6bbfaax1 70c1aex1 77c4b3x1 7ec5b8x1 87c8bex1 91ccc5x1 9bcecbx1 a4d1d3x1 add3d9x1 b4d5dex1 bcd9e3x1 c1dae7x1 c5dae8x1 c8dbebx1 cadcecx1 cbddeex1 ccddeex50
+26-26	ccddeex20 cbddeex1 cadcecx1 c8dbebx1 c4dae8x1 bfd9e6x1 bad7e0x1 b2d5dcx1 a9d2d5x1 9fcfcfx1 94ccc7x1 8ac9c0x1 7fc5b8x1 74c2b1x1 6bc0aax1 64bea5x1 5ebca1x1 59bb9ex1 57bb9cx1 54b99ax2 53b998x6 53b898x4 54b898x5 54b897x25 54b898x5 53b898x4 53b998x7 52b998x74 53b99ax1 54b99ax1 57bb9cx1 59bb9ex1 5ebca1x1 64bea5x1 6bc0aax1 74c2b1x1 7fc5b8x1 8ac9c0x1 94ccc7x1 9fcfcfx1 a9d2d5x1 b2d5dcx1 bad7e0x1 bfd9e6x1 c4dae8x1 c8dbebx1 cadcecx1 cbddeex1 ccddeex50
+27-27	ccddeex20 cadcedx2 c7dbeax1 c4dae8x1 bed8e4x1 b8d7e0x1 b0d4dax1 a6d1d4x1 9aceccx1 8ecac3x1 83c8bax1 77c3b2x1 6bc0aax1 61bda3x1 59ba9ex1 53b899x1 4db796x1 4ab693x1 47b591x1 47b691x1 46b490x1 47b490x2 47b48fx2 48b48fx1 48b38fx3 49b38ex37 48b38fx3 48b48fx1 47b48fx2 47b490x2 46b490x3 46b590x73 47b691x1 47b591x1 4ab693x1 4db796x1 53b899x1 59ba9ex1 61bda3x1 6bc0aax1 77c3b2x1 83c8bax1 8ecac3x1 9aceccx1 a6d1d4x1 b0d4dax1 b8d7e0x1 bed8e4x1 c4dae8x1 c7dbeax1 cadcedx2 ccddeex50
+28-28	ccddeex20 cadcedx1 caddedx1 c6dbe9x1 c3dae7x1 bed9e4x1 b6d6dfx1 aed4d9x1 a4d1d2x1 97cdcax1 8ac9bfx1 7dc5b7x1 71c1adx1 63bea5x1 59ba9dx1 50b898x1 4ab692x1 43b58fx1 40b38cx1 3eb28bx1 3db289x1 3cb188x1 3cb088x1 3db087x2 3eb087x1 3faf86x2 40af86x1 40ae85x1 41ae85x6 42ae85x25 41ae85x6 40ae85x1 40af86x1 3faf86x2 3eb087x1 3db087x2 3cb088x1 3cb188x2 3bb188x1 3bb189x73 3cb28ax1 3db38bx1 40b38cx1 43b58fx1 49b692x1 50b898x1 59ba9dx1 63bea5x1 71c1adx1 7dc5b7x1 8ac9bfx1 97cdcax1 a4d1d2x1 aed4d9x1 b6d6dfx1 bed9e4x1 c3dae7x1 c6dbe9x1 caddedx1 cadcedx1 ccddeex50
+29-29	ccddeex20 cadcedx1 c9dcecx1 c6dbeax1 c2d9e6x1 bcd8e3x1 b6d7dex1 abd3d8x1 a1cfd0x1 94ccc7x1 86c8bdx1 79c5b4x1 6bbfaax1 5ebca1x1 52b999x1 49b592x1 42b38dx1 3cb189x1 39b187x1 36af83x1 36b084x1 34af82x1 35ae82x1 36ae81x1 37ad81x1 38ad80x1 39ac7fx1 3aac7fx1 3bab7ex1 3cab7ex1 3caa7dx1 3daa7dx2 3eaa7cx1 3ea97cx29 3eaa7cx1 3daa7dx2 3caa7dx1 3cab7ex1 3bab7ex1 3aac7fx1 39ac7fx1 38ad80x1 37ad81x1 36ae81x1 35ae82x1 34af82x1 34af83x1 33af83x74 35b185x1 35b084x1 39b187x1 3cb189x1 42b38dx1 49b592x1 52b999x1 5ebca1x1 6bbfaax1 79c5b4x1 86c8bdx1 94ccc7x1 a1cfd0x1 abd3d8x1 b6d7dex1 bcd8e3x1 c2d9e6x1 c6dbeax1 c9dcecx1 cadcedx1 ccddeex50
+30-30	ccddeex20 cadcedx1 c9dcecx1 c6dceax1 c2d9e7x1 bcd9e3x1 b5d5ddx1 abd2d6x1 9ecfcex1 91cbc6x1 83c6bbx1 75c2b1x1 67bea6x1 59bb9ex1 4db795x1 43b48fx1 3cb289x1 36b085x1 33af83x1 2fad7fx1 30ad7ex1 2fab7cx1 30ab7bx1 31aa7ax1 33a979x1 34a879x1 36a777x1 37a676x1 39a676x1 3aa575x1 3ba474x1 3ca473x1 3da373x1 3ea373x1 3ea372x29 3ea373x1 3da373x1 3ca473x1 3ba474x1 3aa575x1 39a676x1 37a676x1 36a777x1 34a879x1 33a979x1 31aa7ax1 30ab7bx1 2fab7cx1 2eac7dx1 2dac7dx2 2cac7ex1 2cad7ex71 2eae7fx1 2eae80x1 32af83x1 36b085x1 3cb289x1 43b48fx1 4db795x1 59bb9ex1 67bea6x1 75c2b1x1 83c6bbx1 91cbc6x1 9ecfcex1 abd2d6x1 b5d5ddx1 bcd9e3x1 c2d9e7x1 c6dceax1 c9dcecx1 cadcedx1 ccddeex50
+31-31	ccddeex20 cadcedx1 c9dcecx1 c5dbe9x1 c2dae7x1 bbd8e3x1 b4d5dcx1 aad2d6x1 9fcfcex1 90cbc4x1 80c6b9x1 73c3b0x1 64bea4x1 55ba9bx1 4ab693x1 40b38cx1 39b186x1 32ae82x1 30ae7fx1 2dac7dx1 2cac7bx1 2caa79x1 2ea978x1 30a877x1 32a775x1 34a574x1 37a472x1 39a371x1 3ba16fx1 3da06ex1 3f9f6dx1 409f6cx1 419e6cx1 429e6bx1 439e6bx1 439d6bx27 439e6bx1 429e6bx1 419e6cx1 409f6cx1 3f9f6dx1 3da06ex1 3ba16fx1 39a371x1 37a472x1 34a574x1 32a775x1 30a877x1 2ea978x1 2caa79x1 2aab7ax1 29ab7bx1 29ac7bx1 28ac7cx72 2aad7dx1 2bad7ex1 2fae80x1 32ae82x1 39b186x1 40b38cx1 4ab693x1 55ba9bx1 64bea4x1 73c3b0x1 80c6b9x1 90cbc4x1 9fcfcex1 aad2d6x1 b4d5dcx1 bbd8e3x1 c2dae7x1 c5dbe9x1 c9dcecx1 cadcedx1 ccddeex50
+32-32	ccddeex20 cadcedx1 c9dcecx1 c5dbe9x1 c2dae7x1 bbd8e2x1 b4d6ddx1 a9d2d6x1 9dceccx1 8fcbc4x1 80c6b9x1 71c1aex1 63bda4x1 54b99ax1 49b791x1 3db28bx1 36af84x1 2fae80x1 2dad7dx1 2aaa7ax1 2aaa78x1 2aa875x1 2da774x1 2fa572x1 33a370x1 36a16ex1 3a9f6bx1 3d9e69x1 409c67x1 439a65x1 469964x1 489863x1 499762x1 4a9761x1 4b9661x1 4b9660x27 4b9661x1 4a9761x1 499762x1 489863x1 469964x1 439a65x1 409c67x1 3d9e69x1 3a9f6bx1 36a16ex1 33a370x1 2fa572x1 2da774x1 2aa875x1 28a976x1 27aa77x1 26aa78x1 25ab79x2 24ab79x70 26ac7ax1 27ab7bx1 2bad7ex1 2eae80x1 35af84x1 3db28bx1 49b791x1 54b99ax1 63bda4x1 71c1aex1 80c6b9x1 8fcbc4x1 9dceccx1 a9d2d6x1 b4d6ddx1 bbd8e2x1 c2dae7x1 c5dbe9x1 c9dcecx1 cadcedx1 ccddeex50
+33-33	ccddeex20 cadcedx1 c9dcecx1 c5dbe9x1 c2dae7x1 bbd8e2x1 b3d6dcx1 a8d2d5x1 9dcfcdx1 8ecbc4x1 7fc5b9x1 71c1aex1 61bda2x1 52b898x1 46b590x1 3cb28ax1 35b084x1 2fad7fx1 2bac7cx1 29aa78x1 2aa976x1 2ba773x1 2fa571x1 33a36fx1 37a06cx1 3c9e69x1 419b66x1 459863x1 4a9660x1 4e945ex1 51925bx1 54915ax1 569058x1 578f58x1 588f57x1 588e57x1 598e56x25 588e57x1 588f57x1 578f58x1 569058x1 54915ax1 51925bx1 4e945ex1 4a9660x1 459863x1 419b66x1 3c9e69x1 37a06cx1 33a36fx1 2fa571x1 2ba773x1 29a875x1 27a976x1 25aa77x1 25aa78x1 24ab78x71 25ac79x1 26ac7ax1 2aad7dx1 2eae7fx1 35b084x1 3cb28ax1 46b590x1 52b898x1 61bda2x1 71c1aex1 7fc5b9x1 8ecbc4x1 9dcfcdx1 a8d2d5x1 b3d6dcx1 bbd8e2x1 c2dae7x1 c5dbe9x1 c9dcecx1 cadcedx1 ccddeex50
+34-34	ccddeex20 cadcedx1 c9dcecx1 c5dbe9x1 c2dae7x1 bbd8e2x1 b3d6dcx1 a8d2d5x1 9ccecdx1 8dcac3x1 7ec5b8x1 70c2adx1 60bda2x1 52b998x1 46b590x1 3bb188x1 33af83x1 2dac7dx1 2aab7ax1 28a976x1 2ba774x1 2ca470x1 30a26ex1 359f6ax1 3b9c67x1 419963x1 47955fx1 4d925bx1 538f58x1 588c54x1 5d8a51x1 608850x1 62874ex1 64864dx1 65854cx1 66854cx1 66844bx25 66854cx1 65854cx1 64864dx1 62874ex1 608850x1 5d8a51x1 588c54x1 538f58x1 4d925bx1 47955fx1 419963x1 3b9c67x1 359f6ax1 30a26ex1 2ca471x1 29a672x1 26a874x1 24a875x1 23a976x1 22a976x1 22aa77x70 24ab78x1 24ab79x1 28ac7cx1 2cad7ex1 33af83x1 3bb189x1 46b590x1 52b998x1 60bda2x1 70c2adx1 7ec5b8x1 8dcac3x1 9ccecdx1 a8d2d5x1 b3d6dcx1 bbd8e2x1 c2dae7x1 c5dbe9x1 c9dcecx1 cadcedx1 ccddeex50
+35-35	ccddeex20 cadcedx1 c9dcecx1 c5dbe9x1 c2dae7x1 bbd8e2x1 b3d6dcx1 a8d2d5x1 9ccecdx1 8dcac3x1 7ec5b8x1 70c2adx1 60bda2x1 52b998x1 46b590x1 3bb189x1 33af83x1 2dac7dx1 2bab7ax1 29a876x1 2ca673x1 2ea36fx1 34a06cx1 3a9d68x1 419963x1 49955ex1 509159x1 588c55x1 5f8950x1 65854cx1 6b8249x1 6f8046x1 727e44x1 747d43x1 767d42x1 777c41x27 767d42x1 747d43x1 727e44x1 6f8046x1 6b8249x1 65854cx1 5f8950x1 588c55x1 509159x1 49955ex1 419963x1 3a9d68x1 34a06cx1 2ea36fx1 2aa572x1 27a774x1 25a875x1 23a976x1 22aa77x71 24ab78x1 24ab79x1 28ac7cx1 2cad7ex1 33af83x1 3bb189x1 46b590x1 52b998x1 60bda2x1 70c2adx1 7ec5b8x1 8dcac3x1 9ccecdx1 a8d2d5x1 b3d6dcx1 bbd8e2x1 c2dae7x1 c5dbe9x1 c9dcecx1 cadcedx1 ccddeex50
+36-36	ccddeex20 cadcedx1 c9dcecx1 c5dbe9x1 c2dae7x1 bbd8e2x1 b3d6dcx1 a8d2d5x1 9ccecdx1 8dcac3x1 7ec5b8x1 70c2adx1 60bda2x1 52b998x1 46b590x1 3bb188x1 34af83x1 2eac7dx1 2baa7ax1 2ba875x1 2ea672x1 31a26dx1 379f69x1 3f9a64x1 48965fx1 50915ax1 5a8b54x1 62874ex1 6b8249x1 737e44x1 797b3fx1 7e783dx1 82763ax1 857538x1 867337x1 877337x1 887236x25 877337x1 867337x1 857538x1 82763ax1 7e783dx1 797b3fx1 737e44x1 6b8249x1 62874ex1 5a8b54x1 50915ax1 48965fx1 3f9a64x1 379f69x1 31a26ex1 2ca570x1 28a773x1 25a875x1 24a976x1 23a976x1 22aa77x70 24ab78x1 24ab79x1 28ac7cx1 2cad7ex1 33af83x1 3bb189x1 46b590x1 52b998x1 60bda2x1 70c2adx1 7ec5b8x1 8dcac3x1 9ccecdx1 a8d2d5x1 b3d6dcx1 bbd8e2x1 c2dae7x1 c5dbe9x1 c9dcecx1 cadcedx1 ccddeex50
+37-37	ccddeex20 cadcedx1 c9dcecx1 c5dbe9x1 c2dae7x1 bbd8e2x1 b3d6dcx1 a8d2d5x1 9ccecdx1 8dcac3x1 7ec5b8x1 70c2adx1 60bda2x1 52b998x1 46b590x1 3bb188x1 34af83x1 2eac7dx1 2caa79x1 2ca775x1 2fa571x1 33a06cx1 3b9d67x1 449861x1 4e935bx1 588d55x1 63874ex1 6d8147x1 777c41x1 80773bx1 877336x1 8d7033x1 926d30x1 956c2ex1 976b2dx1 986a2cx1 98692cx25 986a2cx1 976b2dx1 956c2ex1 926d30x1 8d7033x1 877336x1 80773bx1 777c41x1 6d8147x1 63874ex1 588d55x1 4e935bx1 449861x1 3b9d67x1 33a06cx1 2da46fx1 29a673x1 26a774x1 24a976x1 23a976x1 22aa77x70 24ab78x1 24ab79x1 28ac7cx1 2cad7ex1 33af83x1 3bb189x1 46b590x1 52b998x1 60bda2x1 70c2adx1 7ec5b8x1 8dcac3x1 9ccecdx1 a8d2d5x1 b3d6dcx1 bbd8e2x1 c2dae7x1 c5dbe9x1 c9dcecx1 cadcedx1 ccddeex50
+38-38	ccddeex20 cadcedx1 c9dcecx1 c5dbe9x1 c2dae7x1 bbd8e2x1 b3d6dcx1 a8d2d5x1 9ccecdx1 8dcac3x1 7ec5b8x1 70c2adx1 60bda2x1 52b998x1 46b590x1 3bb188x1 34af83x1 2eac7dx1 2caa79x1 2da774x1 31a470x1 359f6ax1 3e9b65x1 48955fx1 538f57x1 5f8950x1 6b8248x1 777b41x1 82763ax1 8c7034x1 956c2ex1 9b682ax1 a06527x1 a46425x1 a66223x1 a76222x1 a86122x25 a76222x1 a66223x1 a46425x1 a06527x1 9b682ax1 956c2ex1 8c7034x1 82763ax1 777b41x1 6b8248x1 5f8950x1 538f57x1 48955fx1 3e9b65x1 359f6bx1 2fa36ex1 2aa672x1 26a774x1 24a976x1 23a976x1 22aa77x70 24ab78x1 24ab79x1 28ac7cx1 2cad7ex1 33af83x1 3bb189x1 46b590x1 52b998x1 60bda2x1 70c2adx1 7ec5b8x1 8dcac3x1 9ccecdx1 a8d2d5x1 b3d6dcx1 bbd8e2x1 c2dae7x1 c5dbe9x1 c9dcecx1 cadcedx1 ccddeex50
+39-39	ccddeex20 cadcedx1 c9dcecx1 c5dbe9x1 c2dae7x1 bbd8e2x1 b3d6dcx1 a8d2d5x1 9ccecdx1 8dcac3x1 7ec5b8x1 70c2adx1 60bda2x1 52b998x1 46b590x1 3bb188x1 34af83x1 2eab7cx1 2daa79x1 2da673x1 32a36fx1 379e69x1 419963x1 4c935cx1 598d54x1 65864cx1 737e44x1 7f773cx1 8c7034x1 976a2dx1 a16526x1 a86122x1 ad5e1ex1 b15c1cx1 b45b1ax1 b55a1ax1 b65919x25 b55a1ax1 b45b1ax1 b15c1cx1 ad5e1ex1 a86122x1 a16526x1 976a2dx1 8c7034x1 7f773cx1 737e44x1 65864cx1 598d54x1 4c935cx1 419963x1 379e6ax1 30a26dx1 2ba571x1 27a774x1 24a875x1 23a976x1 22aa77x70 24ab78x1 24ab79x1 28ac7cx1 2cad7ex1 33af83x1 3bb189x1 46b590x1 52b998x1 60bda2x1 70c2adx1 7ec5b8x1 8dcac3x1 9ccecdx1 a8d2d5x1 b3d6dcx1 bbd8e2x1 c2dae7x1 c5dbe9x1 c9dcecx1 cadcedx1 ccddeex50
+40-40	ccddeex20 cadcedx1 c9dcecx1 c5dbe9x1 c2dae7x1 bbd8e2x1 b3d6dcx1 a8d2d5x1 9ccecdx1 8dcac3x1 7ec5b8x1 70c2adx1 60bda2x1 52b998x1 46b590x1 3bb188x1 34af83x1 2fab7cx1 2da979x1 2ea673x1 33a26fx1 399d68x1 439862x1 4f915ax1 5d8a51x1 6b8349x1 797a3fx1 877237x1 946c2ex1 a06527x1 ab6020x1 b25b1cx1 b85817x1 bd5615x1 bf5513x1 c15412x1 c25311x25 c15412x1 bf5513x1 bd5615x1 b85817x1 b25b1cx1 ab6020x1 a06527x1 946c2ex1 877237x1 797a3fx1 6b8349x1 5d8a51x1 4f915ax1 439862x1 399d68x1 31a16dx1 2ba571x1 27a774x1 25a875x1 23a976x1 22aa77x70 24ab78x1 24ab79x1 28ac7cx1 2cad7ex1 33af83x1 3bb189x1 46b590x1 52b998x1 60bda2x1 70c2adx1 7ec5b8x1 8dcac3x1 9ccecdx1 a8d2d5x1 b3d6dcx1 bbd8e2x1 c2dae7x1 c5dbe9x1 c9dcecx1 cadcedx1 ccddeex50
+41-41	ccddeex20 cadcedx1 c9dcecx1 c5dbe9x1 c2dae7x1 bbd8e2x1 b3d6dcx1 a8d2d5x1 9ccecdx1 8dcac3x1 7ec5b8x1 70c2adx1 60bda2x1 52b998x1 46b590x1 3bb188x1 34af83x1 2fab7cx1 2da978x1 2fa673x1 34a26ex1 3a9c67x1 459760x1 529058x1 60894fx1 6f8046x1 7e773cx1 8d6f33x1 9b682ax1 a86122x1 b25b1bx1 bb5716x1 c15312x1 c5520fx1 c8500dx1 ca4f0cx1 cb4e0cx25 ca4f0cx1 c8500dx1 c5520fx1 c15312x1 bb5716x1 b25b1bx1 a86122x1 9b682ax1 8d6f33x1 7e773cx1 6f8046x1 60894fx1 529058x1 459760x1 3a9c68x1 32a16cx1 2ca571x1 27a673x1 25a875x1 23a976x1 22aa77x70 24ab78x1 24ab79x1 28ac7cx1 2cad7ex1 33af83x1 3bb189x1 46b590x1 52b998x1 60bda2x1 70c2adx1 7ec5b8x1 8dcac3x1 9ccecdx1 a8d2d5x1 b3d6dcx1 bbd8e2x1 c2dae7x1 c5dbe9x1 c9dcecx1 cadcedx1 ccddeex50
+42-42	ccddeex20 cadcedx1 c9dcecx1 c5dbe9x1 c2dae7x1 bbd8e2x1 b3d6dcx1 a8d2d5x1 9ccecdx1 8dcac3x1 7ec5b8x1 70c2adx1 60bda2x1 52b998x1 46b590x1 3bb188x1 34af83x1 2fab7cx1 2ea978x1 2fa572x1 35a26ex1 3b9c66x1 479660x1 548f57x1 63874ex1 727f44x1 82753ax1 916d31x1 a06527x1 ad5e1fx1 b85817x1 c15413x1 c7500ex1 cc4e0bx1 cf4c09x1 d14b08x1 d24a07x25 d14b08x1 cf4c09x1 cc4e0bx1 c7500ex1 c15413x1 b85817x1 ad5e1fx1 a06527x1 916d31x1 82753ax1 727f44x1 63874ex1 548f57x1 479660x1 3b9c67x1 33a16cx1 2ca470x1 28a673x1 25a875x1 23a976x1 22aa77x70 24ab78x1 24ab79x1 28ac7cx1 2cad7ex1 33af83x1 3bb189x1 46b590x1 52b998x1 60bda2x1 70c2adx1 7ec5b8x1 8dcac3x1 9ccecdx1 a8d2d5x1 b3d6dcx1 bbd8e2x1 c2dae7x1 c5dbe9x1 c9dcecx1 cadcedx1 ccddeex50
+43-43	ccddeex20 cadcedx1 c9dcecx1 c5dbe9x1 c2dae7x1 bbd8e2x1 b3d6dcx1 a8d2d5x1 9ccecdx1 8dcac3x1 7ec5b8x1 70c2adx1 60bda2x1 52b998x1 46b590x1 3bb188x1 34af83x1 2fab7cx1 2ea978x1 30a572x1 35a16dx1 3c9c66x1 48965fx1 558e56x1 65864dx1 747e43x1 847438x1 946b2fx1 a36425x1 b15c1cx1 bc5615x1 c55110x1 cc4d0bx1 d14b08x1 d44906x1 d64905x1 d74804x25 d64905x1 d44906x1 d14b08x1 cc4d0bx1 c55110x1 bc5615x1 b15c1cx1 a36425x1 946b2fx1 847438x1 747e43x1 65864dx1 558e56x1 48965fx1 3c9c67x1 33a06bx1 2da470x1 28a673x1 25a875x1 23a976x1 22aa77x70 24ab78x1 24ab79x1 28ac7cx1 2cad7ex1 33af83x1 3bb189x1 46b590x1 52b998x1 60bda2x1 70c2adx1 7ec5b8x1 8dcac3x1 9ccecdx1 a8d2d5x1 b3d6dcx1 bbd8e2x1 c2dae7x1 c5dbe9x1 c9dcecx1 cadcedx1 ccddeex50
+44-44	ccddeex20 cadcedx1 c9dcecx1 c5dbe9x1 c2dae7x1 bbd8e2x1 b3d6dcx1 a8d2d5x1 9ccecdx1 8dcac3x1 7ec5b8x1 70c2adx1 60bda2x1 52b998x1 46b590x1 3bb188x1 34af83x1 2fab7cx1 2ea978x1 30a572x1 36a16dx1 3d9b65x1 48955ex1 568e56x1 66864cx1 767d42x1 867337x1 966a2dx1 a66223x1 b35a1bx1 bf5513x1 c8500ex1 cf4c09x1 d44a06x1 d74804x1 d94703x1 da4602x25 d94703x1 d74804x1 d44a06x1 cf4c09x1 c8500ex1 bf5513x1 b35a1bx1 a66223x1 966a2dx1 867337x1 767d42x1 66864cx1 568e56x1 48955ex1 3d9b66x1 34a06bx1 2da470x1 28a673x1 25a875x1 23a976x1 22aa77x70 24ab78x1 24ab79x1 28ac7cx1 2cad7ex1 33af83x1 3bb189x1 46b590x1 52b998x1 60bda2x1 70c2adx1 7ec5b8x1 8dcac3x1 9ccecdx1 a8d2d5x1 b3d6dcx1 bbd8e2x1 c2dae7x1 c5dbe9x1 c9dcecx1 cadcedx1 ccddeex50
+45-45	ccddeex20 cadcedx1 c9dcecx1 c5dbe9x1 c2dae7x1 bbd8e2x1 b3d6dcx1 a8d2d5x1 9ccecdx1 8dcac3x1 7ec5b8x1 70c2adx1 60bda2x1 52b998x1 46b590x1 3bb188x1 34af83x1 2fab7cx1 2ea978x1 30a572x1 36a16dx1 3d9b65x1 49955ex1 578d55x1 67854bx1 767c41x1 877236x1 97692dx1 a76223x1 b55a1ax1 c15412x1 ca4f0dx1 d14b08x1 d64905x1 d94703x1 db4602x1 dc4501x25 db4602x1 d94703x1 d64905x1 d14b08x1 ca4f0dx1 c15412x1 b55a1ax1 a76223x1 97692dx1 877236x1 767c41x1 67854bx1 578d55x1 49955ex1 3d9b66x1 34a06bx1 2da470x1 28a673x1 25a875x1 23a976x1 22aa77x70 24ab78x1 24ab79x1 28ac7cx1 2cad7ex1 33af83x1 3bb189x1 46b590x1 52b998x1 60bda2x1 70c2adx1 7ec5b8x1 8dcac3x1 9ccecdx1 a8d2d5x1 b3d6dcx1 bbd8e2x1 c2dae7x1 c5dbe9x1 c9dcecx1 cadcedx1 ccddeex50
+46-55	ccddeex20 cadcedx1 c9dcecx1 c5dbe9x1 c2dae7x1 bbd8e2x1 b3d6dcx1 a8d2d5x1 9ccecdx1 8dcac3x1 7ec5b8x1 70c2adx1 60bda2x1 52b998x1 46b590x1 3bb188x1 34af83x1 2fab7cx1 2ea978x1 30a572x1 36a16dx1 3d9b65x1 49955ex1 578d55x1 67854bx1 777c41x1 887236x1 98692cx1 a86122x1 b65919x1 c25311x1 cb4e0cx1 d24a07x1 d74804x1 da4602x1 dc4501x1 dd4400x25 dc4501x1 da4602x1 d74804x1 d24a07x1 cb4e0cx1 c25311x1 b65919x1 a86122x1 98692cx1 887236x1 777c41x1 67854bx1 578d55x1 49955ex1 3d9b66x1 34a06bx1 2da470x1 28a673x1 25a875x1 23a976x1 22aa77x70 24ab78x1 24ab79x1 28ac7cx1 2cad7ex1 33af83x1 3bb189x1 46b590x1 52b998x1 60bda2x1 70c2adx1 7ec5b8x1 8dcac3x1 9ccecdx1 a8d2d5x1 b3d6dcx1 bbd8e2x1 c2dae7x1 c5dbe9x1 c9dcecx1 cadcedx1 ccddeex50
+56-56	ccddeex20 cadcedx1 c9dcecx1 c5dbe9x1 c2dae7x1 bbd8e2x1 b3d6dcx1 a8d2d5x1 9ccecdx1 8dcac3x1 7ec5b8x1 70c2adx1 60bda2x1 52b998x1 46b590x1 3bb188x1 34af83x1 2fab7cx1 2ea978x1 30a572x1 36a16dx1 3d9b65x1 49955ex1 578d55x1 67854bx1 767c41x1 877236x1 97692dx1 a76223x1 b55a1ax1 c15412x1 ca4f0dx1 d14b08x1 d64905x1 d94703x1 db4602x1 dc4501x25 db4602x1 d94703x1 d64905x1 d14b08x1 ca4f0dx1 c15412x1 b55a1ax1 a76223x1 97692dx1 877236x1 767c41x1 67854bx1 578d55x1 49955ex1 3d9b66x1 34a06bx1 2da470x1 28a673x1 25a875x1 23a976x1 22aa77x70 24ab78x1 24ab79x1 28ac7cx1 2cad7ex1 33af83x1 3bb189x1 46b590x1 52b998x1 60bda2x1 70c2adx1 7ec5b8x1 8dcac3x1 9ccecdx1 a8d2d5x1 b3d6dcx1 bbd8e2x1 c2dae7x1 c5dbe9x1 c9dcecx1 cadcedx1 ccddeex50
+57-57	ccddeex20 cadcedx1 c9dcecx1 c5dbe9x1 c2dae7x1 bbd8e2x1 b3d6dcx1 a8d2d5x1 9ccecdx1 8dcac3x1 7ec5b8x1 70c2adx1 60bda2x1 52b998x1 46b590x1 3bb188x1 34af83x1 2fab7cx1 2ea978x1 30a572x1 36a16dx1 3d9b65x1 48955ex1 568e56x1 66864cx1 767d42x1 867337x1 966a2dx1 a66223x1 b35a1bx1 bf5513x1 c8500ex1 cf4c09x1 d44a06x1 d74804x1 d94703x1 da4602x25 d94703x1 d74804x1 d44a06x1 cf4c09x1 c8500ex1 bf5513x1 b35a1bx1 a66223x1 966a2dx1 867337x1 767d42x1 66864cx1 568e56x1 48955ex1 3d9b66x1 34a06bx1 2da470x1 28a673x1 25a875x1 23a976x1 22aa77x70 24ab78x1 24ab79x1 28ac7cx1 2cad7ex1 33af83x1 3bb189x1 46b590x1 52b998x1 60bda2x1 70c2adx1 7ec5b8x1 8dcac3x1 9ccecdx1 a8d2d5x1 b3d6dcx1 bbd8e2x1 c2dae7x1 c5dbe9x1 c9dcecx1 cadcedx1 ccddeex50
+58-58	ccddeex20 cadcedx1 c9dcecx1 c5dbe9x1 c2dae7x1 bbd8e2x1 b3d6dcx1 a8d2d5x1 9ccecdx1 8dcac3x1 7ec5b8x1 70c2adx1 60bda2x1 52b998x1 46b590x1 3bb188x1 34af83x1 2fab7cx1 2ea978x1 30a572x1 35a16dx1 3c9c66x1 48965fx1 558e56x1 65864dx1 747e43x1 847438x1 946b2fx1 a36425x1 b15c1cx1 bc5615x1 c55110x1 cc4d0bx1 d14b08x1 d44906x1 d64905x1 d74804x25 d64905x1 d44906x1 d14b08x1 cc4d0bx1 c55110x1 bc5615x1 b15c1cx1 a36425x1 946b2fx1 847438x1 747e43x1 65864dx1 558e56x1 48965fx1 3c9c67x1 33a06bx1 2da470x1 28a673x1 25a875x1 23a976x1 22aa77x70 24ab78x1 24ab79x1 28ac7cx1 2cad7ex1 33af83x1 3bb189x1 46b590x1 52b998x1 60bda2x1 70c2adx1 7ec5b8x1 8dcac3x1 9ccecdx1 a8d2d5x1 b3d6dcx1 bbd8e2x1 c2dae7x1 c5dbe9x1 c9dcecx1 cadcedx1 ccddeex50
+59-59	ccddeex20 cadcedx1 c9dcecx1 c5dbe9x1 c2dae7x1 bbd8e2x1 b3d6dcx1 a8d2d5x1 9ccecdx1 8dcac3x1 7ec5b8x1 70c2adx1 60bda2x1 52b998x1 46b590x1 3bb188x1 34af83x1 2fab7cx1 2ea978x1 2fa572x1 35a26ex1 3b9c66x1 479660x1 548f57x1 63874ex1 727f44x1 82753ax1 916d31x1 a06527x1 ad5e1fx1 b85817x1 c15413x1 c7500ex1 cc4e0bx1 cf4c09x1 d14b08x1 d24a07x25 d14b08x1 cf4c09x1 cc4e0bx1 c7500ex1 c15413x1 b85817x1 ad5e1fx1 a06527x1 916d31x1 82753ax1 727f44x1 63874ex1 548f57x1 479660x1 3b9c67x1 33a16cx1 2ca470x1 28a673x1 25a875x1 23a976x1 22aa77x70 24ab78x1 24ab79x1 28ac7cx1 2cad7ex1 33af83x1 3bb189x1 46b590x1 52b998x1 60bda2x1 70c2adx1 7ec5b8x1 8dcac3x1 9ccecdx1 a8d2d5x1 b3d6dcx1 bbd8e2x1 c2dae7x1 c5dbe9x1 c9dcecx1 cadcedx1 ccddeex50
+60-60	ccddeex20 cadcedx1 c9dcecx1 c5dbe9x1 c2dae7x1 bbd8e2x1 b3d6dcx1 a8d2d5x1 9ccecdx1 8dcac3x1 7ec5b8x1 70c2adx1 60bda2x1 52b998x1 46b590x1 3bb188x1 34af83x1 2fab7cx1 2da978x1 2fa673x1 34a26ex1 3a9c67x1 459760x1 529058x1 60894fx1 6f8046x1 7e773cx1 8d6f33x1 9b682ax1 a86122x1 b25b1bx1 bb5716x1 c15312x1 c5520fx1 c8500dx1 ca4f0cx1 cb4e0cx25 ca4f0cx1 c8500dx1 c5520fx1 c15312x1 bb5716x1 b25b1bx1 a86122x1 9b682ax1 8d6f33x1 7e773cx1 6f8046x1 60894fx1 529058x1 459760x1 3a9c68x1 32a16cx1 2ca571x1 27a673x1 25a875x1 23a976x1 22aa77x70 24ab78x1 24ab79x1 28ac7cx1 2cad7ex1 33af83x1 3bb189x1 46b590x1 52b998x1 60bda2x1 70c2adx1 7ec5b8x1 8dcac3x1 9ccecdx1 a8d2d5x1 b3d6dcx1 bbd8e2x1 c2dae7x1 c5dbe9x1 c9dcecx1 cadcedx1 ccddeex50
+61-61	ccddeex20 cadcedx1 c9dcecx1 c5dbe9x1 c2dae7x1 bbd8e2x1 b3d6dcx1 a8d2d5x1 9ccecdx1 8dcac3x1 7ec5b8x1 70c2adx1 60bda2x1 52b998x1 46b590x1 3bb188x1 34af83x1 2fab7cx1 2da979x1 2ea673x1 33a26fx1 399d68x1 439862x1 4f915ax1 5d8a51x1 6b8349x1 797a3fx1 877237x1 946c2ex1 a06527x1 ab6020x1 b25b1cx1 b85817x1 bd5615x1 bf5513x1 c15412x1 c25311x25 c15412x1 bf5513x1 bd5615x1 b85817x1 b25b1cx1 ab6020x1 a06527x1 946c2ex1 877237x1 797a3fx1 6b8349x1 5d8a51x1 4f915ax1 439862x1 399d68x1 31a16dx1 2ba571x1 27a774x1 25a875x1 23a976x1 22aa77x70 24ab78x1 24ab79x1 28ac7cx1 2cad7ex1 33af83x1 3bb189x1 46b590x1 52b998x1 60bda2x1 70c2adx1 7ec5b8x1 8dcac3x1 9ccecdx1 a8d2d5x1 b3d6dcx1 bbd8e2x1 c2dae7x1 c5dbe9x1 c9dcecx1 cadcedx1 ccddeex50
+62-62	ccddeex20 cadcedx1 c9dcecx1 c5dbe9x1 c2dae7x1 bbd8e2x1 b3d6dcx1 a8d2d5x1 9ccecdx1 8dcac3x1 7ec5b8x1 70c2adx1 60bda2x1 52b998x1 46b590x1 3bb188x1 34af83x1 2eab7cx1 2daa79x1 2da673x1 32a36fx1 379e69x1 419963x1 4c935cx1 598d54x1 65864cx1 737e44x1 7f773cx1 8c7034x1 976a2dx1 a16526x1 a86122x1 ad5e1ex1 b15c1cx1 b45b1ax1 b55a1ax1 b65919x25 b55a1ax1 b45b1ax1 b15c1cx1 ad5e1ex1 a86122x1 a16526x1 976a2dx1 8c7034x1 7f773cx1 737e44x1 65864cx1 598d54x1 4c935cx1 419963x1 379e6ax1 30a26dx1 2ba571x1 27a774x1 24a875x1 23a976x1 22aa77x70 24ab78x1 24ab79x1 28ac7cx1 2cad7ex1 33af83x1 3bb189x1 46b590x1 52b998x1 60bda2x1 70c2adx1 7ec5b8x1 8dcac3x1 9ccecdx1 a8d2d5x1 b3d6dcx1 bbd8e2x1 c2dae7x1 c5dbe9x1 c9dcecx1 cadcedx1 ccddeex50
+63-63	ccddeex20 cadcedx1 c9dcecx1 c5dbe9x1 c2dae7x1 bbd8e2x1 b3d6dcx1 a8d2d5x1 9ccecdx1 8dcac3x1 7ec5b8x1 70c2adx1 60bda2x1 52b998x1 46b590x1 3bb188x1 34af83x1 2eac7dx1 2caa79x1 2da774x1 31a470x1 359f6ax1 3e9b65x1 48955fx1 538f57x1 5f8950x1 6b8248x1 777b41x1 82763ax1 8c7034x1 956c2ex1 9b682ax1 a06527x1 a46425x1 a66223x1 a76222x1 a86122x25 a76222x1 a66223x1 a46425x1 a06527x1 9b682ax1 956c2ex1 8c7034x1 82763ax1 777b41x1 6b8248x1 5f8950x1 538f57x1 48955fx1 3e9b65x1 359f6bx1 2fa36ex1 2aa672x1 26a774x1 24a976x1 23a976x1 22aa77x70 24ab78x1 24ab79x1 28ac7cx1 2cad7ex1 33af83x1 3bb189x1 46b590x1 52b998x1 60bda2x1 70c2adx1 7ec5b8x1 8dcac3x1 9ccecdx1 a8d2d5x1 b3d6dcx1 bbd8e2x1 c2dae7x1 c5dbe9x1 c9dcecx1 cadcedx1 ccddeex50
+64-64	ccddeex20 cadcedx1 c9dcecx1 c5dbe9x1 c2dae7x1 bbd8e2x1 b3d6dcx1 a8d2d5x1 9ccecdx1 8dcac3x1 7ec5b8x1 70c2adx1 60bda2x1 52b998x1 46b590x1 3bb188x1 34af83x1 2eac7dx1 2caa79x1 2ca775x1 2fa571x1 33a06cx1 3b9d67x1 449861x1 4e935bx1 588d55x1 63874ex1 6d8147x1 777c41x1 80773bx1 877336x1 8d7033x1 926d30x1 956c2ex1 976b2dx1 986a2cx1 98692cx25 986a2cx1 976b2dx1 956c2ex1 926d30x1 8d7033x1 877336x1 80773bx1 777c41x1 6d8147x1 63874ex1 588d55x1 4e935bx1 449861x1 3b9d67x1 33a06cx1 2da46fx1 29a673x1 26a774x1 24a976x1 23a976x1 22aa77x70 24ab78x1 24ab79x1 28ac7cx1 2cad7ex1 33af83x1 3bb189x1 46b590x1 52b998x1 60bda2x1 70c2adx1 7ec5b8x1 8dcac3x1 9ccecdx1 a8d2d5x1 b3d6dcx1 bbd8e2x1 c2dae7x1 c5dbe9x1 c9dcecx1 cadcedx1 ccddeex50
+65-65	ccddeex20 cadcedx1 c9dcecx1 c5dbe9x1 c2dae7x1 bbd8e2x1 b3d6dcx1 a8d2d5x1 9ccecdx1 8dcac3x1 7ec5b8x1 70c2adx1 60bda2x1 52b998x1 46b590x1 3bb188x1 34af83x1 2eac7dx1 2baa7ax1 2ba875x1 2ea672x1 31a26dx1 379f69x1 3f9a64x1 48965fx1 50915ax1 5a8b54x1 62874ex1 6b8249x1 737e44x1 797b3fx1 7e783dx1 82763ax1 857538x1 867337x1 877337x1 887236x25 877337x1 867337x1 857538x1 82763ax1 7e783dx1 797b3fx1 737e44x1 6b8249x1 62874ex1 5a8b54x1 50915ax1 48965fx1 3f9a64x1 379f69x1 31a26ex1 2ca570x1 28a773x1 25a875x1 24a976x1 23a976x1 22aa77x70 24ab78x1 24ab79x1 28ac7cx1 2cad7ex1 33af83x1 3bb189x1 46b590x1 52b998x1 60bda2x1 70c2adx1 7ec5b8x1 8dcac3x1 9ccecdx1 a8d2d5x1 b3d6dcx1 bbd8e2x1 c2dae7x1 c5dbe9x1 c9dcecx1 cadcedx1 ccddeex50
+66-66	ccddeex20 cadcedx1 c9dcecx1 c5dbe9x1 c2dae7x1 bbd8e2x1 b3d6dcx1 a8d2d5x1 9ccecdx1 8dcac3x1 7ec5b8x1 70c2adx1 60bda2x1 52b998x1 46b590x1 3bb189x1 33af83x1 2dac7dx1 2bab7ax1 29a876x1 2ca673x1 2ea36fx1 34a06cx1 3a9d68x1 419963x1 49955ex1 509159x1 588c55x1 5f8950x1 65854cx1 6b8249x1 6f8046x1 727e44x1 747d43x1 767d42x1 777c41x27 767d42x1 747d43x1 727e44x1 6f8046x1 6b8249x1 65854cx1 5f8950x1 588c55x1 509159x1 49955ex1 419963x1 3a9d68x1 34a06cx1 2ea36fx1 2aa572x1 27a774x1 25a875x1 23a976x1 22aa77x71 24ab78x1 24ab79x1 28ac7cx1 2cad7ex1 33af83x1 3bb189x1 46b590x1 52b998x1 60bda2x1 70c2adx1 7ec5b8x1 8dcac3x1 9ccecdx1 a8d2d5x1 b3d6dcx1 bbd8e2x1 c2dae7x1 c5dbe9x1 c9dcecx1 cadcedx1 ccddeex50
+67-67	ccddeex20 cadcedx1 c9dcecx1 c5dbe9x1 c2dae7x1 bbd8e2x1 b3d6dcx1 a8d2d5x1 9ccecdx1 8dcac3x1 7ec5b8x1 70c2adx1 60bda2x1 52b998x1 46b590x1 3bb189x1 33af83x1 2dac7dx1 2aab7bx1 28a976x1 2ba774x1 2ca570x1 30a26ex1 359f6bx1 3b9c67x1 419963x1 47955fx1 4d925cx1 538f58x1 588c55x1 5d8a52x1 608850x1 62874ex1 64864dx1 65854cx1 66854cx1 67854bx25 66854cx1 65854cx1 64864dx1 62874ex1 608850x1 5d8a52x1 588c55x1 538f58x1 4d925cx1 47955fx1 419963x1 3b9c67x1 359f6bx1 30a26ex1 2ca571x1 29a673x1 26a874x1 24a976x1 23a976x1 22aa77x71 24ab78x1 24ab79x1 28ac7cx1 2cad7ex1 33af83x1 3bb189x1 46b590x1 52b998x1 60bda2x1 70c2adx1 7ec5b8x1 8dcac3x1 9ccecdx1 a8d2d5x1 b3d6dcx1 bbd8e2x1 c2dae7x1 c5dbe9x1 c9dcecx1 cadcedx1 ccddeex50
+68-68	ccddeex20 cadcedx1 c9dcecx1 c5dbe9x1 c2dae7x1 bbd8e2x1 b3d6dcx1 a8d2d5x1 9ccecdx1 8dcac3x1 7ec5b8x1 70c2adx1 60bda2x1 52b998x1 46b590x1 3bb189x1 33af83x1 2dac7dx1 2aab7bx1 27a977x1 29a875x1 2aa672x1 2da470x1 31a26dx1 36a06bx1 3a9d68x1 3f9a65x1 439862x1 48955fx1 4c935cx1 4f915ax1 529059x1 548f57x1 558e56x1 568e56x1 578d56x1 578d55x25 578d56x1 568e56x1 558e56x1 548f57x1 529059x1 4f915ax1 4c935cx1 48955fx1 439862x1 3f9a65x1 3a9d68x1 36a06bx1 31a26dx1 2da470x1 2aa672x1 27a774x1 25a875x1 24a976x1 23a976x1 22aa77x71 24ab78x1 24ab79x1 28ac7cx1 2cad7ex1 33af83x1 3bb189x1 46b590x1 52b998x1 60bda2x1 70c2adx1 7ec5b8x1 8dcac3x1 9ccecdx1 a8d2d5x1 b3d6dcx1 bbd8e2x1 c2dae7x1 c5dbe9x1 c9dcecx1 cadcedx1 ccddeex50
+69-69	ccddeex20 cadcedx1 c9dcecx1 c5dbe9x1 c2dae7x1 bbd8e2x1 b3d6dcx1 a8d2d5x1 9ccecdx1 8dcac3x1 7ec5b8x1 70c2adx1 60bda2x1 52b998x1 46b590x1 3bb189x1 33af83x1 2dad7ex1 29ab7bx1 26aa78x1 28a976x1 28a773x1 2aa672x1 2da470x1 30a26ex1 34a06cx1 379e69x1 3b9c67x1 3e9b65x1 419963x1 439862x1 459761x1 479660x1 48965fx1 48955fx1 49955ex27 48955fx1 48965fx1 479660x1 459761x1 439862x1 419963x1 3e9b65x1 3b9c67x1 379e69x1 34a06cx1 30a26ex1 2da470x1 2aa672x1 28a773x1 26a874x1 24a976x1 23a976x1 23aa77x1 22aa77x71 24ab78x1 24ab79x1 28ac7cx1 2cad7ex1 33af83x1 3bb189x1 46b590x1 52b998x1 60bda2x1 70c2adx1 7ec5b8x1 8dcac3x1 9ccecdx1 a8d2d5x1 b3d6dcx1 bbd8e2x1 c2dae7x1 c5dbe9x1 c9dcecx1 cadcedx1 ccddeex50
+70-70	ccddeex20 cadcedx1 c9dcecx1 c5dbe9x1 c2dae7x1 bbd8e2x1 b3d6dcx1 a8d2d5x1 9ccecdx1 8dcac3x1 7ec5b8x1 70c2adx1 60bda2x1 52b998x1 46b590x1 3bb189x1 33af83x1 2cad7ex1 29ac7bx1 26aa78x1 27aa76x1 26a874x1 28a773x1 2aa672x1 2ca571x1 2ea36fx1 31a26ex1 33a16cx1 369f6bx1 389e69x1 399d68x1 3b9d67x1 3c9c67x1 3c9c66x1 3d9b66x29 3c9c66x1 3c9c67x1 3b9d67x1 399d68x1 389e69x1 369f6bx1 33a16cx1 31a26ex1 2ea36fx1 2ca571x1 2aa672x1 28a773x1 26a875x1 25a975x1 24a976x1 23a976x1 22aa77x72 24ab78x1 24ab79x1 28ac7cx1 2cad7ex1 33af83x1 3bb189x1 46b590x1 52b998x1 60bda2x1 70c2adx1 7ec5b8x1 8dcac3x1 9ccecdx1 a8d2d5x1 b3d6dcx1 bbd8e2x1 c2dae7x1 c5dbe9x1 c9dcecx1 cadcedx1 ccddeex50
+71-71	ccddeex20 cadcedx1 c9dcecx1 c5dbe9x1 c2dae7x1 bbd8e2x1 b3d6dcx1 a8d2d5x1 9ccecdx1 8dcac3x1 7ec5b8x1 70c2adx1 60bda2x1 52b998x1 46b590x1 3bb189x1 33af83x1 2cad7ex1 29ac7cx1 25aa78x1 26aa77x1 25a975x1 26a875x1 27a774x1 29a673x1 2aa672x1 2ca571x1 2da470x1 2fa36fx1 30a26ex1 32a26dx1 32a16dx1 33a16cx1 34a06cx3 34a06bx25 34a06cx3 33a16cx1 32a16dx1 32a26dx1 30a26ex1 2fa36fx1 2da470x1 2ca571x1 2aa672x1 29a673x1 27a774x1 26a875x1 25a975x1 24a976x1 23a976x1 23aa77x1 22aa77x72 24ab78x1 24ab79x1 28ac7cx1 2cad7ex1 33af83x1 3bb189x1 46b590x1 52b998x1 60bda2x1 70c2adx1 7ec5b8x1 8dcac3x1 9ccecdx1 a8d2d5x1 b3d6dcx1 bbd8e2x1 c2dae7x1 c5dbe9x1 c9dcecx1 cadcedx1 ccddeex50
+72-72	ccddeex20 cadcedx1 c9dcecx1 c5dbe9x1 c2dae7x1 bbd8e2x1 b3d6dcx1 a8d2d5x1 9ccecdx1 8dcac3x1 7ec5b8x1 70c2adx1 60bda2x1 52b998x1 46b590x1 3bb189x1 33af83x1 2cad7ex1 28ac7cx1 25ab79x1 25aa77x1 24a976x1 24a975x1 25a875x1 26a874x1 27a774x1 28a773x1 29a672x1 2aa672x1 2ba571x1 2ca571x1 2ca470x1 2da470x33 2ca470x1 2ca571x1 2ba571x1 2aa672x1 29a672x1 28a773x1 27a774x1 26a874x1 25a875x1 24a975x1 24a976x1 23a976x1 23aa77x1 22aa77x73 24ab78x1 24ab79x1 28ac7cx1 2cad7ex1 33af83x1 3bb189x1 46b590x1 52b998x1 60bda2x1 70c2adx1 7ec5b8x1 8dcac3x1 9ccecdx1 a8d2d5x1 b3d6dcx1 bbd8e2x1 c2dae7x1 c5dbe9x1 c9dcecx1 cadcedx1 ccddeex50
+73-73	ccddeex20 cadcedx1 c9dcecx1 c5dbe9x1 c2dae7x1 bbd8e2x1 b3d6dcx1 a8d2d5x1 9ccecdx1 8dcac3x1 7ec5b8x1 70c2adx1 60bda2x1 52b998x1 46b590x1 3bb189x1 33af83x1 2cad7ex1 28ac7cx1 24ab79x1 25ab78x1 23a976x2 24a976x1 24a975x1 25a875x1 26a875x1 26a874x1 27a774x2 28a773x5 28a673x27 28a773x5 27a774x2 26a874x1 26a875x1 25a875x1 24a975x1 24a976x1 23a976x2 23aa77x1 22aa77x74 24ab78x1 24ab79x1 28ac7cx1 2cad7ex1 33af83x1 3bb189x1 46b590x1 52b998x1 60bda2x1 70c2adx1 7ec5b8x1 8dcac3x1 9ccecdx1 a8d2d5x1 b3d6dcx1 bbd8e2x1 c2dae7x1 c5dbe9x1 c9dcecx1 cadcedx1 ccddeex50
+74-74	ccddeex20 cadcedx1 c9dcecx1 c5dbe9x1 c2dae7x1 bbd8e2x1 b3d6dcx1 a8d2d5x1 9ccecdx1 8dcac3x1 7ec5b8x1 70c2adx1 60bda2x1 52b998x1 46b590x1 3bb189x1 33af83x1 2cad7ex1 28ac7cx1 24ab79x1 24ab78x1 22aa77x1 23aa77x1 23a976x3 24a976x3 25a975x1 25a875x37 25a975x1 24a976x3 23a976x3 23aa77x1 22aa77x76 24ab78x1 24ab79x1 28ac7cx1 2cad7ex1 33af83x1 3bb189x1 46b590x1 52b998x1 60bda2x1 70c2adx1 7ec5b8x1 8dcac3x1 9ccecdx1 a8d2d5x1 b3d6dcx1 bbd8e2x1 c2dae7x1 c5dbe9x1 c9dcecx1 cadcedx1 ccddeex50
+75-75	ccddeex20 cadcedx1 c9dcecx1 c5dbe9x1 c2dae7x1 bbd8e2x1 b3d6dcx1 a8d2d5x1 9ccecdx1 8dcac3x1 7ec5b8x1 70c2adx1 60bda2x1 52b998x1 46b590x1 3bb189x1 33af83x1 2cad7ex1 28ac7cx1 24ab79x1 24ab78x1 22aa77x4 23aa77x2 23aa76x1 23a976x41 23aa76x1 23aa77x2 22aa77x79 24ab78x1 24ab79x1 28ac7cx1 2cad7ex1 33af83x1 3bb189x1 46b590x1 52b998x1 60bda2x1 70c2adx1 7ec5b8x1 8dcac3x1 9ccecdx1 a8d2d5x1 b3d6dcx1 bbd8e2x1 c2dae7x1 c5dbe9x1 c9dcecx1 cadcedx1 ccddeex50
+76-115	ccddeex20 cadcedx1 c9dcecx1 c5dbe9x1 c2dae7x1 bbd8e2x1 b3d6dcx1 a8d2d5x1 9ccecdx1 8dcac3x1 7ec5b8x1 70c2adx1 60bda2x1 52b998x1 46b590x1 3bb189x1 33af83x1 2cad7ex1 28ac7cx1 24ab79x1 24ab78x1 22aa77x130 24ab78x1 24ab79x1 28ac7cx1 2cad7ex1 33af83x1 3bb189x1 46b590x1 52b998x1 60bda2x1 70c2adx1 7ec5b8x1 8dcac3x1 9ccecdx1 a8d2d5x1 b3d6dcx1 bbd8e2x1 c2dae7x1 c5dbe9x1 c9dcecx1 cadcedx1 ccddeex50
+116-116	ccddeex20 cadcedx1 c9dcecx1 c5dbe9x1 c2dae7x1 bbd8e2x1 b3d6dcx1 a8d2d5x1 9ccecdx1 8dcac3x1 7ec5b8x1 70c2adx1 60bda2x1 52b998x1 46b590x1 3bb189x1 33af83x1 2cad7ex1 28ac7cx1 24ab79x1 24ab78x1 22aa77x121 22a977x5 22a978x4 24aa79x1 24aa7ax1 28ab7dx1 2cac7fx1 33ae84x1 3bb089x1 46b490x1 52b898x1 60bca2x1 70c1adx1 7ec4b8x1 8dcac3x1 9ccecdx1 a8d2d5x1 b3d6dcx1 bbd8e2x1 c2dae7x1 c5dbe9x1 c9dcecx1 cadcedx1 ccddeex50
+117-117	ccddeex20 cadcedx1 c9dcecx1 c5dbe9x1 c2dae7x1 bbd8e2x1 b3d6dcx1 a8d2d5x1 9ccecdx1 8dcac3x1 7ec5b8x1 70c2adx1 60bda2x1 52b998x1 46b590x1 3bb189x1 33af83x1 2cad7ex1 28ac7cx1 24ab79x1 24ab78x1 22aa77x118 22a977x2 22a978x2 22a878x4 21a778x4 23a879x1 23a87ax1 27a97dx1 2baa7fx1 32ac84x1 3aae8ax1 46b391x1 52b799x1 60bba3x1 70c0aex1 7ec4b9x1 8dc9c4x1 9ccdcdx1 a8d1d5x1 b3d6dcx1 bbd8e2x1 c2dae7x1 c5dbe9x1 c9dcecx1 cadcedx1 ccddeex50
+118-118	ccddeex20 cadcedx1 c9dcecx1 c5dbe9x1 c2dae7x1 bbd8e2x1 b3d6dcx1 a8d2d5x1 9ccecdx1 8dcac3x1 7ec5b8x1 70c2adx1 60bda2x1 52b998x1 46b590x1 3bb189x1 33af83x1 2cad7ex1 28ac7cx1 24ab79x1 24ab78x1 22aa77x116 22a977x2 22a978x1 22a878x2 21a778x1 21a779x1 21a679x2 21a579x1 21a57ax2 21a47ax2 23a57bx1 23a57cx1 27a67fx1 2ba781x1 32aa86x1 3aac8bx1 45b092x1 51b59ax1 5fb9a4x1 6fbfafx1 7dc2b9x1 8dc8c4x1 9ccccex1 a8d1d6x1 b3d5dcx1 bbd7e2x1 c2dae7x1 c5dbe9x1 c9dcecx1 cadcedx1 ccddeex50
+119-119	ccddeex20 cadcedx1 c9dcecx1 c5dbe9x1 c2dae7x1 bbd8e2x1 b3d6dcx1 a8d2d5x1 9ccecdx1 8dcac3x1 7ec5b8x1 70c2adx1 60bda2x1 52b998x1 46b590x1 3bb189x1 33af83x1 2cad7ex1 28ac7cx1 24ab79x1 24ab78x1 22aa77x115 22a977x2 22a878x2 21a778x1 21a679x1 21a579x1 21a47ax1 21a37ax1 21a37bx1 20a27bx1 20a17bx1 20a17cx1 20a07cx2 22a17dx1 22a17ex1 26a281x1 2aa383x1 31a688x1 39a88dx1 44ad94x1 51b29cx1 5fb6a5x1 6fbcb0x1 7dc0bax1 8cc6c5x1 9bcbcex1 a8d0d6x1 b3d4ddx1 bbd7e2x1 c2d9e7x1 c5dbe9x1 c9dcecx1 cadcedx1 ccddeex50
+120-120	ccddeex20 cadcedx1 c9dcecx1 c5dbe9x1 c2dae7x1 bbd8e2x1 b3d6dcx1 a8d2d5x1 9ccecdx1 8dcac3x1 7ec5b8x1 70c2adx1 60bda2x1 52b998x1 46b590x1 3bb189x1 33af83x1 2cad7ex1 28ac7cx1 24ab79x1 24ab78x1 22aa77x114 22a977x2 22a878x2 21a779x1 21a579x1 21a47ax1 21a37bx1 20a17bx1 209f7cx1 209e7dx1 1f9d7ex1 1f9c7ex1 1f9b7ex1 1f9a7fx2 219b80x1 219b81x1 259c84x1 299d86x1 30a08ax1 38a390x1 43a897x1 50ad9ex1 5eb2a7x1 6eb9b1x1 7dbebcx1 8cc4c6x1 9bc9cfx1 a7cfd7x1 b3d4ddx1 bbd6e3x1 c2d9e7x1 c5dae9x1 c9dcecx1 cadcedx1 ccddeex50
+121-121	ccddeex20 cadcedx1 c9dcecx1 c5dbe9x1 c2dae7x1 bbd8e2x1 b3d6dcx1 a8d2d5x1 9ccecdx1 8dcac3x1 7ec5b8x1 70c2adx1 60bda2x1 52b998x1 46b590x1 3bb189x1 33af83x1 2cad7ex1 28ac7cx1 24ab79x1 24ab78x1 22aa77x114 22a977x1 22a978x1 22a878x1 21a679x1 21a57ax1 21a37ax1 20a17cx1 209f7dx1 1f9c7ex1 1f9a7fx1 1e9880x1 1e9681x1 1e9582x1 1d9482x1 1d9383x1 1d9283x1 1f9384x1 1f9385x1 239488x1 27968ax1 2e998ex1 379c93x1 42a19ax1 4ea7a1x1 5dadaax1 6db4b4x1 7cbabex1 8bc1c8x1 9bc7d0x1 a7cdd7x1 b2d2dex1 bbd6e3x1 c2d9e8x1 c5dae9x1 c9dcecx1 cadcedx1 ccddeex50
+122-122	ccddeex20 cadcedx1 c9dcecx1 c5dbe9x1 c2dae7x1 bbd8e2x1 b3d6dcx1 a8d2d5x1 9ccecdx1 8dcac3x1 7ec5b8x1 70c2adx1 60bda2x1 52b998x1 46b590x1 3bb189x1 33af83x1 2cad7ex1 28ac7cx1 24ab79x1 24ab78x1 22aa77x113 22a977x1 22a978x1 22a878x1 21a679x1 21a579x1 21a37bx1 20a07cx1 1f9d7dx1 1f9a7fx1 1e9781x1 1d9382x1 1d9184x1 1c8e85x1 1c8c86x1 1c8a87x1 1b8988x1 1b8888x1 1d8889x1 1d888ax1 218a8dx1 258c8fx1 2d8f93x1 359398x1 40999ex1 4da0a5x1 5ba6adx1 6cafb7x1 7bb5c0x1 8abdc9x1 9ac4d2x1 a7cbd9x1 b2d1dfx1 bad4e4x1 c2d8e8x1 c5daeax1 c9dbecx1 cadcedx1 ccddeex50
+123-123	ccddeex20 cadcedx1 c9dcecx1 c5dbe9x1 c2dae7x1 bbd8e2x1 b3d6dcx1 a8d2d5x1 9ccecdx1 8dcac3x1 7ec5b8x1 70c2adx1 60bda2x1 52b998x1 46b590x1 3bb189x1 33af83x1 2cad7ex1 28ac7cx1 24ab79x1 24ab78x1 22aa77x113 22a977x1 22a878x1 21a778x1 21a579x1 21a37ax1 20a07cx1 1f9c7ex1 1f9880x1 1e9482x1 1d9084x1 1c8b86x1 1b8788x1 1a848ax1 1a818cx1 197f8dx1 197d8ex1 197c8ex1 1b7c8fx1 1b7c90x1 1f7e93x1 238095x1 2a8499x1 33889dx1 3e8fa3x1 4b96a9x1 5a9eb1x1 6ba8bax1 7aafc3x1 8ab8ccx1 99c0d4x1 a6c8dax1 b2cfe0x1 bad3e4x1 c1d7e8x1 c5d9eax1 c9dbedx1 cadcedx1 ccddeex50
+124-124	ccddeex20 cadcedx1 c9dcecx1 c5dbe9x1 c2dae7x1 bbd8e2x1 b3d6dcx1 a8d2d5x1 9ccecdx1 8dcac3x1 7ec5b8x1 70c2adx1 60bda2x1 52b998x1 46b590x1 3bb189x1 33af83x1 2cad7ex1 28ac7cx1 24ab79x1 24ab78x1 22aa77x113 22a977x1 22a878x1 21a679x1 21a47ax1 20a17bx1 1f9d7ex1 1e9880x1 1e9382x1 1d8e85x1 1b8888x1 1a828bx1 197d8dx1 187990x1 177592x1 177293x1 166f94x1 166e95x1 186e96x1 186e97x1 1c709ax1 20729bx1 28779fx1 307ca3x1 3c84a9x1 498caex1 5895b6x1 69a0bex1 79a9c6x1 89b3cex1 98bcd6x1 a5c5dbx1 b1cde1x1 bad2e5x1 c1d6e9x1 c5d9eax1 c9dbedx1 cadcedx1 ccddeex50
+125-125	ccddeex20 cadcedx1 c9dcecx1 c5dbe9x1 c2dae7x1 bbd8e2x1 b3d6dcx1 a8d2d5x1 9ccecdx1 8dcac3x1 7ec5b8x1 70c2adx1 60bda2x1 52b998x1 46b590x1 3bb189x1 33af83x1 2cad7ex1 28ac7cx1 24ab79x1 24ab78x1 22aa77x113 22a977x1 22a778x1 21a579x1 21a27bx1 209f7cx1 1f9a7fx1 1d9482x1 1d8e85x1 1b8789x1 19808cx1 187990x1 177393x1 166d95x1 156898x1 14649ax1 13619bx1 135f9cx1 155f9ex1 155f9fx1 1961a1x1 1d64a2x1 2569a6x1 2e6faax1 3a78aex1 4782b4x1 568cbbx1 6798c2x1 77a2cax1 88aed1x1 97b8d8x1 a5c2ddx1 b1cbe2x1 bad0e6x1 c1d5e9x1 c5d8eax1 c9dbedx1 cadcedx1 ccddeex50
+126-126	ccddeex20 cadcedx1 c9dcecx1 c5dbe9x1 c2dae7x1 bbd8e2x1 b3d6dcx1 a8d2d5x1 9ccecdx1 8dcac3x1 7ec5b8x1 70c2adx1 60bda2x1 52b998x1 46b590x1 3bb189x1 33af83x1 2cad7ex1 28ac7cx1 24ab79x1 24ab78x1 22aa77x112 22a978x1 21a878x1 21a779x1 21a57ax1 20a17bx1 1f9c7ex1 1e9781x1 1d9084x1 1b8888x1 1a808cx1 187790x1 166f94x1 156798x1 13609cx1 125b9fx1 1157a1x1 1153a3x1 1051a4x1 1251a5x1 1251a6x1 1653a9x1 1b56aax1 225cadx1 2b62b0x1 376bb5x1 4576b9x1 5482bfx1 668fc6x1 769bcdx1 86a8d4x1 97b4dax1 a4bfdex1 b0c8e3x1 b9cfe6x1 c1d5eax1 c4d8ebx1 c8daedx1 cadbedx1 ccddeex50
+127-127	ccddeex20 cadcedx1 c9dcecx1 c5dbe9x1 c2dae7x1 bbd8e2x1 b3d6dcx1 a8d2d5x1 9ccecdx1 8dcac3x1 7ec5b8x1 70c2adx1 60bda2x1 52b998x1 46b590x1 3bb189x1 33af83x1 2cad7ex1 28ac7cx1 24ab79x1 24ab78x1 22aa77x112 22a978x1 21a878x1 21a679x1 21a47ax1 209f7cx1 1f9a7fx1 1e9482x1 1c8c86x1 1a838bx1 187990x1 166f94x1 146699x1 135d9ex1 1154a1x1 104ea5x1 0e49a8x1 0e45aax1 0d42abx1 0f42adx1 0f42aex1 1344b0x1 1848b1x1 1f4eb4x1 2955b7x1 355fbax1 436cbfx1 5279c4x1 6487cax1 7494d1x1 85a3d7x1 96b0dcx1 a4bce0x1 b0c6e4x1 b9cde7x1 c1d4eax1 c4d7ebx1 c8daedx1 cadbedx1 ccddeex50
+128-128	ccddeex20 cadcedx1 c9dcecx1 c5dbe9x1 c2dae7x1 bbd8e2x1 b3d6dcx1 a8d2d5x1 9ccecdx1 8dcac3x1 7ec5b8x1 70c2adx1 60bda2x1 52b998x1 46b590x1 3bb189x1 33af83x1 2cad7ex1 28ac7cx1 24ab79x1 24ab78x1 22aa77x112 22a978x1 21a878x1 21a679x1 21a37bx1 209e7dx1 1e9880x1 1d9184x1 1b8888x1 197e8dx1 177393x1 146798x1 125d9ex1 1153a3x1 0f49a7x1 0d42abx1 0c3caex1 0b37b0x1 0a34b2x1 0c34b4x1 0c34b5x1 1036b7x1 153ab7x1 1d41bax1 2649bdx1 3354c0x1 4162c4x1 5070c9x1 627fcex1 738ed4x1 849ed9x1 95acdex1 a3b9e1x1 afc4e5x1 b9cce8x1 c1d3ebx1 c4d7ebx1 c8daedx1 cadbedx1 ccddeex50
+129-129	ccddeex20 cadcedx1 c9dcecx1 c5dbe9x1 c2dae7x1 bbd8e2x1 b3d6dcx1 a8d2d5x1 9ccecdx1 8dcac3x1 7ec5b8x1 70c2adx1 60bda2x1 52b998x1 46b590x1 3bb189x1 33af83x1 2cad7ex1 28ac7cx1 24ab79x1 24ab78x1 22aa77x112 22a978x1 21a878x1 21a579x1 20a27bx1 209d7dx1 1e9680x1 1c8e85x1 1a848ax1 187990x1 166d96x1 13609bx1 1154a2x1 0f49a7x1 0d3facx1 0b37b1x1 0931b4x1 092bb6x1 0828b8x1 0a28bax1 0a28bbx1 0e2abdx1 132ebdx1 1a36c0x1 243ec2x1 314ac5x1 3f58c8x1 4f67cdx1 6178d1x1 7288d7x1 8399dcx1 94a8e0x1 a2b6e2x1 afc2e6x1 b9cbe8x1 c0d2ebx1 c4d6ebx1 c8daeex1 cadbedx1 ccddeex50
+130-130	ccddeex20 cadcedx1 c9dcecx1 c5dbe9x1 c2dae7x1 bbd8e2x1 b3d6dcx1 a8d2d5x1 9ccecdx1 8dcac3x1 7ec5b8x1 70c2adx1 60bda2x1 52b998x1 46b590x1 3bb189x1 33af83x1 2cad7ex1 28ac7cx1 24ab79x1 24ab78x1 22aa77x112 22a978x1 21a778x1 21a57ax1 20a17bx1 1f9b7ex1 1e9581x1 1c8c86x1 19818bx1 187591x1 156898x1 125b9ex1 0f4ea5x1 0d42abx1 0b37b0x1 092eb5x1 0827b9x1 0721bbx1 061ebdx1 081dbfx1 081dc0x1 0c20c2x1 1124c2x1 192cc5x1 2235c6x1 2f42c9x1 3d51ccx1 4d61d0x1 6073d4x1 7183d9x1 8395ddx1 93a5e1x1 a2b4e4x1 afc1e7x1 b8c9e9x1 c0d1ebx1 c4d6ecx1 c8d9eex1 cadbedx1 ccddeex50
+131-131	ccddeex20 cadcedx1 c9dcecx1 c5dbe9x1 c2dae7x1 bbd8e2x1 b3d6dcx1 a8d2d5x1 9ccecdx1 8dcac3x1 7ec5b8x1 70c2adx1 60bda2x1 52b998x1 46b590x1 3bb189x1 33af83x1 2cad7ex1 28ac7cx1 24ab79x1 24ab78x1 22aa77x112 22a978x1 21a778x1 21a57ax1 20a17cx1 1f9b7ex1 1d9382x1 1c8a87x1 197f8dx1 177293x1 14649ax1 1156a1x1 0e48a8x1 0c3caex1 0a30b3x1 0827b9x1 0620bdx1 051abfx1 0416c1x1 0615c3x1 0615c4x1 0a18c6x1 0f1dc6x1 1725c9x1 212ecax1 2e3bccx1 3c4bcfx1 4c5bd3x1 5f6ed7x1 707fdbx1 8292dfx1 93a3e3x1 a2b2e4x1 aebfe8x1 b8c9e9x1 c0d1ecx1 c4d6ecx1 c8d9eex1 cadbedx1 ccddeex50
+132-132	ccddeex20 cadcedx1 c9dcecx1 c5dbe9x1 c2dae7x1 bbd8e2x1 b3d6dcx1 a8d2d5x1 9ccecdx1 8dcac3x1 7ec5b8x1 70c2adx1 60bda2x1 52b998x1 46b590x1 3bb189x1 33af83x1 2cad7ex1 28ac7cx1 24ab79x1 24ab78x1 22aa77x112 22a978x1 21a778x1 21a47ax1 20a17cx1 1f9a7fx1 1d9382x1 1b8988x1 197d8ex1 177094x1 14629cx1 1053a2x1 0d45aax1 0b37b0x1 092bb6x1 0722bcx1 051abfx1 0414c2x1 0310c4x1 050fc6x1 050fc7x1 0912c9x1 0e17c9x1 161fcbx1 2029cdx1 2d36cfx1 3b46d1x1 4b58d5x1 5e6bd8x1 707dddx1 8290e0x1 93a1e4x1 a1b1e5x1 aebfe8x1 b8c8eax1 c0d1ecx1 c4d5ecx1 c8d9eex1 cadbedx1 ccddeex50
+133-133	ccddeex20 cadcedx1 c9dcecx1 c5dbe9x1 c2dae7x1 bbd8e2x1 b3d6dcx1 a8d2d5x1 9ccecdx1 8dcac3x1 7ec5b8x1 70c2adx1 60bda2x1 52b998x1 46b590x1 3bb189x1 33af83x1 2cad7ex1 28ac7cx1 24ab79x1 24ab78x1 22aa77x112 22a978x1 21a778x1 21a47ax1 20a07cx1 1f997fx1 1d9282x1 1b8888x1 187b8ex1 166e95x1 13609cx1 1050a3x1 0d42abx1 0b34b2x1 0828b7x1 061ebdx1 0416c1x1 0310c4x1 020cc6x1 040bc8x1 040bc9x1 080ecbx1 0d13cbx1 151bcdx1 1f25cex1 2c33d0x1 3b43d3x1 4b55d6x1 5e68d9x1 707bddx1 818ee1x1 92a0e4x1 a1b0e5x1 aebee8x1 b8c8eax1 c0d0ecx1 c4d5ecx1 c8d9eex1 cadbedx1 ccddeex50
+134-134	ccddeex20 cadcedx1 c9dcecx1 c5dbe9x1 c2dae7x1 bbd8e2x1 b3d6dcx1 a8d2d5x1 9dcfcdx1 8ecbc4x1 7fc5b9x1 71c1aex1 61bda2x1 52b898x1 46b590x1 3cb28ax1 35b084x1 2eae7fx1 2aad7dx1 26ac7ax1 25ac79x1 24ab78x112 24aa79x1 23a879x1 23a57bx1 22a17dx1 219a80x1 1f9284x1 1d898ax1 1a7c90x1 186e96x1 15609ex1 1150a5x1 0e41adx1 0c34b4x1 0927bax1 071dbfx1 0616c3x1 050fc6x1 040bc8x1 050acax1 060acbx1 0a0dcdx1 0f12cdx1 171bcfx1 2025d1x1 2b31d2x1 3a41d4x1 4b54d7x1 5e67dax1 707adfx1 828ee2x1 93a0e4x1 a1b0e5x1 aebde9x1 b8c7eax1 c0d0ecx1 c4d5ecx1 c8d9eex1 cadbedx1 ccddeex50
+135-135	ccddeex20 cadcedx1 c9dcecx1 c5dbe9x1 c2dae7x1 bbd8e2x1 b4d6ddx1 a9d2d6x1 9dceccx1 8fcbc4x1 80c6b9x1 71c1aex1 63bda4x1 54b99ax1 49b791x1 3db28bx1 35af84x1 2eae80x1 2bad7ex1 27ab7bx1 26ac7ax1 24ab79x112 24aa7ax1 23a87ax1 23a57cx1 22a17ex1 219a81x1 209385x1 1e898ax1 1b7c90x1 196f97x1 16609fx1 1250a6x1 0f42aex1 0d34b4x1 0a27bax1 081ec0x1 0616c4x1 050fc7x1 040bc9x1 060acbx1 0709ccx1 0b0dcex1 0f12cex1 171acfx1 2125d1x1 2e33d3x1 3c42d5x1 4d54d8x1 5e67dbx1 717bdfx1 838ee2x1 939fe4x1 a2b0e6x1 afbde9x1 b8c7eax1 c0d0ecx1 c4d5ecx1 c8d9eex1 cadbedx1 ccddeex50
+136-136	ccddeex20 cadcedx1 c9dcecx1 c5dbe9x1 c2dae7x1 bbd8e3x1 b4d5dcx1 aad2d6x1 9fcfcex1 90cbc4x1 80c6b9x1 73c3b0x1 64bea4x1 55ba9bx1 4ab693x1 40b38cx1 39b186x1 32ae82x1 2fae80x1 2bad7ex1 2aad7dx1 28ac7cx112 28ab7dx1 27a97dx1 27a67fx1 26a281x1 259c84x1 239487x1 218a8dx1 1e7e93x1 1c709ax1 1962a1x1 1652a8x1 1344b0x1 1137b7x1 0e2abcx1 0c20c2x1 0a19c6x1 0912c9x1 080ecbx1 0a0dcdx1 0b0dcex1 0f10cfx1 1314cfx1 1b1dd0x1 2427d2x1 3034d3x1 3e44d6x1 4f56d8x1 6169dcx1 727cdfx1 848fe2x1 95a1e5x1 a3b0e7x1 afbde9x1 b8c8eax1 c0d0ecx1 c4d5ecx1 c8d9eex1 cadbedx1 ccddeex50
+137-137	ccddeex20 cadcedx1 c9dcecx1 c6dceax1 c2d9e7x1 bcd9e3x1 b5d5ddx1 abd2d6x1 9ecfcex1 91cbc6x1 83c6bbx1 75c2b1x1 67bea6x1 59bb9ex1 4db795x1 43b48fx1 3cb289x1 36b085x1 32af83x1 2eae80x1 2eae7fx1 2cad7ex112 2cac7fx1 2baa7fx1 2ba781x1 2aa382x1 299d85x1 279589x1 258c8fx1 238094x1 21729bx1 1e64a2x1 1a55a9x1 1747b0x1 153ab7x1 132ebdx1 1124c2x1 0f1dc6x1 0e16c9x1 0d13cbx1 0f12cdx1 0f12cex1 1315d0x1 181ad0x1 1f22d2x1 282cd2x1 3438d4x1 4248d7x1 5259d9x1 636bdcx1 757edfx1 8691e3x1 95a2e4x1 a4b1e6x1 b0bee9x1 b9c9ebx1 c0d0ebx1 c5d6edx1 c8d9eex1 cadbedx1 ccddeex50
+138-138	ccddeex20 cadcedx1 c9dcecx1 c6dbeax1 c2d9e6x1 bcd8e3x1 b6d7dex1 abd3d8x1 a1cfd0x1 94ccc7x1 86c8bdx1 79c5b4x1 6bbfaax1 5ebca1x1 52b999x1 49b592x1 42b38dx1 3cb189x1 39b187x1 35b084x1 35b185x1 33af83x112 33af84x1 32ad84x1 32aa86x1 31a688x1 30a08bx1 2e998ex1 2c9094x1 2a8499x1 28779fx1 256aa7x1 225cadx1 1f4eb4x1 1d41bax1 1a36c0x1 192dc5x1 1725c9x1 161fccx1 151bcdx1 171bcfx1 171acfx1 1b1dd1x1 1f21d1x1 2629d2x1 2f32d3x1 3a3fd5x1 484ed8x1 575edax1 6871ddx1 7882e0x1 8994e3x1 98a4e5x1 a5b3e7x1 b1c0eax1 b9c9eax1 c0d0ebx1 c5d6ecx1 c8d9eex1 cadbedx1 ccddeex50
+139-139	ccddeex20 cadcedx1 caddedx1 c6dbe9x1 c3dae7x1 bed9e4x1 b6d6dfx1 aed4d9x1 a4d1d2x1 97cdcax1 8ac9bfx1 7dc5b7x1 71c1adx1 63bea5x1 59ba9dx1 50b898x1 49b692x1 43b58fx1 40b38cx1 3db38bx1 3cb28ax1 3bb189x112 3bb089x1 3aaf89x1 3aac8bx1 39a98dx1 38a38fx1 379c93x1 359398x1 32889dx1 317ca3x1 2e6faax1 2b62b0x1 2855b7x1 2749bdx1 243ec2x1 2235c7x1 212fcax1 2029cdx1 1f25cfx1 2025d1x1 2125d2x1 2427d2x1 282cd3x1 2f33d4x1 373cd6x1 4247d7x1 4f56d9x1 5e65dbx1 6d76dex1 7d87e0x1 8d98e4x1 9ba8e7x1 a8b6e8x1 b2c1eax1 bbcaebx1 c1d1ebx1 c5d6ecx1 c9daeex1 cadbedx1 ccddeex50
+140-140	ccddeex20 cadcedx2 c7dbeax1 c4dae8x1 bed8e4x1 b8d7e0x1 b0d4dax1 a6d1d4x1 9aceccx1 8ecac3x1 83c8bax1 77c3b2x1 6bc0aax1 61bda3x1 59ba9ex1 53b899x1 4db796x1 4ab693x1 47b591x1 47b691x1 46b590x112 46b491x1 45b291x1 45b093x1 44ad94x1 44a797x1 42a19ax1 40999ex1 3e8fa3x1 3c83a9x1 3a78afx1 376bb5x1 345fbbx1 3354c0x1 314ac5x1 2f42cax1 2d3bcdx1 2d36d0x1 2c33d1x1 2d32d3x1 2d32d2x1 3034d4x1 3438d5x1 3a3fd6x1 4247d7x1 4c52d8x1 585fdbx1 666eddx1 747edfx1 828de2x1 919de4x1 9eabe7x1 aab8e7x1 b4c3ebx1 bccbebx1 c2d2ebx1 c6d6edx1 c9daeex1 cadbedx1 ccddeex50
+141-141	ccddeex20 cbddeex1 cadcecx1 c8dbebx1 c4dae8x1 bfd9e6x1 bad7e0x1 b2d5dcx1 a9d2d5x1 9fcfcfx1 94ccc7x1 8ac9c0x1 7fc5b8x1 74c2b1x1 6bc0aax1 64bea5x1 5ebca1x1 59bb9ex1 57bb9cx1 54b99ax1 53b99ax1 52b998x112 52b899x1 52b799x1 52b59ax1 51b29cx1 50ad9ex1 4fa7a1x1 4da0a5x1 4b96aax1 4a8cafx1 4882b4x1 4576b9x1 436bbfx1 4161c4x1 3f58c8x1 3e51cdx1 3c4bd0x1 3b46d2x1 3b43d3x1 3c42d5x2 3f45d7x1 4248d8x1 484ed8x1 4f56d9x1 585fdax1 636bddx1 6f78dex1 7c86e1x1 8995e3x1 96a3e5x1 a2b0e7x1 adbce8x1 b6c5eax1 bdcdebx1 c3d3ecx1 c7d7edx1 c9daeex1 cbdceex1 ccddeex50
+142-142	ccddeex20 cbddeex1 cadcecx1 c8dbebx1 c5dae8x1 c1dae7x1 bcd9e3x1 b4d5dex1 add3d9x1 a4d1d3x1 9bcecbx1 91ccc5x1 87c8bex1 7ec5b8x1 77c4b3x1 70c1aex1 6bbfaax1 66bea7x1 64bea5x1 62bda4x2 60bda2x112 60bca3x1 5fbba3x1 5fb9a4x1 5eb6a6x1 5eb2a7x1 5cadaax1 5ba7aex1 599eb2x1 5895b6x1 568cbbx1 5482c0x1 5278c5x1 506fc9x1 4e67cdx1 4d61d1x1 4c5cd3x1 4b57d5x1 4b55d6x1 4d54d8x1 4d54d9x1 4f56d9x1 5259dax1 575edbx1 5e65dbx1 666eddx1 6f78dfx1 7984e0x1 8591e2x1 919de4x1 9caae7x1 a7b5e8x1 b0bfe9x1 b9c9ebx1 bfcfecx1 c4d4ecx1 c7d7ecx1 c9daeex1 cbdceex1 ccddeex50
+143-143	ccddeex20 cbddeex1 cbddedx1 c9dbebx1 c6dbeax1 c2d9e7x1 bfd9e4x1 b8d6e1x1 b1d5dcx1 aad2d6x1 a1d0d0x1 99cecax1 91ccc5x1 89c9bfx1 83c8bax1 7dc5b7x1 79c4b3x1 74c2b1x1 73c2b0x1 70c1aex1 71c1adx1 70c2adx112 70c1adx1 6fc0adx1 6fbeafx1 6ebcb0x1 6eb8b1x1 6db4b3x1 6cafb7x1 6aa8bax1 69a0bex1 6798c2x1 658fc6x1 6487cax1 627fcex1 6178d1x1 6073d5x1 5f6ed7x1 5e6ad8x1 5e68dax1 5f67dbx1 5e67dbx1 6169dcx1 636bddx1 6871ddx1 6d76dex1 747edfx1 7c86e1x1 8591e2x1 8f9be4x1 99a6e6x1 a3b0e7x1 acbbe9x1 b4c3eax1 bccbebx1 c0d0ebx1 c5d6edx1 c8d8edx1 cadbeex1 cbdceex1 ccddeex50
+144-144	ccddeex20 cbdcedx1 cadcedx1 c8dcecx1 c7dbeax1 c4dbe8x1 c0d9e6x1 bbd8e2x1 b6d6dex1 afd4dax1 a8d2d5x1 a2d0d1x1 9bcecbx1 94ccc7x1 8ecac3x1 8ac9bfx1 86c8bdx1 84c7bbx1 81c7b9x1 80c6b9x1 7fc6b9x1 7ec5b8x112 7ec5b9x1 7ec4b9x1 7ec3b9x1 7ec1bax1 7dbebcx1 7cbabex1 7bb5c0x1 7aafc3x1 79a9c6x1 78a2cax1 769bcdx1 7494d1x1 748ed4x1 7288d7x1 7183d9x1 7080dbx1 707dddx1 6f7bddx1 707adex1 717adfx1 727cdfx1 757edfx1 7882e0x1 7d87e0x1 828de1x1 8995e2x1 919de4x1 99a6e5x1 a1afe6x1 aab8e8x1 b1c0e9x1 b8c8eax1 beceecx1 c3d3ecx1 c6d6ecx1 c8d9edx1 cadbeex1 cbdcedx1 ccddeex50
+145-145	ccddeex20 cbdcedx1 cbddeex1 c9dcecx2 c5dbe9x1 c2d9e6x1 bfd9e5x1 bbd8e1x1 b4d6dex1 afd4dax1 aad2d6x1 a4d2d2x1 9fd0cex1 9bcecbx1 97ccc8x1 94ccc6x1 91ccc5x1 90cbc4x1 8ecac3x1 8dcac2x1 8dcac3x113 8dc9c3x1 8dc8c4x1 8dc7c4x1 8cc4c6x1 8cc1c7x1 8bbdc9x1 8ab9cbx1 89b4cex1 88aed1x1 86a8d3x1 85a3d6x1 859ed9x1 8499dbx1 8395ddx1 8292dfx1 8290e0x1 818ee1x1 818de1x1 828de1x1 848fe2x1 8591e2x1 8994e2x1 8c97e3x1 919de4x1 96a3e4x1 9caae6x1 a3b0e7x1 aab8e8x1 b0bfe9x1 b7c6eax1 bcccebx1 c0d0ebx1 c4d5ecx1 c8d8edx1 c9daeex1 cbdceex1 cbdcedx1 ccddeex50
+146-146	ccddeex20 cbdcedx1 cbddeex1 c9dcecx2 c7dbeax1 c5dbe9x1 c2dae7x1 bfd9e5x1 bad8e1x1 b5d6dex1 b1d5dbx1 add4d8x1 a9d3d5x1 a6d1d4x1 a2d0d1x1 a1cfcfx1 9ecfcex1 9dcecdx1 9cceccx2 9ccecdx113 9bcdcdx1 9bcccex1 9bcbcex1 9bc9cfx1 9ac7d0x1 9ac4d2x1 99c1d3x1 98bdd5x1 97b8d8x1 96b4dax1 95b0dcx1 95acdex1 94a8e0x1 93a5e1x1 93a3e2x1 93a1e3x1 92a0e4x1 929fe4x1 939fe4x1 94a0e4x1 95a2e4x1 98a4e5x1 9aa7e5x1 9eabe7x1 a2b0e6x1 a7b5e8x1 acbbe8x1 b1c0e9x1 b7c6eax1 bccbebx1 c0d0ecx1 c4d4ecx1 c6d6edx1 c8d9edx1 c9daedx1 cbdceex1 cbdcedx1 ccddeex50
+147-147	ccddeex21 cbddedx1 cadcedx1 c9dcecx1 c9dcebx1 c6dbeax1 c4dae8x1 c2dae7x1 bed9e5x1 bbd8e2x1 b8d6e1x1 b5d5dex1 b2d5dcx1 b0d4dax1 aed4d9x1 abd3d7x1 abd2d6x1 aad2d6x1 a9d3d5x1 a8d2d5x115 a8d1d5x1 a8d0d6x1 a7cfd6x1 a7cdd7x1 a7cbd9x1 a6c8dax1 a6c5dbx1 a5c2ddx1 a4bfdex1 a3bce0x1 a3b9e1x1 a2b6e3x1 a2b4e4x1 a2b3e5x1 a1b1e5x1 a1b0e6x2 a2b0e7x1 a3b0e7x1 a4b1e7x1 a5b3e7x1 a8b6e8x1 aab8e8x1 adbce8x1 b0bfe9x1 b4c3eax1 b8c8eax1 bcccecx1 c0d0ecx1 c3d3ecx1 c5d6ecx1 c8d8edx1 c9daedx1 cadbedx1 cbdceex1 ccddeex51
+148-148	ccddeex21 cbdcedx1 cbddeex1 cadcedx1 c8dbecx1 c9dcebx1 c6dbeax1 c5dbe9x1 c2d9e6x1 c0d9e6x1 bfd9e4x1 bbd8e2x1 b9d7e0x1 b8d7e1x1 b6d6dfx1 b5d5dex1 b5d5ddx1 b4d5ddx1 b3d5dcx1 b3d6dcx114 b3d5dcx1 b3d5ddx1 b3d4ddx1 b3d3dex1 b2d2dex1 b2d1dfx1 b1cfe0x1 b1cde1x1 b1cbe2x1 b0c8e3x1 b0c6e4x1 afc4e5x1 afc2e6x1 afc1e7x1 aebfe8x1 aebee8x2 aebde8x2 afbde9x1 b0bee9x1 b0bfe9x1 b2c1e9x1 b4c3eax1 b6c5e9x1 b8c8eax1 bccbebx1 beceecx1 c0d0ebx1 c4d4ecx1 c5d6ecx1 c8d8edx1 c8d9edx1 cadbeex1 cbdceex2 ccddeex51
+149-149	ccddeex22 cbddedx1 cbddeex1 caddedx1 c8dbecx1 c9dbebx1 c7dbeax1 c5dbe9x1 c4dae8x1 c2d9e6x1 c1d9e6x1 bfd9e5x1 bfd8e4x1 bed8e4x1 bdd9e3x1 bcd9e3x1 bbd8e2x2 bbd7e1x1 bbd8e2x112 bbd7e2x4 bbd6e2x1 bbd5e3x1 bbd4e3x1 bad3e4x1 bad1e5x1 bad0e5x1 b9cee6x1 b9cde7x1 b9cce7x1 b9cae8x1 b8c9e9x2 b8c8e9x1 b8c8eax1 b8c7eax1 b8c8eax2 b9c9ebx1 bacaebx1 bbcaebx1 bccbebx1 bdcdebx1 bfcfecx1 c0d0ebx1 c3d3ecx1 c4d5ecx1 c6d6edx1 c8d8edx1 c8d9edx1 cadbeex1 cbdceex2 ccddeex52
+150-150	ccddeex22 cbdcedx1 cbddedx1 cadcedx1 caddedx1 c9dcedx1 c9dcecx1 c8dbebx1 c7dbeax1 c6dceax1 c5dbe9x1 c4dae8x2 c3dae7x1 c2d9e7x1 c2dae7x119 c2dae8x1 c2d9e8x2 c2d8e8x1 c1d7e9x2 c1d6eax1 c1d5eax1 c1d4ebx1 c1d3ebx1 c0d2ebx1 c0d2ecx1 c0d1ecx2 c0d0ecx5 c0d0ebx1 c1d1ecx1 c2d2ecx1 c3d3ecx1 c4d4ecx1 c5d6edx1 c6d6edx1 c7d7edx1 c8d9eex1 c9daeex1 cadbeex1 cadbedx1 cbdceex1 cbdcedx1 ccddeex52
+151-151	ccddeex23 cbdcedx1 cbddedx1 cbddeex1 cadcedx1 caddedx1 c9dcedx1 c9dcecx1 c9dbebx1 c8dbebx2 c7dbeax1 c6dbeax2 c6dceax1 c5dbe9x119 c5dae9x1 c5daeax2 c5d9eax2 c5d8eax1 c5d8ebx1 c4d7ebx2 c4d6ebx1 c4d6ecx2 c4d5ecx5 c5d6edx1 c5d6ecx2 c6d6edx1 c7d7edx1 c7d7ecx1 c8d8edx1 c8d9edx1 c9daeex1 cadbeex1 cadbedx1 cbdceex2 cbdcedx1 ccddeex53
+152-152	ccddeex25 cbdcedx1 cbddedx1 cbddeex1 cadcedx2 caddedx1 c9dcecx2 c8dbecx1 c9dcecx124 c8dbecx2 c8dbedx2 c8daedx4 c8d9edx11 c9daeex1 c9daedx1 cadbeex2 cadbedx1 cbdceex3 ccddeex55
+153-153	ccddeex28 cbdcedx1 cbddedx2 cbddeex3 cadcedx129 cadbedx13 cbdceex6 ccddeex58
+154-179	ccddeex240
+# shadow-clear 1.5
+0-23	ccddeex240
+24-53	ccddeex30 dd4400x60 ccddeex150
+54-68	ccddeex30 dd4400x60 880088x45 ccddeex105
+69-98	ccddeex75 880088x60 ccddeex105
+99-179	ccddeex240
+# shadow-border 1.5
+0-23	ccddeex240
+24-29	ccddeex30 0066ccx144 ccddeex66
+30-35	ccddeex30 0066ccx6 ccddeex132 0066ccx6 ccddeex66
+36-41	ccddeex30 0066ccx6 ccddeex6 dd4400x60 880088x66 0066ccx6 880088x15 ccddeex51
+42-47	ccddeex30 0066ccx6 ccddeex6 dd4400x60 ccddeex66 0066ccx6 ccddeex9 880088x6 ccddeex51
+48-80	ccddeex30 0066ccx6 ccddeex6 dd4400x60 880088x15 ccddeex51 0066ccx6 ccddeex9 880088x6 ccddeex51
+81-92	ccddeex30 0066ccx6 ccddeex9 880088x6 ccddeex6 880088x60 ccddeex51 0066ccx6 ccddeex9 880088x6 ccddeex51
+93-131	ccddeex30 0066ccx6 ccddeex9 880088x6 ccddeex117 0066ccx6 ccddeex9 880088x6 ccddeex51
+132-137	ccddeex30 0066ccx144 ccddeex9 880088x6 ccddeex51
+138-143	ccddeex45 880088x6 ccddeex132 880088x6 ccddeex51
+144-149	ccddeex45 880088x144 ccddeex51
+150-179	ccddeex240
+# shadow-clip 1.5
+0-23	ccddeex240
+24-35	ccddeex30 22aa77x90 ccddeex120
+36-38	ccddeex30 22aa77x15 dd4400x45 22aa77x30 ccddeex120
+39-65	ccddeex30 22aa77x15 dd4400x45 22aa77x30 880088x18 ccddeex102
+66-83	ccddeex30 22aa77x72 0000ccx18 880088x18 ccddeex102
+84-98	ccddeex48 880088x90 ccddeex102
+99-179	ccddeex240
+# shadow-past-clip 1.5
+0-23	ccddeex240
+24-31	ccddeex30 ffffffx165 ccddeex45
+32-151	ccddeex30 ffffffx15 880088x150 ccddeex45
+152-158	ccddeex30 ffffffx165 ccddeex45
+159-179	ccddeex240
+# shadow-past-window 1.5
+0-23	ccddeex240
+24-143	ccddeex15 880088x150 ccddeex75
+144-179	ccddeex240
+# fraction 1.5
+0-24	ccddeex240
+25-36	ccddeex31 dd5588x150 ccddeex59
+37-66	ccddeex31 dd5588x15 22bbffx45 dd5588x90 ccddeex59
+67-126	ccddeex31 dd5588x150 ccddeex59
+127-144	ccddeex31 dd5588x132 ffff33x18 ccddeex59
+145-179	ccddeex240
+# fraction-clear 1.5
+0-23	ccddeex240
+24-83	ccddeex30 0022ffx75 111133x61 ccddeex74
+84-129	ccddeex30 111133x136 ccddeex74
+130-179	ccddeex240
+# scaled 1.5
+0-23	ccddeex240
+24-36	ccddeex30 22aa77x135 ccddeex75
+37-37	ccddeex30 22aa77x135 aa6ebbx18 ccddeex57
+38-41	ccddeex30 22aa77x135 880088x18 ccddeex57
+42-86	ccddeex30 22aa77x22 80773bx1 dd4400x67 22aa77x45 880088x18 ccddeex57
+87-108	ccddeex30 22aa77x135 880088x18 ccddeex57
+109-109	ccddeex30 22aa77x108 1155a1x27 880088x18 ccddeex57
+110-135	ccddeex30 22aa77x108 0000ccx27 880088x18 ccddeex57
+136-136	ccddeex30 a1d0d0x18 6e2b84x90 522095x27 880088x18 ccddeex57
+137-148	ccddeex48 880088x135 ccddeex57
+149-149	ccddeex48 a152aex108 9b3ea4x27 ccddeex57
+150-150	ccddeex48 c3c1e1x108 bdacd7x27 ccddeex57
+151-179	ccddeex240
+# opacity-invert 1.5
+0-23	ccddeex240
+24-35	ccddeex30 d498bax150 ccddeex60
+36-65	ccddeex30 d498bax15 76cbf6x45 d498bax90 ccddeex60
+66-125	ccddeex30 d498bax150 ccddeex60
+126-143	ccddeex30 d498bax132 e5ee8fx18 ccddeex60
+144-179	ccddeex240
+# opacity-clear 1.5
+0-23	ffdd88x240
+24-68	ffdd88x30 ed8f43x60 ffb2aax90 ffdd88x60
+69-143	ffdd88x30 ffb2aax150 ffdd88x60
+144-179	ffdd88x240
+# multiply 1.5
+0-23	ffdd88x240
+24-35	ffdd88x30 229340x150 ffdd88x60
+36-65	ffdd88x30 229340x15 dd3b00x45 229340x90 ffdd88x60
+66-125	ffdd88x30 229340x150 ffdd88x60
+126-143	ffdd88x30 229340x132 00006dx18 ffdd88x60
+144-179	ffdd88x240
+# difference-clear 1.5
+0-23	ffdd88x240
+24-68	ffdd88x30 229988x60 ffdd88x150
+69-179	ffdd88x240
+# multiply-cross 1.5
+0-23	ffdd88x240
+24-35	ffdd88x30 229340x150 ffdd88x60
+36-65	ffdd88x30 229340x15 dd3b00x45 229340x90 ffdd88x60
+66-125	ffdd88x30 229340x150 ffdd88x60
+126-143	ffdd88x30 229340x132 00006dx18 ffdd88x60
+144-179	ffdd88x240
+# multiply-half 1.5
+0-23	ffdd88x240
+24-53	ffdd88x30 eb7c37x30 b29a88x120 ffdd88x60
+54-143	ffdd88x30 b29a88x150 ffdd88x60
+144-179	ffdd88x240
+# multiply-invert-half 1.5
+0-23	ffdd88x240
+24-35	ffdd88x30 e7765cx150 ffdd88x60
+36-65	ffdd88x30 e7765cx15 64b388x45 e7765cx90 ffdd88x60
+66-125	ffdd88x30 e7765cx150 ffdd88x60
+126-143	ffdd88x30 e7765cx132 ffdd3cx18 ffdd88x60
+144-179	ffdd88x240
+# plus-lighter 1.5
+0-23	ffdd88x240
+24-35	ffdd88x30 ffffc4x150 ffdd88x60
+36-65	ffdd88x30 ffffc4x15 ffff88x45 ffffc4x90 ffdd88x60
+66-125	ffdd88x30 ffffc4x150 ffdd88x60
+126-143	ffdd88x30 ffffc4x132 ffddeex18 ffdd88x60
+144-179	ffdd88x240
+# in-mix 1.5
+0-35	ffdd88x240
+36-53	ffdd88x45 ffdd00x60 ffdd88x135
+54-95	ffdd88x45 ffdd00x30 009300x30 00aaffx45 ffdd88x90
+96-113	ffdd88x75 00aaffx75 ffdd88x90
+114-179	ffdd88x240
+# in-mix-ground 1.5
+0-23	ffdd88x240
+24-35	ffdd88x30 eeeeccx150 ffdd88x60
+36-53	ffdd88x30 eeeeccx15 ffdd00x60 eeeeccx75 ffdd88x60
+54-95	ffdd88x30 eeeeccx15 ffdd00x30 009300x30 009fccx45 eeeeccx30 ffdd88x60
+96-113	ffdd88x30 eeeeccx45 009fccx75 eeeeccx30 ffdd88x60
+114-143	ffdd88x30 eeeeccx150 ffdd88x60
+144-179	ffdd88x240
+# in-root-mix 1.5
+0-23	ffdd88x240
+24-83	ffdd88x30 ffdd00x75 ffdd88x135
+84-179	ffdd88x240
+# in-root-mix-ground 1.5
+0-23	ffdd88x240
+24-83	ffdd88x30 ffdd00x75 eeeeccx75 ffdd88x60
+84-143	ffdd88x30 eeeeccx150 ffdd88x60
+144-179	ffdd88x240
+# in-root-mix-half 1.5
+0-23	ffdd88x240
+24-83	ffdd88x30 ffdd36x75 b29aacx75 ffdd88x60
+84-143	ffdd88x30 b29aacx150 ffdd88x60
+144-179	ffdd88x240
+# in-body-mix 1.5
+0-23	ffdd88x240
+24-83	ffdd88x30 889300x75 7f9f52x75 ffdd88x60
+84-98	ffdd88x30 7f9f52x150 ffdd88x60
+99-143	ffdd88x30 88aa66x150 ffdd88x60
+144-179	ffdd88x240
+# in-root-invert 1.5
+0-23	ffdd88x240
+24-83	ffdd88x30 0022ffx75 111133x75 ffdd88x60
+84-143	ffdd88x30 111133x150 ffdd88x60
+144-179	ffdd88x240
+# in-root-invert-clear 1.5
+0-23	ffdd88x240
+24-83	ffdd88x30 0022ffx75 ffdd88x135
+84-179	ffdd88x240
+# in-root-shadow 1.5
+0-23	ffdd88x240
+24-83	ffdd88x30 ffdd00x75 ffdd88x135
+84-90	ffdd88x240
+91-143	ffdd88x120 880088x60 ffdd88x60
+144-179	ffdd88x240
+# in-root-half 1.5
+0-23	ffdd88x240
+24-83	ffdd88x30 ffdd43x75 f6e5aax75 ffdd88x60
+84-143	ffdd88x30 f6e5aax150 ffdd88x60
+144-179	ffdd88x240
+# in-root-invert-scrolled 1.5
+0-23	ffdd88x240
+24-53	ffdd88x30 0022ffx150 ffdd88x60
+54-143	ffdd88x30 ff5500x60 111133x90 ffdd88x60
+144-179	ffdd88x240
+# in-root-invert-turned 1.5
+0-23	ffdd88x240
+24-38	ffdd88x30 111133x150 ffdd88x60
+39-68	ffdd88x30 111133x30 0022ffx37 081999x1 111133x82 ffdd88x60
+69-143	ffdd88x30 111133x150 ffdd88x60
+144-179	ffdd88x240
+# in-root-invert-fixed 1.5
+0-23	ffdd88x240
+24-38	ffdd88x30 111133x150 ffdd88x60
+39-68	ffdd88x30 111133x90 ff5500x45 111133x15 ffdd88x60
+69-143	ffdd88x30 111133x150 ffdd88x60
+144-179	ffdd88x240
+# in-body-invert 1.5
+0-23	ffdd88x240
+24-83	ffdd88x30 0022ffx75 eeeeccx75 ffdd88x60
+84-143	ffdd88x30 eeeeccx150 ffdd88x60
+144-179	ffdd88x240
+# in-past-edge 1.5
+0-23	ffdd88x240
+24-35	ffdd88x30 ffffffx150 ffdd88x60
+36-80	ffdd88x30 ffffffx15 880088x60 ffffffx75 ffdd88x60
+81-83	ffdd88x30 ffffffx150 ffdd88x60
+84-98	ffdd88x30 ffffffx120 ffdd00x30 ffdd88x60
+99-128	ffdd88x30 ffffffx45 0066ccx60 ffffffx15 ffdd00x30 ffdd88x60
+129-143	ffdd88x30 ffffffx45 0066ccx60 ffffffx45 ffdd88x60
+144-179	ffdd88x240
+# in-effects-nested 1.5
+0-23	ffdd88x240
+24-43	ffdd88x30 ffcc88x150 ffdd88x60
+44-61	ffdd88x30 ffcc88x23 0022ffx60 ffcc88x67 ffdd88x60
+62-73	ffdd88x30 ffcc88x23 0022ffx30 ff6cffx15 224877x15 223900x15 228840x52 ffdd88x60
+74-103	ffdd88x30 ffcc88x23 0022ffx30 ff6cffx15 224877x15 dd1700x15 dd3700x30 228840x22 ffdd88x60
+104-106	ffdd88x30 ffcc88x53 ff5500x15 223900x30 228840x52 ffdd88x60
+107-118	ffdd88x30 ffcc88x68 228840x82 ffdd88x60
+119-136	ffdd88x30 ffcc88x68 228840x72 00006dx10 ffdd88x60
+137-143	ffdd88x30 ffcc88x150 ffdd88x60
+144-179	ffdd88x240
+# in-frame-past-edge 1.5
+0-23	ffdd88x240
+24-45	ffdd88x30 ffffffx150 ffdd88x60
+46-105	ffdd88x30 ffffffx22 880088x75 ffffffx53 ffdd88x60
+106-143	ffdd88x30 ffffffx150 ffdd88x60
+144-179	ffdd88x240
+# in-top-mix 1.5
+0-23	ffdd88x240
+24-38	ffdd88x30 eeeeccx150 ffdd88x60
+39-83	ffdd88x30 eeeeccx30 ee4433x60 eeeeccx60 ffdd88x60
+84-143	ffdd88x30 eeeeccx150 ffdd88x60
+144-179	ffdd88x240
+# in-top-mix-clear 1.5
+0-38	ffdd88x240
+39-83	ffdd88x60 00aaffx60 ffdd88x120
+84-179	ffdd88x240
+# in-mix-cross 1.5
+0-35	ffdd88x240
+36-53	ffdd88x45 ffdd00x60 ffdd88x135
+54-95	ffdd88x45 ffdd00x30 009300x30 00aaffx45 ffdd88x90
+96-113	ffdd88x75 00aaffx75 ffdd88x90
+114-179	ffdd88x240
+# in-root-invert-cross 1.5
+0-23	ffdd88x240
+24-83	ffdd88x30 0022ffx75 111133x75 ffdd88x60
+84-143	ffdd88x30 111133x150 ffdd88x60
+144-179	ffdd88x240
+# group-invert 1.5
+0-7	ffdd88x240
+8-31	ffdd88x150 ff3388x45 ffdd88x45
+32-43	ffdd88x38 dd5588x135 ff3388x22 ffdd88x45
+44-52	ffdd88x38 dd5588x15 22bbffx45 dd5588x75 ff3388x22 ffdd88x45
+53-73	ffdd88x38 dd5588x15 22bbffx45 dd5588x75 ffdd88x67
+74-98	ffdd88x38 dd5588x135 ffdd88x67
+99-136	ffdd88x38 dd5588x97 ff5500x60 ffdd88x45
+137-143	ffdd88x135 ff5500x60 ffdd88x45
+144-179	ffdd88x240
+# group-invert-mix 1.5
+0-7	ffdd88x240
+8-43	ffdd88x150 ff3388x45 ffdd88x45
+44-52	ffdd88x53 0022ffx60 ffdd88x37 ff3388x45 ffdd88x45
+53-61	ffdd88x53 0022ffx60 ffdd88x127
+62-98	ffdd88x53 0022ffx30 ff6cffx30 ff5500x45 ffdd88x82
+99-103	ffdd88x53 0022ffx30 ff6cffx30 ff5500x82 ffdd88x45
+104-121	ffdd88x83 ff5500x112 ffdd88x45
+122-143	ffdd88x135 ff5500x60 ffdd88x45
+144-179	ffdd88x240
+# group-invert-root-mix 1.5
+0-7	ffdd88x240
+8-31	ffdd88x150 ff3388x45 ffdd88x45
+32-52	ffdd88x38 0022ffx75 ffdd88x37 ff3388x45 ffdd88x45
+53-91	ffdd88x38 0022ffx75 ffdd88x127
+92-98	ffdd88x240
+99-143	ffdd88x135 ff5500x60 ffdd88x45
+144-179	ffdd88x240
+# group-shadow-clear 1.5
+0-7	ffdd88x240
+8-31	ffdd88x150 ff3388x45 ffdd88x45
+32-44	ffdd88x38 dd4400x60 ffdd88x52 ff3388x45 ffdd88x45
+45-52	ffdd88x38 dd4400x60 880088x18 ffdd88x34 ff3388x45 ffdd88x45
+53-76	ffdd88x38 dd4400x60 880088x18 ffdd88x124
+77-89	ffdd88x56 880088x60 ffdd88x124
+90-98	ffdd88x240
+99-111	ffdd88x135 00aaffx60 ffdd88x45
+112-143	ffdd88x135 00aaffx60 880088x18 ffdd88x27
+144-156	ffdd88x153 880088x60 ffdd88x27
+157-179	ffdd88x240
+# group-all 1.5
+0-7	ffdd88x240
+8-31	ffdd88x150 ff3388x45 ffdd88x45
+32-52	ffdd88x38 ff4249x75 704831x37 706231x23 ff3388x22 ffdd88x45
+53-91	ffdd88x38 ff4249x75 704831x60 ffdd88x67
+92-98	ffdd88x38 704831x135 ffdd88x67
+99-136	ffdd88x38 704831x97 ff7a88x60 ffdd88x45
+137-143	ffdd88x135 ff7a88x60 ffdd88x45
+144-179	ffdd88x240
+# group-inner-mix 1.5
+0-7	ffdd88x240
+8-31	ffdd88x150 ff3388x45 ffdd88x45
+32-43	ffdd88x38 63b97cx112 630f7cx23 ff3388x22 ffdd88x45
+44-52	ffdd88x38 63b97cx15 e77128x45 63b97cx52 630f7cx23 ff3388x22 ffdd88x45
+53-73	ffdd88x38 63b97cx15 e77128x45 63b97cx75 ffdd88x67
+74-98	ffdd88x38 63b97cx135 ffdd88x67
+99-136	ffdd88x38 63b97cx97 4bb9dbx60 ffdd88x45
+137-143	ffdd88x135 4bb9dbx60 ffdd88x45
+144-179	ffdd88x240
+# group-hidden 1.5
+0-7	ffdd88x240
+8-52	ffdd88x150 ff3388x45 ffdd88x45
+53-98	ffdd88x240
+99-143	ffdd88x135 ff5500x60 ffdd88x45
+144-179	ffdd88x240
+# group-none 1.5
+0-7	ffdd88x240
+8-52	ffdd88x150 ff3388x45 ffdd88x45
+53-98	ffdd88x240
+99-143	ffdd88x135 ff5500x60 ffdd88x45
+144-179	ffdd88x240
+# group-blank 1.5
+0-7	ffdd88x240
+8-31	ffdd88x150 ff3388x45 ffdd88x45
+32-52	ffdd88x38 6633ccx112 6677ccx23 ff3388x22 ffdd88x45
+53-98	ffdd88x38 6633ccx135 ffdd88x67
+99-136	ffdd88x38 6633ccx97 ff5500x60 ffdd88x45
+137-143	ffdd88x135 ff5500x60 ffdd88x45
+144-179	ffdd88x240
+# group-empty 1.5
+0-7	ffdd88x240
+8-31	ffdd88x150 ff3388x45 ffdd88x45
+32-44	ffdd88x38 00596dx12 ffdd88x100 ff3388x45 ffdd88x45
+45-52	ffdd88x38 00596dx12 ffdd88x6 880049x12 ffdd88x82 ff3388x45 ffdd88x45
+53-98	ffdd88x38 00596dx12 ffdd88x6 880049x12 ffdd88x172
+99-111	ffdd88x38 00596dx12 ffdd88x6 880049x12 ffdd88x67 009388x60 ffdd88x45
+112-143	ffdd88x38 00596dx12 ffdd88x6 880049x12 ffdd88x67 009388x60 880049x18 ffdd88x27
+144-148	ffdd88x38 00596dx12 ffdd88x6 880049x12 ffdd88x85 880049x60 ffdd88x27
+149-156	ffdd88x56 880049x12 ffdd88x85 880049x60 ffdd88x27
+157-161	ffdd88x56 880049x12 ffdd88x172
+162-179	ffdd88x240
+# shadow-border-5 1.5
+0-23	ccddeex240
+24-30	ccddeex30 0066ccx146 ccddeex64
+31-35	ccddeex30 0066ccx7 ccddeex132 0066ccx7 ccddeex64
+36-36	ccddeex30 0066ccx7 ccddeex8 880088x124 0066ccx7 880088x15 ccddeex49
+37-42	ccddeex30 0066ccx7 ccddeex6 dd4400x60 880088x66 0066ccx7 880088x15 ccddeex49
+43-48	ccddeex30 0066ccx7 ccddeex6 dd4400x60 ccddeex66 0066ccx7 ccddeex8 880088x7 ccddeex49
+49-81	ccddeex30 0066ccx7 ccddeex6 dd4400x60 880088x15 ccddeex51 0066ccx7 ccddeex8 880088x7 ccddeex49
+82-93	ccddeex30 0066ccx7 ccddeex8 880088x7 ccddeex6 880088x60 ccddeex51 0066ccx7 ccddeex8 880088x7 ccddeex49
+94-132	ccddeex30 0066ccx7 ccddeex8 880088x7 ccddeex117 0066ccx7 ccddeex8 880088x7 ccddeex49
+133-139	ccddeex30 0066ccx146 ccddeex8 880088x7 ccddeex49
+140-144	ccddeex45 880088x7 ccddeex132 880088x7 ccddeex49
+145-151	ccddeex45 880088x146 ccddeex49
+152-179	ccddeex240
+# fraction-clear-up 1.5
+0-24	ccddeex240
+25-84	ccddeex30 0022ffx75 111133x61 ccddeex74
+85-130	ccddeex30 111133x136 ccddeex74
+131-179	ccddeex240

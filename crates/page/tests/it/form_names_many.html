@@ -1,0 +1,34 @@
+<!DOCTYPE html><body><form id=f></form><form id=o></form><script>
+// Много имён у одной формы: выбор при повторах, id против name, прошлые имена после снятия и переименования, одни и те же списки. Каждая строка R — итог шага.
+var R = [];
+const f = document.getElementById('f'), o = document.getElementById('o'), N = 60;
+const nm = e => e === undefined ? '-' : e instanceof RadioNodeList ? '[' + [...e].map(nm).join('+') + ']' : e.dataset.k;
+const el = (k, a, t = 'input') => { const e = document.createElement(t); e.dataset.k = k; for (const n in a) e.setAttribute(n, a[n]); return e; };
+const all = (p, form = f) => Array.from({ length: N }, (_, i) => nm(form[p + i])).join(' ');
+const step = (name, fn, ...ps) => { const r = fn(); R.push(name + ' => ' + (r === undefined ? '' : r + ' ; ') + ps.map(p => all(p)).join(' | ')); };
+const E = [];
+step('fields', () => { for (let i = 0; i < N; i++) f.append(E[i] = el('e' + i, { name: 'n' + i, id: 'i' + i })); }, 'n', 'i');
+step('renamed', () => E.forEach((e, i) => { if (i % 3 == 0) e.name = 'm' + i; }), 'n', 'm', 'i');
+step('past name taken by another', () => E.forEach((e, i) => { if (i % 6 == 0) f.append(el('t' + i, { name: 'n' + i })); }), 'n', 'm');
+step('every fifth removed', () => E.forEach((e, i) => { if (i % 5 == 0) e.remove(); }), 'n', 'm', 'i');
+step('put back renamed', () => E.forEach((e, i) => { if (i % 5 == 0) { e.name = 'p' + i; f.append(e); } }), 'n', 'm', 'p', 'i');
+step('new names after the removed', () => { for (let i = 0; i < N; i++) f.append(el('q' + i, { [i % 2 ? 'id' : 'name']: 'q' + i })); }, 'q', 'n', 'p');
+step('moved to another form', () => { E.forEach((e, i) => { if (i % 4 == 1) o.append(e); }); return all('n', o); }, 'n', 'i');
+step('renamed there', () => { E.forEach((e, i) => { if (i % 4 == 1) e.name = 'r' + i; }); return all('n', o) + ' / ' + all('r', o); }, 'n', 'r');
+step('ids gone', () => E.forEach(e => e.removeAttribute('id')), 'i', 'n');
+const pairs = p => { for (let i = 0; i < N; i++) f.append(el(p + 'a' + i, { name: p + i }), el(p + 'b' + i, { id: p + i })); };
+step('pairs', () => pairs('w'), 'w');
+const kept = Array.from({ length: N }, (_, i) => f['w' + i]);
+const same = () => kept.map((l, i) => +(l === f['w' + i]) + '' + +(l === f.elements['w' + i])).join(' ');
+step('same lists', same);
+step('same after more pairs', () => { pairs('v'); return all('v') + ' ' + same(); });
+step('one of the pair left', () => { for (let i = 0; i < N; i += 2) f.querySelector('[data-k=wb' + i + ']').remove(); return kept.map(nm).join(' '); }, 'w');
+step('pair again', () => { for (let i = 0; i < N; i += 2) f.append(el('wc' + i, { name: 'w' + i })); return same(); }, 'w');
+step('images only', () => { for (let i = 0; i < N; i++) f.append(el('ga' + i, { name: 'g' + i }, 'img'), el('gb' + i, { name: 'g' + i }, 'img')); }, 'g');
+const imgs = Array.from({ length: N }, (_, i) => f['g' + i]);
+step('fields over images', () => { for (let i = 0; i < N; i++) f.append(el('gc' + i, { name: 'g' + i }), el('gd' + i, { name: 'g' + i })); return imgs.map((l, i) => +(l === f['g' + i])).join('') + ' ' + imgs.map(nm).join(' '); }, 'g');
+const lists = Array.from({ length: N }, (_, i) => f['g' + i]);
+step('images again', () => { for (let i = 0; i < N; i++) for (const k of ['gc', 'gd']) f.querySelector('[data-k=' + k + i + ']').remove(); return imgs.map((l, i) => +(l === f['g' + i]) + '' + +(lists[i] === f['g' + i])).join(' ') + ' ' + lists.map(nm).join(' '); }, 'g');
+step('cleared', () => { f.textContent = ''; }, 'n', 'q', 'w', 'g');
+step('filled again', () => { for (let i = 0; i < N; i++) f.append(el('z' + i, { name: 'n' + i })); }, 'n', 'q');
+</script></body>

@@ -1,0 +1,32 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>quotes</title>
+<style>
+body { margin: 0; font: 16px/1.5 'Ubuntu', sans-serif; }
+.container { max-width: 720px; margin: 0 auto; padding: 0 15px; }
+.header-box { display: flex; justify-content: space-between; align-items: center; padding: 20px 0; }
+.header-box h1 { margin: 0; font-size: 32px; font-family: 'DejaVu Serif', serif; }
+.header-box a { font-size: 14px; }
+.col-md-8 { width: 66.6667%; float: left; } .col-md-4 { width: 33.3333%; float: left; padding-left: 20px; box-sizing: border-box; }
+.row::after { content: ""; display: table; clear: both; }
+.quote { padding: 10px; margin-bottom: 30px; border: 1px solid #333; border-radius: 5px; box-shadow: 2px 2px 3px #333; }
+.text { display: block; margin-bottom: 5px; font-size: 18px; font-style: italic; }
+.author { font-weight: bold; color: #3677e8; }
+.tags { margin-top: 5px; } .tag { padding: 2px 5px; border-radius: 5px; color: #fff; background: #7ca3e6; font-size: 13px; display: inline-block; margin: 2px 1px; }
+.tags-box { text-align: center; } .tags-box .tag-item { display: block; margin-bottom: 4px; }
+.footer { clear: both; border-top: 1px solid #ccc; padding: 20px 0; color: #888; font-size: 13px; }
+.pager { list-style: none; padding: 0; display: flex; justify-content: flex-end; } .pager a { padding: 6px 14px; border: 1px solid #ddd; border-radius: 15px; }
+</style>
+<div class="container">
+<div class="header-box"><h1>Quotes to Scrape</h1><a href="#">Login</a></div>
+<div class="row">
+<div class="col-md-8">
+<div class="quote"><span class="text">“The world as we have created it is a process of our thinking. It cannot be changed without changing our thinking.”</span><span>by <small class="author">Albert Einstein</small> <a href="#">(about)</a></span><div class="tags">Tags: <a class="tag">change</a><a class="tag">deep-thoughts</a><a class="tag">thinking</a><a class="tag">world</a></div></div>
+<div class="quote"><span class="text">“It is our choices, Harry, that show what we truly are, far more than our abilities.”</span><span>by <small class="author">J.K. Rowling</small> <a href="#">(about)</a></span><div class="tags">Tags: <a class="tag">abilities</a><a class="tag">choices</a></div></div>
+<div class="quote"><span class="text">“Try not to become a man of success. Rather become a man of value.”</span><span>by <small class="author">Albert Einstein</small> <a href="#">(about)</a></span><div class="tags">Tags: <a class="tag">adulthood</a><a class="tag">success</a><a class="tag">value</a></div></div>
+<ul class="pager"><li><a href="#">Next →</a></li></ul>
+</div>
+<div class="col-md-4 tags-box"><h2>Top Ten tags</h2><span class="tag-item"><a class="tag" style="font-size:28px">love</a></span><span class="tag-item"><a class="tag" style="font-size:26px">inspirational</a></span><span class="tag-item"><a class="tag" style="font-size:22px">life</a></span><span class="tag-item"><a class="tag" style="font-size:18px">humor</a></span><span class="tag-item"><a class="tag" style="font-size:14px">books</a></span></div>
+</div>
+<div class="footer">Quotes by: Sample — Made with care</div>
+</div>

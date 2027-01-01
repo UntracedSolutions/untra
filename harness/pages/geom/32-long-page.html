@@ -1,0 +1,31 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>long page</title>
+<style>
+body { font: 16px/1.6 'DejaVu Serif', serif; max-width: 680px; margin: 40px auto; padding: 0 20px; }
+h1 { font-size: 36px; line-height: 1.2; }
+.meta { color: #777; font-size: 14px; }
+img.hero { width: 100%; height: 200px; display: block; background: #ccc; }
+blockquote { border-left: 3px solid #ccc; margin: 20px 0; padding-left: 16px; font-style: italic; }
+</style>
+<article>
+<h1>A long article that makes the page scroll</h1>
+<p class="meta">Posted on 1 December by the author · 8 min read</p>
+<img class="hero" alt="" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='680' height='200'/%3E">
+<p>The page is taller than the viewport, so the root scroller shows a vertical scrollbar and the layout width becomes narrower than the window by the width of the scrollbar. Every block below depends on that width.</p>
+<p>Paragraph two of the article goes on to describe a number of things in enough detail that the lines wrap several times within the column of text.</p>
+<h2>First section</h2>
+<p>Paragraph three. Lorem-free prose about layout: a line box holds inline boxes; a block container holds line boxes or block boxes but not both, so anonymous boxes are created where needed.</p>
+<blockquote>A quoted passage in the middle of the article, in italics, with a border on the left.</blockquote>
+<p>Paragraph four continues after the quotation with several more sentences. Text wraps at spaces. Words do not break unless they must.</p>
+<h2>Second section</h2>
+<p>Paragraph five. The vertical position of each paragraph accumulates the heights of everything above it, so a small error early in the page shifts every following element.</p>
+<p>Paragraph six. That makes long pages a good test of line height and margin collapsing accuracy.</p>
+<ul><li>A list item in the article</li><li>Another list item</li><li>Third list item with a longer sentence that wraps onto a second line in the column</li></ul>
+<h2>Third section</h2>
+<p>Paragraph seven. More text, more lines, more boxes.</p>
+<p>Paragraph eight. More text, more lines, more boxes. More text, more lines, more boxes.</p>
+<p>Paragraph nine. More text, more lines, more boxes. More text, more lines, more boxes. More text, more lines, more boxes.</p>
+<p>Paragraph ten. The end of the article.</p>
+</article>
+<footer><hr><p class="meta">Footer of the page</p></footer>

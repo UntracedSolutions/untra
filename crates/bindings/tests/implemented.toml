@@ -1,0 +1,194 @@
+# Срез теста преобразований (tests/conv.rs). `idl` — файлы его модели (пути от
+# каталога крейта); IDL Chromium, кроме перечисленных, в неё не входит.
+idl = [
+    "../../third_party/chromium-data/third_party/blink/renderer/core/html/event_handler.idl",
+    "tests/conv.idl",
+]
+
+[WindowProperties]
+collection = true
+members = []
+
+[Window]
+eager = true
+collection = true
+members = ["length"]
+
+[SecTest]
+members = ["constructor", "target", "secured", "securedOp"]
+
+[ConvTest]
+members = [
+    "constructor", "takeLog",
+    "b", "o", "s", "us", "l", "ul", "ll", "ull", "f", "uf", "d", "ud", "el", "eull", "co", "cll", "es",
+    "ints", "floats", "ranges", "order",
+    "echo", "echoObject", "maybeObject", "nothing", "bytes", "nullEmpty",
+    "call", "callback", "onfoo", "onerror",
+    "kind", "mode", "maybeMode",
+    "defaults", "optionals", "rest",
+    "longs", "nested", "frozen", "kinds",
+    "later", "fail", "failRaises", "ready", "failDom",
+    "handlerArg", "pick", "either",
+    "dictArg", "baseArg", "boolOrDict", "reqOrBool", "objOrString", "numBoolFn", "objOrLong", "objOrFn",
+    "makeOut", "laterOut", "sometimes", "peer",
+    "view", "bytesOf", "sharedOk", "u8", "fillBytes", "settleLater", "closed", "settleClosed",
+]
+pending = ["settleLater", "closed"]
+# Значения может не быть: `Option<T>`, `None` — поведение заглушки.
+optional = ["sometimes", "peer"]
+
+[HandlerTest]
+event_handlers = true
+members = ["constructor", "takeLog", "onexplicit", "repImpl", "lenientImpl"]
+
+[CollTest]
+collection = true
+members = ["constructor", "length", "item", "namedItem", "frozenList", "frozenPairs", "maybeFrozen", "freshList", "renew", "freshFrozen", "list", "heldList"]
+frozen_same = ["heldList"]
+
+[CollIter]
+collection = true
+members = ["constructor", "length"]
+
+[CollOver]
+collection = true
+members = ["constructor", "shadowed"]
+
+[CollMap]
+collection = true
+members = ["constructor", "shadowed"]
+
+[CollStore]
+collection = true
+members = ["constructor", "getItem", "setItem", "removeItem"]
+
+[CollRaise]
+collection = true
+members = ["constructor", "length", "getItem"]
+
+[CollBase]
+collection = true
+members = ["constructor", "length", "item", "namedItem"]
+
+[CollForm]
+collection = true
+members = ["constructor", "namedItem"]
+
+[CollOpts]
+collection = true
+members = ["constructor", "length"]
+
+[CollPlain]
+collection = true
+members = ["constructor"]
+
+[CollSheets]
+collection = true
+members = ["constructor", "length", "item"]
+
+[CollSheetsSub]
+collection = true
+members = ["constructor"]
+
+[CollFormEl]
+collection = true
+members = ["constructor", "length", "shadowed"]
+
+[FactTest]
+members = ["factory MakeFact", "label"]
+
+[PairIter]
+iterable = true
+members = ["constructor", "add", "removeFirst"]
+
+[ValueIter]
+iterable = true
+members = ["constructor"]
+
+[AsyncValueIter]
+iterable = true
+members = ["constructor", "takeLog"]
+
+[AsyncPairIter]
+iterable = true
+members = ["constructor"]
+
+[GenTest]
+members = [
+    "constructor", "value", "toString", "init", "headers", "rec", "recOut", "seqOrLong", "boolOrDictFalse",
+    "numOrStr", "strOrNum", "dictOrNull", "kw", "data", "getData", "span", "sharedSource", "bytes", "doubles", "objects", "obj",
+]
+
+[GenAnon]
+members = ["constructor", "toString"]
+
+[GenPart]
+members = ["constructor", "label"]
+
+[GenOver]
+iterable = true
+overloads = ["add", "kind", "shape", "strict", "src", "opt", "post", "postBack", "seqOr", "fnOrSeq", "goTo", "goToPending"]
+members = ["constructor", "held", "takePart", "holder", "parts", "part", "viewOrPart", "add", "kind", "shape", "strict", "src", "opt", "post", "postBack", "seqOr", "fnOrSeq", "goTo", "goToPending", "first", "all", "edges", "isA"]
+pending = ["goToPending"]
+
+[ReflTest]
+reflect = true
+members = ["constructor", "content", "put", "manual"]
+
+[Element]
+reflect = true
+members = ["constructor", "content", "put"]
+
+[Element.reflect_as]
+peersElements = { content = "peers" }
+
+[ReflTest.reflect_as]
+start = { default = 1 }
+maxLength = { limit = "non-negative", not_below = "minlength" }
+minLength = { limit = "non-negative", not_above = "maxlength" }
+size = { limit = "positive", default = 20 }
+cols = { limit = "positive-fallback", default = 20 }
+span = { clamp = [1, 1000], default = 1 }
+width = { default = 300 }
+max = { limit = "positive", default = 1.0 }
+formMethod = { keywords = ["get", "post", "dialog"], invalid = "get" }
+preload = { keywords = ["none", "metadata", "auto"], missing = "metadata", invalid = "metadata", empty = "auto" }
+srcdoc = {}
+data = {}
+
+[ReflChild]
+reflect = true
+members = ["constructor"]
+
+[ReflOff]
+members = ["constructor"]
+
+[OpsNoArgs]
+members = [
+    "make", "makeOrThrow", "count", "fromState", "poke", "pokeOrThrow", "later", "laterOrThrow", "laterNothing",
+    "laterPending", "arm", "self", "selfOrThrow", "hits", "touch", "selfLater", "touchLater",
+    "kinds", "static attrHits",
+]
+pending = ["laterPending"]
+
+[SameName]
+members = ["constructor", "static pick", "pick", "only", "solo"]
+overloads = ["pick"]
+
+[CtorOver]
+members = ["constructor", "made"]
+overloads = ["constructor"]
+
+[CtorDict]
+members = ["constructor", "made"]
+overloads = ["constructor"]
+
+[UnionEnum]
+members = ["constructor", "made", "hint", "hintNullable", "pick"]
+overloads = ["constructor"]
+
+[SeqIface]
+members = ["constructor", "take", "takeParts", "split", "splitLater", "maybeSplit"]
+
+[UndefUnion]
+members = ["constructor", "find", "findOrThrow"]

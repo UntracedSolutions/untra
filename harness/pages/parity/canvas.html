@@ -1,0 +1,35 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>parity: canvas</title>
+<pre id="rows"></pre>
+<canvas id="c" width="256" height="160"></canvas>
+<script src="lib.js"></script>
+<script>
+const c = document.getElementById('c'), g = c.getContext('2d', { willReadFrequently: true });
+const px = () => fnv(g.getImageData(0, 0, c.width, c.height).data);
+const shot = (name, f) => { g.reset(); f(); row(name, px()); };
+const wheel = () => {
+  const l = g.createLinearGradient(0, 0, 256, 40); [0, 0.2, 0.55, 1].forEach((s, i) => l.addColorStop(s, ['#f30', '#0c6', '#26f', '#fe0'][i]));
+  g.fillStyle = l; g.fillRect(0, 0, 256, 160);
+};
+shot('linear', wheel);
+shot('radial', () => { const r = g.createRadialGradient(100, 70, 5, 128, 80, 120); r.addColorStop(0, '#fff'); r.addColorStop(0.4, '#c3f8'); r.addColorStop(1, '#012'); g.fillStyle = r; g.fillRect(0, 0, 256, 160); });
+shot('conic', () => { const r = g.createConicGradient(0.7, 128, 80); r.addColorStop(0, 'red'); r.addColorStop(0.5, 'lime'); r.addColorStop(1, 'blue'); g.fillStyle = r; g.fillRect(0, 0, 256, 160); });
+for (const op of ['multiply', 'screen', 'overlay', 'darken', 'lighten', 'color-dodge', 'color-burn', 'hard-light', 'soft-light', 'difference', 'exclusion', 'hue', 'saturation', 'color', 'luminosity', 'lighter', 'xor', 'destination-out']) {
+  shot(`blend ${op}`, () => { wheel(); g.globalCompositeOperation = op; const l = g.createLinearGradient(0, 160, 256, 0); l.addColorStop(0, '#08c9'); l.addColorStop(0.5, '#e4a'); l.addColorStop(1, '#5a18'); g.fillStyle = l; g.fillRect(0, 0, 256, 160); });
+}
+shot('paths', () => { g.lineWidth = 3.3; g.strokeStyle = '#147'; g.beginPath(); g.arc(60, 60, 41.3, 0.3, 5.1); g.bezierCurveTo(90, 10, 200, 150, 240, 20); g.quadraticCurveTo(200, 130, 20, 140); g.stroke(); g.fillStyle = '#c62a'; g.beginPath(); g.ellipse(170, 90, 60, 27.5, 0.6, 0, 7); g.fill(); });
+shot('dash', () => { g.setLineDash([7, 3.5, 1]); g.lineCap = 'round'; g.lineJoin = 'bevel'; g.lineWidth = 5; g.strokeRect(20.5, 20.25, 190, 100); });
+shot('rotate', () => { g.translate(128, 80); g.rotate(0.37); g.scale(1.3, 0.8); g.fillStyle = '#285'; g.fillRect(-50, -40, 100, 80); });
+shot('shadow', () => { g.shadowBlur = 9; g.shadowOffsetX = 6; g.shadowColor = '#000a'; g.fillStyle = '#fa3'; g.beginPath(); g.roundRect(40, 30, 150, 80, 17); g.fill(); });
+shot('filter', () => { g.filter = 'blur(2.5px) hue-rotate(77deg) saturate(1.7)'; wheel(); });
+shot('image', () => { const s = new OffscreenCanvas(17, 13), q = s.getContext('2d'); for (let i = 0; i < 17 * 13; i++) { q.fillStyle = `rgb(${i * 7 % 256} ${i * 31 % 256} ${i * 13 % 256})`; q.fillRect(i % 17, i / 17 | 0, 1, 1); } g.imageSmoothingQuality = 'high'; g.drawImage(s, 3, 5, 240, 140); });
+for (const fam of ['Arial', 'Times New Roman', 'Consolas', 'Segoe UI', 'serif', 'sans-serif', 'monospace', 'system-ui']) for (const size of [11, 16, 37.5]) {
+  const f = `${size}px "${fam}"`;
+  shot(`text ${f}`, () => { g.font = f.replace(/"(serif|sans-serif|monospace|system-ui)"/, '$1'); g.fillText('Hamburgefonstiv 0123 AVAT', 4.3, 70.6); g.strokeText('fi ffl &', 9, 130); });
+  const m = g.measureText('Hamburgefonstiv AVAT');
+  row(`measure ${f}`, [m.width, m.actualBoundingBoxAscent, m.actualBoundingBoxRight, m.fontBoundingBoxAscent, m.fontBoundingBoxDescent].map(bits));
+}
+wheel(); g.fillStyle = '#000'; g.font = '20px Arial'; g.fillText('toDataURL', 30, 90);
+for (const t of ['image/png', 'image/jpeg', 'image/webp']) { const u = c.toDataURL(t, 0.8); row(`toDataURL ${t}`, [u.slice(0, 22), u.length, fnv(new TextEncoder().encode(u))]); }
+</script>

@@ -1,0 +1,30 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>fixed sticky</title>
+<style>
+body { margin: 0; font: 15px/1.5 serif; }
+.fix { position: fixed; top: 0; left: 0; right: 0; height: 40px; background: #333; color: #fff; }
+.fix2 { position: fixed; bottom: 20px; right: 20px; width: 100px; height: 50px; background: #c33; }
+main { margin-top: 50px; padding: 0 20px; }
+.sticky { position: sticky; top: 40px; background: #ffd; padding: 5px; }
+.box { height: 120px; margin: 10px 0; background: #eef; }
+.scroller { height: 200px; overflow: auto; border: 1px solid #000; }
+.scroller .sticky { top: 0; }
+.scroller p { margin: 0 0 40px; }
+</style>
+<div class="fix">Fixed header</div>
+<div class="fix2">Fixed corner</div>
+<main>
+  <h2 class="sticky">Sticky heading</h2>
+  <div class="box">box</div>
+  <div class="box">box</div>
+  <div class="scroller"><div class="sticky">sticky in scroller</div><p>Para</p><p>Para</p><p>Para</p><p>Para</p><p>Para</p></div>
+  <div class="box">box</div>
+  <div class="box">box</div>
+  <div class="box">box</div>
+  <div class="box">box</div>
+  <div class="box">box</div>
+  <div class="box">box</div>
+  <div class="box">box</div>
+  <footer>End of page</footer>
+</main>

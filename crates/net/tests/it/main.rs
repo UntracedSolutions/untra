@@ -1,0 +1,45 @@
+//! Тесты untra-net одним бинарником: модуль — бывший файл `tests/<имя>.rs`, `common` — локальные
+//! серверы (им пользуются и тесты untra-cli).
+
+mod accept_types;
+mod audit;
+mod bad_port;
+mod obstacle;
+mod cache;
+mod cache_inflight;
+mod cache_stream;
+mod capture;
+mod cert_compression;
+mod client_hints;
+mod common;
+mod conn_key;
+mod conn_retries;
+mod conn_timings;
+mod cookies;
+mod dest_extra;
+mod fetch;
+mod flush;
+mod h1_parsing;
+mod h2_goaway;
+mod h2_streams;
+mod h2_write_queue;
+mod header_order_capture;
+mod hsts;
+mod manifest;
+mod misdirected;
+mod navigation;
+mod nested;
+mod pool;
+mod pool_idle;
+mod post_order;
+mod priority;
+mod proxy;
+mod registrable;
+mod session_order;
+mod stream;
+mod subresource;
+mod tls_requests;
+mod transfer;
+mod websocket;
+mod wire_values;
+mod www_redirect;

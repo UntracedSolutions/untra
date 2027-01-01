@@ -1,0 +1,47 @@
+[package]
+name = "untra-net"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+untra-profile.workspace = true
+untra-url.workspace = true
+wreq = { version = "=6.0.0-rc.31", features = ["socks", "gzip", "brotli", "deflate", "zstd"] }
+brotli-decompressor = "=6.3.1"
+tokio = { version = "=1.53.1", features = ["rt", "net", "time", "sync", "macros", "io-util"] }
+url = "=2.5.8"
+serde = { version = "=1.0.229", features = ["derive"] }
+serde_json = "=1.0.154"
+wreq-proto = "=0.2.6"
+tower = { version = "=0.5.3", default-features = false }
+http-body-util = "=0.1.5"
+http = "=1.5.0"
+tempfile = "=3.27.0"
+flate2 = "=1.1.11"
+sha1 = "=0.10.7"
+getrandom = { version = "=0.2.17", features = ["std"] }
+
+[build-dependencies]
+untra-url.workspace = true
+brotli = "=9.1.1"
+serde_json = "=1.0.154"
+
+[dev-dependencies]
+workspace-hack = { version = "0.1", path = "../workspace-hack" }
+tokio = { version = "=1.53.1", features = ["rt-multi-thread", "macros", "io-util", "test-util"] }
+hyper = { version = "=1.8.0", features = ["server", "http1", "http2"] }
+hyper-util = { version = "=0.1.17", features = ["server-auto", "tokio"] }
+bytes = "=1.12.1"
+tokio-rustls = { version = "=0.26.0", default-features = false, features = ["ring", "tls12"] }
+rcgen = { version = "=0.14.10", default-features = false, features = ["crypto", "pem", "ring"] }
+brotli = "=9.1.1"
+# Без `legacy` (кадры старых форматов): Chrome 157 их отвергает (ERR_CONTENT_DECODING_FAILED), и у нас тоже.
+zstd = { version = "=0.14.4", default-features = false }
+# Буфер и готовность сокета клиента в tests/it/h2_write_queue.rs (только Linux). Версия 0.38, а не 1.x от tempfile:
+# иначе её признаки сменили бы сборку самого net для тестов.
+rustix = { version = "=0.38.44", features = ["event", "net", "process"] }

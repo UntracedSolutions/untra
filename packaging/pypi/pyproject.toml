@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "untra"
+version = "0.1.0"
+description = "Untra: headless-браузер, неотличимый для сайта от Chrome. Пакет скачивает бинарник под платформу при первом запуске."
+requires-python = ">=3.9"
+license = { text = "LicenseRef-Untra-Proprietary" }
+dependencies = []
+
+[project.urls]
+Repository = "https://github.com/UntracedSolutions/untra"
+
+[project.scripts]
+untra = "untra.loader:main"
+
+[tool.setuptools]
+packages = ["untra"]
+
+[tool.setuptools.package-data]
+untra = ["checksums.json", "profiles/*.json"]

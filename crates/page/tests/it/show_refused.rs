@@ -1,0 +1,77 @@
+//! Отказ в кадре из-за близкой работы страницы ([`untra_page::Watch::crowded`]): когда помнится и когда забыт.
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use untra_page::{Crowded, LoadOptions, Page, RunLimits, Watch};
+
+const DEAR: Duration = Duration::from_secs(3600);
+const REFUSED: Option<Crowded> = Some(Crowded { cost: DEAR, rest: None, shot: false });
+
+fn load(watch: &Arc<Watch>) -> Page {
+    let text = include_str!("../../../profile/examples/windows-x64-cft157-ref.json");
+    let profile = Some(Arc::new(untra_profile::load(text).unwrap()));
+    // До таймера дальше любого съёма и ближе цены `DEAR`.
+    let html = "<!DOCTYPE html><p id=p>текст</p><script>setInterval(() => {}, 1e6)</script>";
+    Page::load_with(html.as_bytes(), LoadOptions { profile, watch: Some(watch.clone()), ..LoadOptions::DEFAULT }).unwrap()
+}
+
+fn page(watch: &Arc<Watch>) -> Page {
+    let mut p = load(watch);
+    // Осталась одна работа — таймер; съёму годна только раскладка, которую страница посчитала сама.
+    // Готовые задачи загрузки кончаются, простой сети наступает через 0,5 с.
+    p.run_until_idle(RunLimits { max_tasks: 10_000, max_time: Duration::from_secs(1) });
+    p.evaluate("p.offsetWidth").unwrap();
+    p
+}
+
+/// Просьба, на которую посмотрели при цене съёма `cost`; `true` — кадр снят.
+fn ask(p: &mut Page, watch: &Watch, cost: Duration) -> bool {
+    p.expect_capture_cost_for_testing(cost);
+    watch.request_frame(320, 200);
+    p.serve_watch();
+    watch.take_frame().is_some()
+}
+
+#[test]
+fn a_refusal_is_remembered_while_the_request_waits() {
+    let watch = Watch::new();
+    let mut p = page(&watch);
+    assert_eq!(watch.crowded(), None, "просьбы не было");
+    for _ in 0..3 {
+        assert!(!ask(&mut p, &watch, DEAR));
+        assert_eq!(watch.crowded(), REFUSED, "каждый новый отказ помнится");
+    }
+    // Снятый кадр: просьбы больше нет, следующая отказа не застаёт.
+    assert!(ask(&mut p, &watch, Duration::ZERO));
+    assert_eq!(watch.crowded(), None);
+    watch.request_frame(300, 200);
+    assert_eq!(watch.crowded(), None, "отказ прежней просьбе");
+}
+
+#[test]
+fn a_refusal_is_forgotten_with_its_page_and_its_tab() {
+    let watch = Watch::new();
+    let mut p = page(&watch);
+    assert!(!ask(&mut p, &watch, DEAR));
+    watch.hide();
+    assert_eq!(watch.crowded(), None, "вкладку не показывают");
+    assert!(!ask(&mut p, &watch, DEAR));
+    drop(p);
+    let p = load(&watch);
+    assert_eq!(watch.crowded(), None, "новый документ");
+    drop(p);
+    let mut p = page(&watch);
+    // Отдых после съёма: о нём окну говорит срок, а не цена.
+    p.expect_capture_cost_for_testing(Duration::from_millis(100));
+    watch.request_frame(320, 200);
+    // Кадр, заказанный раскладкой, ближе этой цены: он проходит, остаётся далёкий таймер.
+    p.run_until_idle(RunLimits { max_tasks: 10_000, max_time: Duration::from_secs(1) });
+    p.serve_watch();
+    assert!(watch.take_frame().is_some());
+    p.evaluate("p.textContent = 'другой'; p.offsetWidth").unwrap();
+    watch.request_frame(320, 200);
+    p.serve_watch();
+    assert!(watch.take_frame().is_none() && watch.state(0).resting.is_some());
+    assert_eq!(watch.crowded(), None);
+}

@@ -1,0 +1,81 @@
+Источник: crates.io, wreq-proto 0.2.6 (https://github.com/0x676e67/wreq-proto), лицензия Apache-2.0.
+Скопировано из кэша cargo без изменений (Cargo.lock не взят), затем изменено (ADR 017, «wreq-proto»).
+Правки помечены `UNTRA`.
+
+Изменения Untra:
+- src/proto/http1/untra_chrome.rs (новый): голова ответа HTTP/1.x по Chrome 157 —
+  `LocateStartOfStatusLine` (до 4 байт мусора перед `http`), `LocateEndOfHeaders`,
+  `TryToCreate` (NUL — ошибка), `AssembleRawHeaders` (строки по одиночным CR/LF,
+  продолжения), `HeadersIterator`, `ParseStatusLine`/`ParseVersion`/`ParseStatus`,
+  `IsKeepAlive`, `IsChunkEncoded`, `GetContentLength`, предел головы 256 КиБ.
+- src/proto/http1/role.rs: `Client::parse` разбирает голову через `untra_chrome`
+  вместо httparse; значения, которых не принимает `HeaderValue` (управляющие байты),
+  не попадают в `HeaderMap`; весь список строк — порядок и регистр имён провода — у каждого
+  ответа HTTP/1.x лежит в `ResponseHeaderLines`;
+  `Client::decoder` берёт chunked/длину у `untra_chrome` (неверная длина — тело до
+  закрытия, у HTTP/1.0 chunked не действует), 205 — без тела; `is_complete_fast` —
+  через `untra_chrome::worth_parsing`; удалены ставшие мёртвыми макросы
+  `header_name!`/`header_value!`/`maybe_panic!`, `obs_fold_line`, `HeaderIndices`,
+  `record_header_indices`.
+- src/ext/untra_header_lines.rs (новый), src/ext.rs: расширение ответа
+  `ResponseHeaderLines`.
+- src/proto/http1.rs: модуль `untra_chrome`.
+- src/error.rs, src/proto/headers.rs: `#[allow(dead_code)]` у вариантов ошибок и
+  функций, которые больше не используются (крейт собирается с `deny(unused)`).
+- Cargo.toml: убрана зависимость smallvec (была нужна только разбору httparse).
+
+Вид обрыва тела (crates/net, `NetError::Body`): src/ext/untra_body_failure.rs (новый) —
+`BodyFailure`, `Error::body_failure`; src/proto/http1/decode.rs — ошибки недобора длины,
+оборванного и негодного chunked несут вид внутри `io::Error` (`BodyCut`), род ошибки, текст
+и условия прежние; трейлеры — без вида.
+
+Не тронуто: httparse по-прежнему разбирает трейлеры chunked (`decode.rs`); запрос
+кодируется как прежде.
+
+Значения запроса с управляющими байтами (0x01–0x1F, 0x7F): `HeaderValue` их не
+принимает, поэтому `OnPreserveHeaderCallback::call_visit` отдаёт значение как
+`&[u8]` (было `&HeaderValue`), и вызывающий может записать на провод байты, не
+входящие в `HeaderValue`. Затронуты ext/preserve_header.rs, proto/http1/role.rs,
+wreq/src/header.rs (`OrigHeaderMap`).
+
+Счётчик сырых байт тела (crates/net, `encodedBodySize`): src/body/incoming.rs —
+поле `raw_bytes: Option<Arc<AtomicU64>>` у `Incoming`, метод
+`Incoming::count_raw_bytes`; `poll_frame` прибавляет длину куска данных: HTTP/1 —
+после chunked-декодера, HTTP/2 — полезная нагрузка DATA (до `release_capacity`).
+Правка однострочная на ветку (+~15 строк); чтение, кадры, окна и порядок не менялись.
+
+Голова ответа HTTP/1, оборванная закрытием (crates/net, ADR 017): `Http1Options::h1_truncated_head`
+и `conn::http1::Builder::truncated_head`; `ParseContext` получает `truncated_head_ok`/`at_eof`;
+`io.rs::parse` при EOF с непустым буфером вызывает `Client::parse` с `at_eof` (`find_head(buf, at_eof)`
+берёт буфер целиком как голову, `keep_alive` сбрасывается, тело пустое без ошибки при любых
+`Content-Length`/chunked: `role.rs`, `decode = ZERO`). Chrome: http_stream_parser.cc:853-899,
+891-899/948-952, http_network_transaction.cc:1625. Включает вызывающий (`wreq`) только для URL со
+схемой http; по умолчанию выключено — прочее поведение не менялось (~50 строк, файлы с CRLF
+сохранили CRLF).
+
+Запросы HTTP/2, ждущие места (SETTINGS_MAX_CONCURRENT_STREAMS): src/proto/http2/client.rs,
+`ClientTask::poll` отправляет запрос через копию `SendRequest`. Прежде один ждущий запрос
+задерживал в канале все следующие и не замечал своей отмены; теперь все они стоят в очереди
+http2, которая раздаёт места по приоритету (Chromium `SpdySession::TryCreateStream`,
+spdy_session.cc:1679).
+
+Ошибка соединения и уже отправленный поток HTTP/2 (`proto/http2/client.rs`, `ClientTask::poll`):
+ошибка `SendRequest::poll_ready` после `send_request` больше не отдаётся запросу — итог потока
+даёт его `ResponseFuture`. Задача соединения на другом потоке успевает записать HEADERS и принять
+ответ с GOAWAY между этими вызовами; раньше такой запрос (id ≤ last_stream_id) получал ошибку GOAWAY
+и повторялся. Chromium закрывает по GOAWAY только потоки выше last_good_stream_id и с незаписанными
+HEADERS (`SpdySession::StartGoingAway`, spdy_session.cc:1365).
+
+Конец ответа HTTP/1 и возврат соединения в пул (`body/incoming.rs`, `proto/http1/dispatch.rs`,
+`proto/http1/conn.rs`): диспетчер сообщает вместе с концом тела, свободно ли соединение;
+`Incoming::hold_end` задерживает конец тела до возврата соединения, `is_empty_on_idle` — то же для
+ответа без тела. Если соединение не свободно (закрывается, запрос не дослан), конец не ждёт. Chrome:
+`HttpNetworkTransaction::DoReadBodyComplete` (http_network_transaction.cc:1811) закрывает
+`HttpStream` раньше, чем отдаёт конец тела. Вызывающий — `wreq`, client/layer/client.rs.
+
+Заголовок запроса HTTP/1 с пустым значением (`proto/http1/role.rs`, `Client::encode`, путь
+`OnPreserveHeader`): пишется `Имя: ` с пробелом, раньше — `Имя:`. Chrome ставит `": "` всегда
+(`HttpRequestHeaders::ToString`, net/http/http_request_headers.cc:197).
+
+PING сессии HTTP/2 вместе с запросом (`proto/http2.rs` `Http2Options::preface_ping`, `conn/http2.rs`):
+настройка передаётся в `http2::client::Builder::preface_ping` (см. third_party/http2/UNTRA-CHANGES).

@@ -1,0 +1,40 @@
+<!DOCTYPE html><body><script>
+// Списки форм прочитаны, затем запись value или сброс поля без внутренней тени и смена referenceTarget. Строка: чтения g|k после каждого шага.
+var R = [], n = 0;
+const nm = e => e === undefined ? '-' : e === null ? 'null' : e.dataset ? e.dataset.k : e.constructor.name;
+function run(name, ...steps) {
+  const h = document.createElement('div'); h.id = 'h' + ++n;
+  const s = h.attachShadow({ mode: 'open', slotAssignment: 'manual' });
+  s.innerHTML = '<form id=g><button name=a data-k=a></button></form><form id=k></form><slot></slot>';
+  const c = document.createElement('div'); c.append(h);
+  const mk = (t, k, at) => { const e = document.createElement(t); e.dataset.k = k; for (const x in at) e.setAttribute(x, at[x]); c.append(e); return e; };
+  const x = { h, s, c, g: s.children[0], k: s.children[1], slot: s.children[2], sel: mk('select', 'b', { name: 'b', form: h.id }), other: mk('form', 'f', { id: 'f' + n }),
+    svg: c.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'g')), dlg: mk('dialog', 'd'), pop: mk('div', 'p', { popover: 'manual' }), kid: h.appendChild(document.createElement('b')), plain: mk('div', 'q') };
+  const own = 'x-own' + n; customElements.define(own, class extends HTMLElement { static formAssociated = true; constructor() { super(); this.i = this.attachInternals(); } });
+  x.face = mk(own, 'z'); x.late = mk('x-late' + n, 'l');
+  s.referenceTarget = 'g'; document.body.append(c);
+  const form = f => [...f.elements].map(nm).join('+') + ',' + f.length + ',' + ['a', 'b'].map(m => nm(f[m]) + (m in f ? 1 : 0) + nm(f.elements.namedItem(m))).join('/');
+  const read = () => form(x.g) + '|' + form(x.k), out = [];
+  x.to = t => { s.referenceTarget = t; };
+  for (const f of steps) { if (f === 'read') { out.push(read()); continue; } if (typeof f === 'string') { x.to(f === 'null' ? null : f); continue; } try { f(x); } catch (e) { out.push(e.name); } }
+  R.push(name + ' => ' + out.join(' ; ')); c.remove();
+}
+// Поле — из разборщика: смена type скриптом создаёт тень сразу.
+const inp = (type, v) => x => { const t = document.createElement('div'); t.innerHTML = '<input' + (type ? ' type=' + type : '') + (v === undefined ? '' : ' value="' + v + '"') + '>';
+  const e = x.inp = t.firstChild; e.dataset.k = 'i'; e.setAttribute('form', x.h.id); x.c.append(e); };
+const set = v => x => { x.inp.value = v; }, reset = x => x.g.reset();
+for (const type of ['', 'text', 'search', 'tel', 'url', 'email', 'password', 'number', 'date', 'month', 'week', 'time', 'datetime-local', 'range', 'color', 'file', 'checkbox', 'hidden', 'button']) {
+  const t = type || 'default';
+  run(t + ', empty written', inp(type), 'read', set(''), 'k', 'read');
+  run(t + ', empty written over empty attribute', inp(type, ''), 'read', set(''), 'k', 'read');
+  run(t + ', reset', inp(type), 'read', reset, 'k', 'read');
+  run(t + ', reset, empty attribute', inp(type, ''), 'read', reset, 'k', 'read');
+  run(t + ', reset, invalid attribute', inp(type, 'q'), 'read', reset, 'k', 'read');
+}
+run('attribute emptied, empty written', inp('', 'd'), x => x.inp.setAttribute('value', ''), 'read', set(''), 'k', 'read');
+run('attribute removed, empty written', inp('', 'd'), x => x.inp.removeAttribute('value'), 'read', set(''), 'k', 'read');
+run('type changed to hidden and back, empty written', inp('', ''), x => { x.inp.type = 'hidden'; x.inp.type = 'text'; }, 'read', set(''), 'k', 'read');
+run('cloned, empty written', inp('', ''), x => { const e = x.inp.cloneNode(); e.dataset.k = 'j'; x.c.append(e); x.inp = e; }, 'read', set(''), 'k', 'read');
+run('cloned without attribute, empty written', inp(''), x => { const e = x.inp.cloneNode(); e.dataset.k = 'j'; x.c.append(e); x.inp = e; }, 'read', set(''), 'k', 'read');
+run('type set by script, empty written', inp(''), x => { x.inp.type = 'search'; }, 'read', set(''), 'k', 'read');
+</script></body>

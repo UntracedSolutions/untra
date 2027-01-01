@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><title>react100</title>
+<style>body{font:14px sans-serif;margin:8px}li{display:flex;gap:8px;padding:4px;border-bottom:1px solid #ddd}li b{width:40px}li.odd{background:#f4f4f4}</style></head>
+<body><div id="app"></div>
+<script src="react.production.min.js"></script>
+<script src="react-dom.production.min.js"></script>
+<script>
+const items=Array.from({length:100},(_,i)=>({id:i,title:"Элемент "+i,price:(i*37)%101,odd:i%2===1}));
+const done=()=>setTimeout(()=>{window.__ready=true},0);
+const h=React.createElement;
+function Row({x}){return h("li",{className:x.odd?"odd":""},h("b",null,x.id),h("span",null,x.title),h("em",null,x.price+" ₽"))}
+function App(){React.useEffect(done,[]);return h("ul",null,items.map(x=>h(Row,{key:x.id,x})))}
+ReactDOM.createRoot(document.getElementById("app")).render(h(App));
+</script></body></html>

@@ -1,0 +1,14 @@
+[package]
+name = "untra-glue"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+untra-js-core.workspace = true
+untra-bindings.workspace = true
+untra-dom.workspace = true

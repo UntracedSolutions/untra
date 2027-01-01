@@ -1,0 +1,27 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>block</title>
+<style>
+body { margin: 8px; font: 16px/1.4 sans-serif; }
+.a { width: 300px; padding: 10px 20px; border: 3px solid #333; margin: 12px auto; }
+.b { width: 50%; margin-left: 10%; background: #eef; }
+.c { min-width: 200px; max-width: 420px; padding: 1em; border-left: 6px solid #c00; }
+.d { height: 40px; margin: 20px 0 30px; background: #efe; }
+.e { margin-top: 25px; }
+.e > div { margin: 10px 0; padding: 4px; border: 1px dashed #999; }
+.f { box-sizing: border-box; width: 260px; padding: 15px; border: 5px solid #06c; }
+.g { width: calc(100% - 120px); margin: 0 60px; }
+.h { display: flow-root; border: 1px solid #000; }
+.h > p { margin: 18px 0; }
+.empty { height: 0; margin: 15px 0; }
+</style>
+<div class="a">Fixed width block with padding and border, centred by auto margins.</div>
+<div class="b">Half width block offset by a percentage margin.</div>
+<div class="c">Block limited by min-width and max-width; its content is long enough to wrap onto several lines inside the box.</div>
+<div class="d"></div>
+<div class="e"><div>first child</div><div>second child</div><div>third child with more words in it</div></div>
+<div class="f">border-box sizing</div>
+<div class="g">calc() width with side margins</div>
+<div class="empty"></div>
+<div class="h"><p>Paragraph inside a flow-root: margins stay inside.</p><p>Second paragraph.</p></div>
+<section><header><h2>Section header</h2></header><article><p>Article paragraph one.</p><p>Article paragraph two.</p></article><footer>Footer text</footer></section>

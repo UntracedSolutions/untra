@@ -1,0 +1,16 @@
+Untra — proprietary software
+
+Copyright (c) 2026-2027 Untraced Solutions. All rights reserved.
+
+The source code in this repository is published for reading and evaluation only.
+No licence or other right to use, copy, modify, merge, publish, distribute,
+sublicense or sell any part of it, in source or binary form, is granted without
+the prior written permission of the copyright holder.
+
+Third-party components keep their own licences. Local copies of external code are
+in `third_party/`, each directory with its licence file; test data taken from
+other projects carries its licence file next to it.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED.
+IN NO EVENT SHALL THE COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE.

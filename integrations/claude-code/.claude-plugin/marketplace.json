@@ -1,0 +1,12 @@
+{
+  "name": "untra-integrations",
+  "description": "Untra: headless-браузер для агентов (MCP-сервер untra mcp)",
+  "owner": { "name": "Untra" },
+  "plugins": [
+    {
+      "name": "untra",
+      "source": "./untra",
+      "description": "MCP-сервер Untra (fetch, navigate, snapshot, evaluate) и skill экономного использования"
+    }
+  ]
+}

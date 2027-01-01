@@ -1,0 +1,5 @@
+# ADR 017: btls-sys собирает BoringSSL из исходников ревизии Chrome 157
+# (versions.toml [boringssl]); патчи btls-sys не применяются.
+[env]
+BORING_BSSL_SOURCE_PATH = "/Volumes/Untra/refs/boringssl"
+BORING_BSSL_ASSUME_PATCHED = "1"

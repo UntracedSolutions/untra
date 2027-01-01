@@ -1,0 +1,23 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>float</title>
+<style>
+body { margin: 8px; font: 15px/1.4 sans-serif; width: 700px; }
+.l { float: left; width: 120px; height: 80px; margin: 0 10px 10px 0; background: #fcc; }
+.r { float: right; width: 150px; height: 60px; margin: 0 0 10px 10px; background: #ccf; }
+.clear { clear: both; }
+.cl { clear: left; }
+.bfc { overflow: hidden; background: #efe; }
+.wrap { border: 1px solid #000; margin-bottom: 10px; }
+.wrap::after { content: ""; display: block; clear: both; }
+.stack > div { float: left; width: 100px; height: 40px; margin: 4px; background: #ddd; }
+.tall { float: left; width: 60px; height: 140px; background: #aaa; }
+.small { float: left; width: 200px; height: 30px; background: #bbb; }
+</style>
+<div class="wrap"><div class="l"></div><div class="r"></div><p>Text flows around a left float and a right float. The line boxes are shortened next to the floats and return to full width once the floats end, which needs enough text to run past the bottom of both floating boxes here.</p><p>Second paragraph continues to flow beside the floats.</p></div>
+<div class="wrap"><div class="l"></div><div class="bfc">Block formatting context sits next to the float instead of wrapping under it, with text that is long enough to need several lines.</div></div>
+<div class="wrap"><div class="l"></div><div class="l"></div><div class="cl">Cleared left.</div><div class="r"></div><div class="clear">Cleared both.</div></div>
+<div class="wrap stack"><div>1</div><div>2</div><div>3</div><div>4</div><div>5</div><div>6</div><div>7</div><div>8</div></div>
+<div class="wrap"><div class="tall"></div><div class="small"></div><div class="small"></div><div class="small"></div><div class="small"></div><div class="small"></div></div>
+<div class="wrap"><span style="float:right">floated span</span>Inline content with a floated span placed at the right edge of the line.</div>
+<div class="wrap"><img style="float:left;width:50px;height:50px;margin:5px" alt="" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='50' height='50'/%3E">Float image beside text. Float image beside text. Float image beside text. Float image beside text. Float image beside text. Float image beside text.</div>

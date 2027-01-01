@@ -1,0 +1,2307 @@
+# Интерфейсы среза (`DomTypes`) и их реализованные члены (в untra-dom).
+# Члены вне списка — заглушки формы (ADR 018). "constructor" — конструктор
+# интерфейса; без него `new X()` даёт пустой экземпляр или "Illegal constructor".
+# `eager = true` — шаблон строится при установке, а не при первом обращении
+# (ADR 018 п. 7; предки — вместе с ним, глобальный интерфейс — всегда).
+# `event_handlers = true` — все атрибуты-обработчики событий интерфейса (`on…`,
+# с миксинами и partial) реализованы методами `event_handler`/`set_event_handler`.
+# `instance_values = [[ключ, значение], …]` — собственные свойства экземпляра, которые
+# задаёт не IDL, а спецификация объекта (значение — `undefined` или интринсик).
+# `optional = [член, …]` — реализованные атрибуты `readonly`, значения которых может
+# не быть (нет источника): геттер — `Option<T>`, `None` — поведение заглушки.
+# `null_ret = [член, …]` — исход операции или readonly-атрибута необнуляемого интерфейса,
+# который Blink отдаёт `nullptr`: метод — `Option<T>`, `None` — `null`.
+# `collection = true` — специальные операции (индексный и именованный геттеры, WebIDL
+# §3.9) реализованы: перехватчики коллекции; без ключа их нет, как у заглушки.
+# `reflect = true` — атрибуты `[Reflect]` реализует генератор (ADR 026);
+# `[<интерфейс>.reflect_as]` — атрибуты без `[Reflect]`, которые Blink отражает
+# руками (правило HTML «reflect» и значения Blink — по его C++), см. SPEC.
+
+[EventTarget]
+eager = true
+# Реализуют узлы, окно и прочие цели (`untra_dom::{Node, Window, …}`): значения — `AnyGc`.
+# `new EventTarget()` и пустые экземпляры наследников — `D::EventTarget` (`DomTypes::event_target`).
+polymorphic = true
+members = ["constructor", "addEventListener", "removeEventListener", "dispatchEvent"]
+
+[Node]
+eager = true
+members = [
+    "nodeType", "nodeName", "baseURI", "isConnected", "ownerDocument", "parentNode", "parentElement",
+    "hasChildNodes", "childNodes", "firstChild", "lastChild", "previousSibling", "nextSibling",
+    "getRootNode", "nodeValue", "textContent", "normalize", "cloneNode", "isEqualNode", "isSameNode",
+    "compareDocumentPosition", "contains", "insertBefore", "appendChild", "replaceChild", "removeChild",
+    "lookupPrefix", "lookupNamespaceURI", "isDefaultNamespace",
+]
+
+[Document]
+eager = true
+event_handlers = true
+members = [
+    "documentElement", "createElement", "createElementNS", "createTextNode", "createComment",
+    "createDocumentFragment", "createAttribute", "createAttributeNS", "getElementById", "getElementsByTagName", "getElementsByTagNameNS",
+    "getElementsByClassName", "head", "scripts", "forms", "images", "links", "anchors", "embeds",
+    "plugins", "getElementsByName", "defaultView", "characterSet", "charset", "inputEncoding", "compatMode",
+    "contentType", "cookie", "hidden", "visibilityState", "activeElement", "currentScript", "hasFocus", "dir", "domain", "title", "body", "doctype", "implementation",
+    "importNode", "adoptNode", "createRange", "createEvent", "createTreeWalker", "createNodeIterator", "readyState", "URL", "documentURI", "location", "referrer",
+    "children", "firstElementChild", "lastElementChild", "childElementCount", "prepend", "append",
+    "replaceChildren", "querySelector", "querySelectorAll", "open", "close", "write", "writeln",
+    "constructor", "createCDATASection", "createProcessingInstruction", "createNSResolver", "createExpression", "evaluate", "fgColor", "linkColor", "vlinkColor", "alinkColor", "bgColor",
+    "getSelection", "elementFromPoint", "elementsFromPoint", "scrollingElement",
+    "featurePolicy", "fonts", "static parseHTMLUnsafe", "startViewTransition", "activeViewTransition", "styleSheets",
+    "adoptedStyleSheets",
+    "prerendering", "wasDiscarded", "webkitHidden", "webkitVisibilityState", "designMode",
+    "fullscreenEnabled", "fullscreen", "webkitIsFullScreen", "webkitFullscreenEnabled", "fullscreenElement",
+    "webkitFullscreenElement", "webkitCurrentFullScreenElement",
+    "pointerLockElement", "pictureInPictureElement",
+    "xmlEncoding", "xmlVersion", "xmlStandalone", "getAnimations", "timeline",
+    "hasStorageAccess", "requestStorageAccess", "hasUnpartitionedCookieAccess",
+]
+overloads = ["createElement", "createElementNS", "startViewTransition"]
+pending = ["requestStorageAccess"]
+null_ret = ["webkitFullscreenElement", "webkitCurrentFullScreenElement"]
+
+# CSS Font Loading (`untra-dom` `font_face*.rs`, ADR 110): грани `@font-face` документа.
+[FontFaceSet]
+iterable = true
+event_handlers = true
+members = ["size", "has", "add", "delete", "clear", "check", "load", "ready", "status"]
+pending = ["load", "ready"]
+
+# `fontfaces` в Chrome 157 — новый замороженный массив при каждом чтении (без `frozen_same`).
+[FontFaceSetLoadEvent]
+members = ["constructor", "fontfaces"]
+
+[FontFace]
+members = ["constructor", "family", "style", "weight", "width", "stretch", "unicodeRange", "featureSettings", "variationSettings", "display", "ascentOverride", "descentOverride", "lineGapOverride", "sizeAdjust", "status", "loaded", "load"]
+pending = ["loaded", "load"]
+
+[ElementInternals]
+members = ["setFormValue", "form", "setValidity", "willValidate", "validity", "validationMessage", "checkValidity", "reportValidity", "labels", "states", "shadowRoot", "role", "ariaAtomic", "ariaAutoComplete", "ariaBusy", "ariaBrailleLabel", "ariaBrailleRoleDescription", "ariaChecked", "ariaColCount", "ariaColIndex", "ariaColIndexText", "ariaColSpan", "ariaCurrent", "ariaDescription", "ariaDisabled", "ariaExpanded", "ariaHasPopup", "ariaHidden", "ariaInvalid", "ariaKeyShortcuts", "ariaLabel", "ariaLevel", "ariaLive", "ariaModal", "ariaMultiLine", "ariaMultiSelectable", "ariaOrientation", "ariaPlaceholder", "ariaPosInSet", "ariaPressed", "ariaReadOnly", "ariaRelevant", "ariaRequired", "ariaRoleDescription", "ariaRowCount", "ariaRowIndex", "ariaRowIndexText", "ariaRowSpan", "ariaSelected", "ariaSetSize", "ariaSort", "ariaValueMax", "ariaValueMin", "ariaValueNow", "ariaValueText"]
+
+[CustomStateSet]
+iterable = true
+members = ["size", "has", "add", "delete", "clear"]
+
+[Element]
+event_handlers = true
+reflect = true
+members = [
+    "animate",
+    "tagName", "localName", "namespaceURI", "prefix", "classList", "part", "attributes",
+    "getAttribute", "getAttributeNS", "setAttribute", "setAttributeNS", "removeAttribute",
+    "removeAttributeNS", "hasAttribute", "hasAttributeNS", "toggleAttribute", "hasAttributes",
+    "getAttributeNames", "getAttributeNode", "getAttributeNodeNS", "setAttributeNode",
+    "setAttributeNodeNS", "removeAttributeNode", "getElementsByTagName", "getElementsByTagNameNS",
+    "getElementsByClassName", "innerHTML", "outerHTML", "insertAdjacentHTML", "attachShadow", "shadowRoot", "assignedSlot",
+    "getHTML", "setHTMLUnsafe",
+    "insertAdjacentElement", "insertAdjacentText",
+    "children", "firstElementChild", "lastElementChild", "childElementCount", "prepend", "append",
+    "replaceChildren", "querySelector", "querySelectorAll", "matches", "closest", "webkitMatchesSelector", "previousElementSibling", "nextElementSibling", "before", "after",
+    "replaceWith", "remove",
+    "getBoundingClientRect", "getClientRects", "clientTop", "clientLeft", "clientWidth", "clientHeight",
+    "scrollWidth", "scrollHeight", "scrollTop", "scrollLeft", "checkVisibility", "scrollIntoView",
+    "setPointerCapture", "releasePointerCapture", "hasPointerCapture",
+    "scrollIntoViewIfNeeded", "scroll", "scrollTo", "scrollBy",
+    "startViewTransition", "activeViewTransition", "getAnimations", "computedStyleMap",
+]
+# Blink `Element::animate`: у документа цели нет контекста исполнения — `nullptr`.
+null_ret = ["animate"]
+overloads = ["scroll", "scrollTo", "scrollBy", "startViewTransition"]
+pending = ["scrollIntoView", "scroll", "scrollTo", "scrollBy"]
+
+# `FrozenArray<Element>?` без `[Reflect]` (Blink `Element::GetElementArrayAttribute`,
+# `element.cc`): атрибут содержимого — `html_names::kAria…Attr`.
+[Element.reflect_as]
+ariaActionsElements = { content = "aria-actions" }
+ariaControlsElements = { content = "aria-controls" }
+ariaDescribedByElements = { content = "aria-describedby" }
+ariaDetailsElements = { content = "aria-details" }
+ariaErrorMessageElements = { content = "aria-errormessage" }
+ariaFlowToElements = { content = "aria-flowto" }
+ariaLabelledByElements = { content = "aria-labelledby" }
+ariaOwnsElements = { content = "aria-owns" }
+
+[HTMLElement]
+event_handlers = true
+reflect = true
+members = [
+    "translate", "dir", "hidden", "draggable", "spellcheck", "autocapitalize", "tabIndex", "nonce", "focus", "blur",
+    "click", "dataset", "style", "attributeStyleMap", "innerText", "outerText",
+    "attachInternals", "offsetParent", "offsetTop", "offsetLeft", "offsetWidth", "offsetHeight",
+    "contentEditable", "isContentEditable",
+    "showPopover", "hidePopover", "togglePopover",
+]
+
+# Интерфейсы HTML-элементов по тегу (ADR 028): отражённые атрибуты — генератор
+# (ADR 026).
+
+[HTMLAnchorElement]
+reflect = true
+members = ["href", "toString", "origin", "protocol", "username", "password", "host", "hostname", "port", "pathname", "search", "hash", "text", "relList"]
+
+[HTMLAreaElement]
+reflect = true
+members = ["href", "toString", "origin", "protocol", "username", "password", "host", "hostname", "port", "pathname", "search", "hash", "relList"]
+
+[HTMLAudioElement]
+reflect = true
+members = ["factory Audio"]
+
+[HTMLBRElement]
+reflect = true
+members = []
+
+[HTMLBaseElement]
+reflect = true
+members = ["href"]
+
+[HTMLBodyElement]
+# Обработчики окна, выставленные на элементе (HTML «Window-reflecting body element
+# event handler set», `WindowEventHandlers`): реализация — у окна документа.
+event_handlers = true
+reflect = true
+members = []
+
+[HTMLButtonElement]
+reflect = true
+members = ["type", "command", "form", "willValidate", "validity", "validationMessage", "checkValidity", "reportValidity", "setCustomValidity", "formAction", "labels"]
+
+[HTMLButtonElement.reflect_as]
+formEnctype = { keywords = ["application/x-www-form-urlencoded", "multipart/form-data", "text/plain"], invalid = "application/x-www-form-urlencoded" }
+formMethod = { keywords = ["get", "post", "dialog"], invalid = "get" }
+
+[HTMLCameraElement]
+reflect = true
+members = []
+
+[HTMLCanvasElement]
+reflect = true
+members = ["getContext", "toDataURL", "toBlob"]
+
+[HTMLCanvasElement.reflect_as]
+width = { default = 300 }
+height = { default = 150 }
+
+[HTMLCredentialElement]
+reflect = true
+members = []
+
+[HTMLDListElement]
+reflect = true
+members = []
+
+[HTMLDataElement]
+reflect = true
+members = []
+
+[HTMLDataListElement]
+reflect = true
+members = []
+
+[HTMLDetailsElement]
+reflect = true
+members = []
+
+[HTMLDialogElement]
+reflect = true
+members = ["returnValue", "closedBy", "show", "showModal", "close", "requestClose"]
+
+[HTMLDirectoryElement]
+reflect = true
+members = []
+
+[HTMLDivElement]
+reflect = true
+members = []
+
+[HTMLEmbedElement]
+reflect = true
+members = []
+
+[HTMLEmbedElement.reflect_as]
+src = {}
+
+[HTMLFencedFrameElement]
+reflect = true
+members = []
+
+[HTMLFieldSetElement]
+reflect = true
+members = ["type", "form", "elements", "willValidate", "validity", "validationMessage", "checkValidity", "reportValidity", "setCustomValidity"]
+
+[HTMLFontElement]
+reflect = true
+members = []
+
+[HTMLFormElement]
+reflect = true
+collection = true
+members = ["action", "enctype", "encoding", "method", "length", "submit", "requestSubmit", "reset", "elements", "checkValidity", "reportValidity", "relList"]
+
+[HTMLFrameElement]
+reflect = true
+members = []
+
+[HTMLFrameSetElement]
+# Обработчики окна, выставленные на элементе (HTML «Window-reflecting body element
+# event handler set», `WindowEventHandlers`): реализация — у окна документа.
+event_handlers = true
+reflect = true
+members = []
+
+[HTMLGeolocationElement]
+reflect = true
+members = []
+
+[HTMLHRElement]
+reflect = true
+members = []
+
+[HTMLHeadElement]
+reflect = true
+members = []
+
+[HTMLHeadingElement]
+reflect = true
+members = []
+
+[HTMLHtmlElement]
+reflect = true
+members = []
+
+[HTMLIFrameElement]
+reflect = true
+members = ["contentWindow", "contentDocument", "featurePolicy", "sandbox"]
+
+[HTMLIFrameElement.reflect_as]
+srcdoc = {}
+
+[HTMLImageElement]
+reflect = true
+members = ["factory Image", "width", "height", "naturalWidth", "naturalHeight", "complete", "currentSrc", "x", "y", "decode"]
+pending = ["decode"]
+
+[HTMLInputElement]
+reflect = true
+members = ["type", "value", "checked", "indeterminate", "form", "select", "selectionStart", "selectionEnd", "selectionDirection", "setSelectionRange", "willValidate", "validity", "validationMessage", "checkValidity", "reportValidity", "setCustomValidity", "autocomplete", "formAction", "width", "height", "labels", "list", "files"]
+null_ret = ["labels"]
+
+[HTMLInputElement.reflect_as]
+maxLength = { limit = "non-negative", not_below = "minlength" }
+minLength = { limit = "non-negative", not_above = "maxlength" }
+size = { limit = "positive", default = 20 }
+formEnctype = { keywords = ["application/x-www-form-urlencoded", "multipart/form-data", "text/plain"], invalid = "application/x-www-form-urlencoded" }
+formMethod = { keywords = ["get", "post", "dialog"], invalid = "get" }
+
+[HTMLInstallElement]
+reflect = true
+members = []
+
+[HTMLLIElement]
+reflect = true
+members = []
+
+[HTMLLabelElement]
+reflect = true
+members = ["control", "form"]
+
+[HTMLLegendElement]
+reflect = true
+members = ["form"]
+
+[HTMLLinkElement]
+reflect = true
+members = ["relList", "sizes", "blocking", "sheet"]
+
+[HTMLLoginElement]
+reflect = true
+members = []
+
+[HTMLMapElement]
+reflect = true
+members = []
+
+[HTMLMarqueeElement]
+reflect = true
+members = []
+
+[HTMLMarqueeElement.reflect_as]
+scrollAmount = { default = 6 }
+scrollDelay = { default = 85 }
+
+[HTMLMediaElement]
+reflect = true
+members = [
+    "error", "currentSrc", "networkState", "load", "canPlayType", "readyState", "seeking", "currentTime", "duration",
+    "paused", "ended", "play", "pause", "volume", "muted", "controlsList", "buffered", "seekable", "played",
+    "textTracks", "addTextTrack",
+]
+# Промисы `play()` исполняет автомат элемента (Blink `play_promise_resolvers_`).
+pending = ["play"]
+
+[HTMLMediaElement.reflect_as]
+preload = { keywords = ["none", "metadata", "auto"], missing = "metadata", invalid = "metadata", empty = "auto" }
+
+# Media Source Extensions: автомат без разбора контейнера (dom/SPEC, долги медиа).
+[MediaSource]
+event_handlers = true
+members = [
+    "constructor", "sourceBuffers", "activeSourceBuffers", "duration", "addSourceBuffer", "removeSourceBuffer",
+    "readyState", "endOfStream", "setLiveSeekableRange", "clearLiveSeekableRange", "isTypeSupported",
+    "canConstructInDedicatedWorker",
+]
+
+[SourceBuffer]
+event_handlers = true
+# `appendBuffer` — обе перегрузки (`ArrayBuffer`, `ArrayBufferView`).
+overloads = ["appendBuffer"]
+members = [
+    "mode", "updating", "buffered", "timestampOffset", "appendWindowStart", "appendWindowEnd", "appendBuffer", "abort",
+    "remove", "changeType",
+]
+
+[SourceBufferList]
+event_handlers = true
+collection = true
+members = ["length"]
+
+[TimeRanges]
+members = ["length", "start", "end"]
+
+[HTMLMenuBarElement]
+reflect = true
+members = []
+
+[HTMLMenuElement]
+reflect = true
+members = []
+
+[HTMLMenuItemElement]
+reflect = true
+members = []
+
+[HTMLMenuListElement]
+reflect = true
+members = []
+
+[HTMLMetaElement]
+reflect = true
+members = []
+
+[HTMLMeterElement]
+reflect = true
+members = ["value", "min", "max", "low", "high", "optimum", "labels"]
+
+[HTMLMicrophoneElement]
+reflect = true
+members = []
+
+[HTMLModElement]
+reflect = true
+members = []
+
+[HTMLOListElement]
+reflect = true
+members = []
+
+[HTMLOListElement.reflect_as]
+start = { default = 1 }
+
+[HTMLObjectElement]
+reflect = true
+members = ["form"]
+
+[HTMLObjectElement.reflect_as]
+data = {}
+codeBase = {}
+
+[HTMLOptGroupElement]
+reflect = true
+members = []
+
+[HTMLOptionElement]
+reflect = true
+members = ["form", "text", "value", "label", "index", "selected", "factory Option"]
+
+[HTMLOutputElement]
+reflect = true
+members = ["htmlFor", "type", "form", "value", "defaultValue", "willValidate", "validity", "validationMessage", "checkValidity", "reportValidity", "setCustomValidity", "labels"]
+
+[HTMLParagraphElement]
+reflect = true
+members = []
+
+[HTMLParamElement]
+reflect = true
+members = []
+
+[HTMLPersistentWidgetElement]
+reflect = true
+members = []
+
+[HTMLPictureElement]
+reflect = true
+members = []
+
+[HTMLPreElement]
+reflect = true
+members = []
+
+[HTMLProgressElement]
+reflect = true
+members = ["labels", "value", "position"]
+
+[HTMLProgressElement.reflect_as]
+max = { limit = "positive", default = 1 }
+
+[HTMLQuoteElement]
+reflect = true
+members = []
+
+[HTMLScriptElement]
+reflect = true
+members = ["src", "async", "text", "textContent", "innerText", "blocking"]
+
+[HTMLSelectElement]
+reflect = true
+collection = true
+members = ["item", "namedItem", "add", "remove", "type", "value", "selectedIndex", "length", "form", "willValidate", "validity", "validationMessage", "checkValidity", "reportValidity", "setCustomValidity", "options", "selectedOptions", "autocomplete", "labels"]
+overloads = ["remove"]
+
+[HTMLSelectedContentElement]
+reflect = true
+members = []
+
+[HTMLSlotElement]
+reflect = true
+members = ["assignedNodes", "assignedElements", "assign"]
+
+[HTMLSourceElement]
+reflect = true
+members = []
+
+[HTMLSourceElement.reflect_as]
+type = {}
+
+[HTMLSpanElement]
+reflect = true
+members = []
+
+[HTMLStyleElement]
+reflect = true
+members = ["sheet", "disabled", "blocking"]
+
+[HTMLSubMenuElement]
+reflect = true
+members = []
+
+[HTMLTableCaptionElement]
+reflect = true
+members = []
+
+[HTMLTableCellElement]
+reflect = true
+members = ["cellIndex"]
+
+[HTMLTableCellElement.reflect_as]
+colSpan = { clamp = [1, 1000], default = 1 }
+rowSpan = { clamp = [0, 65534], default = 1 }
+
+[HTMLTableColElement]
+reflect = true
+members = []
+
+[HTMLTableColElement.reflect_as]
+span = { clamp = [1, 1000], default = 1 }
+
+[HTMLTableElement]
+reflect = true
+members = ["caption", "createCaption", "deleteCaption", "tHead", "createTHead", "deleteTHead", "tFoot", "createTFoot", "deleteTFoot", "tBodies", "createTBody", "rows", "insertRow", "deleteRow"]
+
+[HTMLTableRowElement]
+reflect = true
+members = ["rowIndex", "sectionRowIndex", "cells", "insertCell", "deleteCell"]
+
+[HTMLTableSectionElement]
+reflect = true
+members = ["rows", "insertRow", "deleteRow"]
+
+[HTMLTemplateElement]
+reflect = true
+members = ["content"]
+
+[HTMLTextAreaElement]
+reflect = true
+members = ["type", "defaultValue", "value", "textLength", "form", "select", "selectionStart", "selectionEnd", "selectionDirection", "setSelectionRange", "willValidate", "validity", "validationMessage", "checkValidity", "reportValidity", "setCustomValidity", "autocomplete", "labels"]
+
+[HTMLTextAreaElement.reflect_as]
+maxLength = { limit = "non-negative", not_below = "minlength" }
+minLength = { limit = "non-negative", not_above = "maxlength" }
+cols = { limit = "positive-fallback", default = 20 }
+rows = { limit = "positive-fallback", default = 2 }
+
+[HTMLTimeElement]
+reflect = true
+members = []
+
+[HTMLTitleElement]
+reflect = true
+members = ["text"]
+
+[HTMLTrackElement]
+reflect = true
+members = ["readyState", "track"]
+
+[HTMLTrackElement.reflect_as]
+kind = { keywords = ["subtitles", "captions", "descriptions", "chapters", "metadata"], missing = "subtitles", invalid = "metadata" }
+
+[HTMLUListElement]
+reflect = true
+members = []
+
+[HTMLUnknownElement]
+reflect = true
+members = []
+
+[HTMLUserMediaElement]
+reflect = true
+members = []
+
+[HTMLVideoElement]
+reflect = true
+members = ["getVideoPlaybackQuality"]
+
+# Blink `modules/mediasource/video_playback_quality.idl`: без плеера счётчики 0, время — `performance.now()`.
+[VideoPlaybackQuality]
+members = ["creationTime", "totalVideoFrames", "droppedVideoFrames", "corruptedVideoFrames"]
+
+[SVGElement]
+event_handlers = true
+reflect = true
+members = [
+    "className",
+    "dataset", "nonce", "tabIndex", "focus", "blur", "style", "attributeStyleMap",
+]
+
+[SVGAnimatedString]
+members = ["baseVal", "animVal"]
+
+[SVGScriptElement]
+members = []
+
+[SVGAElement]
+members = ["relList"]
+
+[MathMLElement]
+event_handlers = true
+reflect = true
+members = ["dataset", "nonce", "tabIndex", "focus", "blur", "style", "attributeStyleMap"]
+
+[CharacterData]
+members = [
+    "data", "length", "substringData", "appendData", "insertData", "deleteData", "replaceData",
+    "previousElementSibling", "nextElementSibling", "before", "after", "replaceWith", "remove",
+]
+
+[Text]
+members = ["constructor", "splitText", "wholeText", "assignedSlot"]
+
+[Comment]
+members = ["constructor"]
+
+[CDATASection]
+members = []
+
+[ProcessingInstruction]
+members = [
+    "target", "getAttribute", "hasAttribute", "setAttribute", "removeAttribute", "toggleAttribute",
+    "hasAttributes", "getAttributeNames",
+]
+
+# Теневые корни (untra-dom `shadow.rs`); прочие члены (остальные DocumentOrShadowRoot) — заглушки.
+[ShadowRoot]
+event_handlers = true
+members = [
+    "mode", "host", "innerHTML", "delegatesFocus", "slotAssignment", "serializable", "clonable", "activeElement",
+    "elementFromPoint", "elementsFromPoint", "getHTML", "setHTMLUnsafe", "adoptedStyleSheets",
+    "referenceTarget", "getAnimations", "styleSheets",
+]
+
+[DocumentFragment]
+members = [
+    "constructor", "getElementById", "children", "firstElementChild", "lastElementChild",
+    "childElementCount", "prepend", "append", "replaceChildren", "querySelector", "querySelectorAll",
+]
+
+[DocumentType]
+members = ["name", "publicId", "systemId", "before", "after", "replaceWith", "remove"]
+
+[Attr]
+members = ["namespaceURI", "prefix", "localName", "name", "value", "ownerElement", "specified"]
+
+[NamedNodeMap]
+collection = true
+members = [
+    "length", "item", "getNamedItem", "getNamedItemNS", "setNamedItem", "setNamedItemNS",
+    "removeNamedItem", "removeNamedItemNS",
+]
+
+[NodeList]
+collection = true
+members = ["length", "item"]
+
+[HTMLCollection]
+collection = true
+members = ["length", "item", "namedItem"]
+
+[HTMLFormControlsCollection]
+collection = true
+members = ["namedItem"]
+
+[RadioNodeList]
+collection = true
+members = ["value"]
+
+[HTMLOptionsCollection]
+collection = true
+members = ["length", "add", "remove", "selectedIndex"]
+
+[MediaError]
+members = ["code", "message"]
+
+[ValidityState]
+members = [
+    "valueMissing", "typeMismatch", "patternMismatch", "tooLong", "tooShort", "rangeUnderflow",
+    "rangeOverflow", "stepMismatch", "badInput", "customError", "valid",
+]
+
+[DOMTokenList]
+collection = true
+members = ["length", "item", "contains", "add", "remove", "toggle", "replace", "supports", "value", "toString"]
+
+[TreeWalker]
+members = [
+    "root", "whatToShow", "filter", "currentNode", "parentNode", "firstChild", "lastChild",
+    "previousSibling", "nextSibling", "previousNode", "nextNode",
+]
+
+[NodeIterator]
+members = [
+    "root", "referenceNode", "pointerBeforeReferenceNode", "whatToShow", "filter", "nextNode",
+    "previousNode", "detach",
+]
+
+[AbstractRange]
+members = ["startOffset", "endOffset", "collapsed"]
+
+[NodeRange]
+members = ["startContainer", "endContainer"]
+
+[Range]
+members = [
+    "constructor", "commonAncestorContainer", "setStart", "setEnd", "setStartBefore", "setStartAfter",
+    "setEndBefore", "setEndAfter", "collapse", "selectNode", "selectNodeContents",
+    "compareBoundaryPoints", "deleteContents", "extractContents", "cloneContents", "insertNode",
+    "surroundContents", "cloneRange", "detach", "isPointInRange", "comparePoint", "intersectsNode",
+    "toString", "createContextualFragment", "getBoundingClientRect", "getClientRects",
+]
+
+[StaticRange]
+members = ["constructor"]
+
+# Selection API по Blink `DOMSelection`: `modify` (раскладка) и `getComposedRanges`
+# (теневые корни) — заглушки.
+[Selection]
+members = [
+    "anchorNode", "anchorOffset", "focusNode", "focusOffset", "isCollapsed", "rangeCount", "type",
+    "getRangeAt", "addRange", "removeRange", "removeAllRanges", "empty", "collapse", "setPosition",
+    "collapseToStart", "collapseToEnd", "extend", "setBaseAndExtent", "selectAllChildren",
+    "deleteFromDocument", "containsNode", "toString", "direction", "baseNode", "baseOffset",
+    "extentNode", "extentOffset",
+]
+
+[MutationObserver]
+members = ["constructor", "observe", "disconnect", "takeRecords"]
+
+# `sequence<MutationRecord>` (`takeRecords`) — `Vec<AnyGc>`.
+[MutationRecord]
+polymorphic = true
+members = [
+    "type", "target", "addedNodes", "removedNodes", "previousSibling", "nextSibling",
+    "attributeName", "attributeNamespace", "oldValue",
+]
+
+# Intersection Observer и Resize Observer по Blink 157 (`intersection_observer/`,
+# `resize_observer/`): вычисление и доставка — в «update the rendering» (rendering.rs).
+[IntersectionObserver]
+members = [
+    "constructor", "root", "rootMargin", "scrollMargin", "thresholds", "delay", "trackVisibility",
+    "observe", "unobserve", "disconnect", "takeRecords",
+]
+
+[IdleDeadline]
+members = ["timeRemaining", "didTimeout"]
+
+[IntersectionObserverEntry]
+members = [
+    "time", "rootBounds", "boundingClientRect", "intersectionRect", "isIntersecting", "isVisible",
+    "intersectionRatio", "target",
+]
+
+[ResizeObserver]
+members = ["constructor", "observe", "unobserve", "disconnect"]
+overloads = ["observe"]
+
+[ResizeObserverEntry]
+members = ["target", "contentRect", "contentBoxSize", "borderBoxSize", "devicePixelContentBoxSize"]
+# Blink `ResizeObserverEntry`: `Member<FrozenArray<ResizeObserverSize>>` из конструктора —
+# тот же массив при каждом чтении.
+frozen_same = ["contentBoxSize", "borderBoxSize", "devicePixelContentBoxSize"]
+
+[ResizeObserverSize]
+members = ["inlineSize", "blockSize"]
+
+[ViewTransition]
+members = ["skipTransition", "finished", "ready", "updateCallbackDone", "types", "transitionRoot"]
+# `waitUntil(Promise<any>)`: генератор не принимает аргумент `Promise<T>` (долг, SPEC dom).
+pending = ["finished", "ready", "updateCallbackDone"]
+# Blink `DOMViewTransition::transitionRoot` — `ViewTransition::Scope()`: у перехода документа без
+# корня — `nullptr`.
+null_ret = ["transitionRoot"]
+
+[ViewTransitionTypeSet]
+iterable = true
+members = ["size", "has", "add", "delete", "clear"]
+
+[DOMParser]
+members = ["constructor", "parseFromString"]
+
+[XMLSerializer]
+members = ["constructor", "serializeToString"]
+
+[DOMImplementation]
+members = ["hasFeature", "createDocumentType", "createDocument", "createHTMLDocument"]
+
+[XMLDocument]
+members = []
+
+[Event]
+members = [
+    "constructor", "type", "target", "currentTarget", "srcElement", "composedPath", "eventPhase",
+    "stopPropagation", "stopImmediatePropagation", "cancelBubble", "bubbles", "cancelable",
+    "preventDefault", "defaultPrevented", "returnValue", "composed", "isTrusted", "timeStamp",
+    "initEvent",
+]
+
+[CustomEvent]
+members = ["constructor", "detail", "initCustomEvent"]
+
+# Реестр окна (HTML §4.13.4, `custom_elements.rs`). Скоупы (`constructor`, `initialize`) — вне среза.
+[CustomElementRegistry]
+members = ["define", "get", "getName", "whenDefined", "upgrade"]
+# Промис `whenDefined` исполняет `define` (Blink `when_defined_promise_map_`).
+pending = ["whenDefined"]
+
+[UIEvent]
+members = ["constructor", "view", "detail", "initUIEvent", "which"]
+
+[FocusEvent]
+members = ["constructor", "relatedTarget"]
+
+[SubmitEvent]
+members = ["constructor", "submitter"]
+
+[FormDataEvent]
+members = ["constructor", "formData"]
+
+[MouseEvent]
+members = [
+    "constructor", "screenX", "screenY", "clientX", "clientY", "ctrlKey", "shiftKey", "altKey",
+    "metaKey", "button", "buttons", "relatedTarget", "getModifierState", "initMouseEvent",
+    "pageX", "pageY", "x", "y", "offsetX", "offsetY", "movementX", "movementY", "layerX", "layerY",
+]
+
+[KeyboardEvent]
+members = [
+    "constructor", "key", "code", "location", "ctrlKey", "shiftKey", "altKey", "metaKey", "repeat",
+    "isComposing", "getModifierState", "initKeyboardEvent", "charCode", "keyCode",
+]
+
+[CompositionEvent]
+members = ["constructor", "data", "initCompositionEvent"]
+
+[TextEvent]
+members = ["data", "initTextEvent"]
+
+[WheelEvent]
+members = ["constructor", "deltaX", "deltaY", "deltaZ", "deltaMode", "wheelDeltaX", "wheelDeltaY", "wheelDelta"]
+
+[ProgressEvent]
+members = ["constructor", "lengthComputable", "loaded", "total"]
+
+[PageTransitionEvent]
+members = ["constructor", "persisted"]
+
+[PointerEvent]
+members = [
+    "constructor", "pointerId", "width", "height", "pressure", "tiltX", "tiltY", "azimuthAngle", "altitudeAngle",
+    "tangentialPressure", "twist", "pointerType", "isPrimary", "persistentDeviceId",
+]
+
+[InputEvent]
+members = ["constructor", "data", "isComposing", "inputType"]
+
+# Touch Events (Blink `core/input/touch*.idl`, `core/events/touch_event.idl`).
+[TouchEvent]
+members = [
+    "constructor", "touches", "targetTouches", "changedTouches", "altKey", "metaKey", "ctrlKey", "shiftKey",
+]
+# Blink: у события из `createEvent` списков нет (`TouchEvent::TouchEvent()`) — `nullptr`.
+null_ret = ["touches", "targetTouches", "changedTouches"]
+
+[Touch]
+members = [
+    "constructor", "identifier", "target", "screenX", "screenY", "clientX", "clientY", "pageX", "pageY", "radiusX",
+    "radiusY", "rotationAngle", "force",
+]
+# Цель вида, которого нет в `events::Target`.
+null_ret = ["target"]
+
+[TouchList]
+collection = true
+members = ["length", "item"]
+
+[ErrorEvent]
+members = ["constructor", "message", "filename", "lineno", "colno", "error"]
+
+[PromiseRejectionEvent]
+members = ["constructor", "promise", "reason"]
+
+[ToggleEvent]
+members = ["constructor", "oldState", "newState", "source"]
+
+[CommandEvent]
+members = ["constructor", "source", "command"]
+
+[HashChangeEvent]
+members = ["constructor", "oldURL", "newURL"]
+
+[PopStateEvent]
+members = ["constructor", "state", "hasUAVisualTransition"]
+
+# HTML §9.4–9.5: `MessageEvent` — `untra_dom::Event`, канал и порт — `untra_dom::{MessageChannel, MessagePort}`.
+[MessageEvent]
+members = ["constructor", "data", "origin", "lastEventId", "source", "ports", "initMessageEvent"]
+
+# HTML §4.8.11.11: дорожки текста (`untra_dom::text_track`); все cues — `VTTCue`.
+[TextTrackList]
+collection = true
+event_handlers = true
+members = ["length", "getTrackById"]
+
+[TextTrack]
+event_handlers = true
+members = ["kind", "label", "language", "id", "mode", "cues", "activeCues", "addCue", "removeCue"]
+
+[TextTrackCue]
+event_handlers = true
+members = ["track", "id", "startTime", "endTime", "pauseOnExit"]
+
+[VTTCue]
+members = ["constructor", "vertical", "snapToLines", "line", "position", "size", "align", "text", "getCueAsHTML"]
+
+[TextTrackCueList]
+collection = true
+members = ["length", "getCueById"]
+
+[TrackEvent]
+members = ["constructor", "track"]
+
+[MessageChannel]
+members = ["constructor", "port1", "port2"]
+
+[MessagePort]
+event_handlers = true
+overloads = ["postMessage"]
+members = ["postMessage", "start", "close"]
+
+# HTML §9.6 (`untra-dom` `broadcast_channel.rs`, Blink `broadcast_channel.cc`).
+[BroadcastChannel]
+event_handlers = true
+members = ["constructor", "name", "postMessage", "close"]
+
+# Cookie Store API (`untra-dom` `cookie_store.rs`, Blink `modules/cookie_store`): ответ хранилища — задача цикла.
+[CookieStore]
+event_handlers = true
+overloads = ["get", "getAll", "set", "delete"]
+pending = ["get", "getAll", "set", "delete"]
+members = ["get", "getAll", "set", "delete"]
+
+[CookieChangeEvent]
+members = ["constructor", "changed", "deleted"]
+
+# WebRTC (`untra-dom` `webrtc.rs`, ADR 114): политика Chrome `disable_non_proxied_udp` —
+# предложение SDP, сбор ICE без кандидатов, без сокетов. Прочие члены — заглушки формы.
+[RTCPeerConnection]
+event_handlers = true
+overloads = ["createOffer", "setLocalDescription"]
+pending = ["createOffer", "setLocalDescription"]
+members = [
+    "constructor", "createOffer", "setLocalDescription", "localDescription", "currentLocalDescription",
+    "pendingLocalDescription", "remoteDescription", "currentRemoteDescription", "pendingRemoteDescription",
+    "signalingState", "iceGatheringState", "iceConnectionState", "connectionState", "canTrickleIceCandidates",
+    "close", "createDataChannel",
+]
+
+[RTCSessionDescription]
+members = ["constructor", "type", "sdp", "toJSON"]
+
+[RTCDataChannel]
+event_handlers = true
+overloads = ["send"]
+members = [
+    "label", "ordered", "maxPacketLifeTime", "maxRetransmits", "protocol", "negotiated", "id", "readyState",
+    "bufferedAmount", "bufferedAmountLowThreshold", "close", "binaryType", "send", "reliable",
+]
+
+[RTCPeerConnectionIceEvent]
+members = ["constructor", "candidate"]
+
+# Тип `candidate`: члены — заглушки (разбор кандидата libwebrtc — долг, ADR 114).
+[RTCIceCandidate]
+members = []
+
+# Permissions Policy «The policy object» (Blink `DOMFeaturePolicy`, псевдоним окна `FeaturePolicy`):
+# `document.featurePolicy`, `iframe.featurePolicy`.
+[PermissionsPolicy]
+members = ["allowsFeature", "features", "allowedFeatures", "getAllowlistForFeature"]
+
+# Blink `Scheduling.isInputPending` — `false` (ввод между задачами не накапливается).
+[Scheduling]
+members = ["isInputPending"]
+
+# HTML §7.2.2 «BarProp»: `visible` — окно не всплывающее.
+[BarProp]
+members = ["visible"]
+
+# HTML §7.4.1 «History»: история сеанса в пределах одного документа.
+[History]
+members = ["length", "scrollRestoration", "state", "go", "back", "forward", "pushState", "replaceState"]
+
+# HTML §7.2.3 «Navigation API» (Blink `core/navigation_api`): `untra_dom::navigation`.
+[Navigation]
+event_handlers = true
+members = [
+    "currentEntry", "entries", "updateCurrentEntry", "transition", "activation", "canGoBack", "canGoForward",
+    "navigate", "reload", "traverseTo", "back", "forward",
+]
+
+[NavigationHistoryEntry]
+event_handlers = true
+members = ["key", "id", "url", "index", "sameDocument", "getState"]
+
+[NavigationDestination]
+members = ["key", "id", "url", "index", "sameDocument", "getState"]
+
+[NavigationTransition]
+members = ["navigationType", "from", "to", "committed", "finished"]
+pending = ["committed", "finished"]
+
+[NavigationActivation]
+members = ["entry", "from", "navigationType"]
+
+[NavigationPrecommitController]
+members = ["redirect", "addHandler"]
+
+[NavigateEvent]
+members = [
+    "constructor", "navigationType", "destination", "canIntercept", "userInitiated", "hashChange", "signal",
+    "formData", "downloadRequest", "info", "hasUAVisualTransition", "sourceElement", "intercept", "scroll",
+]
+
+[NavigationCurrentEntryChangeEvent]
+members = ["constructor", "navigationType", "from"]
+
+# HR Time, Performance Timeline, User Timing. `PerformanceEntryList` —
+# `sequence<PerformanceEntry>`: значения — `AnyGc` (`Gc` в `Vec` запрещён).
+[Performance]
+event_handlers = true
+members = [
+    "now", "timeOrigin", "toJSON", "getEntries", "getEntriesByType", "getEntriesByName",
+    "mark", "clearMarks", "measure", "clearMeasures", "timing", "navigation",
+    "clearResourceTimings", "setResourceTimingBufferSize",
+    "memory",
+]
+# `timing`, `navigation`, `memory` — `[Exposed=Window]`: у воркера `None`; `memory` — и без предела в профиле.
+optional = ["timing", "navigation", "memory"]
+
+# `performance.memory` (`untra-dom` `memory_info.rs`).
+[MemoryInfo]
+members = ["totalJSHeapSize", "usedJSHeapSize", "jsHeapSizeLimit"]
+
+[PerformanceEntry]
+polymorphic = true
+members = ["name", "entryType", "startTime", "duration", "toJSON"]
+
+[PerformanceMark]
+members = ["constructor", "detail"]
+
+[PerformanceMeasure]
+members = ["detail"]
+
+# Performance Timeline (`dom::performance_observer`).
+[PerformanceObserver]
+members = ["constructor", "observe", "disconnect", "takeRecords", "supportedEntryTypes"]
+
+[PerformanceObserverEntryList]
+members = ["getEntries", "getEntriesByType", "getEntriesByName"]
+
+[VisibilityStateEntry]
+members = []
+
+# Resource Timing §4.2, Navigation Timing L2 §3.1 (Blink `PerformanceResourceTiming`,
+# `PerformanceNavigationTiming`; `dom::navigation_timing`): записи навигации окна и ресурсов.
+[PerformanceResourceTiming]
+members = [
+    "initiatorType", "nextHopProtocol", "deliveryType", "workerStart", "workerRouterEvaluationStart",
+    "workerCacheLookupStart", "workerMatchedSourceType", "workerFinalSourceType", "redirectStart",
+    "redirectEnd", "fetchStart", "domainLookupStart", "domainLookupEnd", "connectStart", "connectEnd",
+    "secureConnectionStart", "requestStart", "responseStart", "responseEnd", "transferSize",
+    "encodedBodySize", "decodedBodySize", "serverTiming", "renderBlockingStatus", "responseStatus",
+    "contentType", "contentEncoding", "finalResponseHeadersStart", "firstInterimResponseStart", "toJSON",
+]
+
+[PerformanceNavigationTiming]
+members = [
+    "unloadEventStart", "unloadEventEnd", "domInteractive", "domContentLoadedEventStart",
+    "domContentLoadedEventEnd", "domComplete", "loadEventStart", "loadEventEnd", "type",
+    "redirectCount", "notRestoredReasons", "confidence", "criticalCHRestart", "activationStart", "toJSON",
+]
+# Blink: `confidence` — `nullptr`, пока браузер не прислал (у нас — всегда: он случаен).
+null_ret = ["confidence"]
+
+# Экземпляров нет: заголовка `Server-Timing`, причин bfcache и уверенности навигации у нас
+# нет (`dom::navigation_timing`); интерфейсы — для типов членов выше.
+[PerformanceServerTiming]
+members = []
+
+[PerformanceTimingConfidence]
+members = []
+
+[NotRestoredReasons]
+members = []
+
+# Navigation Timing L1 (Blink `PerformanceTiming`, `PerformanceNavigation`).
+[PerformanceTiming]
+members = [
+    "navigationStart", "unloadEventStart", "unloadEventEnd", "redirectStart", "redirectEnd",
+    "fetchStart", "domainLookupStart", "domainLookupEnd", "connectStart", "connectEnd",
+    "secureConnectionStart", "requestStart", "responseStart", "responseEnd", "domLoading",
+    "domInteractive", "domContentLoadedEventStart", "domContentLoadedEventEnd", "domComplete",
+    "loadEventStart", "loadEventEnd", "toJSON",
+]
+
+[PerformanceNavigation]
+members = ["type", "redirectCount", "toJSON"]
+
+# WebCrypto §10 «Crypto»; `subtle` — пустой экземпляр `SubtleCrypto` (ADR 018).
+[Crypto]
+members = ["getRandomValues", "randomUUID", "subtle"]
+
+# WebCrypto §14 (`untra_web::SubtleCrypto`, вычисления — `untra-crypto`); промис — исход
+# `Fallible<T>` реализации. `importKey`/`exportKey` подключает `dom` (большой словарь в
+# объединении генератор кладёт в `Box`).
+[SubtleCrypto]
+members = [
+    "encrypt", "decrypt", "sign", "verify", "digest", "generateKey", "deriveKey", "deriveBits",
+    "importKey", "exportKey", "wrapKey", "unwrapKey",
+]
+
+[CryptoKey]
+members = ["type", "extractable", "algorithm", "usages"]
+
+# HTML §12.2 «Storage»: именованные свойства — `getItem`/`setItem`/`removeItem`
+# (в IDL Blink все члены `[RaisesException]`).
+[Storage]
+collection = true
+members = ["length", "key", "getItem", "setItem", "removeItem", "clear"]
+
+# Geometry Interfaces §2 «DOMRectReadOnly», «DOMRect», «DOMRectList» (Blink `DOMRectReadOnly`,
+# `DOMRect`, `DOMRectList`): прямоугольники CSSOM View элемента.
+[DOMRectReadOnly]
+members = ["constructor", "fromRect", "x", "y", "width", "height", "top", "right", "bottom", "left", "toJSON"]
+
+[DOMRect]
+members = ["constructor", "fromRect", "x", "y", "width", "height"]
+
+[DOMRectList]
+collection = true
+members = ["length", "item"]
+
+[DOMPointReadOnly]
+members = ["constructor", "fromPoint", "x", "y", "z", "w", "matrixTransform", "toJSON"]
+
+[DOMPoint]
+members = ["constructor", "fromPoint", "x", "y", "z", "w"]
+
+[DOMMatrixReadOnly]
+members = [
+    "constructor", "fromMatrix", "fromFloat32Array", "fromFloat64Array", "a", "b", "c", "d", "e",
+    "f", "m11", "m12", "m13", "m14", "m21", "m22", "m23", "m24", "m31", "m32", "m33", "m34", "m41",
+    "m42", "m43", "m44", "is2D", "isIdentity", "translate", "scale", "scaleNonUniform", "scale3d",
+    "rotate", "rotateFromVector", "rotateAxisAngle", "skewX", "skewY", "multiply", "flipX", "flipY",
+    "inverse", "transformPoint", "toFloat32Array", "toFloat64Array", "toString", "toJSON",
+]
+
+[DOMMatrix]
+members = [
+    "constructor", "fromMatrix", "fromFloat32Array", "fromFloat64Array", "a", "b", "c", "d", "e",
+    "f", "m11", "m12", "m13", "m14", "m21", "m22", "m23", "m24", "m31", "m32", "m33", "m34", "m41",
+    "m42", "m43", "m44", "multiplySelf", "preMultiplySelf", "translateSelf", "scaleSelf",
+    "scale3dSelf", "rotateSelf", "rotateFromVectorSelf", "rotateAxisAngleSelf", "skewXSelf",
+    "skewYSelf", "invertSelf", "setMatrixValue",
+]
+
+# CSSOM View «VisualViewport»: размеры — окно просмотра окна, масштаба и прокрутки нет.
+[VisualViewport]
+event_handlers = true
+members = ["offsetLeft", "offsetTop", "pageLeft", "pageTop", "width", "height", "scale"]
+optional = ["width", "height"]
+
+# `window.styleMedia` (Blink `StyleMedia`) и `window.crashReport` (Blink `CrashReportContext`).
+[StyleMedia]
+members = ["type", "matchMedium"]
+
+[CrashReportContext]
+members = ["initialize", "set", "delete"]
+pending = ["initialize"]
+
+# CSSOM View §4.2 «MediaQueryList» (Blink `MediaQueryList`, `MediaQueryMatcher`): запрос —
+# разбор `untra-css`, вычисление — медиа-среда стилей окна; `change` — шаг 10 кадра.
+[MediaQueryList]
+event_handlers = true
+members = ["media", "matches", "addListener", "removeListener"]
+
+[MediaQueryListEvent]
+members = ["constructor", "media", "matches"]
+
+# Web Animations (`untra-dom` `animation/`): модель, воспроизведение и выборка эффекта по Blink
+# `core/animation`; значения интерполирует каскад (`untra-style`).
+[Animation]
+event_handlers = true
+members = [
+    "constructor", "effect", "timeline", "startTime", "currentTime", "playbackRate", "playState", "replaceState",
+    "pending", "commitStyles", "finish", "play", "pause", "reverse", "updatePlaybackRate", "persist", "id", "cancel",
+    "finished", "ready",
+]
+pending = ["finished", "ready"]
+
+[AnimationEffect]
+members = ["getTiming", "getComputedTiming", "updateTiming"]
+
+[KeyframeEffect]
+members = ["constructor", "target", "pseudoElement", "composite", "getKeyframes", "setKeyframes"]
+overloads = ["constructor"]
+
+[AnimationTimeline]
+members = ["currentTime", "duration"]
+
+[DocumentTimeline]
+members = ["constructor"]
+
+[AnimationPlaybackEvent]
+members = ["constructor", "currentTime", "timelineTime"]
+
+[CSSAnimation]
+members = ["animationName"]
+
+[AnimationEvent]
+members = ["constructor", "animationName", "elapsedTime", "pseudoElement", "animation"]
+
+# HTML «Workers» (ADR 043 п. 4): `Worker` создателя, глобальный объект воркера,
+# `WorkerLocation`, `WorkerNavigator` (тип `Navigator`, те же функции профиля).
+[Worker]
+event_handlers = true
+overloads = ["postMessage"]
+members = ["constructor", "terminate", "postMessage"]
+
+[WorkerGlobalScope]
+event_handlers = true
+optional = ["navigator"]
+members = [
+    "self", "location", "navigator", "importScripts", "origin", "isSecureContext", "crossOriginIsolated",
+    "setTimeout", "setInterval", "clearTimeout", "clearInterval", "btoa", "atob", "structuredClone",
+    "reportError", "queueMicrotask", "performance", "crypto", "fetch", "createImageBitmap", "indexedDB",
+    "caches", "trustedTypes", "scheduler",
+]
+# `fetch` исполняет ядро untra-web (ADR 033), как у окна.
+pending = ["fetch", "createImageBitmap"]
+overloads = ["createImageBitmap"]
+raises = ["fetch"]
+
+[DedicatedWorkerGlobalScope]
+event_handlers = true
+overloads = ["postMessage"]
+members = ["name", "postMessage", "close"]
+
+[WorkerLocation]
+members = ["href", "toString", "origin", "protocol", "host", "hostname", "port", "pathname", "search", "hash"]
+
+[WorkerNavigator]
+members = [
+    "userAgent", "appVersion", "platform", "appName", "appCodeName", "product", "language", "languages",
+    "onLine", "hardwareConcurrency", "deviceMemory", "userAgentData", "connection", "storage",
+    "permissions",
+]
+
+[Location]
+# HTML §7.10.6 «Location object creation»: собственные свойства экземпляра вне IDL —
+# `valueOf` = %Object.prototype.valueOf%, `@@toPrimitive` = undefined.
+instance_values = [["valueOf", "%Object.prototype.valueOf%"], ["@@toPrimitive", "undefined"]]
+members = [
+    "href", "origin", "protocol", "host", "hostname", "port", "pathname", "search", "hash",
+    "assign", "replace", "reload", "toString", "ancestorOrigins",
+]
+
+[DOMStringMap]
+collection = true
+members = []
+
+[CSSStyleDeclaration]
+# Именованные свойства (`style.color`, `style["background-color"]`) — безымянные
+# геттер, сеттер и удалитель (`named_get`/`named_set`/`named_delete`).
+collection = true
+members = [
+    "cssText", "length", "item", "getPropertyValue", "getPropertyPriority", "setProperty",
+    "removeProperty", "cssFloat", "parentRule",
+]
+
+# CSSOM §6.1–6.4 (Blink `CSSStyleSheet`, `StyleSheetList`, `CSSRuleList`, `CSSRule`):
+# `cssom_sheets.rs`. Все правила — один тип (вид — интерфейс правила).
+[StyleSheetList]
+collection = true
+members = ["item", "length"]
+
+[StyleSheet]
+members = ["type", "href", "ownerNode", "parentStyleSheet", "title", "disabled"]
+
+[CSSStyleSheet]
+members = [
+    "constructor", "ownerRule", "cssRules", "rules", "insertRule", "deleteRule", "addRule", "removeRule", "replace",
+    "replaceSync",
+]
+
+[CSSRuleList]
+collection = true
+members = ["item", "length"]
+
+[CSSRule]
+members = ["type", "cssText", "parentRule", "parentStyleSheet"]
+
+[CSSStyleRule]
+members = ["selectorText", "cssRules", "style"]
+
+[CSSGroupingRule]
+members = ["cssRules"]
+
+[CSSConditionRule]
+members = ["conditionText"]
+
+[CSSMediaRule]
+members = []
+
+[CSSSupportsRule]
+members = []
+
+[CSSImportRule]
+members = ["href"]
+
+[CSSNamespaceRule]
+members = ["namespaceURI", "prefix"]
+
+[CSSLayerBlockRule]
+members = []
+
+[CSSLayerStatementRule]
+members = []
+
+[CSSNestedDeclarations]
+members = ["style"]
+
+[CSSFontFaceRule]
+members = ["style"]
+
+[CSSPageRule]
+members = []
+
+[CSSKeyframesRule]
+collection = true
+members = ["name", "cssRules", "length", "appendRule", "deleteRule", "findRule"]
+
+[CSSKeyframeRule]
+members = ["keyText", "style"]
+
+[CSSCounterStyleRule]
+members = []
+
+[CSSPropertyRule]
+members = ["name", "syntax", "inherits", "initialValue"]
+
+[CSSContainerRule]
+members = []
+
+[CSSScopeRule]
+members = []
+
+# Пространство имён `CSS` (`untra-dom` `css_namespace.rs`): операции без получателя.
+[CSS]
+# Фабрики чисел — `css_unit_values.idl` (CSS Typed OM).
+members = [
+    "escape", "supports", "registerProperty", "number", "percent", "em", "rem", "ex", "rex", "ch", "rch", "ic", "ric",
+    "lh", "rlh", "cap", "rcap", "vw", "vh", "vi", "vb", "vmin", "vmax", "svw", "svh", "svi", "svb",
+    "svmin", "svmax", "lvw", "lvh", "lvi", "lvb", "lvmin", "lvmax", "dvw", "dvh", "dvi", "dvb",
+    "dvmin", "dvmax", "cqw", "cqh", "cqi", "cqb", "cqmin", "cqmax", "cm", "mm", "in", "pt", "pc",
+    "px", "Q", "deg", "grad", "rad", "turn", "s", "ms", "Hz", "kHz", "dpi", "dpcm", "dppx", "x",
+    "fr",
+]
+overloads = ["supports"]
+
+# CSS Typed OM (`core/css/cssom`).
+[CSSStyleValue]
+members = ["toString", "static parse", "static parseAll"]
+
+[CSSKeywordValue]
+members = ["constructor", "value"]
+
+[CSSNumericValue]
+members = ["add", "sub", "mul", "div", "min", "max", "equals", "to", "toSum", "type", "static parse"]
+
+[CSSUnitValue]
+members = ["constructor", "value", "unit"]
+
+[CSSMathValue]
+members = ["operator"]
+
+[CSSMathSum]
+members = ["constructor", "values"]
+
+[CSSMathProduct]
+members = ["constructor", "values"]
+
+[CSSMathMin]
+members = ["constructor", "values"]
+
+[CSSMathMax]
+members = ["constructor", "values"]
+
+[CSSMathNegate]
+members = ["constructor", "value"]
+
+[CSSMathInvert]
+members = ["constructor", "value"]
+
+[CSSMathClamp]
+members = ["constructor", "lower", "value", "upper"]
+
+[CSSNumericArray]
+collection = true
+members = ["length"]
+
+[CSSPositionValue]
+members = ["constructor", "x", "y"]
+
+[CSSImageValue]
+members = []
+
+[CSSUnparsedValue]
+members = ["constructor", "length"]
+
+[CSSVariableReferenceValue]
+members = ["constructor", "variable", "fallback"]
+
+[CSSTransformValue]
+members = ["constructor", "length", "is2D", "toMatrix"]
+
+[CSSTransformComponent]
+members = ["toString", "is2D", "toMatrix"]
+
+[CSSTranslate]
+members = ["constructor", "x", "y", "z"]
+
+[CSSRotate]
+members = ["constructor", "angle", "x", "y", "z"]
+overloads = ["constructor"]
+
+[CSSScale]
+members = ["constructor", "x", "y", "z"]
+
+[CSSSkew]
+members = ["constructor", "ax", "ay"]
+
+[CSSSkewX]
+members = ["constructor", "ax"]
+
+[CSSSkewY]
+members = ["constructor", "ay"]
+
+[CSSPerspective]
+members = ["constructor", "length"]
+
+[CSSMatrixComponent]
+members = ["constructor", "matrix"]
+
+[StylePropertyMapReadOnly]
+iterable = true
+members = ["get", "getAll", "has", "size"]
+
+[StylePropertyMap]
+members = ["set", "append", "delete", "clear"]
+
+[FileList]
+collection = true
+members = ["length", "item"]
+
+[DataTransfer]
+members = [
+    "constructor", "dropEffect", "effectAllowed", "items", "setDragImage", "types", "getData", "setData",
+    "clearData", "files",
+]
+
+[DataTransferItemList]
+collection = true
+members = ["length", "add", "remove", "clear"]
+overloads = ["add"]
+
+[DataTransferItem]
+members = ["kind", "type", "getAsString", "getAsFile"]
+
+[DOMStringList]
+collection = true
+# Коллекция (WebIDL §3.9): индексный геттер `item`, `length`.
+members = ["length", "item", "contains"]
+
+[WindowProperties]
+collection = true
+# Объект именованных свойств глобального (WebIDL §3.7.4): `window[id]`,
+# `window[name]` — безымянный геттер `named_get`, имена — `supported_names`.
+members = []
+
+[Navigator]
+# Объект есть только при профиле (`window.navigator` — `optional`): значения — из
+# профиля и `untra_profile::derive`.
+members = [
+    "userAgent", "appVersion", "platform", "appName", "appCodeName", "product", "productSub",
+    "vendor", "vendorSub", "language", "languages", "onLine", "hardwareConcurrency",
+    "deviceMemory", "maxTouchPoints", "cookieEnabled", "webdriver", "pdfViewerEnabled",
+    "doNotTrack", "javaEnabled", "userAgentData", "userActivation", "plugins", "mimeTypes", "sendBeacon",
+    "permissions", "gpu", "bluetooth", "connection", "scheduling", "storage", "webkitTemporaryStorage",
+    "webkitPersistentStorage", "clipboard", "serviceWorker", "mediaDevices", "getBattery",
+]
+pending = ["getBattery"]
+
+# Service Worker (`untra-dom` `service_worker.rs`): воркеры не запускаются, регистраций нет.
+[ServiceWorkerContainer]
+event_handlers = true
+pending = ["ready", "register", "getRegistration", "getRegistrations"]
+members = ["controller", "ready", "register", "getRegistration", "getRegistrations", "startMessages"]
+
+# Только тип `controller` (всегда `null`).
+[ServiceWorker]
+members = []
+
+# Только тип исхода промисов контейнера (`ready`, `register`, `getRegistration`): экземпляров нет.
+[ServiceWorkerRegistration]
+members = []
+
+# Cache API (`untra-dom` `cache_storage.rs`): хранилища нет — пустое, `open` отклоняется.
+[CacheStorage]
+pending = ["match", "has", "open", "delete", "keys"]
+members = ["match", "has", "open", "delete", "keys"]
+
+# Только тип исхода `CacheStorage.open`: экземпляров нет.
+[Cache]
+members = []
+
+# `enumerateDevices` — по `media.devices` профиля; потоки и ограничения — заглушки формы.
+[MediaDevices]
+event_handlers = true
+pending = ["enumerateDevices"]
+members = ["enumerateDevices"]
+
+[MediaDeviceInfo]
+members = ["deviceId", "kind", "label", "groupId", "toJSON"]
+
+[InputDeviceInfo]
+members = ["getCapabilities"]
+
+# Async Clipboard API (`untra-dom` `clipboard.rs`): буфер обмена — память страницы потока,
+# промисы исполняет задача цикла после проверок `ClipboardPromise::ValidatePreconditions`.
+# `new ClipboardItem(...)` не реализован: аргумент `record<DOMString, Promise<…>>` генератор не умеет.
+[Clipboard]
+event_handlers = true
+overloads = ["read"]
+pending = ["read", "readText", "write", "writeText"]
+members = ["read", "readText", "write", "writeText"]
+
+[ClipboardItem]
+pending = ["getType"]
+members = ["types", "getType", "static supports"]
+
+# Quota API (Blink `modules/quota`): числа — из `storage` профиля; ответы — задачей цикла.
+[StorageManager]
+members = ["persisted", "persist", "estimate"]
+pending = ["persisted", "persist", "estimate"]
+
+[DeprecatedStorageQuota]
+members = ["queryUsageAndQuota", "requestQuota"]
+
+[DOMError]
+members = ["constructor", "name", "message"]
+
+# Permissions API (Blink `modules/permissions`): состояния — из `features.permissions` профиля;
+# `PermissionStatus` — пустая цель событий с данными (`EventTargetImpl`).
+[Permissions]
+members = ["query"]
+pending = ["query"]
+
+[PermissionStatus]
+event_handlers = true
+members = ["name", "state"]
+
+# WebGPU (`untra-dom` `webgpu.rs`): `navigator.gpu` и адаптеры — из снимка `profile.gpu.webgpu`.
+# `GPUAdapter.requestDevice` — заглушка (устройства нет, долг SPEC dom).
+[GPU]
+members = ["requestAdapter", "getPreferredCanvasFormat", "wgslLanguageFeatures"]
+# Промис `requestAdapter` исполняется задачей цикла (Blink: ответ процесса GPU).
+pending = ["requestAdapter"]
+
+[GPUAdapter]
+members = ["features", "limits", "info"]
+
+[GPUAdapterInfo]
+members = [
+    "vendor", "architecture", "device", "description", "subgroupMinSize", "subgroupMaxSize",
+    "isFallbackAdapter",
+]
+
+[GPUSupportedFeatures]
+iterable = true
+members = ["size", "has"]
+
+[WGSLLanguageFeatures]
+iterable = true
+members = ["size", "has"]
+
+[GPUSupportedLimits]
+members = [
+    "maxTextureDimension1D", "maxTextureDimension2D", "maxTextureDimension3D", "maxTextureArrayLayers",
+    "maxBindGroups", "maxBindGroupsPlusVertexBuffers", "maxBindingsPerBindGroup",
+    "maxDynamicUniformBuffersPerPipelineLayout", "maxDynamicStorageBuffersPerPipelineLayout",
+    "maxSampledTexturesPerShaderStage", "maxSamplersPerShaderStage", "maxStorageBuffersPerShaderStage",
+    "maxStorageTexturesPerShaderStage", "maxUniformBuffersPerShaderStage", "maxUniformBufferBindingSize",
+    "maxStorageBufferBindingSize", "minUniformBufferOffsetAlignment", "minStorageBufferOffsetAlignment",
+    "maxVertexBuffers", "maxBufferSize", "maxVertexAttributes", "maxVertexBufferArrayStride",
+    "maxInterStageShaderVariables", "maxColorAttachments", "maxColorAttachmentBytesPerSample",
+    "maxComputeWorkgroupStorageSize", "maxComputeInvocationsPerWorkgroup", "maxComputeWorkgroupSizeX",
+    "maxComputeWorkgroupSizeY", "maxComputeWorkgroupSizeZ", "maxComputeWorkgroupsPerDimension",
+    "maxImmediateSize", "maxStorageBuffersInFragmentStage", "maxStorageTexturesInFragmentStage",
+    "maxStorageBuffersInVertexStage", "maxStorageTexturesInVertexStage",
+]
+
+[Bluetooth]
+event_handlers = true
+members = ["getAvailability"]
+pending = ["getAvailability"]
+
+# Battery Status (`untra-dom` `battery.rs`): значения — из `features.battery` профиля.
+[BatteryManager]
+event_handlers = true
+members = ["charging", "chargingTime", "dischargingTime", "level"]
+
+[UserActivation]
+members = ["hasBeenActive", "isActive"]
+
+[NetworkInformation]
+# WICG Network Information: значения — из профиля (`connection`), шум и округления Blink (ADR 101).
+# `type`, `downlinkMax`, `ontypechange` — `[RuntimeEnabled=NetInfoDownlinkMax]` (stable только
+# Android и ChromeOS; в профиле типа соединения нет — там заглушки формы).
+# Событие `change` (ConnectionChange) не переносится: профиль статичен, оно не наступает.
+event_handlers = true
+members = ["effectiveType", "rtt", "downlink", "saveData"]
+
+[NavigatorUAData]
+members = ["brands", "mobile", "platform", "getHighEntropyValues", "toJSON"]
+# Промис `getHighEntropyValues` исполняется задачей цикла (как Chrome).
+pending = ["getHighEntropyValues"]
+
+# HTML §8.9.1.5: коллекции (WebIDL §3.9) из `navigator.plugins`/`mime_types` профиля.
+[PluginArray]
+collection = true
+members = ["length", "item", "namedItem", "refresh"]
+
+[MimeTypeArray]
+collection = true
+members = ["length", "item", "namedItem"]
+
+[Plugin]
+collection = true
+members = ["name", "filename", "description", "length", "item", "namedItem"]
+
+[MimeType]
+members = ["type", "suffixes", "description", "enabledPlugin"]
+# Blink `DOMMimeType::enabledPlugin`: у окна без кадра — `nullptr`.
+null_ret = ["enabledPlugin"]
+
+[Screen]
+# `isExtended` — заглушка: в профиле нет источника. `onchange` — заглушка.
+members = [
+    "width", "height", "availWidth", "availHeight", "availLeft", "availTop", "colorDepth",
+    "pixelDepth", "orientation",
+]
+
+[ScreenOrientation]
+members = ["angle", "type"]
+
+[Window]
+eager = true
+event_handlers = true
+# Индексный геттер (`window[0]`, `frames[0]`) — `indexed_get`, индексы — `0..length`.
+collection = true
+members = [
+    "window", "self", "frames", "parent", "top", "length", "closed", "frameElement",
+    "document", "name", "status", "event", "opener",
+    "setTimeout", "setInterval", "clearTimeout", "clearInterval", "queueMicrotask",
+    "atob", "btoa", "reportError", "structuredClone", "focus", "blur",
+    "requestAnimationFrame", "cancelAnimationFrame", "webkitRequestAnimationFrame", "webkitCancelAnimationFrame",
+    "requestIdleCallback", "cancelIdleCallback",
+    "location", "origin", "isSecureContext", "crossOriginIsolated",
+    "originAgentCluster", "credentialless", "offscreenBuffering", "styleMedia", "crashReport",
+    "navigator", "clientInformation", "screen", "innerWidth", "innerHeight", "outerWidth",
+    "outerHeight", "screenX", "screenY", "screenLeft", "screenTop", "devicePixelRatio",
+    "scrollX", "scrollY", "pageXOffset", "pageYOffset",
+    "locationbar", "menubar", "personalbar", "scrollbars", "statusbar", "toolbar", "cookieStore",
+    "history", "navigation", "performance", "crypto", "visualViewport", "fetch", "localStorage", "sessionStorage",
+    "indexedDB", "caches",
+    "getSelection", "postMessage", "getComputedStyle", "matchMedia", "open", "trustedTypes", "scheduler",
+    "scroll", "scrollTo", "scrollBy", "customElements", "createImageBitmap",
+    "alert", "confirm", "prompt",
+]
+overloads = ["postMessage", "scroll", "scrollTo", "scrollBy", "createImageBitmap", "alert"]
+# Blink `MediaQueryMatcher::MatchMedia`: у снятого документа — `nullptr` (`null`).
+null_ret = ["matchMedia"]
+# `fetch` исполняет ядро untra-web (ADR 033); промис прокрутки (`ScrollResult`) — задача untra-dom.
+pending = ["fetch", "scroll", "scrollTo", "scrollBy", "createImageBitmap"]
+raises = ["fetch"]
+# Значения из профиля устройства: без профиля — поведение заглушки.
+optional = [
+    "navigator", "clientInformation", "screen", "innerWidth", "innerHeight", "outerWidth",
+    "outerHeight", "screenX", "screenY", "screenLeft", "screenTop", "devicePixelRatio",
+]
+
+# WebIDL §3.14: исключения платформы (`Error::Dom`) — объекты этого интерфейса
+# (построитель ядра `glue::set_exception_hook`, метод трейта `create`).
+[DOMException]
+members = ["constructor", "code", "name", "message"]
+
+# WebIDL §3.14.2: производный интерфейс; исключения платформы с этим именем — его объекты.
+[QuotaExceededError]
+members = ["constructor", "quota", "requested"]
+
+# DOM §3.1 «AbortController».
+[AbortController]
+members = ["constructor", "signal", "abort"]
+
+# DOM §3.2 «AbortSignal»: `sequence<AbortSignal>` (`any`) — `Vec<AnyGc>`.
+[AbortSignal]
+polymorphic = true
+event_handlers = true
+members = ["abort", "timeout", "any", "aborted", "reason", "throwIfAborted"]
+# DOM: `throwIfAborted` бросает `reason` (у Blink — `[CallWith=Isolate]`).
+raises = ["throwIfAborted"]
+
+# Prioritized Task Scheduling (`untra_dom::scheduler`); исход промисов — задачи цикла событий.
+[Scheduler]
+members = ["postTask", "yield"]
+pending = ["postTask", "yield"]
+
+[TaskController]
+members = ["constructor", "setPriority"]
+
+[TaskSignal]
+event_handlers = true
+members = ["any", "priority"]
+
+[TaskPriorityChangeEvent]
+members = ["constructor", "previousPriority"]
+
+# XHR §3: объект и его `upload` (`untra_dom::{Xhr, XhrUpload}`); сеть — ядро untra-web.
+[XMLHttpRequestEventTarget]
+event_handlers = true
+
+[XMLHttpRequestUpload]
+
+[FileReader]
+event_handlers = true
+# `readAsText` — необязательная метка кодировки.
+members = [
+    "constructor", "readAsArrayBuffer", "readAsBinaryString", "readAsText", "readAsDataURL", "abort",
+    "readyState", "result", "error",
+]
+
+# EventSource (HTML §9.2): `untra_dom::EventSource`, поток — `untra_web::start_stream`.
+[EventSource]
+event_handlers = true
+members = ["constructor", "url", "withCredentials", "readyState", "close"]
+
+# HTML §9.3 и Blink `DOMWebSocket`: `untra_dom::WebSocket` (соединение — загрузчик страницы).
+[WebSocket]
+event_handlers = true
+# `send` — все четыре перегрузки (строка, `Blob`, `ArrayBuffer`, `ArrayBufferView`).
+overloads = ["send"]
+members = [
+    "constructor", "url", "readyState", "bufferedAmount", "extensions", "protocol", "close", "binaryType", "send",
+]
+
+[CloseEvent]
+members = ["constructor", "wasClean", "code", "reason"]
+
+[XMLHttpRequest]
+event_handlers = true
+# `open` — обе перегрузки (2 и 3–5 аргументов).
+overloads = ["open"]
+members = [
+    "constructor", "readyState", "open", "setRequestHeader", "timeout", "withCredentials", "upload", "send",
+    "abort", "responseURL", "status", "statusText", "getResponseHeader", "getAllResponseHeaders",
+    "responseType", "response", "responseText", "responseXML", "overrideMimeType",
+]
+
+# untra-web
+[URL]
+# `createObjectURL` — обе перегрузки (`Blob`, `MediaSource`).
+overloads = ["createObjectURL"]
+members = [
+    "constructor", "parse", "canParse", "createObjectURL", "revokeObjectURL", "href", "origin", "protocol", "username", "password",
+    "host", "hostname", "port", "pathname", "search", "searchParams", "hash", "toJSON", "toString",
+]
+
+[URLSearchParams]
+iterable = true
+members = ["constructor", "size", "append", "delete", "get", "getAll", "has", "set", "sort", "toString"]
+
+[TextEncoder]
+members = ["constructor", "encoding", "encode", "encodeInto"]
+
+[TextDecoder]
+members = ["constructor", "encoding", "fatal", "ignoreBOM", "decode"]
+
+[Headers]
+iterable = true
+members = ["constructor", "append", "delete", "get", "getSetCookie", "has", "set"]
+
+[Blob]
+members = ["constructor", "size", "type", "slice", "stream", "textStream", "text", "arrayBuffer", "bytes"]
+pending = ["text", "arrayBuffer", "bytes"]
+
+[File]
+members = ["constructor", "name", "lastModified", "lastModifiedDate", "webkitRelativePath"]
+
+[FormData]
+iterable = true
+# `append`/`set` — обе перегрузки: строка и `Blob` с именем файла (WebIDL §3.6).
+overloads = ["append", "set"]
+members = ["constructor", "append", "set", "delete", "get", "getAll", "has"]
+
+[Response]
+members = [
+    "constructor", "error", "redirect", "static json", "json", "type", "url", "redirected", "status", "ok", "statusText", "headers",
+    "clone", "body", "bodyUsed", "textStream", "arrayBuffer", "blob", "bytes", "formData", "text",
+]
+pending = ["arrayBuffer", "blob", "bytes", "formData", "text", "json"]
+
+[Request]
+members = [
+    "constructor", "method", "url", "headers", "destination", "referrer", "referrerPolicy", "mode", "credentials",
+    "cache", "redirect", "integrity", "keepalive", "signal", "duplex", "clone", "body", "bodyUsed",
+    "isReloadNavigation", "isHistoryNavigation", "textStream",
+    "arrayBuffer", "blob", "bytes", "formData", "text", "json",
+]
+pending = ["arrayBuffer", "blob", "bytes", "formData", "text", "json"]
+# Сигнал создаёт `untra-dom` (`AbortSignals::dependent`); без связи — поведение заглушки.
+optional = ["signal"]
+
+# Streams Standard: типы — в untra-web (`streams`).
+[ReadableStream]
+iterable = true
+members = ["constructor", "locked", "cancel", "getReader", "pipeThrough", "pipeTo", "tee"]
+pending = ["cancel", "pipeTo"]
+
+[ReadableStreamDefaultReader]
+members = ["constructor", "closed", "read", "releaseLock", "cancel"]
+pending = ["closed", "read", "cancel"]
+
+[ReadableStreamBYOBReader]
+members = ["constructor", "closed", "read", "releaseLock", "cancel"]
+pending = ["closed", "read", "cancel"]
+
+[ReadableStreamDefaultController]
+members = ["desiredSize", "close", "enqueue", "error"]
+
+[ReadableByteStreamController]
+members = ["byobRequest", "desiredSize", "close", "enqueue", "error"]
+
+[ReadableStreamBYOBRequest]
+members = ["view", "respond", "respondWithNewView"]
+
+[WritableStream]
+members = ["constructor", "locked", "abort", "close", "getWriter"]
+pending = ["abort", "close"]
+
+[WritableStreamDefaultWriter]
+members = ["constructor", "closed", "desiredSize", "ready", "abort", "close", "releaseLock", "write"]
+pending = ["closed", "ready", "abort", "close", "write"]
+
+[WritableStreamDefaultController]
+members = ["signal", "error"]
+optional = ["signal"]
+
+[TransformStream]
+members = ["constructor", "readable", "writable"]
+
+[TransformStreamDefaultController]
+members = ["desiredSize", "enqueue", "error", "terminate"]
+
+# Compression Standard: движки — в untra-web (`streams/compression.rs`), конструкторы — `dom/compression.rs`.
+[CompressionStream]
+members = ["constructor", "readable", "writable"]
+
+[DecompressionStream]
+members = ["constructor", "readable", "writable"]
+
+[TextDecoderStream]
+members = ["constructor", "encoding", "fatal", "ignoreBOM", "readable", "writable"]
+
+[TextEncoderStream]
+members = ["constructor", "encoding", "readable", "writable"]
+
+[ByteLengthQueuingStrategy]
+members = ["constructor", "highWaterMark", "size"]
+
+[CountQueuingStrategy]
+members = ["constructor", "highWaterMark", "size"]
+
+# HTML «The canvas element» §4.12.5: контекст 2D (Blink `CanvasRenderingContext2D`,
+# `BaseRenderingContext2D`, `Canvas2DRecorderContext`, `CanvasPath`); растр — `untra_gfx::Canvas2D` (ADR 069).
+[CanvasRenderingContext2D]
+overloads = ["fill", "clip", "isPointInPath", "createImageData", "getImageData", "setTransform", "roundRect", "putImageData", "stroke", "drawImage"]
+members = [
+    "canvas", "getContextAttributes", "isContextLost", "save", "restore", "reset", "scale", "rotate",
+    "translate", "transform", "setTransform", "resetTransform", "globalAlpha",
+    "globalCompositeOperation", "imageSmoothingEnabled", "imageSmoothingQuality", "strokeStyle", "fillStyle",
+    "createLinearGradient", "createRadialGradient", "createConicGradient", "shadowOffsetX", "shadowOffsetY",
+    "shadowBlur", "shadowColor", "clearRect", "fillRect", "strokeRect", "beginPath", "fill", "stroke", "clip",
+    "isPointInPath", "lineWidth", "lineCap", "lineJoin", "miterLimit", "setLineDash", "getLineDash",
+    "lineDashOffset", "closePath", "moveTo", "lineTo", "quadraticCurveTo", "bezierCurveTo", "arcTo", "rect",
+    "roundRect", "arc", "ellipse", "fillText", "strokeText", "measureText", "createImageData", "getImageData",
+    "putImageData", "drawImage", "font", "textAlign", "textBaseline", "direction", "fontKerning", "fontStretch",
+    "fontVariantCaps", "letterSpacing", "wordSpacing", "textRendering", "lang",
+]
+
+# Blink `core/imagebitmap`, `modules/canvas/imagebitmap`: пиксели `ImageBitmap` — `untra_gfx::Pixels`.
+[ImageBitmap]
+members = ["width", "height", "close"]
+
+[ImageBitmapRenderingContext]
+members = ["canvas", "transferFromImageBitmap"]
+
+# Blink `core/offscreencanvas`, `modules/canvas/offscreencanvas2d`: контекст — то же ядро, что у
+# `CanvasRenderingContext2D`.
+[OffscreenCanvas]
+event_handlers = true
+members = ["constructor", "width", "height", "getContext", "transferToImageBitmap", "convertToBlob"]
+pending = ["convertToBlob"]
+
+[OffscreenCanvasRenderingContext2D]
+overloads = ["fill", "clip", "isPointInPath", "createImageData", "getImageData", "setTransform", "roundRect", "putImageData", "stroke", "drawImage"]
+members = [
+    "canvas", "getContextAttributes", "isContextLost", "save", "restore", "reset", "scale", "rotate",
+    "translate", "transform", "setTransform", "resetTransform", "globalAlpha",
+    "globalCompositeOperation", "imageSmoothingEnabled", "imageSmoothingQuality", "strokeStyle", "fillStyle",
+    "createLinearGradient", "createRadialGradient", "createConicGradient", "shadowOffsetX", "shadowOffsetY",
+    "shadowBlur", "shadowColor", "clearRect", "fillRect", "strokeRect", "beginPath", "fill", "stroke", "clip",
+    "isPointInPath", "lineWidth", "lineCap", "lineJoin", "miterLimit", "setLineDash", "getLineDash",
+    "lineDashOffset", "closePath", "moveTo", "lineTo", "quadraticCurveTo", "bezierCurveTo", "arcTo", "rect",
+    "roundRect", "arc", "ellipse", "fillText", "strokeText", "measureText", "createImageData", "getImageData",
+    "putImageData", "drawImage", "font", "textAlign", "textBaseline", "direction", "fontKerning", "fontStretch",
+    "fontVariantCaps", "letterSpacing", "wordSpacing", "textRendering", "lang",
+]
+
+[CanvasGradient]
+members = ["addColorStop"]
+
+[Path2D]
+members = [
+    "constructor", "addPath", "closePath", "moveTo", "lineTo", "quadraticCurveTo", "bezierCurveTo", "arcTo",
+    "rect", "roundRect", "arc", "ellipse",
+]
+overloads = ["roundRect"]
+
+[ImageData]
+overloads = ["constructor"]
+members = ["constructor", "width", "height", "colorSpace", "pixelFormat", "data"]
+
+# Значения `gfx::Font::measure_text` (границы глифов, метрики шрифта, базовые линии).
+[TextMetrics]
+members = ["width", "actualBoundingBoxLeft", "actualBoundingBoxRight", "fontBoundingBoxAscent", "fontBoundingBoxDescent", "actualBoundingBoxAscent", "actualBoundingBoxDescent", "hangingBaseline", "alphabeticBaseline", "ideographicBaseline"]
+
+# Trusted Types (Blink `core/trustedtypes`): без CSP `require-trusted-types-for` проверок нет;
+# `getAttributeType`/`getTypeMapping` (список обработчиков событий Blink), `createParserOptions`
+# (`SetHTMLUnsafeOptions`) — долг SPEC dom.
+[TrustedTypePolicyFactory]
+members = ["createPolicy", "isHTML", "isScript", "isScriptURL", "emptyHTML", "emptyScript", "getPropertyType", "defaultPolicy"]
+# Blink `TrustedTypePolicyFactory::defaultPolicy`: без политики `default` — `nullptr`.
+null_ret = ["defaultPolicy"]
+
+[TrustedTypePolicy]
+members = ["name", "createHTML", "createScript", "createScriptURL"]
+
+[TrustedHTML]
+members = ["toString", "toJSON"]
+
+[TrustedScript]
+members = ["toString", "toJSON"]
+
+[TrustedScriptURL]
+members = ["toString", "toJSON"]
+
+# XPath (Blink `core/xml/xpath_*`, crates/dom/src/xpath.rs).
+[XPathEvaluator]
+members = ["constructor", "createExpression", "createNSResolver", "evaluate"]
+
+[XPathExpression]
+members = ["evaluate"]
+
+[XPathResult]
+members = [
+    "resultType", "numberValue", "stringValue", "booleanValue", "singleNodeValue", "invalidIteratorState",
+    "snapshotLength", "iterateNext", "snapshotItem",
+]
+
+# Web Audio (Blink `modules/webaudio`; движок — `untra_audio`, привязки — `crates/dom/src/webaudio/`).
+# Не реализованы (стоят заглушками формы): конструкторы узлов, `disconnect` (в движке нет разрыва связи),
+# `listener`, `audioWorklet`, `decodeAudioData`, остальные `create*`, `automationRate`,
+# `suspend`/`resume`/`close`, кроме перечисленного ниже.
+[BaseAudioContext]
+event_handlers = true
+members = [
+    "destination", "sampleRate", "currentTime", "state", "createAnalyser", "createBuffer", "createDynamicsCompressor",
+    "createGain", "createOscillator",
+]
+
+[OfflineAudioContext]
+event_handlers = true
+overloads = ["constructor"]
+pending = ["startRendering"]
+members = ["constructor", "length", "startRendering"]
+
+[AudioNode]
+overloads = ["connect"]
+members = [
+    "connect", "context", "numberOfInputs", "numberOfOutputs", "channelCount", "channelCountMode",
+    "channelInterpretation",
+]
+
+[AudioScheduledSourceNode]
+event_handlers = true
+members = ["start", "stop"]
+
+[AudioDestinationNode]
+members = ["maxChannelCount"]
+
+[OscillatorNode]
+members = ["type", "frequency", "detune"]
+
+[GainNode]
+members = ["gain"]
+
+[DynamicsCompressorNode]
+members = ["threshold", "knee", "ratio", "reduction", "attack", "release"]
+
+[AnalyserNode]
+members = [
+    "fftSize", "frequencyBinCount", "minDecibels", "maxDecibels", "smoothingTimeConstant", "getFloatFrequencyData",
+    "getByteFrequencyData", "getFloatTimeDomainData", "getByteTimeDomainData",
+]
+
+[AudioParam]
+members = ["value", "defaultValue", "minValue", "maxValue", "setValueAtTime"]
+
+[AudioBuffer]
+members = ["length", "duration", "sampleRate", "numberOfChannels", "getChannelData", "copyFromChannel", "copyToChannel"]
+
+[OfflineAudioCompletionEvent]
+members = ["constructor", "renderedBuffer"]
+
+# WebGL (ADR 071, 072): контекст — только у профиля класса SwiftShader (`untra-webgl`), иначе
+# `getContext` даёт `null`. Реализовано подмножество крейта (состояние, шейдеры, uniform, текстуры, буферы кадра); прочее — заглушки формы.
+
+[WebGLRenderingContext]
+members = ["drawingBufferWidth", "drawingBufferHeight", "getContextAttributes", "isContextLost", "getError", "getParameter", "getExtension", "getSupportedExtensions", "getShaderPrecisionFormat", "createShader", "shaderSource", "compileShader", "getShaderInfoLog", "createProgram", "attachShader", "bindAttribLocation", "linkProgram", "getProgramInfoLog", "useProgram", "createBuffer", "bindBuffer", "bufferData", "enableVertexAttribArray", "vertexAttribPointer", "viewport", "clearColor", "clear", "drawArrays", "readPixels", "finish", "canvas", "getShaderParameter", "getProgramParameter", "getUniformLocation", "getAttribLocation", "getActiveUniform", "getActiveAttrib", "uniform1f", "uniform1fv", "uniform1i", "uniform1iv", "uniform2f", "uniform2fv", "uniform2i", "uniform2iv", "uniform3f", "uniform3fv", "uniform3i", "uniform3iv", "uniform4f", "uniform4fv", "uniform4i", "uniform4iv", "uniformMatrix2fv", "uniformMatrix3fv", "uniformMatrix4fv", "createTexture", "bindTexture", "activeTexture", "texParameteri", "texParameterf", "texImage2D", "texSubImage2D", "generateMipmap", "deleteTexture", "createFramebuffer", "bindFramebuffer", "framebufferTexture2D", "framebufferRenderbuffer", "checkFramebufferStatus", "deleteFramebuffer", "createRenderbuffer", "bindRenderbuffer", "renderbufferStorage", "deleteRenderbuffer", "drawElements", "scissor", "enable", "disable", "isEnabled", "blendFunc", "blendFuncSeparate", "blendEquation", "blendEquationSeparate", "blendColor", "depthFunc", "depthMask", "depthRange", "clearDepth", "clearStencil", "stencilFunc", "stencilFuncSeparate", "stencilOp", "stencilOpSeparate", "stencilMask", "stencilMaskSeparate", "cullFace", "frontFace", "lineWidth", "polygonOffset", "sampleCoverage", "hint", "colorMask", "pixelStorei", "disableVertexAttribArray", "flush", "deleteShader", "deleteProgram", "deleteBuffer", "detachShader", "validateProgram", "isShader", "isProgram", "isBuffer", "isTexture", "isFramebuffer", "isRenderbuffer"]
+null_ret = ["getShaderPrecisionFormat", "createShader", "createProgram", "createBuffer", "getUniformLocation", "getActiveUniform", "getActiveAttrib", "createTexture", "createFramebuffer", "createRenderbuffer"]
+overloads = ["bufferData", "texImage2D", "texSubImage2D"]
+
+[WebGL2RenderingContext]
+members = ["drawingBufferWidth", "drawingBufferHeight", "getContextAttributes", "isContextLost", "getError", "getParameter", "getExtension", "getSupportedExtensions", "getShaderPrecisionFormat", "createShader", "shaderSource", "compileShader", "getShaderInfoLog", "createProgram", "attachShader", "bindAttribLocation", "linkProgram", "getProgramInfoLog", "useProgram", "createBuffer", "bindBuffer", "bufferData", "enableVertexAttribArray", "vertexAttribPointer", "viewport", "clearColor", "clear", "drawArrays", "readPixels", "finish", "canvas", "getShaderParameter", "getProgramParameter", "getUniformLocation", "getAttribLocation", "getActiveUniform", "getActiveAttrib", "uniform1f", "uniform1fv", "uniform1i", "uniform1iv", "uniform2f", "uniform2fv", "uniform2i", "uniform2iv", "uniform3f", "uniform3fv", "uniform3i", "uniform3iv", "uniform4f", "uniform4fv", "uniform4i", "uniform4iv", "uniformMatrix2fv", "uniformMatrix3fv", "uniformMatrix4fv", "createTexture", "bindTexture", "activeTexture", "texParameteri", "texParameterf", "texImage2D", "texSubImage2D", "generateMipmap", "deleteTexture", "createFramebuffer", "bindFramebuffer", "framebufferTexture2D", "framebufferRenderbuffer", "checkFramebufferStatus", "deleteFramebuffer", "createRenderbuffer", "bindRenderbuffer", "renderbufferStorage", "deleteRenderbuffer", "drawElements", "scissor", "enable", "disable", "isEnabled", "blendFunc", "blendFuncSeparate", "blendEquation", "blendEquationSeparate", "blendColor", "depthFunc", "depthMask", "depthRange", "clearDepth", "clearStencil", "stencilFunc", "stencilFuncSeparate", "stencilOp", "stencilOpSeparate", "stencilMask", "stencilMaskSeparate", "cullFace", "frontFace", "lineWidth", "polygonOffset", "sampleCoverage", "hint", "colorMask", "pixelStorei", "disableVertexAttribArray", "flush", "deleteShader", "deleteProgram", "deleteBuffer", "detachShader", "validateProgram", "createVertexArray", "bindVertexArray", "deleteVertexArray", "isShader", "isProgram", "isBuffer", "isTexture", "isFramebuffer", "isRenderbuffer", "isVertexArray"]
+null_ret = ["getShaderPrecisionFormat", "createShader", "createProgram", "createBuffer", "getUniformLocation", "getActiveUniform", "getActiveAttrib", "createTexture", "createFramebuffer", "createRenderbuffer", "createVertexArray"]
+overloads = ["bufferData", "readPixels", "texImage2D", "texSubImage2D", "uniform1fv", "uniform1iv", "uniform2fv", "uniform2iv", "uniform3fv", "uniform3iv", "uniform4fv", "uniform4iv", "uniformMatrix2fv", "uniformMatrix3fv", "uniformMatrix4fv"]
+
+[WebGLObject]
+members = []
+
+[WebGLActiveInfo]
+members = ["size", "type", "name"]
+
+[WebGLBuffer]
+members = []
+
+[WebGLFramebuffer]
+members = []
+
+[WebGLProgram]
+members = []
+
+[WebGLQuery]
+members = []
+
+[WebGLRenderbuffer]
+members = []
+
+[WebGLSampler]
+members = []
+
+[WebGLShader]
+members = []
+
+[WebGLShaderPrecisionFormat]
+members = ["rangeMin", "rangeMax", "precision"]
+
+[WebGLSync]
+members = []
+
+[WebGLTexture]
+members = []
+
+[WebGLTransformFeedback]
+members = []
+
+[WebGLUniformLocation]
+members = []
+
+[WebGLVertexArrayObject]
+members = []
+
+[WebGLVertexArrayObjectOES]
+members = []
+
+[WebGLContextEvent]
+members = ["constructor", "statusMessage"]
+
+# IndexedDB (Blink `modules/indexeddb`, ADR 073): `untra_dom::idb`, база — `untra_web::idb::IdbHost`.
+[IDBFactory]
+members = ["open", "deleteDatabase", "databases", "cmp"]
+pending = ["databases"]
+
+[IDBRequest]
+event_handlers = true
+members = ["result", "error", "source", "transaction", "readyState"]
+null_ret = ["error", "transaction"]
+
+[IDBOpenDBRequest]
+event_handlers = true
+
+[IDBDatabase]
+event_handlers = true
+members = ["name", "version", "objectStoreNames", "transaction", "close", "createObjectStore", "deleteObjectStore"]
+
+[IDBTransaction]
+event_handlers = true
+members = ["objectStoreNames", "mode", "durability", "db", "error", "objectStore", "commit", "abort"]
+null_ret = ["error"]
+
+[IDBObjectStore]
+members = ["name", "keyPath", "indexNames", "transaction", "autoIncrement", "put", "add", "delete", "clear", "get", "getKey", "getAll", "getAllKeys", "getAllRecords", "count", "openCursor", "openKeyCursor", "index", "createIndex", "deleteIndex"]
+
+[IDBIndex]
+members = ["name", "objectStore", "keyPath", "multiEntry", "unique", "get", "getKey", "getAll", "getAllKeys", "getAllRecords", "count", "openCursor", "openKeyCursor"]
+
+[IDBCursor]
+members = ["source", "direction", "key", "primaryKey", "request", "advance", "continue", "continuePrimaryKey", "update", "delete"]
+
+[IDBCursorWithValue]
+members = ["value"]
+
+[IDBKeyRange]
+members = ["lower", "upper", "lowerOpen", "upperOpen", "only", "lowerBound", "upperBound", "bound", "includes"]
+
+[IDBRecord]
+members = ["key", "primaryKey", "value"]
+
+[IDBVersionChangeEvent]
+members = ["constructor", "oldVersion", "newVersion", "dataLoss", "dataLossMessage"]
+
+# Объекты расширений WebGL (`getExtension`, `[LegacyNoInterfaceObject]`): экземпляры есть, члены —
+# заглушки формы (включение расширения — в `getExtension`, крейт `untra-webgl`).
+
+[ANGLEInstancedArrays]
+members = []
+
+[EXTBlendMinMax]
+members = []
+
+[EXTClipControl]
+members = []
+
+[EXTColorBufferFloat]
+members = []
+
+[EXTColorBufferHalfFloat]
+members = []
+
+[EXTConservativeDepth]
+members = []
+
+[EXTDepthClamp]
+members = []
+
+[EXTFloatBlend]
+members = []
+
+[EXTFragDepth]
+members = []
+
+[EXTPolygonOffsetClamp]
+members = []
+
+[EXTRenderSnorm]
+members = []
+
+[EXTsRGB]
+members = []
+
+[EXTShaderTextureLOD]
+members = []
+
+[EXTTextureCompressionBPTC]
+members = []
+
+[EXTTextureCompressionRGTC]
+members = []
+
+[EXTTextureFilterAnisotropic]
+members = []
+
+[EXTTextureMirrorClampToEdge]
+members = []
+
+[EXTTextureNorm16]
+members = []
+
+[KHRParallelShaderCompile]
+members = []
+
+[NVShaderNoperspectiveInterpolation]
+members = []
+
+[OESDrawBuffersIndexed]
+members = []
+
+[OESElementIndexUint]
+members = []
+
+[OESFboRenderMipmap]
+members = []
+
+[OESSampleVariables]
+members = []
+
+[OESShaderMultisampleInterpolation]
+members = []
+
+[OESStandardDerivatives]
+members = []
+
+[OESTextureFloat]
+members = []
+
+[OESTextureFloatLinear]
+members = []
+
+[OESTextureHalfFloat]
+members = []
+
+[OESTextureHalfFloatLinear]
+members = []
+
+[OESVertexArrayObject]
+members = ["createVertexArrayOES", "bindVertexArrayOES", "deleteVertexArrayOES", "isVertexArrayOES"]
+null_ret = ["createVertexArrayOES"]
+
+[OVRMultiview2]
+members = []
+
+[WebGLBlendFuncExtended]
+members = []
+
+[WebGLClipCullDistance]
+members = []
+
+[WebGLColorBufferFloat]
+members = []
+
+[WebGLCompressedTextureASTC]
+members = []
+
+[WebGLCompressedTextureETC]
+members = []
+
+[WebGLCompressedTextureETC1]
+members = []
+
+[WebGLCompressedTexturePVRTC]
+members = []
+
+[WebGLCompressedTextureS3TC]
+members = []
+
+[WebGLCompressedTextureS3TCsRGB]
+members = []
+
+[WebGLDebugRendererInfo]
+members = []
+
+[WebGLDebugShaders]
+members = []
+
+[WebGLDepthTexture]
+members = []
+
+[WebGLDrawBuffers]
+members = []
+
+[WebGLLoseContext]
+members = ["loseContext"]
+
+[WebGLMultiDraw]
+members = []
+
+[WebGLPolygonMode]
+members = []
+
+[WebGLProvokingVertex]
+members = []
+
+[WebGLRenderSharedExponent]
+members = []
+
+[WebGLStencilTexturing]
+members = []

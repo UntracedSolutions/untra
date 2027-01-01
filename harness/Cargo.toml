@@ -1,0 +1,36 @@
+[package]
+name = "untra-harness"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# Только для `./x lint` в dev: тот же набор признаков, что у тестов, — без второй сборки js, bindings, dom и page.
+testing = ["untra-page/testing"]
+
+[dependencies]
+untra-js.workspace = true
+untra-page.workspace = true
+untra-profile.workspace = true
+untra-input.workspace = true
+serde_json = "=1.0.154"
+sha2 = "=0.10.9"
+toml = "0.9"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+rcgen = { version = "0.14", default-features = false, features = ["crypto", "ring", "pem"] }
+# картинки `show-score`: IDAT снимков Chrome и окна Untra; версия — как у gfx
+flate2 = "=1.1.11"
+hpack = "0.3"
+# сжатые ответы сервера `capture`; версии — как у cli
+brotli = "=9.1.1"
+zstd = { version = "=0.14.4", default-features = false }
+# сырой сокет AF_PACKET без unsafe: ловушка любых выходов в proxyleak
+socket2 = { version = "=0.6.5", features = ["all"] }
+
+[dev-dependencies]
+workspace-hack = { version = "0.1", path = "../crates/workspace-hack" }
+untra-page = { workspace = true, features = ["testing"] }

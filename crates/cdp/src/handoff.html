@@ -1,0 +1,61 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>untra: проверка</title>
+<style>
+body{margin:0;background:#222;color:#eee;font:14px sans-serif}
+#bar{padding:6px 10px;display:flex;gap:12px;align-items:center}
+button{font:inherit;padding:4px 14px}
+img{display:block;max-width:100%;outline:0;user-select:none}
+</style>
+<div id="bar"><button id="done">Готово</button><span id="st">Пройдите проверку в окне ниже и нажмите «Готово».</span></div>
+<img id="v" tabindex="0" draggable="false" alt="">
+<script>
+const T = "{{TARGET}}", K = "{{TOKEN}}";
+const v = document.getElementById("v"), st = document.getElementById("st");
+const ws = new WebSocket("ws://" + location.host + "/devtools/page/" + T + "?t=" + K);
+let seq = 0, n = 0, vw = 0, vh = 0, busy = false, again = false, closed = false;
+const send = (method, params) => { if (ws.readyState === 1) ws.send(JSON.stringify({ id: ++seq, method, params })); };
+async function shot() {
+  if (closed) return;
+  if (busy) { again = true; return; }
+  busy = true;
+  try {
+    const r = await fetch("/handoff/" + T + "/shot?t=" + K + "&n=" + (++n), { cache: "no-store" });
+    if (r.ok) {
+      const s = (r.headers.get("X-Viewport") || "").split("x").map(Number);
+      if (s[0] > 0 && s[1] > 0) { vw = s[0]; vh = s[1]; }
+      const old = v.src;
+      v.src = URL.createObjectURL(await r.blob());
+      if (old.startsWith("blob:")) setTimeout(() => URL.revokeObjectURL(old), 1000);
+    } else if (r.status === 404) { closed = true; st.textContent = "Окно закрыто."; }
+  } catch (e) {}
+  busy = false;
+  if (again) { again = false; shot(); }
+}
+const soon = () => setTimeout(shot, 120);
+const at = e => { const b = v.getBoundingClientRect(); return { x: (e.clientX - b.left) * (vw || b.width) / b.width, y: (e.clientY - b.top) * (vh || b.height) / b.height }; };
+const mods = e => (e.altKey ? 1 : 0) | (e.ctrlKey ? 2 : 0) | (e.metaKey ? 4 : 0) | (e.shiftKey ? 8 : 0);
+const btn = e => ["left", "middle", "right", "back", "forward"][e.button] || "none";
+let lastMove = 0;
+v.addEventListener("mousemove", e => { const t = Date.now(); if (t - lastMove < 40) return; lastMove = t; send("Input.dispatchMouseEvent", { type: "mouseMoved", ...at(e), buttons: e.buttons, modifiers: mods(e) }); });
+v.addEventListener("mousedown", e => { v.focus(); e.preventDefault(); send("Input.dispatchMouseEvent", { type: "mousePressed", ...at(e), button: btn(e), buttons: e.buttons, clickCount: e.detail || 1, modifiers: mods(e) }); });
+v.addEventListener("mouseup", e => { e.preventDefault(); send("Input.dispatchMouseEvent", { type: "mouseReleased", ...at(e), button: btn(e), buttons: e.buttons, clickCount: e.detail || 1, modifiers: mods(e) }); soon(); });
+v.addEventListener("contextmenu", e => e.preventDefault());
+v.addEventListener("wheel", e => { e.preventDefault(); send("Input.dispatchMouseEvent", { type: "mouseWheel", ...at(e), deltaX: e.deltaX, deltaY: e.deltaY, modifiers: mods(e) }); soon(); }, { passive: false });
+const key = (type, e) => {
+  const printable = e.key.length === 1 && !e.ctrlKey && !e.metaKey;
+  const p = { type: type === "keyDown" && !printable ? "rawKeyDown" : type, key: e.key, code: e.code, windowsVirtualKeyCode: e.keyCode, nativeVirtualKeyCode: e.keyCode, modifiers: mods(e), autoRepeat: e.repeat };
+  if (type === "keyDown" && printable) p.text = e.key === "Enter" ? "\r" : e.key;
+  if (type === "keyDown" && e.key === "Enter") p.text = "\r";
+  send("Input.dispatchKeyEvent", p);
+};
+document.addEventListener("keydown", e => { if (e.target.id === "done") return; e.preventDefault(); key("keyDown", e); });
+document.addEventListener("keyup", e => { if (e.target.id === "done") return; e.preventDefault(); key("keyUp", e); soon(); });
+document.getElementById("done").onclick = async () => {
+  const r = await fetch("/handoff/" + T + "/done?t=" + K, { method: "POST" });
+  closed = true;
+  st.textContent = r.ok ? "Готово. Можно закрыть вкладку." : "Не вышло: окно уже закрыто.";
+};
+ws.onopen = () => { shot(); setInterval(shot, 500); };
+ws.onclose = () => { if (!closed) st.textContent = "Связь потеряна."; };
+</script>

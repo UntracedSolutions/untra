@@ -1,0 +1,7 @@
+popover shown => a+b+i,3,a1a/b1b|,0,-0null/-0null ; a,1,a1a/-0null|b+i,2,-0null/b1b
+popover shown, no fresh field => a+b,2,a1a/b1b|,0,-0null/-0null ; a+b,1,a1a/b1b|,1,-0null/-0null
+popover shown and hidden before => a+b+i,3,a1a/b1b|,0,-0null/-0null ; a,1,a1a/-0null|b+i,2,-0null/b1b
+dialog shown => a+b+i,3,a1a/b1b|,0,-0null/-0null ; a,1,a1a/-0null|b+i,2,-0null/b1b
+dialog shown modal => a+b+i,3,a1a/b1b|,0,-0null/-0null ; a,1,a1a/-0null|b+i,2,-0null/b1b
+dialog shown modal, no fresh field => a+b,2,a1a/b1b|,0,-0null/-0null ; a+b,1,a1a/b1b|,1,-0null/-0null
+dialog closed => a+b+i,3,a1a/b1b|,0,-0null/-0null ; a+b+i,1,a1a/b1b|,2,-0null/-0null

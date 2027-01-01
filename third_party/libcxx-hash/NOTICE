@@ -1,0 +1,11 @@
+Untra: заимствованный код libc++ (LLVM)
+
+crates/net/src/libcxx_hash.rs — перенос на Rust `__murmur2_or_cityhash<size_t, 64>`
+(CityHash64 в libc++) из libcxx/include/__functional/hash.h, лицензия
+"Apache License v2.0 with LLVM Exceptions" (SPDX: Apache-2.0 WITH LLVM-exception),
+текст — LICENSE в этом каталоге. Допускается ADR 010 (Apache-2.0).
+Источник: llvm-project, libcxx/include/__functional/hash.h (копия в сборке ANGLE
+третьей стороны Chromium 157, third_party/llvm/src). Изменения: перевод на Rust,
+только ветка 64 бита с `_LIBCPP_ABI_FIX_CITYHASH_IMPLEMENTATION`.
+Chromium собирается с `_LIBCPP_ABI_VERSION 2` (buildtools/third_party/libc++/__config_site:21),
+поэтому исправление включено.

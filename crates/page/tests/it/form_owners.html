@@ -1,0 +1,45 @@
+<!DOCTYPE html><body><script>
+var R=[];function S(x){if(x===null||x===undefined)return String(x);if(typeof x=='function')return 'function '+x.name;if(x instanceof Element)return '<'+x.localName+(x.id?'#'+x.id:'')+'>';if(Array.isArray(x))return '['+x.map(S).join(',')+']';if(typeof x=='object'){var t=Object.prototype.toString.call(x);if(t=='[object Object]')return JSON.stringify(x,(k,v)=>k&&v&&typeof v=='object'?S(v):v);return t+('length' in x&&typeof x.length=='number'?':'+[...Array.from(x)].map(S).join(','):'')}if(typeof x=='symbol')return x.toString();return typeof x=='string'?JSON.stringify(x):String(x)}
+function P(n,f){try{R.push(n+' => '+S(f()))}catch(e){R.push(n+' => !! '+(e&&e.name)+': '+(e&&e.message))}}
+function $(x){return document.getElementById(x)}
+</script><script>
+var N=f=>[...f.elements].map(e=>e.name).join('+');
+function I(n,a){var e=document.createElement('input');e.name=n;for(var k in a||{})e.setAttribute(k,a[k]);return e}
+function E(n,id){var e=document.createElement(n);if(id)e.id=id;return e}
+function T(id,target,html){var h=E('div',id),s=h.attachShadow({mode:'open'});s.innerHTML=html;s.referenceTarget=target;return [h,s]}
+P('referenceTarget',()=>'referenceTarget' in ShadowRoot.prototype);
+P('target stolen',()=>{var [h,s]=T('h1','g','<form id=g></form>'),i=I('w',{form:'h1'}),f=s.firstChild;document.body.append(h,i);var r=[N(f),S(f.w)];var d=E('div','g');s.prepend(d);r.push(N(f),i.form,S(f.w));d.remove();r.push(N(f),i.form===h);return r});
+P('target freed',()=>{var [h,s]=T('h2','g','<div id=g></div><form id=g></form>'),i=I('w',{form:'h2'}),f=s.lastChild;document.body.append(h,i);var r=[N(f)];s.firstChild.remove();r.push(N(f));s.prepend(E('p','g'));r.push(N(f));s.firstChild.id='z';r.push(N(f));return r});
+P('target chain',()=>{var [h,s]=T('h3','m',''),[m,t]=T('m','g','<form id=g></form>'),f=t.firstChild,i=I('w',{form:'h3'});s.append(m);document.body.append(h,i);var r=[N(f)];t.prepend(E('div','g'));r.push(N(f));t.firstChild.remove();r.push(N(f));s.prepend(E('div','m'));r.push(N(f));s.firstChild.id='';r.push(N(f));h.id='h3x';r.push(N(f));h.id='h3';r.push(N(f));return r});
+P('target changed',()=>{var [h,s]=T('h4','g','<form id=g></form><form id=k></form>'),i=I('w',{form:'h4'}),f=s.firstChild,k=s.lastChild;document.body.append(h,i);var r=[N(f),N(k)];s.referenceTarget='k';r.push(N(f),N(k));s.referenceTarget=null;r.push(N(f),N(k));return r});
+P('field in shadow',()=>{var [h,s]=T('h5',null,'<form id=g5></form><input name=in form=g5>'),i=I('w',{form:'g5'}),f=s.firstChild;document.body.append(h,i);var r=[N(f)];var g=E('form','g5');document.body.append(g);r.push(N(f),N(g));f.append(I('x'));r.push(N(f),N(g));h.remove();r.push(N(f));document.body.append(h);r.push(N(f));return r});
+P('nested',()=>{var a=E('form','n1'),b=E('form','n2'),i=I('i'),j=I('j',{form:'n1'}),k=I('k',{form:'n2'});b.append(i,j);a.append(b,k);document.body.append(a);var r=[N(a),N(b)];b.append(I('l'));r.push(N(a),N(b));a.append(I('m'));r.push(N(a),N(b));document.body.append(b);r.push(N(a),N(b));a.remove();r.push(N(a),N(b));return r});
+P('empty form attr',()=>{var a=E('form','e1'),i=I('i',{form:''}),j=I('j');a.append(i,j);document.body.append(a);var r=[N(a),i.form];a.append(I('k'));r.push(N(a));a.id='';r.push(N(a),i.form);i.removeAttribute('form');r.push(N(a));i.setAttribute('form','');r.push(N(a));a.remove();r.push(N(a));return r});
+P('field to other document',()=>{var d=document.implementation.createHTMLDocument(''),a=E('form','d1'),b=E('form','d1'),i=I('i',{form:'d1'});document.body.append(a,i);d.body.append(b);var r=[N(a),N(b)];d.body.append(i);r.push(N(a),N(b));b.append(I('j'));r.push(N(a),N(b));document.body.prepend(i);r.push(N(a),N(b));return r});
+P('form to other document',()=>{var d=document.implementation.createHTMLDocument(''),a=E('form','d2'),i=I('i',{form:'d2'}),j=I('j',{form:'d2'});a.append(I('own'));document.body.append(a,i);d.body.append(j);var r=[N(a)];d.body.append(a);r.push(N(a));a.append(I('k'));r.push(N(a));d.adoptNode(a);r.push(N(a));document.body.append(a);r.push(N(a));return r});
+var O=(id)=>{var a=E('form',id),i=I('w',{form:id});document.body.append(a,i);a.w;i.name='x';return [a,i]};
+P('past outside renamed',()=>{var [a,i]=O('p1');return [a.w===i,a.x===i]});
+P('past outside removed',()=>{var [a,i]=O('p2');i.remove();document.body.append(i);return [a.w,a.x===i]});
+P('past outside removed and read',()=>{var [a,i]=O('p3');i.remove();var r=[a.w];document.body.append(i);r.push(a.w,a.x===i);return r});
+P('past outside in subtree',()=>{var [a,i]=O('p4');var d=E('div');document.body.append(d);d.append(i);a.x;i.name='y';d.remove();document.body.append(d);return [a.w,a.x,a.y===i]});
+P('past outside replaceChildren',()=>{var a=E('form','p5'),d=E('div'),i=I('w',{form:'p5'});d.append(i);document.body.append(a,d);a.w;i.name='x';d.replaceChildren();d.append(i);return [a.w,a.x===i]});
+P('past form attr away',()=>{var [a,i]=O('p6');i.setAttribute('form','other');i.setAttribute('form','p6');return [a.w,a.x===i]});
+P('past form attr same',()=>{var [a,i]=O('p7');i.setAttribute('form','p7');return [a.w===i]});
+P('past form attr removed',()=>{var [a,i]=O('p8');i.removeAttribute('form');i.setAttribute('form','p8');return [a.w,a.x===i]});
+P('past inside form attr',()=>{var a=E('form','p9'),i=I('w');a.append(i);document.body.append(a);a.w;i.name='x';i.setAttribute('form','p9');var r=[a.w===i];i.setAttribute('form','no');i.removeAttribute('form');r.push(a.w,a.x===i);return r});
+P('past form id',()=>{var [a,i]=O('p10');a.id='zz';a.id='p10';return [a.w,a.x===i]});
+P('past form removed',()=>{var [a,i]=O('p11'),k=I('own');a.append(k);a.own;k.name='mine';a.remove();document.body.append(a);return [a.w,a.x===i,a.own===k]});
+P('past both removed',()=>{var a=E('form','p12'),d=E('div'),i=I('w',{form:'p12'}),k=I('v',{form:'p12'});a.append(k);d.append(a,i);document.body.append(d);a.w;a.v;i.name='x';k.name='u';d.remove();document.body.append(d);return [a.w,a.v===k,a.x===i,a.u===k]});
+P('past other document',()=>{var [a,i]=O('p13');document.implementation.createHTMLDocument('').body.append(i);document.body.append(i);return [a.w,a.x===i]});
+P('past in shadow host',()=>{var h=E('div'),s=h.attachShadow({mode:'open'});s.innerHTML='<form id=q></form><input name=w form=q>';document.body.append(h);var f=s.firstChild,i=s.lastChild;f.w;i.name='x';h.remove();document.body.append(h);return [f.w,f.x===i]});
+P('past stolen by two',()=>{var [a,i]=O('p15');var d=E('div');d.append(E('i','p15'),E('i','p15'));document.body.prepend(d);d.remove();return [a.w,a.x===i]});
+P('past stolen by nested',()=>{var [a,i]=O('p16');var d=E('div','p16');d.append(E('i','p16'));document.body.prepend(d);d.remove();return [a.w,a.x===i]});
+P('past stolen after',()=>{var [a,i]=O('p17');var d=E('div');d.append(E('i','p17'),E('i','p17'));document.body.append(d);d.remove();return [a.w===i,a.x===i]});
+P('past stolen by id change',()=>{var d=E('div'),e=E('i');document.body.append(d);var a=E('form','p18'),i=I('w',{form:'p18'});d.append(a);document.body.append(i);a.w;i.name='x';d.id='p18';d.id='';var r=[a.w,a.x===i];a.before(e);i.name='y';e.id='p18';e.id='';r.push(a.x,a.y===i);return r});
+P('past stolen through target',()=>{var [h,s]=T('h6','g','<form id=g></form>'),i=I('w',{form:'h6'}),f=s.firstChild;document.body.append(h,i);f.w;i.name='x';var d=E('div');d.append(E('i','g'),E('i','g'));s.prepend(d);d.remove();var r=[f.w,f.x===i];i.name='y';d=E('div','h6');document.body.prepend(d);d.remove();r.push(f.x,f.y===i);return r});
+P('past detached form',()=>{var a=E('form'),k=I('w',{form:'zz'});a.append(k);var r=[a.w===k];k.name='x';document.body.append(a);r.push(a.x);k.removeAttribute('form');r.push(a.w,a.x===k);return r});
+P('past detached form, attr later',()=>{var a=E('form'),k=I('w');a.append(k);a.w;k.name='x';k.setAttribute('form','zz');var r=[a.w===k],d=E('div');d.append(a);document.body.append(d);k.removeAttribute('form');r.push(a.w,a.x===k);return r});
+P('past detached form, own id',()=>{var a=E('form','p19'),k=I('w',{form:'p19'});a.append(k);a.w;k.name='x';document.body.append(a);return [a.w===k,a.x===k]});
+P('past detached form in shadow',()=>{var h=E('div'),s=h.attachShadow({mode:'open'});s.innerHTML='<form><input name=w form=zz></form>';var a=s.firstChild,k=a.firstChild;a.w;k.name='x';document.body.append(h);k.removeAttribute('form');return [a.w,a.x===k]});
+P('past stolen id',()=>{var [a,i]=O('p14');var d=E('div','p14');document.body.prepend(d);d.remove();return [a.w,a.x===i]});
+</script>

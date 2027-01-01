@@ -1,0 +1,44 @@
+[package]
+name = "untra-launcher"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+# Крейт с `unsafe` вне ядра JS (как `untra-webgl`): вызовы kernel32 (LoadLibraryExW, GetProcAddress) и вызов
+# экспорта движка. Без `[lints] workspace = true` (там `forbid`); вместо этого `deny` + обоснование у каждого блока.
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+undocumented_unsafe_blocks = "deny"
+
+[[bin]]
+name = "untra-launcher"
+path = "src/main.rs"
+
+# Тестовые DLL: настоящий LoadLibrary в тестах (`tests/windows_load.rs`). Собираются `cargo test` вместе с тестами.
+[[example]]
+name = "dll_ok"
+path = "examples/dll_ok.rs"
+crate-type = ["cdylib"]
+
+[[example]]
+name = "dll_nomain"
+path = "examples/dll_nomain.rs"
+crate-type = ["cdylib"]
+
+[[example]]
+name = "dll_badver"
+path = "examples/dll_badver.rs"
+crate-type = ["cdylib"]
+
+[[example]]
+name = "dll_badabi"
+path = "examples/dll_badabi.rs"
+crate-type = ["cdylib"]
+
+[[example]]
+name = "dll_dep"
+path = "examples/dll_dep.rs"
+crate-type = ["cdylib"]

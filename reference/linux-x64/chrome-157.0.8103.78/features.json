@@ -1,0 +1,53 @@
+{
+  "features": {
+    "AttributionReporting": {
+      "present": 0,
+      "source": true,
+      "state": false,
+      "total": 5
+    },
+    "FencedFrames": {
+      "present": 0,
+      "source": true,
+      "state": false,
+      "total": 4
+    },
+    "HrefTranslate": {
+      "present": 1,
+      "source": false,
+      "state": true,
+      "total": 1
+    },
+    "PaymentMethodChangeEvent": {
+      "present": 4,
+      "source": false,
+      "state": true,
+      "total": 4
+    },
+    "PaymentRequest": {
+      "present": 39,
+      "source": false,
+      "state": true,
+      "total": 39
+    },
+    "TopicsAPI": {
+      "present": 0,
+      "source": true,
+      "state": false,
+      "total": 3
+    },
+    "TouchEventFeatureDetection": {
+      "present": 0,
+      "source": true,
+      "state": false,
+      "total": 20
+    },
+    "XSLT": {
+      "present": 0,
+      "source": true,
+      "state": false,
+      "total": 1
+    }
+  },
+  "platform": "Linux"
+}

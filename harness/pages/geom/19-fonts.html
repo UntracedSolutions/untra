@@ -1,0 +1,32 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>fonts</title>
+<style>
+body { margin: 10px; width: 700px; }
+p { margin: 4px 0; }
+.ds { font-family: 'DejaVu Sans'; } .dse { font-family: 'DejaVu Serif'; } .dm { font-family: 'DejaVu Sans Mono'; }
+.u { font-family: Ubuntu; } .um { font-family: 'Ubuntu Mono'; } .us { font-family: 'Ubuntu Sans'; } .usm { font-family: 'Ubuntu Sans Mono'; }
+.ss { font-family: sans-serif; } .se { font-family: serif; } .mo { font-family: monospace; } .cu { font-family: cursive; } .fa { font-family: fantasy; } .sy { font-family: system-ui; }
+.unk { font-family: NoSuchFontAnywhere, serif; }
+.w1 { font-weight: 100; } .w3 { font-weight: 300; } .w5 { font-weight: 500; } .w7 { font-weight: 700; } .w9 { font-weight: 900; }
+.it { font-style: italic; } .ob { font-style: oblique; } .sc { font-variant: small-caps; }
+.s9 { font-size: 9px; } .s12 { font-size: 12px; } .s18 { font-size: 18px; } .s24 { font-size: 24px; } .s32 { font-size: 32px; } .s48 { font-size: 48px; }
+.xs { font-size: x-small; } .lg { font-size: large; } .xxl { font-size: xx-large; } .sm { font-size: smaller; } .lr { font-size: larger; }
+.tt { text-transform: uppercase; }
+</style>
+<p class="ds">DejaVu Sans: The quick brown fox jumps over the lazy dog 0123456789</p>
+<p class="dse">DejaVu Serif: The quick brown fox jumps over the lazy dog 0123456789</p>
+<p class="dm">DejaVu Sans Mono: The quick brown fox jumps over the lazy dog</p>
+<p class="u">Ubuntu: The quick brown fox jumps over the lazy dog</p>
+<p class="um">Ubuntu Mono: The quick brown fox jumps over the lazy dog</p>
+<p class="us">Ubuntu Sans: The quick brown fox jumps over the lazy dog</p>
+<p class="usm">Ubuntu Sans Mono: The quick brown fox jumps over the lazy dog</p>
+<p class="ss">sans-serif generic</p><p class="se">serif generic</p><p class="mo">monospace generic</p><p class="cu">cursive generic</p><p class="fa">fantasy generic</p><p class="sy">system-ui</p><p class="unk">unknown family falls back</p>
+<p class="ds"><span class="w1">100</span> <span class="w3">300</span> <span class="w5">500</span> <span class="w7">700</span> <span class="w9">900</span> <span class="it">italic</span> <span class="ob">oblique</span> <span class="sc">Small Caps</span> <span class="tt">upper</span></p>
+<p class="dse"><span class="w7 it">bold italic serif</span> <span class="sc w7">Bold Small Caps</span></p>
+<p class="ss"><span class="s9">9px</span> <span class="s12">12px</span> <span class="s18">18px</span> <span class="s24">24px</span> <span class="s32">32px</span> <span class="s48">48px</span></p>
+<p class="se"><span class="xs">x-small</span> <span class="lg">large</span> <span class="xxl">xx-large</span> <span class="sm">smaller</span> <span class="lr">larger</span></p>
+<p class="ds">Unicode: Съешь же ещё этих мягких французских булок, Ελληνικά, ½ € ™ — «quotes» “curly” ffi fl</p>
+<pre>pre default monospace 13px
+  second line</pre>
+<p class="ds" style="font: italic small-caps bold 20px/30px 'DejaVu Serif'">Font shorthand</p>

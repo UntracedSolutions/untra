@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><style>
+body { margin: 10px; font: 16px "DejaVu Sans"; }
+.rl { writing-mode: vertical-rl; }
+.lr { writing-mode: vertical-lr; }
+.slr { writing-mode: sideways-lr; }
+.srl { writing-mode: sideways-rl; }
+.c { height: 150px; border: 2px solid; padding: 1px 3px 5px 7px; margin: 4px 6px 8px 10px; }
+.b { width: 20px; height: 30px; margin: 1px 2px 3px 4px; border-left: 5px solid; padding-top: 6px; }
+.box { inline-size: 120px; block-size: 50px; margin-block: 6px; padding-inline-start: 10px; }
+</style></head><body>
+<div class="rl c" id="rl"><div class="b" id="rl1"></div><div class="b" id="rl2" style="height: auto"></div><div id="rl3" style="width: 10px; margin-block: 5px 7px"></div></div>
+<div class="lr c" id="lr"><div class="b" id="lr1"></div><div class="b" id="lr2" style="height: auto"></div><div class="box" id="lr3"></div></div>
+<div class="slr c" id="slr"><div class="b" id="slr1"></div><div class="b" id="slr2" style="height: auto"></div><div class="box" id="slr3"></div></div>
+<div class="srl c" id="srl"><div class="b" id="srl1"></div><div class="box" id="srl2"></div></div>
+<div id="line"><div class="rl" id="ib" style="display: inline-block; height: 100px; border: 1px solid; vertical-align: top"><div id="ib1" style="width: 25px; height: 40px"></div></div><div class="lr" id="ib2" style="display: inline-block; vertical-align: top; height: 80px; padding: 3px; margin-left: 4px"><div id="ib3" style="width: 15px"></div><div id="ib4" style="width: 10px; height: 30px; margin-top: auto"></div></div></div>
+<div class="rl" id="auto" style="border: 1px solid; margin-top: 5px"><div id="a1" style="width: 30px; margin: 0 8px"></div><div id="a2" style="width: 12px; height: 700px"></div></div>
+<div class="rl" id="flex" style="display: flex; height: 120px; gap: 6px; border: 1px dashed"><div id="f1" style="padding: 4px; width: 20px; height: 30px"></div><div id="f2" style="padding: 4px; width: 30px; flex: 1"></div><div id="f3" style="width: 15px; height: 20px; align-self: center"></div></div>
+<div class="rl" id="hfix" style="height: 100px; width: 200px"><div id="hor" style="writing-mode: horizontal-tb; width: 50px; height: 30px; margin: 5px"></div><div id="hor2" style="writing-mode: horizontal-tb; height: 20px; border: 1px solid"></div><div id="hor3" style="height: 30px; width: 40px"></div></div>
+<div class="box" id="hbox"></div>
+<div class="lr" id="nest" style="height: 90px"><div class="rl" id="nest1" style="height: 50px; width: 40px; margin-left: 3px"><div id="nest2" style="width: 10px; height: 15px"></div></div><div id="nest3" style="width: 20px"></div></div>
+</body></html>
+<!--
+800x600
+rl: 20, 10, 92, 160
+rl1: 80, 14, 25, 36
+rl2: 51, 14, 25, 146
+rl3: 36, 13, 10, 150
+lr: 20, 178, 134, 160
+lr1: 33, 182, 25, 36
+lr2: 62, 182, 25, 146
+lr3: 93, 181, 50, 130
+slr: 20, 346, 134, 160
+slr1: 33, 460, 25, 36
+slr2: 62, 350, 25, 146
+slr3: 93, 369, 50, 130
+srl: 20, 514, 103, 160
+srl1: 91, 518, 25, 36
+srl2: 35, 517, 50, 130
+line: 10, 682, 780, 102
+ib: 10, 682, 27, 102
+ib1: 11, 683, 25, 40
+ib2: 41, 682, 31, 86
+ib3: 44, 685, 15, 80
+ib4: 59, 735, 10, 30
+auto: 10, 789, 60, 702
+a1: 31, 790, 30, 700
+a2: 11, 790, 12, 700
+flex: 10, 1491, 40, 122
+f1: 21, 1492, 28, 38
+f2: 11, 1536, 38, 50
+f3: 22.5, 1592, 15, 20
+hfix: 10, 1613, 200, 100
+hor: 155, 1618, 50, 30
+hor2: 148, 1613, 2, 22
+hor3: 108, 1613, 40, 30
+hbox: 10, 1719, 130, 50
+nest: 10, 1775, 63, 90
+nest1: 13, 1775, 40, 50
+nest2: 43, 1775, 10, 15
+nest3: 53, 1775, 20, 90
+-->

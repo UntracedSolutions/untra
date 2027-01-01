@@ -1,0 +1,40 @@
+# Срез теста формы (tests/shape.rs). Модель — весь IDL Chromium (как у привязок
+# страницы), срез — свой: тест не зависит от роста `implemented.toml`.
+# `idl` здесь нельзя. Жадный набор — как у страницы (ADR 018 п. 7).
+
+[Window]
+eager = true
+members = ["document", "structuredClone"]
+
+[EventTarget]
+eager = true
+members = ["addEventListener"]
+
+[Node]
+eager = true
+members = []
+
+[Document]
+eager = true
+members = ["documentElement"]
+
+# Отражённые атрибуты по IDL Blink (ADR 026): хук `ContentAttributes` у макета.
+[Element]
+reflect = true
+members = ["getAttribute"]
+
+[HTMLElement]
+reflect = true
+members = []
+
+[Event]
+members = ["type"]
+
+# Словарь с членом «никогда» (`RequestInit.adAuctionHeaders`, признак выключен):
+# член не читается, словарь поддержан.
+[Request]
+members = ["constructor", "method"]
+
+# Глобальный объект воркера (ADR 043 п. 3): вид `DedicatedWorkerGlobalScope`.
+[DedicatedWorkerGlobalScope]
+members = []

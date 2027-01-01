@@ -1,0 +1,94 @@
+=== solid
+<!DOCTYPE html><body style="margin:0;background:#2a7"><div style="position:absolute;left:10px;top:8px;width:30px;height:20px;background:#d40"></div><div style="position:absolute;right:0;bottom:0;width:12px;height:12px;background:#00c"></div>
+=== cross-in-shadow
+<!DOCTYPE html><body style="margin:0;background:#246"><div id="h"></div><script>
+h.attachShadow({ mode: 'closed' }).innerHTML = '<div style="width:50px;height:30px;background:#fc0"></div>';
+</script>
+=== clear
+<!DOCTYPE html><body style="margin:0"><div style="width:40px;height:30px;background:#d40"></div>
+=== half
+<!DOCTYPE html><body style="margin:0;background:rgba(0,0,255,.5)"><div style="width:20px;height:20px;background:#d40"></div>
+=== nested
+<!DOCTYPE html><style>iframe{position:absolute;border:0;width:40px;height:50px;top:10px}</style><body style="margin:0;background:#fff"><iframe src="/solid" style="left:5px"></iframe><iframe src="%CROSS%/solid" style="left:52px"></iframe>
+=== scroll
+<!DOCTYPE html><style>html{overflow:hidden}div{height:40px}</style><body style="margin:0;background:#fff"><div style="background:#a00"></div><div style="background:#0a0"></div><div style="background:#00a"></div><div style="background:#aa0"></div><div style="height:500px"></div><script>scrollTo(0, 50)</script>
+=== anchor
+<!DOCTYPE html><style>html{overflow:hidden}</style><body style="margin:0;background:#fff"><div style="height:300px;background:#a00"></div><div id="t" style="height:30px;background:#0a0"></div><div style="height:500px;background:#00a"></div>
+=== fixed
+<!DOCTYPE html><style>html{overflow:hidden}</style><body style="margin:0;background:linear-gradient(#fff 40px,#f9c 40px) fixed"><div style="margin-left:40px;width:20px;height:90px;background:#a00"></div><div style="height:500px"></div><div style="position:fixed;right:5px;top:5px;width:20px;height:20px;background:#00a"></div><script>scrollTo(0, 60)</script>
+=== fraction
+<!DOCTYPE html><body style="margin:0;background:#fff"><iframe src="/solid" style="position:absolute;left:10.4px;top:10.4px;border:0;width:60px;height:50px"></iframe>
+=== visible
+<!DOCTYPE html><body style="margin:0;visibility:visible;background:#2a7"><div style="visibility:visible;width:40px;height:30px;background:#d40"></div>
+=== top-z
+<!DOCTYPE html><body style="margin:0;background:#2a7"><div style="position:relative;z-index:99999;width:90px;height:60px;background:#d40"></div>
+=== big
+<!DOCTYPE html><style>html{overflow:hidden}</style><body style="margin:0;background:#fff"><div style="position:absolute;left:-40px;top:-30px;width:900px;height:70px;background:#d40"></div><div style="position:absolute;left:60px;top:60px;width:900px;height:900px;background:#00c"></div>
+=== dark
+<!DOCTYPE html><style>:root{color-scheme:dark}</style><body style="margin:0"><div style="width:40px;height:30px;background:#d40"></div>
+=== turned
+<!DOCTYPE html><body style="margin:0;background:#2a7"><div style="position:absolute;left:20px;top:20px;width:40px;height:20px;background:#d40;transform:rotate(90deg)"></div><div style="position:absolute;left:60px;top:10px;width:10px;height:10px;background:#00c;transform:scale(2)"></div>
+=== units
+<!DOCTYPE html><body style="margin:0;background:#fff"><div style="width:50vw;height:50vh;background:#d40"></div><div style="width:25%;height:20px;background:#00c"></div>
+=== text
+<!DOCTYPE html><style>@font-face{font-family:W;src:url(/font.woff2)}</style><body style="margin:0;background:#fff"><p style="margin:0;font:40px/60px W;color:#000">Rag</p>
+=== mix
+<!DOCTYPE html><body style="margin:0"><div style="position:absolute;left:10px;top:8px;width:40px;height:40px;background:#fd0"></div><div style="position:absolute;left:30px;top:20px;width:50px;height:40px;background:#0af;mix-blend-mode:multiply"></div>
+=== mix-ground
+<!DOCTYPE html><body style="margin:0;background:#eec"><div style="position:absolute;left:10px;top:8px;width:40px;height:40px;background:#fd0"></div><div style="position:absolute;left:30px;top:20px;width:50px;height:40px;background:#0af;mix-blend-mode:multiply"></div>
+=== root-mix
+<!DOCTYPE html><style>html{mix-blend-mode:difference}</style><body style="margin:0"><div style="width:50px;height:40px;background:#fd0"></div>
+=== root-mix-ground
+<!DOCTYPE html><style>html{mix-blend-mode:difference;background:#eec}</style><body style="margin:0"><div style="width:50px;height:40px;background:#fd0"></div>
+=== root-mix-half
+<!DOCTYPE html><style>html{mix-blend-mode:multiply;opacity:.6;background:rgba(0,0,255,.5)}</style><body style="margin:0"><div style="width:50px;height:40px;background:#fd0"></div>
+=== body-mix
+<!DOCTYPE html><style>html{background:#8a6}body{margin:0;height:50px;background:#eec;mix-blend-mode:multiply}</style><div style="width:50px;height:40px;background:#fd0"></div>
+=== root-invert
+<!DOCTYPE html><style>html{filter:invert(1)}body{margin:0;background:#eec}</style><div style="width:50px;height:40px;background:#fd0"></div>
+=== root-invert-clear
+<!DOCTYPE html><style>html{filter:invert(1)}body{margin:0}</style><div style="width:50px;height:40px;background:#fd0"></div>
+=== root-shadow
+<!DOCTYPE html><style>html{filter:drop-shadow(60px 45px 0 #808)}body{margin:0}</style><div style="width:50px;height:40px;background:#fd0"></div>
+=== root-half
+<!DOCTYPE html><style>html{opacity:.5;background:#eec}body{margin:0}</style><div style="width:50px;height:40px;background:#fd0"></div>
+=== root-invert-scrolled
+<!DOCTYPE html><style>html{overflow:hidden;filter:invert(1);background:#eec}body{margin:0}</style><div style="height:70px;background:#fd0"></div><div style="width:40px;height:300px;background:#0af"></div><script>scrollTo(0, 50)</script>
+=== root-invert-turned
+<!DOCTYPE html><style>html{transform-origin:0 0;transform:translate(20px,10px) scale(.5);filter:invert(1);background:#eec}body{margin:0}</style><div style="width:50px;height:40px;background:#fd0"></div>
+=== root-invert-fixed
+<!DOCTYPE html><style>html{overflow:hidden;filter:invert(1);background:#eec}body{margin:0}</style><div style="height:300px"></div><div style="position:fixed;right:10px;top:10px;width:30px;height:20px;background:#0af"></div><script>scrollTo(0, 40)</script>
+=== body-invert
+<!DOCTYPE html><style>body{margin:0;height:50px;background:#eec;filter:invert(1)}</style><div style="width:50px;height:40px;background:#fd0"></div>
+=== past-edge
+<!DOCTYPE html><style>html{overflow:hidden}div{position:absolute;width:40px;height:30px;background:#fd0}</style><body style="margin:0;background:#fff"><div style="left:-60px;top:8px;filter:drop-shadow(70px 0 0 #808)"></div><div style="left:80px;top:40px;filter:drop-shadow(-50px 10px 0 #06c)"></div>
+=== effects-nested
+<!DOCTYPE html><style>iframe{position:absolute;border:0;width:60px;height:50px;top:5px}</style><body style="margin:0;background:#fc8"><iframe src="/mix" style="left:5px;filter:invert(1)"></iframe><iframe src="%CROSS%/solid" style="left:45px;top:25px;mix-blend-mode:multiply"></iframe>
+=== frame-past-edge
+<!DOCTYPE html><style>html{overflow:hidden}iframe{position:absolute;border:0;width:50px;height:40px}</style><body style="margin:0;background:#fff"><iframe src="/solid" style="left:-70px;top:10px;filter:drop-shadow(85px 5px 0 #808)"></iframe>
+=== top-mix
+<!DOCTYPE html><body style="margin:0;background:#eec"><div id="d" popover style="position:absolute;margin:0;left:20px;top:10px;width:40px;height:30px;padding:0;border:0;outline:0;background:#0af;mix-blend-mode:difference"></div><style>::backdrop{background:none}</style><script>d.showPopover()</script>
+=== top-mix-clear
+<!DOCTYPE html><body style="margin:0"><div id="d" popover style="position:absolute;margin:0;left:20px;top:10px;width:40px;height:30px;padding:0;border:0;outline:0;background:#0af;mix-blend-mode:difference"></div><style>::backdrop{background:none}</style><script>d.showPopover()</script>
+=== shadow-outer
+<!DOCTYPE html><body style="margin:0;background:#fff"><div style="position:absolute;left:20px;top:15px;width:50px;height:35px;background:#48c;box-shadow:4px 5px 6px 2px #c00"></div>
+=== shadow-inset
+<!DOCTYPE html><body style="margin:0;background:#fff"><div style="position:absolute;left:10px;top:10px;width:80px;height:60px;background:#fd0;box-shadow:inset 6px 4px 8px 3px #048,inset -3px -3px #0a0"></div>
+=== shadow-cut
+<!DOCTYPE html><body style="margin:0;background:#fff"><div style="position:absolute;left:4px;top:4px;width:92px;height:72px;background:#48c;box-shadow:0 0 12px 9px #c00"></div>
+=== shadow-cut-clear
+<!DOCTYPE html><body style="margin:0"><div style="position:absolute;left:12px;top:12px;width:76px;height:56px;background:#48c8;box-shadow:0 0 14px 8px #c00"></div>
+=== shadow-scrolled
+<!DOCTYPE html><style>html{overflow:hidden}</style><body style="margin:0;background:#fff;height:500px"><div style="position:absolute;left:20px;top:10px;width:50px;height:35px;background:#48c;box-shadow:6px 20px 9px 4px #c00"></div><div style="position:absolute;left:30px;top:135px;width:50px;height:35px;background:#48c;box-shadow:0 -12px 8px #080"></div><script>scrollTo(0, 50)</script>
+=== shadow-fraction
+<!DOCTYPE html><body style="margin:0;background:#fff"><div style="position:absolute;left:20.3px;top:15.7px;width:50.5px;height:35.4px;background:#48c;box-shadow:2.4px 3.7px 4.5px 1.3px #c00"></div>
+=== shadow-nested
+<!DOCTYPE html><body style="margin:0;background:#fff"><iframe src="/shadow-cut" style="position:absolute;left:11px;top:9px;width:60px;height:50px;border:0;box-shadow:3px 3px 5px 2px #080"></iframe>
+=== shadow-text
+<!DOCTYPE html><style>@font-face { font-family: W; src: url(/font.woff2) }</style><body style="margin:0;background:#fff"><p style="margin:0;font:40px/60px W;color:#000;text-shadow:3px 4px 2px #f00,-20px 30px #08f">Rag</p>
+=== shadow-mask
+<!DOCTYPE html><body style="margin:0;background:#fff"><div style="position:absolute;inset:0;mask-image:linear-gradient(90deg,#000 20%,transparent 90%)"><div style="position:absolute;left:8px;top:8px;width:84px;height:40px;background:#48c;box-shadow:4px 5px 9px 7px #c00"></div></div>
+=== shadow-filter
+<!DOCTYPE html><body style="margin:0;background:#fff"><div style="position:absolute;inset:0;filter:invert(1)"><div style="position:absolute;left:8px;top:8px;width:84px;height:40px;background:#48c;box-shadow:4px 5px 9px 7px #c00;filter:drop-shadow(5px 6px 0 #080)"></div></div>
+=== shadow-blend
+<!DOCTYPE html><html style="height:100%"><body style="margin:0;height:100%;background:linear-gradient(90deg,#c84 50%,#8ce 0)"><div style="position:absolute;left:8px;top:8px;width:84px;height:40px;background:#48c;box-shadow:4px 5px 9px 7px #c00;mix-blend-mode:multiply"></div>
