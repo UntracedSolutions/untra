@@ -15,7 +15,7 @@ use crate::netloader::NetLoader;
 const FLAGS: &[&str] = &[
     "--profile", "--identity", "--ca-file", "--session", "--proxy", "--proxy-auth-file", "--proxy-bypass", "--allow-private",
     "--handoff", "--handoff-port", "--handoff-bind", "--handoff-allow-remote", "--engine", "--script-timeout-ms", "--resolve", "--print-config",
-    "--show",
+    "--show", "--upload-dir",
 ];
 
 /// Код 0 — ввод закрыт штатно; 1 — ошибка; 2 — неверные аргументы (в том числе нет профиля).
@@ -33,6 +33,7 @@ pub fn main(args: &[String]) -> Result<ExitCode, Usage> {
     let mut handoff: Option<crate::handoff::Opts> = None;
     let mut print = false;
     let mut show = false;
+    let mut upload_dir: Option<PathBuf> = None;
     let mut it = args.iter();
     while let Some(arg) = it.next() {
         let mut value = || {
@@ -99,6 +100,7 @@ pub fn main(args: &[String]) -> Result<ExitCode, Usage> {
             },
             "--print-config" => print = true,
             "--show" => show = true,
+            "--upload-dir" => upload_dir = Some(PathBuf::from(value()?)),
             other => return Err(crate::unknown_arg("mcp", other, FLAGS)),
         }
     }
@@ -136,6 +138,7 @@ pub fn main(args: &[String]) -> Result<ExitCode, Usage> {
             return Err(Usage);
         }
     };
+    let auth_file = proxy.auth_file();
     let proxy = match proxy.resolve() {
         Ok(p) => p,
         Err(e) => {
@@ -144,8 +147,21 @@ pub fn main(args: &[String]) -> Result<ExitCode, Usage> {
         }
     };
     let scrubber = proxy.clone();
+    let mut uploads = match upload_dir {
+        None => untra_mcp::UploadDir::working(),
+        Some(d) => match untra_mcp::UploadDir::new(&d) {
+            Ok(d) => Ok(d),
+            Err(e) => {
+                eprintln!("untra mcp: --upload-dir: {e}");
+                return Err(Usage);
+            }
+        },
+    };
+    for secret in session.iter().chain(&auth_file) {
+        uploads = uploads.map(|u| u.deny(secret));
+    }
     Ok(
-        match run(profile, ca, session, proxy, resolve, allow_private, Pages { script_timeout, process, handoff, show }) {
+        match run(profile, ca, session, proxy, resolve, allow_private, Pages { script_timeout, process, handoff, show, uploads }) {
             Ok(()) => ExitCode::SUCCESS,
             Err(e) => {
                 eprintln!("untra mcp: {}", scrubber.scrub(e));
@@ -181,7 +197,7 @@ fn client_config(args: &[String], proxy: crate::proxy::ProxyArgs) -> Result<Stri
                 }
                 check_value(key, value)?;
                 let value = match key.as_str() {
-                    "--profile" | "--ca-file" | "--session" | "--proxy-auth-file" => std::path::absolute(value)
+                    "--profile" | "--ca-file" | "--session" | "--proxy-auth-file" | "--upload-dir" => std::path::absolute(value)
                         .map_err(|e| format!("{key}: {e}"))?
                         .into_os_string()
                         .into_string()
@@ -246,6 +262,8 @@ struct Pages {
     handoff: Option<crate::handoff::Opts>,
     /// Окно просмотра страницы (`--show`).
     show: bool,
+    /// Каталог файлов для `upload` (`--upload-dir`).
+    uploads: Result<untra_mcp::UploadDir, String>,
 }
 
 fn run(
@@ -257,7 +275,7 @@ fn run(
     allow_private: bool,
     pages: Pages,
 ) -> Result<(), String> {
-    let Pages { script_timeout, process, handoff, show } = pages;
+    let Pages { script_timeout, process, handoff, show, uploads } = pages;
     let persistent = session.is_some();
     let read = |p: &PathBuf| std::fs::read(p).map_err(|e| format!("{}: {e}", p.display()));
     let text =
@@ -332,7 +350,7 @@ fn run(
             let engine = engine.clone();
             move || Box::new(engine.page())
         });
-        let mut server = untra_mcp::Untra::with_pages(client, crate::tabs::wrap(factory, Default::default()));
+        let mut server = untra_mcp::Untra::with_pages(client, crate::tabs::wrap(factory, Default::default())).with_uploads(uploads);
         if let Some(d) = spill {
             server = server.with_spill(d);
         }
@@ -367,7 +385,7 @@ fn run(
     });
     let on_close = crate::tabs::OnClose::default();
     let hub = show.as_ref().map(|s| s.hub().clone());
-    let mut server = untra_mcp::Untra::with_pages(client, crate::tabs::wrap_shown(factory, on_close.clone(), Some(tabs_storage), hub, Some(session_journal)));
+    let mut server = untra_mcp::Untra::with_pages(client, crate::tabs::wrap_shown(factory, on_close.clone(), Some(tabs_storage), hub, Some(session_journal))).with_uploads(uploads);
     if let Some(d) = spill {
         server = server.with_spill(d);
     }

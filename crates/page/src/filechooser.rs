@@ -4,7 +4,8 @@
 //! бы его, и страница не узнала бы об этом до выбора — событий нет и здесь.
 
 use crate::frames::Frames;
-use crate::{FrameId, Page};
+use crate::select::{matches, retarget};
+use crate::{FrameId, InputOutcome, Page};
 use std::cell::Cell;
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -36,9 +37,9 @@ thread_local! {
     static MODE: Cell<FileChooserMode> = const { Cell::new(FileChooserMode { suppress: false, cancel: false, report: false }) };
 }
 
-/// Ставит режим окна выбора страницы этого потока (действует и на следующие документы).
-pub fn set_file_chooser_mode(mode: FileChooserMode) {
-    MODE.set(mode);
+/// Ставит режим окна выбора страницы этого потока (действует и на следующие документы); возврат — прежний.
+pub fn set_file_chooser_mode(mode: FileChooserMode) -> FileChooserMode {
+    MODE.replace(mode)
 }
 
 /// Хозяин окна выбора страницы; неразобранные открытия — у её кадров ([`crate::frames::Inner::opened`]).
@@ -98,5 +99,42 @@ impl Page {
     pub fn set_file_input_files(&mut self, backend: u32, paths: &[PathBuf]) -> Result<(), String> {
         let field = self.with_backend_node(backend, |cx, n, _| untra_dom::set_files_from_paths(cx, n, paths))?;
         if field { Ok(()) } else { Err("Node is not a file input element".into()) }
+    }
+
+    /// Поле файлов ссылки `ref_id` — оно само или поле его `label`; `None` — другой элемент (кнопка, открывающая выбор).
+    pub fn file_field(&mut self, ref_id: u32) -> Result<Option<u32>, String> {
+        if !self.node_exists(ref_id) {
+            return Err(format!("node {ref_id} is not in the document"));
+        }
+        let mut refs = std::mem::take(&mut self.refs);
+        let r = self.with_scope(|scope, _| {
+            let cx = glue::cx(scope);
+            let node = refs.get(cx, ref_id).filter(|n| n.is_element())?;
+            let el = retarget(cx, node);
+            matches(cx, el, "input[type=file i]").then(|| refs.id_of(cx, el))
+        });
+        self.refs = refs;
+        Ok(r)
+    }
+
+    /// Выбор файлов `paths` человеком в поле `field` ([`Self::file_field`], [`Self::take_file_choosers`]). Чего окно выбора не
+    /// дало бы — ошибка до выбора: выключенное поле, несколько файлов без `multiple`, файл вместо каталога.
+    pub fn choose_files(&mut self, field: u32, paths: &[PathBuf]) -> Result<InputOutcome, String> {
+        let url = self.document_url();
+        let many = paths.len() > 1;
+        self.with_backend_node(field, |cx, n, _| {
+            if matches(cx, n, ":disabled") {
+                return Err("the file field is disabled".to_string());
+            }
+            if n.attribute(cx, "webkitdirectory").is_some() {
+                return Err("the field takes a directory, not files".into());
+            }
+            if many && n.attribute(cx, "multiple").is_none() {
+                return Err(format!("the field takes one file, {} given", paths.len()));
+            }
+            Ok(())
+        })??;
+        self.set_file_input_files(field, paths)?;
+        Ok(self.outcome(&url))
     }
 }

@@ -201,6 +201,7 @@ fn tools_list_has_page_tools_with_short_descriptions() {
             "snapshot",
             "tabs",
             "type",
+            "upload",
             "wait_for",
         ]
     );
@@ -271,6 +272,9 @@ fn every_tool_answer_reaches_a_client_that_prefers_structured_content() {
     see("type", json!({"ref": ref_of(&snap, "textbox"), "text": "abc", "mode": "fast"}), "no navigation");
     see("press_key", json!({"key": "Tab"}), "no navigation");
     see("scroll", json!({"dy": 10, "mode": "fast"}), "scroll");
+    see("evaluate", json!({"expression": "document.body.insertAdjacentHTML('beforeend', '<input type=file aria-label=pick>')"}), "");
+    let pick = see("snapshot", json!({"format": "aria"}), "pick");
+    see("upload", json!({"ref": ref_of(&pick, "pick"), "paths": ["Cargo.toml"], "mode": "fast"}), "chosen: Cargo.toml");
     see("screenshot", json!({}), "iVBORw0KGgo");
     see("pdf", json!({"path": pdf}), "saved: ");
     let _ = std::fs::remove_file(&pdf);
@@ -422,7 +426,7 @@ fn nav(m: &mut Mcp, url: String) {
     assert!(!err, "{text}");
 }
 
-fn eval(m: &mut Mcp, expr: &str) -> String {
+pub(super) fn eval(m: &mut Mcp, expr: &str) -> String {
     let (err, text, _) = m.call("evaluate", json!({"expression": expr}));
     assert!(!err, "{text}");
     text
@@ -552,7 +556,7 @@ pub(super) fn ref_of(snapshot: &str, needle: &str) -> u64 {
     tail.split(']').next().unwrap().parse().unwrap()
 }
 
-fn aria(m: &mut Mcp) -> String {
+pub(super) fn aria(m: &mut Mcp) -> String {
     let (err, text, _) = m.call("snapshot", json!({"format": "aria"}));
     assert!(!err, "{text}");
     text

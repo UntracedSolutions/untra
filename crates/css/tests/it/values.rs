@@ -1360,6 +1360,21 @@ fn scrollbar_color() {
     }
 }
 
+/// `CSSParserFastPaths`: `-internal-textarea-auto` — только в листе UA, `auto` — с флагом
+/// `CSSResizeAuto`.
+#[test]
+fn resize() {
+    for v in ["none", "both", "horizontal", "vertical", "block", "inline"] {
+        valid("resize", v, v);
+    }
+    for v in ["-internal-textarea-auto", "both both", "1px", ""] {
+        invalid("resize", v);
+        assert_eq!(ser_on("resize", v), None, "{v}");
+    }
+    invalid("resize", "auto");
+    assert_eq!(ser_on("resize", "auto").as_deref(), Some("auto"));
+}
+
 #[test]
 fn multicol_longhands() {
     valid("column-count", "auto", "auto");

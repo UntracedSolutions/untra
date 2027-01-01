@@ -11,7 +11,7 @@ workspace = true
 [dependencies]
 brotli-decompressor = "=6.3.1"
 flate2 = "=1.1.11"
-skia-safe = { version = "=0.157.0", default-features = false, features = ["binary-cache", "jpeg", "webp-decode", "textlayout", "pdf"] }
+skia-safe = { version = "=0.157.0", default-features = false, features = ["binary-cache", "jpeg", "webp", "textlayout", "pdf"] }
 skrifa = { version = "=0.48.0", default-features = false, features = ["std"] }
 untra-profile = { path = "../profile" }
 untra-rasterarch = { path = "../rasterarch" }

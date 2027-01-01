@@ -280,6 +280,10 @@ fn run(
         server.serve().await.map_err(|e| e.to_string())
     });
     on_exit();
+    if served.is_ok() {
+        // `Browser.close`: как по сигналу — страницу с бесконечным сценарием и начатые загрузки не ждём.
+        std::process::exit(0);
+    }
     served
 }
 

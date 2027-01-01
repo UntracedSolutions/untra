@@ -249,6 +249,33 @@ fn style_images_of_rendered_elements() {
     assert_eq!(eval(&mut p, "log.join()"), "load");
 }
 
+/// Изображения частей своих полос (`::-webkit-scrollbar-*`) грузятся, когда полоса есть: `scroll` —
+/// всегда, `auto` — при переполнении; часть с `display: none` и лишнее правило запроса не дают.
+/// Ожидания не сняты с Chrome: набор и порядок выведены из кода Blink (`CustomScrollbar::UpdateScrollbarPart`).
+#[test]
+fn style_images_of_own_scrollbars() {
+    let (mut p, server) = page(
+        "<style>.b{width:90px;height:60px}.b::-webkit-scrollbar{width:12px;height:12px}\
+         .s{overflow:scroll}.s::-webkit-scrollbar-button{background:url(button.png)}\
+         .s::-webkit-scrollbar-track{background:url(none.png);display:none}\
+         .s::-webkit-scrollbar-thumb:vertical{background:url(thumb.png)}\
+         .a{overflow:auto}.f::-webkit-scrollbar-thumb{background:url(full.png)}\
+         .e::-webkit-scrollbar-thumb{background:url(empty.png)}\
+         .v::-webkit-scrollbar-thumb{background:url(visible.png)}</style>",
+        "<div class='b s'></div><div class='b a f'><p style='height:300px'></div>\
+         <div class='b a e'></div><div class='b v'></div>",
+    );
+    idle(&mut p);
+    let images = |s: &Server| -> Vec<String> {
+        let seen = s.seen.lock().unwrap();
+        seen.iter().filter_map(|(u, _)| Some(u.strip_prefix("https://a.test/")?.strip_suffix(".png")?.to_owned())).collect()
+    };
+    assert_eq!(images(&server), ["button", "thumb", "full"]);
+    eval(&mut p, "document.querySelector('.e').innerHTML = '<p style=height:300px>'");
+    idle(&mut p);
+    assert_eq!(images(&server), ["button", "thumb", "full", "empty"]);
+}
+
 /// Изображения потомков контейнера запросов — после его раскладки: правило выбрано по размеру,
 /// лишних запросов нет, порядок — вне контейнеров, затем по контейнерам (и без `@container`).
 /// Снято в Chrome for Testing 157.0.8103.78 linux64, `Network.requestWillBeSent`.

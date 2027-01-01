@@ -195,7 +195,7 @@ impl Page {
     }
 }
 
-fn matches<'s>(cx: &mut Scope<'s, '_>, el: Gc<'s, Node>, selectors: &str) -> bool {
+pub(crate) fn matches<'s>(cx: &mut Scope<'s, '_>, el: Gc<'s, Node>, selectors: &str) -> bool {
     <Node as ElementMethods<Dom>>::matches(el, cx, selectors.into()).unwrap_or(false)
 }
 
@@ -213,7 +213,7 @@ fn visible<'s>(cx: &mut Scope<'s, '_>, el: Gc<'s, Node>) -> bool {
 
 /// Playwright `retarget(node, 'follow-label')`: вне полей — ближайшая кнопка или роль
 /// кнопки/флажка/переключателя; не элемент управления — `control` объемлющего `label`.
-fn retarget<'s>(cx: &mut Scope<'s, '_>, el: Gc<'s, Node>) -> Gc<'s, Node> {
+pub(crate) fn retarget<'s>(cx: &mut Scope<'s, '_>, el: Gc<'s, Node>) -> Gc<'s, Node> {
     let mut el = el;
     if !matches(cx, el, "input, textarea, select") {
         let up = <Node as ElementMethods<Dom>>::closest(el, cx, "button, [role=button], [role=checkbox], [role=radio]".into());

@@ -1,10 +1,10 @@
-﻿# V8 со сжатием указателей под Windows x64 — один раз из исходников (ADR 012, 116; release-checklist B6).
+﻿# V8 со сжатием указателей под Windows x64 — один раз из исходников (ADR 012, 116).
 # Готового ptrcomp-архива rusty_v8 для x86_64-pc-windows-msvc нет, поэтому V8_FROM_SOURCE=1 по дереву rusty_v8 с подмодулями.
 # Результат: <корень>\cache\v8\rusty_v8_ptrcomp_release_<цель>.lib и src_binding_ptrcomp_release_<цель>.rs;
 # дальше сборка Untra берёт их через RUSTY_V8_ARCHIVE / RUSTY_V8_SRC_BINDING_PATH (env.ps1).
 # Шаги идемпотентны: после обрыва запуск продолжает с места (клон докачивается, gn_out не чистится).
 #   -Stage fetch  — только исходники и инструменты сборки (сеть, без компиляции);
-#   -Stage build  — компиляция (тяжело: запускать по правилу нагрузки update-69);
+#   -Stage build  — компиляция (тяжело);
 #   -Stage all    — оба шага.
 param(
     [string]$Root = $env:UNTRA_WIN_ROOT,

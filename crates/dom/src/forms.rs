@@ -1198,44 +1198,21 @@ pub(crate) fn checked<'s>(cx: &mut Scope<'s, '_>, el: Gc<'s, Node>) -> bool {
 /// Запись «проверенности» (грязный флаг); `radio` в состоянии «проверен» снимает отметку
 /// у остальных кнопок группы.
 pub(crate) fn set_checked<'s>(cx: &mut Scope<'s, '_>, el: Gc<'s, Node>, value: bool) {
+    let was = checked(cx, el);
     update(cx, el, |s| {
         s.dirty_checked = true;
         s.checked = value;
     });
-    if value && input_type(cx, el) == "radio" {
-        uncheck_group(cx, el);
-    }
-}
-
-/// В группе радиокнопки `el` (без неё самой) есть отмеченная.
-pub(crate) fn radio_group_has_checked<'s>(cx: &mut Scope<'s, '_>, el: Gc<'s, Node>) -> bool {
-    let name = el.attribute(cx, "name").unwrap_or_default();
-    if name.is_empty() {
-        return false;
-    }
-    let owner = form_owner(cx, el);
-    let root = root_of(cx, el);
-    let mut cur = crate::node::next_in_tree(cx, root, root);
-    while let Some(n) = cur {
-        if !Gc::ptr_eq(n, el)
-            && n.is_html_element("input")
-            && input_type(cx, n) == "radio"
-            && n.attribute(cx, "name").as_deref() == Some(name.as_str())
-            && checked(cx, n)
-        {
-            let o = form_owner(cx, n);
-            let same = match (owner, o) {
-                (Some(a), Some(b)) => Gc::ptr_eq(a, b),
-                (None, None) => true,
-                _ => false,
-            };
-            if same {
-                return true;
+    if input_type(cx, el) == "radio" {
+        if value {
+            if !was {
+                crate::radio_group::group_checked(cx, el);
             }
+            uncheck_group(cx, el);
+        } else if was {
+            crate::radio_group::forget(cx, el);
         }
-        cur = crate::node::next_in_tree(cx, n, root);
     }
-    false
 }
 
 /// Группа радиокнопок: тот же владелец-форма (или оба без формы в одном дереве), то же
@@ -1371,6 +1348,9 @@ pub(crate) fn pre_activation<'s>(cx: &mut Scope<'s, '_>, el: Gc<'s, Node>) -> Op
                 s.dirty_checked = true;
                 s.checked = true;
             });
+            if !was {
+                crate::radio_group::group_checked(cx, el);
+            }
             let prev_radio = uncheck_group(cx, el);
             Some(Saved { prev_radio, ..saved })
         }
@@ -3193,7 +3173,16 @@ fn reset_control<'s>(cx: &mut Scope<'s, '_>, el: Gc<'s, Node>) {
     } else if el.is_html_element("input") || el.is_html_element("textarea") {
         crate::file_list::clear(cx, el);
         let old = if el.is_html_element("input") { input_value(cx, el) } else { String::new() };
+        let was = checked(cx, el);
         update(cx, el, reset_state);
+        // Blink `HTMLInputElement::ResetImpl` → `SetChecked`.
+        if input_type(cx, el) == "radio" {
+            match (was, checked(cx, el)) {
+                (true, false) => crate::radio_group::forget(cx, el),
+                (false, true) => crate::radio_group::group_checked(cx, el),
+                _ => {}
+            }
+        }
         // Значение по умолчанию записывается как новое: курсор — в конец.
         let len = if el.is_html_element("input") {
             let v = input_value(cx, el);

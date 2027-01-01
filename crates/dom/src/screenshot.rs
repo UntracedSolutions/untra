@@ -196,7 +196,7 @@ fn capture<'s>(cx: &mut Scope<'s, '_>, window: Gc<'s, Window>, p: &ScreenshotPar
             let mut items = paint_screen(l, tree, scroll, text.as_ref().map(|t| (t, scale)));
             // Снимок с `clip` Chrome снимает без полос окна, как и `captureBeyondViewport`.
             if p.clip.is_none() {
-                items.extend(l.window_scrollbars(scroll, None).map(PaintItem::Scrollbars));
+                items.extend(l.paint_window_scrollbars(scroll, None));
             }
             build(l, tree, items, area, (sx, sy))
         })
@@ -261,7 +261,7 @@ pub fn capture_frame<'s>(
             let _t = stages::span(Stage::Paint);
             l.paint_screen_with(tree, scroll, fresh, text.as_ref().map(|t| (t, scale)))
         };
-        items.extend(l.window_scrollbars(scroll, fresh).map(PaintItem::Scrollbars));
+        items.extend(l.paint_window_scrollbars(scroll, fresh));
         let mut fetch = |el: u32, src: ImageSource<'_>| image_for(tree, el, src, Reader::Viewer);
         let mut frame = |p: &untra_layout::PaintImages<'_>, r: &untra_layout::BoxRects| holes.item(tree, p, r).or_else(|| missing_outline(tree, p, r));
         let canvas = fresh.map_or_else(|| l.canvas_background(), |f| f.canvas_background());

@@ -583,10 +583,58 @@ pub(crate) fn scrollbar_thickness(s: &ComputedStyle, w: crate::ScrollbarWidths) 
     }
 }
 
+/// Размер части своей полосы: `height` или `width` с пределами (`LayoutCustomScrollbarPart::ComputeWidth`
+/// и `ComputeHeight`, layout_custom_scrollbar_part.cc:133): каждая длина усекается до целого
+/// физического px (`zoom` — зум раскладки), проценты — от `base`; `auto` и ключевые слова — `auto`.
+pub(crate) fn scrollbar_part_size(s: &ComputedStyle, height: bool, auto: f32, base: f32, zoom: f32) -> f32 {
+    if ident(s, P::Display) == Some(K::None) {
+        return 0.0;
+    }
+    let [size, min, max] = if height {
+        [P::Height, P::MinHeight, P::MaxHeight]
+    } else {
+        [P::Width, P::MinWidth, P::MaxWidth]
+    };
+    let compute = |p| {
+        let px = match lp(get(s, p)) {
+            Some(Lp::Px(n)) => n,
+            Some(Lp::Calc(c)) => crate::calc::resolve(c, base),
+            None => return auto,
+        };
+        LayoutUnit::from_f32(px * zoom).to_int() as f32 / zoom
+    };
+    let size = compute(size);
+    let max = match ident(s, max) {
+        Some(K::None) => size,
+        _ => compute(max),
+    };
+    let min = match ident(s, min) {
+        Some(K::Auto) => 0.0,
+        _ => compute(min),
+    };
+    size.min(max).max(min)
+}
+
+/// Поля части своей полосы вдоль оси, физические px: проценты — от 0 (`ComputeMargin`,
+/// layout_custom_scrollbar_part.cc:222).
+pub(crate) fn scrollbar_part_margins(s: &ComputedStyle, horizontal: bool, zoom: f32) -> [i32; 2] {
+    let sides = if horizontal { [P::MarginLeft, P::MarginRight] } else { [P::MarginTop, P::MarginBottom] };
+    sides.map(|p| match lp(get(s, p)) {
+        Some(Lp::Px(n)) => LayoutUnit::from_f32(n * zoom).round(),
+        Some(Lp::Calc(c)) => LayoutUnit::from_f32(crate::calc::resolve(c, 0.0) * zoom).round(),
+        None => 0,
+    })
+}
+
 /// `scrollbar-gutter`: `stable` и `both-edges`.
 pub(crate) fn scrollbar_gutter(s: &ComputedStyle) -> (bool, bool) {
     let w = words(get(s, P::ScrollbarGutter));
     (w.contains(&K::Stable), w.contains(&K::BothEdges))
+}
+
+/// `ComputedStyle::HasResize`.
+pub(crate) fn has_resizer(s: &ComputedStyle) -> bool {
+    !matches!(ident(s, P::Resize), None | Some(K::None))
 }
 
 fn safety(w: &[K]) -> AlignmentSafety {
@@ -857,6 +905,7 @@ fn box_style(s: &ComputedStyle, display: Display) -> Style {
         text_align: legacy_text_align(s),
         overflow: overflow(s),
         scrollbar_width: 0.0,
+        scrollbar_height: 0.0,
         float: float(s, rtl),
         clear: clear(s, rtl),
         position: position(s),

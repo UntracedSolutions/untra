@@ -68,6 +68,10 @@ mod top_layer;
 mod replaced_percent;
 #[path = "layout/ruby.rs"]
 mod ruby;
+#[path = "layout/custom_scrollbar.rs"]
+mod custom_scrollbar;
+#[path = "layout/scrollbar_axes.rs"]
+mod scrollbar_axes;
 #[path = "layout/scrollbar_intrinsic.rs"]
 mod scrollbar_intrinsic;
 #[path = "layout/scrollbar_paint.rs"]

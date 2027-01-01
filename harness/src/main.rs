@@ -226,8 +226,8 @@ impl Stats {
 
 const PERF_PAGES: &[(&str, usize)] = &[("empty", 0), ("nodes_5k", 5_000), ("nodes_100k", 100_000)];
 const TARGET_MB: f64 = 60.0;
-/// Шум пика RSS от файловых страниц бинаря при неизменном коде (ADR 062: замер 28,3–33,5 МБ).
-const RSS_FILE_NOISE: u64 = 6 * 1024 * 1024;
+/// Запас пика RSS на файловые страницы бинаря (ADR 062): файл вытесняется из кэша перед замером, разброс ~0,5 МБ.
+const RSS_FILE_NOISE: u64 = 5 * 1024 * 1024;
 
 /// Страница примерно на `nodes` узлов DOM (документ, doctype, html, head, body + div).
 fn perf_page(nodes: usize) -> String {
@@ -292,8 +292,28 @@ fn perf_dir(out: &mut Out) -> Option<PathBuf> {
     Some(dir)
 }
 
+/// Вытесняет файл из кэша страниц (Linux). Файловая часть RSS зависит от того, какими кусками файл лёг в кэш
+/// при записи: один и тот же бинарник давал 36 МБ на месте и 46 МБ в побайтной копии, после вытеснения — 33,2–33,6
+/// в обоих (ADR 062).
+fn evict_from_cache(file: &Path) -> Result<(), String> {
+    #[cfg(target_os = "linux")]
+    {
+        let f = std::fs::File::open(file).map_err(|e| e.to_string())?;
+        // грязные страницы не вытесняются: сначала запись на диск
+        f.sync_data().map_err(|e| e.to_string())?;
+        rustix::fs::fadvise(&f, 0, None, rustix::fs::Advice::DontNeed).map_err(|e| e.to_string())?;
+    }
+    #[cfg(not(target_os = "linux"))]
+    let _ = file;
+    Ok(())
+}
+
 fn measure(out: &mut Out) -> Option<BTreeMap<String, Stats>> {
     let dir = perf_dir(out)?;
+    if let Err(e) = evict_from_cache(&untra_bin()) {
+        out.line(format!("perf: файл untra не вытеснен из кэша страниц, замер пика RSS невозможен: {e}"));
+        return None;
+    }
     let mut res = BTreeMap::new();
     for (name, nodes) in PERF_PAGES {
         let mut runs = Vec::new();
@@ -479,7 +499,7 @@ fn perf_update(out: &mut Out) -> bool {
 }
 
 /// Сверка с базой: кучи и анонимная часть RSS не хуже чем на 10 %; пик RSS — на 10 %,
-/// а где есть анонимная часть — база + 6 МиБ шума файловых страниц + 10 % анонимной (ADR 062).
+/// а где есть анонимная часть — база + запас на файловые страницы + 10 % анонимной (ADR 062).
 fn perf_check(out: &mut Out) -> bool {
     let base = match read_baseline() {
         Ok(b) => b,

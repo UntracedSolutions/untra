@@ -94,7 +94,7 @@ impl ScrollbarHint {
             elements: self
                 .elements
                 .iter()
-                .filter_map(|(&i, &on)| Some((elements.get(i as usize).copied().flatten()?, on)))
+                .filter_map(|(&i, &kept)| Some((elements.get(i as usize).copied().flatten()?, kept)))
                 .collect(),
         }
     }
@@ -157,7 +157,7 @@ fn attempt<T: LayoutTree>(
     let window = scrollbar::Window::new(viewport, bars.as_ref(), bar_left);
     let mut b = BoxTree::resume(tree, text, &hint, *retained);
     b.renumber(change.elements, change.texts);
-    if !b.restart(window.inner) {
+    if !b.restart(styles, window.inner) {
         return Err(Refusal::Window);
     }
     if let Some(start) = start {

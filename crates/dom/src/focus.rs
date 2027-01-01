@@ -638,6 +638,7 @@ fn set_focused_element<'s>(cx: &mut Scope<'s, '_>, doc: Gc<'s, Node>, mut new: O
     }
     MOVES.set(MOVES.get() + 1);
     doc.ensure_rare(cx).focused.set(cx, Some(el));
+    crate::radio_group::focused(cx, doc, el);
     crate::user_state::focused(cx, doc, ty);
     crate::rendering::pseudo_state_changed(cx, doc);
     // Blink `Document::SetFocusedElement` → `UpdateSelectionOnFocus` до `focus`: выделение
@@ -807,9 +808,19 @@ fn own_focus_support<'s>(cx: &mut Scope<'s, '_>, el: Gc<'s, Node>) -> bool {
         )
 }
 
+/// Blink `RadioInputType::IsKeyboardFocusableSlow` у неотмеченной кнопки: в группе нет отмеченной,
+/// доступной с клавиатуры, и последней в фокусе была не другая кнопка.
+fn radio_takes_tab<'s>(cx: &mut Scope<'s, '_>, el: Gc<'s, Node>) -> bool {
+    if let Some(c) = crate::radio_group::checked_button(cx, el)
+        && tab_index(cx, c).is_some()
+    {
+        return false;
+    }
+    crate::radio_group::last_focused(cx, el).is_none_or(|l| Gc::ptr_eq(l, el))
+}
+
 /// Фокусируемость с клавиатуры (Blink `IsKeyboardFocusable`): фокусируемый элемент с
-/// `tabIndex` ≥ 0; у неотмеченной радиокнопки — только если в её группе нет отмеченной
-/// (Blink `RadioInputType::IsKeyboardFocusableSlow`, без учёта соседства в порядке обхода).
+/// `tabIndex` ≥ 0; у неотмеченной радиокнопки — ещё и [`radio_takes_tab`].
 fn tab_index<'s>(cx: &mut Scope<'s, '_>, el: Gc<'s, Node>) -> Option<i32> {
     if !focusable(cx, el) {
         return None;
@@ -826,7 +837,7 @@ fn tab_index<'s>(cx: &mut Scope<'s, '_>, el: Gc<'s, Node>) -> Option<i32> {
     if el.is_html_element("input")
         && crate::forms::input_type(cx, el) == "radio"
         && !crate::forms::checked(cx, el)
-        && crate::forms::radio_group_has_checked(cx, el)
+        && !radio_takes_tab(cx, el)
     {
         return None;
     }

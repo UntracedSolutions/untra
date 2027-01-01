@@ -1,4 +1,4 @@
-use untra_gfx::{DisplayList, Item, Pixels, Rect, Rgba, ScrollArrows, ScrollAxis, Scrollbars, rasterize};
+use untra_gfx::{DisplayList, Item, Pixels, Rect, Rgba, ScrollArrows, ScrollAxis, ScrollCorner, Scrollbars, rasterize};
 
 const WHITE: Rgba = Rgba::new(255, 255, 255, 255);
 const RED: Rgba = Rgba::new(255, 0, 0, 255);
@@ -16,6 +16,7 @@ fn bars(w: f32, h: f32) -> Scrollbars<'static> {
         track: YELLOW,
         arrows: ScrollArrows::Icons(None),
         resizer: false,
+        corner: ScrollCorner::Auto,
     }
 }
 
@@ -109,4 +110,22 @@ fn resizer_without_bars() {
     assert!((49..60).any(|x| (49..60).any(|y| dark(x, y))));
     assert!((0..60).all(|i| !dark(i, 45) && !dark(45, i)));
     assert_eq!(p.pixel(47, 47), Some(WHITE));
+}
+
+/// Уголок рядом со своими частями: место вычтено и при одной полосе, заливку темы он получает, только если
+/// сам не нарисован; ручка темы — в размер уголка своих полос (`CornerRect`, paint_layer_scrollable_area.cc:317,
+/// `PaintScrollCorner`, `PaintResizer`, scrollable_area_painter.cc:399, 43, Chrome 157).
+#[test]
+fn corner_shared_with_own_parts() {
+    for (corner, want) in [(ScrollCorner::Filled, YELLOW), (ScrollCorner::Bare, WHITE)] {
+        let mut b = bars(60.0, 60.0);
+        b.corner = corner;
+        let p = draw(b, 1.0);
+        assert_eq!((p.pixel(46, 44), p.pixel(46, 58)), (Some(YELLOW), Some(want)), "{corner:?}");
+    }
+    let mut b = bars(60.0, 60.0);
+    (b.vertical, b.resizer, b.corner) = (None, true, ScrollCorner::Sized(10.0, 8.0));
+    let p = draw(b, 1.0);
+    let marked: Vec<_> = (0..60).flat_map(|x| (0..60).map(move |y| (x, y))).filter(|&(x, y)| p.pixel(x, y) != Some(WHITE)).collect();
+    assert!(!marked.is_empty() && marked.iter().all(|&(x, y)| x >= 50 && y >= 52), "{marked:?}");
 }

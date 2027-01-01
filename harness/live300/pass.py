@@ -30,7 +30,7 @@ from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
 OUT = os.environ.get('LIVE300_OUT', '/Volumes/Untra/tmp/live300')
-LOGS = os.environ.get('LIVE300_LOGS', '/Volumes/Untra/tmp/sprint/logs')
+LOGS = os.environ.get('LIVE300_LOGS', '/Volumes/Untra/tmp/live300/logs')
 PROFILE = os.path.join(ROOT, 'crates', 'profile', 'examples', 'windows-x64-cft157-ref.json')
 CLASSES = ['ok', 'thin', 'empty', 'challenge', 'http', 'net', 'timeout', 'panic']
 

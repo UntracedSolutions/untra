@@ -1646,7 +1646,7 @@ fn interrupted_schedule_leaves_no_press() {
     a.mode = Mode::Fast;
     let broken = |a: &mut Actor, ms: f64| {
         a.click_at(50, 50, Button::Left, ClickKind::Single);
-        a.interrupted(ms);
+        a.interrupted(ms, &[]);
     };
     broken(&mut a, 1.0);
     assert_eq!(count(&a.click_at(50, 50, Button::Left, ClickKind::Single)), Some(1));
@@ -1655,4 +1655,28 @@ fn interrupted_schedule_leaves_no_press() {
     assert_eq!(count(&a.click_at(50, 50, Button::Left, ClickKind::Single)), Some(2));
     broken(&mut a, 2000.0);
     assert_eq!(count(&a.click_at(50, 50, Button::Left, ClickKind::Single)), Some(1));
+}
+
+/// Кратный щелчок прерван после доставленных нажатий: счёт идёт от последнего из них, а предел
+/// двойного щелчка — от его времени.
+#[test]
+fn interrupted_schedule_keeps_delivered_presses() {
+    let downs = |s: &Schedule| -> Vec<(usize, u32)> {
+        let down = |(i, e): (usize, &RawEvent)| match e.kind {
+            RawKind::MouseDown { click_count, .. } => Some((i, click_count)),
+            _ => None,
+        };
+        s.events.iter().enumerate().filter_map(down).collect()
+    };
+    for delivered in [1, 2] {
+        for (late, want) in [(1.0, delivered as u32 + 1), (2000.0, 1)] {
+            let mut a = Actor::new(11, Environment::default(), Point::new(50.0, 50.0));
+            a.mode = Mode::Fast;
+            let s = a.click_at(50, 50, Button::Left, ClickKind::Triple);
+            let stop = downs(&s)[delivered].0;
+            a.interrupted(s.events[stop].t_ms + late, &s.events[..stop]);
+            let next = a.click_at(50, 50, Button::Left, ClickKind::Single);
+            assert_eq!(downs(&next)[0].1, want, "доставлено {delivered}, пауза {late}");
+        }
+    }
 }

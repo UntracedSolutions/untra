@@ -52,7 +52,7 @@ fn text_color(s: &ComputedStyle) -> Color {
 impl Layout {
     /// Части отрисовки по стилям `styles`, пересчитанным после раскладки (`Styles::refresh`) с
     /// различием не больше `Paint`. `None` — стиля нет среди готовых или линии `text-decoration`
-    /// сменились не только цветом.
+    /// сменились не только цветом, или у бокса своя полоса прокрутки.
     pub fn repaint<T: LayoutTree>(&self, tree: &T, styles: &Styles) -> Option<Repaint> {
         let mut changed = styles.changed().to_vec();
         changed.sort_unstable();
@@ -77,6 +77,10 @@ impl Layout {
             if root == Some(el) {
                 out.window_bars = self.window_bar_style.map(|b| b.recolored(own));
                 out.dark_root = crate::paint::dark_root(own, styles);
+            }
+            // Части своей полосы наследуют стиль бокса.
+            if self.own_bars.contains_key(&el) || self.window_own_bars.as_ref().is_some_and(|b| b.host() == el) {
+                return None;
             }
             let fallback = tree.image_fallback(el).map(|f| crate::image_fallback::host(own, &f, quirks).style);
             let style = fallback.as_ref().unwrap_or(own);

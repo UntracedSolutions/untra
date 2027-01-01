@@ -350,6 +350,8 @@ struct BlockItem {
     contain: Contain,
     /// The width of the item's scrollbars (if it has scrollbars)
     scrollbar_width: f32,
+    /// The thickness of the item's horizontal scrollbar
+    scrollbar_height: f32,
 
     /// The position style of the item
     position: Position,
@@ -516,10 +518,13 @@ fn compute_inner(
     // However, the axis are switched (transposed) because a node that scrolls vertically needs
     // *horizontal* space to be reserved for a scrollbar
     let scrollbar_gutter = {
-        let offsets = style.overflow().transpose().map(|overflow| match overflow {
-            Overflow::Scroll => style.scrollbar_width(),
-            _ => 0.0,
-        });
+        let offsets = {
+            let overflow = style.overflow();
+            Point {
+                x: if overflow.y == Overflow::Scroll { style.scrollbar_width() } else { 0.0 },
+                y: if overflow.x == Overflow::Scroll { style.scrollbar_height() } else { 0.0 },
+            }
+        };
         match direction {
             Direction::Ltr => Rect { top: 0.0, left: 0.0, right: offsets.x, bottom: offsets.y },
             Direction::Rtl => Rect { top: 0.0, left: offsets.x, right: 0.0, bottom: offsets.y },
@@ -964,6 +969,7 @@ fn generate_item_list(
                 overflow,
                 contain,
                 scrollbar_width: child_style.scrollbar_width(),
+                scrollbar_height: child_style.scrollbar_height(),
                 position,
                 direction: child_style.direction(),
                 align_self: child_style.align_self(),
@@ -1181,7 +1187,7 @@ fn perform_final_layout_on_in_flow_children(
 
             let scrollbar_size = Size {
                 width: if item.overflow.y == Overflow::Scroll { item.scrollbar_width } else { 0.0 },
-                height: if item.overflow.x == Overflow::Scroll { item.scrollbar_width } else { 0.0 },
+                height: if item.overflow.x == Overflow::Scroll { item.scrollbar_height } else { 0.0 },
             };
 
             // Handle floated boxes

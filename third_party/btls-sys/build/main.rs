@@ -211,6 +211,8 @@ fn msvc_lib_subdir(config: &Config) -> Option<&'static str> {
 fn get_boringssl_cmake_config(config: &Config) -> cmake::Config {
     let src_path = get_boringssl_source_path(config);
     let mut boringssl_cmake = cmake::Config::new(src_path);
+    // Untra: third_party/boringssl carries no tests, googletest or benchmark.
+    boringssl_cmake.define("BUILD_TESTING", "OFF");
 
     if config.env.cmake_toolchain_file.is_some() {
         return boringssl_cmake;

@@ -8,18 +8,66 @@ Under development. Working:
 
 - `untra <url|file>` (the same as `untra fetch`) — one page loaded by the engine, scripts run; output as HTML, text, markdown, links (`--dump`), JSON, headers, a screenshot or a PDF of the page (`-o page.pdf`); `--no-js` — a single request without the engine.
 - `untra run` — a page with JS (V8, DOM, layout), `--eval` for an expression. Without `--profile` a file runs with the host platform (profile values are stubs); for an http(s) URL the default profile is used.
-- `untra mcp` — an MCP server for agents: `fetch`, `navigate`, `snapshot`, `evaluate`, `click`, `fill`, `type`, `press_key`, `hover`, `scroll`, `wait_for`, tabs, `screenshot`, `pdf`, `network_requests`, `console_messages`, `cookies`, `history`, `wait_for_human` (with `--handoff`) and others. `untra mcp --print-config [flags]` prints the `mcpServers` block for your MCP client (nothing is written; a proxy password goes through `--proxy-auth-file`, never into the block).
+- `untra mcp` — an MCP server for agents: `fetch`, `navigate`, `snapshot`, `evaluate`, `click`, `fill`, `type`, `press_key`, `hover`, `scroll`, `upload`, `wait_for`, tabs, `screenshot`, `pdf`, `network_requests`, `console_messages`, `cookies`, `history`, `wait_for_human` (with `--handoff`) and others. `untra mcp --print-config [flags]` prints the `mcpServers` block for your MCP client (nothing is written; a proxy password goes through `--proxy-auth-file`, never into the block).
 - `untra cdp` — a Chrome DevTools Protocol server: Playwright (`connectOverCDP`) and other CDP clients connect to it.
 - `--session <dir>` (for `fetch`, `mcp`, `cdp`) — cookies and the HTTP cache (for `mcp` and `cdp` also localStorage) survive a restart.
 
-## Build
+## Build from source
+
+The build needs the system packages named below and network access: crates come from crates.io, the prebuilt V8 library from the GitHub release of the `v8` crate. Skia and BoringSSL are compiled from source; the Skia build script downloads Skia's own dependencies. Allow roughly 15 GB of disk space and 16 GB of memory (an estimate).
+
+### Linux
+
+Ubuntu 24.04, x86-64. The C++ headers of V8 need clang 21 or newer; 24.04 has only older ones, so it comes from the LLVM project's own package repository (on 26.04 the packages `clang` and `libclang-dev` are enough and the LLVM lines are not needed):
 
 ```
+sudo apt-get update
+sudo apt-get install -y build-essential cmake ninja-build python3 pkg-config git curl ca-certificates libfontconfig1-dev libfreetype-dev
+curl -fsSL https://apt.llvm.org/llvm-snapshot.gpg.key | sudo tee /etc/apt/trusted.gpg.d/apt.llvm.org.asc > /dev/null
+echo "deb https://apt.llvm.org/noble/ llvm-toolchain-noble-21 main" | sudo tee /etc/apt/sources.list.d/llvm-21.list
+sudo apt-get update
+sudo apt-get install -y clang-21 libclang-21-dev
+export PATH="/usr/lib/llvm-21/bin:$PATH"
+curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal
+. "$HOME/.cargo/env"
+git clone https://github.com/UntracedSolutions/untra
+cd untra
 cargo build --release -p untra-cli
-target/release/untra <url> --profile crates/profile/examples/windows-x64-chrome157.json
+target/release/untra --version
+target/release/untra https://example.com
 ```
 
-Without `--profile` (and without `UNTRA_PROFILE` for `mcp` and `cdp`) the default profile is used: `untra/profile.json` in the user settings directory, created on first use with a random seed. Checks: `./x ratchet`.
+`rustup` installs the compiler version named in `rust-toolchain.toml` on the first `cargo` call.
+
+Without `--profile` (and without `UNTRA_PROFILE` for `mcp` and `cdp`) the default profile is used: `untra/profile.json` in the user settings directory, created on first use with a random seed. An explicit one: `--profile crates/profile/examples/windows-x64-chrome157.json`.
+
+`./x fresh-build` repeats the steps above in a clean Ubuntu 24.04 (Docker, or bubblewrap when Docker is absent).
+
+### Windows
+
+Windows 10 or 11, x64. There is no prebuilt V8 with pointer compression for `windows-msvc`, so the first step compiles V8 from source: 27 minutes with 8 parallel jobs on a 6-core, 12-thread machine. It is done once per V8 version. Allow 50 GB of free disk space and 16 GB of memory (an estimate, not a measurement).
+
+Tools, from an administrator PowerShell (Visual Studio is a separate command because of its workload argument):
+
+```
+winget install --exact Git.Git LLVM.LLVM NASM.NASM Kitware.CMake Python.Python.3.13 Ninja-build.Ninja Rustlang.Rustup Microsoft.WindowsSDK.10.0.26100
+winget install --exact --id Microsoft.VisualStudio.2022.Community --override "--wait --passive --add Microsoft.VisualStudio.Workload.NativeDesktop --includeRecommended"
+```
+
+Then, in a new PowerShell window:
+
+```
+git clone https://github.com/UntracedSolutions/untra
+cd untra
+powershell -ExecutionPolicy Bypass -File packaging\windows\v8.ps1 -Root C:\untra-build
+powershell -ExecutionPolicy Bypass -File packaging\windows\build.ps1 -Root C:\untra-build -Stage fetch
+powershell -ExecutionPolicy Bypass -File packaging\windows\build.ps1 -Root C:\untra-build -Stage natives
+powershell -ExecutionPolicy Bypass -File packaging\windows\build.ps1 -Root C:\untra-build -Stage cli
+C:\untra-build\out\untra.exe --version
+C:\untra-build\out\untra.exe https://example.com
+```
+
+`natives` compiles Skia and BoringSSL, `cli` the browser itself. The result is the pair `untra.exe` and `untra.dll` in `C:\untra-build\out`; keep them together. `-Root` is any directory on an NTFS disk, outside the clone and not its parent; keep its path short, because the Skia and V8 sources have long file names. The toolchain, crates, caches and logs (`logs\`, `STATUS.txt`) all stay there, and an interrupted step continues when run again. Once V8 is built, `v8src` and `v8-target` in that directory can be deleted.
 
 ## Supported hosts
 
@@ -78,7 +126,7 @@ untra cdp --profile my.json --proxy https://host:443
 
 ## Other flags
 
-`--ca-file`, `--resolve host:port:addr`, `--allow-private`, `--timeout`/`--connect-timeout` (`30`, `30s`, `500ms`; `fetch` and `run`), `--max-body-bytes`, `--engine thread|process` (`mcp`, `cdp`), `--handoff` (`mcp`), `--human-input --human-seed N` (`cdp`), `untra --help` (short), `untra <command> --help`, `untra --help-all`, `untra --version`. Exit codes: 0 — success, 1 — error (for `fetch` also HTTP status ≥ 400), 2 — invalid arguments.
+`--ca-file`, `--resolve host:port:addr`, `--allow-private`, `--timeout`/`--connect-timeout` (`30`, `30s`, `500ms`; `fetch` and `run`), `--max-body-bytes`, `--engine thread|process` (`mcp`, `cdp`), `--handoff` (`mcp`), `--upload-dir <dir>` (`mcp`: the only directory the `upload` tool takes files from; default — the working directory, unless it is `/` or the home), `--human-input --human-seed N` (`cdp`), `untra --help` (short), `untra <command> --help`, `untra --help-all`, `untra --version`. Exit codes: 0 — success, 1 — error (for `fetch` also HTTP status ≥ 400), 2 — invalid arguments.
 
 `--show` (`fetch`, `run`, `mcp`, `cdp`) opens a window with the page as Untra draws it and the mouse of Untra (not yours); it is view only. The page fills the window, which keeps the proportions of the viewport; the title bar shows the page title, the address and loading. Windows only for now: elsewhere, and with `--engine process`, it is an argument error (exit code 2). In `fetch` it needs a page, so not with `--file`, `--no-js`, `--dump original` or `--headers` without `--dump`.
 

@@ -2,13 +2,14 @@
 # Ворота Untra: ./x <имя>. Вывод — не больше 50 строк, код 0 или 1.
 set -o pipefail
 cd "$(dirname "$0")" || exit 1
-ENV=./env.sh
-[ -f "$ENV" ] || ENV=/Volumes/Untra/untra/env.sh
-# shellcheck disable=SC1090
-source "$ENV" || exit 1
-export TMPDIR=/Volumes/Untra/tmp
-export PATH="$CARGO_HOME/bin:$PATH"
+# env.sh — кэши и инструменты машины разработки; без него сборка берёт то, что стоит в системе.
+# shellcheck disable=SC1091
+if [ -f ./env.sh ]; then source ./env.sh || exit 1; fi
+if [ -d /Volumes/Untra/tmp ]; then export TMPDIR=/Volumes/Untra/tmp; else export TMPDIR=${TMPDIR:-/tmp}; fi
+export PATH="${CARGO_HOME:-$HOME/.cargo}/bin:$PATH"
 mkdir -p "$TMPDIR"
+# Сборка с нуля в чистой системе: своя сборка и harness ей не нужны.
+if [ "$1" = "fresh-build" ]; then shift; exec bash harness/fresh-build.sh "$@"; fi
 # ADR 023: вывод полевого состояния признаков идёт от формы по одним исходникам, иначе устаревший
 # features.json не дал бы собрать инструмент, который его перевыводит.
 if [ "$1" = "collect" ] && [ "$2" = "features" ] && [ "$3" != "--verify" ]; then

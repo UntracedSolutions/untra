@@ -16,9 +16,8 @@ use untra_css::{
 };
 use untra_style::{
     AnimatedDecl, AnimatedProp, AnimationOrigin, Change, Composite, ComputedStyle, FontSettings, FontUnitMetrics,
-    Imported, Media, Origin, Pseudo,
-    StyleDifference, StyleSheet, StyleTree, Styles, SystemFont, UserState, computed_custom_text, computed_text,
-    computed_text_with,
+    Imported, Media, Origin, Pseudo, ScrollbarPart, ScrollbarState, StyleDifference, StyleSheet, StyleTree, Styles,
+    SystemFont, UserState, computed_custom_text, computed_text, computed_text_with,
 };
 
 #[path = "style/color_scheme.rs"]
@@ -3245,6 +3244,26 @@ fn first_author_rules(cases: &[(&'static str, &str, StyleDifference)]) {
     }
 }
 
+/// `Resize::ApplyValue`: `-internal-textarea-auto` листа UA и `auto` вычисляются в `both`.
+#[test]
+fn resize_auto_computes_to_both() {
+    let ctx = Context {
+        enabled: &|f| f == "CSSResizeAuto",
+        ua_sheet: true,
+        quirks: false,
+    };
+    let css = "div { resize: -internal-textarea-auto } p { resize: auto } b { resize: vertical }";
+    let mut st = styles(vec![StyleSheet::new(Origin::UserAgent, Arc::new(parse_stylesheet(css, &ctx)))]);
+    let t = Tree::new(vec![
+        node(None, "html", "", ""),
+        node(Some(0), "div", "", ""),
+        node(Some(0), "p", "", ""),
+        node(Some(0), "b", "", ""),
+    ]);
+    let got = [0, 1, 2, 3].map(|i| text(&st.resolve(&t, i), "resize"));
+    assert_eq!(got, ["none", "both", "both", "vertical"]);
+}
+
 /// Псевдоэлемент, которому правил не подошло ни раньше, ни сейчас, различия не даёт, кто бы его ни
 /// спросил до `refresh`; появление и исчезновение правил — раскладка.
 #[test]
@@ -3265,6 +3284,166 @@ fn unmatched_pseudo_asked_before_refresh_changes_nothing() {
         assert!(st.state_changed(&t, 1, UserState::Hover));
         st.pseudo_matched(&t, 1, Pseudo::Before);
         assert_eq!(st.refresh(&t), want, "{state}");
+    }
+}
+
+/// Включённая полоса без уголка.
+fn bar_state(part: ScrollbarPart, horizontal: bool) -> ScrollbarState {
+    ScrollbarState { part, horizontal, enabled: true, corner: false }
+}
+
+/// Своя полоса прокрутки — от правила `::-webkit-scrollbar` без псевдоклассов; стиль оси — и от
+/// правил с псевдоклассами, истинными для состояния полосы (здесь — включена, без уголка). Ожидания — Chrome 157 win64
+/// (`crates/page/tests/it/custom_scrollbar.tsv`, случаи `sizes`, `states`, `standard`).
+#[test]
+fn scrollbar_parts_by_orientation() {
+    const BASE: &str = "div::-webkit-scrollbar { width: 5px; height: 6px }";
+    let cases = [
+        ("", Some(("5px", "6px"))),
+        ("div::-webkit-scrollbar:vertical { width: 9px }", Some(("9px", "6px"))),
+        ("div::-webkit-scrollbar:horizontal { width: 9px; height: 13px }", Some(("5px", "13px"))),
+        ("div::-webkit-scrollbar:enabled { width: 9px; height: 10px }", Some(("9px", "10px"))),
+        ("div::-webkit-scrollbar:not(:horizontal) { width: 10px; height: 20px }", Some(("10px", "6px"))),
+        ("div::-webkit-scrollbar:not(:is(:vertical)) { width: 10px; height: 20px }", Some(("10px", "20px"))),
+        ("div::-webkit-scrollbar:is(:vertical) { width: 10px }", Some(("5px", "6px"))),
+        ("div::-webkit-scrollbar:hover { width: 30px }", Some(("5px", "6px"))),
+        ("div::-webkit-scrollbar-thumb { width: 30px }", Some(("5px", "6px"))),
+        ("p::-webkit-scrollbar { width: 30px }", Some(("5px", "6px"))),
+        ("div { scrollbar-width: thin }", None),
+        ("div { scrollbar-color: red blue }", None),
+        ("html { scrollbar-color: red blue }", None),
+        ("div { scrollbar-width: auto; scrollbar-color: auto }", Some(("5px", "6px"))),
+    ];
+    let t = Tree::new(vec![node(None, "html", "", ""), node(Some(0), "div", "", "")]);
+    let parts = |css: &str| {
+        let mut st = styles(vec![sheet(Origin::Author, css)]);
+        let mut part = |horizontal| st.scrollbar_part(&t, 1, bar_state(ScrollbarPart::Bar, horizontal));
+        let (vertical, horizontal) = (part(false)?, part(true)?);
+        Some((text(&vertical, "width"), text(&horizontal, "height")))
+    };
+    for (css, want) in cases {
+        let want = want.map(|(w, h): (&str, &str)| (w.to_owned(), h.to_owned()));
+        assert_eq!(parts(&format!("{BASE} {css}")), want, "{css}");
+    }
+    assert_eq!(parts("div::-webkit-scrollbar:vertical { width: 9px }"), None);
+}
+
+/// Псевдоклассы частей полосы (`SelectorChecker::CheckScrollbarPseudoClass`, selector_checker.cc:3667,
+/// Chrome 157; кнопки у темы Windows и Linux есть — `NativeThemeHasButtons`, scrollbar_theme_aura.h:47) и
+/// псевдоэлемент части (`PseudoForScrollbarPart`, custom_scrollbar.cc).
+#[test]
+fn scrollbar_parts_by_pseudo_class() {
+    use ScrollbarPart as S;
+    let buttons = [S::BackStart, S::BackEnd, S::ForwardStart, S::ForwardEnd];
+    let pieces = [S::BackTrack, S::ForwardTrack];
+    let cases: [(&str, &[S]); 17] = [
+        ("-scrollbar", &[S::Bar]),
+        ("-scrollbar-track", &[S::Track]),
+        ("-scrollbar-thumb", &[S::Thumb]),
+        ("-scrollbar-button", &buttons),
+        ("-scrollbar-track-piece", &pieces),
+        ("-scrollbar-button:decrement", &[S::BackStart, S::BackEnd]),
+        ("-scrollbar-button:increment", &[S::ForwardStart, S::ForwardEnd]),
+        ("-scrollbar-button:start", &[S::BackStart, S::ForwardStart]),
+        ("-scrollbar-button:end", &[S::BackEnd, S::ForwardEnd]),
+        ("-scrollbar-button:start:increment", &[S::ForwardStart]),
+        ("-scrollbar-button:single-button", &[S::BackStart, S::ForwardEnd]),
+        ("-scrollbar-button:double-button", &[]),
+        ("-scrollbar-button:not(:single-button)", &[S::BackEnd, S::ForwardStart]),
+        ("-scrollbar-track-piece:start", &[S::BackTrack]),
+        ("-scrollbar-track-piece:increment", &[S::ForwardTrack]),
+        ("-scrollbar-track-piece:single-button", &pieces),
+        ("-scrollbar-track-piece:no-button", &[]),
+    ];
+    let t = Tree::new(vec![node(None, "html", "", ""), node(Some(0), "div", "", "")]);
+    for (selector, want) in cases {
+        let css = format!("::-webkit-scrollbar {{ width: 5px }} ::-webkit{selector} {{ color: red }}");
+        let mut st = styles(vec![sheet(Origin::Author, &css)]);
+        let mut red = |part| {
+            let style = st.scrollbar_part(&t, 1, bar_state(part, false));
+            style.is_some_and(|s| text(&s, "color") == "rgb(255, 0, 0)")
+        };
+        let got: Vec<S> = S::BAR.into_iter().filter(|&p| red(p)).collect();
+        assert_eq!(got, want, "{selector}");
+    }
+}
+
+/// Уголок и ручка: своя полоса им не нужна; `scrollbar-width` и `scrollbar-color` отменяют стиль
+/// уголка, а ручки — нет (`UpdateScrollCornerStyle`, `UpdateResizerStyle`,
+/// paint_layer_scrollable_area.cc:2233 и 2353, Chrome 157); псевдоклассы полосы ложны: `scrollbar_` —
+/// `nullptr` (selector_checker.cc:3686).
+#[test]
+fn scrollbar_corner_and_resizer() {
+    let cases = [
+        ("", (true, true)),
+        ("div { scrollbar-width: thin }", (false, true)),
+        ("div { scrollbar-color: red blue }", (false, true)),
+    ];
+    let t = Tree::new(vec![node(None, "html", "", ""), node(Some(0), "div", "", "")]);
+    for state in ["", ":vertical", ":enabled", ":corner-present"] {
+        for (own, (corner, resizer)) in cases {
+            let css = format!("::-webkit-scrollbar-corner{state}, ::-webkit-resizer{state} {{ color: red }} {own}");
+            let mut st = styles(vec![sheet(Origin::Author, &css)]);
+            let mut has = |part| st.scrollbar_part(&t, 1, ScrollbarState::apart(part)).is_some();
+            let got = (has(ScrollbarPart::Corner), has(ScrollbarPart::Resizer));
+            let plain = state.is_empty();
+            assert_eq!(got, (plain && corner, plain && resizer), "{css}");
+        }
+    }
+}
+
+/// Псевдоклассы состояния: `:enabled`/`:disabled` и `:corner-present`. Ожидания — Chrome 157 win64
+/// (`crates/page/tests/it/custom_scrollbar.tsv`, случаи `states-idle`, `states-overflow`).
+#[test]
+fn scrollbar_part_by_state() {
+    /// Когда правило действует: (включена, уголок).
+    type Acts = fn(bool, bool) -> bool;
+    let t = Tree::new(vec![node(None, "html", "", ""), node(Some(0), "div", "", "")]);
+    let cases: [(&str, Acts); 7] = [
+        (":enabled", |on, _| on),
+        (":disabled", |on, _| !on),
+        (":not(:disabled)", |on, _| on),
+        (":corner-present", |_, corner| corner),
+        (":not(:corner-present)", |_, corner| !corner),
+        (":disabled:corner-present", |on, corner| !on && corner),
+        (":window-inactive", |_, _| false),
+    ];
+    for (state, acts) in cases {
+        let css = format!("::-webkit-scrollbar {{ width: 5px }} ::-webkit-scrollbar{state} {{ width: 9px }}");
+        let mut st = styles(vec![sheet(Origin::Author, &css)]);
+        for (enabled, corner) in [(false, false), (false, true), (true, false), (true, true)] {
+            for horizontal in [false, true] {
+                let bar = ScrollbarState { part: ScrollbarPart::Bar, horizontal, enabled, corner };
+                let part = st.scrollbar_part(&t, 1, bar).expect("своя полоса");
+                let want = if acts(enabled, corner) { "9px" } else { "5px" };
+                assert_eq!(text(&part, "width"), want, "{state} {bar:?}");
+            }
+        }
+    }
+}
+
+/// Смена правил полосы на лету — раскладка, и когда своей полосы до этого не было.
+#[test]
+fn scrollbar_rules_change_layout() {
+    const BARS: &str = "::-webkit-scrollbar { width: 5px }";
+    let t = Tree::new(vec![node(None, "html", "", ""), node(Some(0), "div", "", "")]);
+    const THUMB: &str = "::-webkit-scrollbar { width: 5px } ::-webkit-scrollbar-thumb { width: 6px }";
+    let cases = [
+        ("", BARS),
+        (BARS, ""),
+        (BARS, "::-webkit-scrollbar { width: 6px }"),
+        // Отсутствие правил части и уголка раскладка тоже прочла.
+        (BARS, THUMB),
+        ("", "::-webkit-scrollbar-corner { color: red }"),
+        ("", "::-webkit-resizer { color: red }"),
+    ];
+    for (before, after) in cases {
+        let mut st = styles(vec![sheet(Origin::Author, before)]);
+        st.resolve(&t, 1);
+        st.scrollbar_part(&t, 1, bar_state(ScrollbarPart::Bar, false));
+        st.baseline();
+        st.set_sheets(&t, vec![sheet(Origin::Author, after)]);
+        assert_eq!(st.refresh(&t), StyleDifference::Layout, "{before} -> {after}");
     }
 }
 

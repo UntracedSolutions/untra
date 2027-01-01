@@ -189,7 +189,7 @@ impl Layout {
             offset: r.offset
                 + PhysicalOffset {
                     left: g.client_left(),
-                    top: g.border_top,
+                    top: g.client_top(),
                 },
             size: g.padding_box_size(),
         }

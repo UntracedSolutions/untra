@@ -143,6 +143,8 @@ pub struct NodeRare {
     pub(crate) top_layer: Member<crate::top_layer::Data>,
     /// Живые `Range` документа (слабые ячейки).
     pub(crate) ranges: MemberVec<crate::range::RangeSlot>,
+    /// Последние в фокусе кнопки радиогрупп документа (слабые ячейки, по одной на группу).
+    pub(crate) radio_focus: MemberVec<crate::radio_group::LastFocused>,
     /// Контексты WebGL холстов документа (слабые ячейки; уничтожаются с документом).
     pub(crate) webgl_contexts: MemberVec<crate::webgl::GlSlot>,
     /// Объект `Selection` документа (Blink `TreeScope::GetSelection`, создаётся по требованию).
@@ -792,6 +794,7 @@ impl Node {
                 iterators: MemberVec::new(),
                 top_layer: Member::empty(),
                 ranges: MemberVec::new(),
+                radio_focus: MemberVec::new(),
                 webgl_contexts: MemberVec::new(),
                 selection: Member::empty(),
                 observers: MemberVec::new(),
@@ -1042,6 +1045,7 @@ pub fn detach<'s>(scope: &mut Scope<'s, '_>, child: Gc<'s, Node>) {
     }
     crate::top_layer::removed(scope, child);
     crate::forms::removed(scope, parent, child);
+    crate::radio_group::removed(scope, child);
     crate::collections::form_names::removed(scope, parent, child);
     crate::frames::removed(scope, parent, child);
     crate::subresources::removed(scope, parent, child);

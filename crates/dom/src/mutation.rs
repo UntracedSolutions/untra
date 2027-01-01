@@ -623,6 +623,11 @@ pub(crate) fn attr_changed<'s>(
     if name.ns == html5ever::ns!() {
         if why == crate::node::TreeBump::Attr {
             crate::collections::form_names::attr_changed(cx, el, &name.local, old.as_deref());
+            if matches!(&*name.local, "name" | "type" | "form") {
+                crate::radio_group::forget(cx, el);
+            } else if &*name.local == "checked" && old.is_some() != new.is_some() {
+                crate::radio_group::checked_attr(cx, el, new.is_some());
+            }
         } else {
             crate::collections::form_names::attr_rewritten(&name.local);
         }

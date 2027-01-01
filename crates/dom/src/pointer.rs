@@ -233,6 +233,28 @@ pub(crate) fn blocking_at<'s>(cx: &mut Scope<'s, '_>, window: Gc<'s, Window>, ta
     false
 }
 
+/// Услышит ли кто-нибудь колесо в точке (`x`, `y`) окна `top`: есть слушатель `wheel`/`mousewheel`, хотя бы
+/// пассивный, у цели, её предков (и корней тени), документа или окна. Для вызывающего, который решает, крутить ли дальше.
+pub fn wheel_heard<'s>(cx: &mut Scope<'s, '_>, top: Gc<'s, Window>, x: f64, y: f64) -> bool {
+    let Some((window, _, target)) = wheel_target(cx, top, (x, y)) else { return false };
+    let hears = |cx: &mut Scope<'s, '_>, t: Target<'s>| {
+        t.listeners_opt(cx).is_some_and(|l| ["wheel", "mousewheel"].iter().any(|ty| events::has_listener(cx, &l, ty)))
+    };
+    let doc = window.document(cx);
+    if hears(cx, Target::Window(window)) || hears(cx, Target::Node(doc)) {
+        return true;
+    }
+    let mut node = Some(target);
+    while let Some(n) = node {
+        // Корня тени в плоском дереве нет: он — родитель по дереву.
+        if hears(cx, Target::Node(n)) || n.parent(cx).is_some_and(|p| hears(cx, Target::Node(p))) {
+            return true;
+        }
+        node = crate::flat_tree::parent(cx, n);
+    }
+    false
+}
+
 /// Окно кадра, точка в нём и что под ней.
 pub(crate) type Under<'s, T> = (Gc<'s, Window>, (f64, f64), T);
 
@@ -393,7 +415,7 @@ pub(crate) fn can_propagate(delta: (f64, f64), x: bool, y: bool) -> bool {
 }
 
 /// У узла есть объект раскладки (бокс элемента; у документа — `LayoutView`).
-fn has_box<'s>(cx: &mut Scope<'s, '_>, n: Gc<'s, Node>) -> bool {
+pub(crate) fn has_box<'s>(cx: &mut Scope<'s, '_>, n: Gc<'s, Node>) -> bool {
     n.is_document() || crate::style::element_layout(cx, n, |l, _, _, i| l.border_box(i).is_some()) == Some(true)
 }
 

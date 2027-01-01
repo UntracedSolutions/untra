@@ -2,7 +2,7 @@
 
 #[cfg(feature = "content_size")]
 use crate::geometry::Rect;
-use crate::geometry::Size;
+use crate::geometry::{Point, Size};
 use crate::style::{AvailableSpace, Overflow};
 use crate::tree::{Baselines, CollapsibleMarginSet, RunMode};
 use crate::tree::{LayoutInput, LayoutOutput, SizingMode};
@@ -68,10 +68,13 @@ where
     // Scrollbar gutters are reserved when the `overflow` property is set to `Overflow::Scroll`.
     // However, the axis are switched (transposed) because a node that scrolls vertically needs
     // *horizontal* space to be reserved for a scrollbar
-    let scrollbar_gutter = style.overflow().transpose().map(|overflow| match overflow {
-        Overflow::Scroll => style.scrollbar_width(),
-        _ => 0.0,
-    });
+    let scrollbar_gutter = {
+        let overflow = style.overflow();
+        Point {
+            x: if overflow.y == Overflow::Scroll { style.scrollbar_width() } else { 0.0 },
+            y: if overflow.x == Overflow::Scroll { style.scrollbar_height() } else { 0.0 },
+        }
+    };
     // TODO: make side configurable based on the `direction` property
     let mut content_box_inset = padding_border;
     content_box_inset.right += scrollbar_gutter.x;

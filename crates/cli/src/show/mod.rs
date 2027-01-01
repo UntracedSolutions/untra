@@ -35,7 +35,7 @@ const POLL: Duration = Duration::from_millis(50);
 pub(crate) struct Show {
     hub: Arc<Hub>,
     viewer: Option<JoinHandle<()>>,
-    /// Показ кончится сам: окно закроет владелец или срок.
+    /// Показ кончится сам: окно закроет пользователь или срок.
     ends: Arc<AtomicBool>,
 }
 
@@ -50,7 +50,7 @@ impl Show {
         Show::spawn(life, trace, move || open(size, dump, traced))
     }
 
-    /// `outputs` исполняется на потоке зрителя: выводы и есть ли среди них окно, которое закроет владелец.
+    /// `outputs` исполняется на потоке зрителя: выводы и есть ли среди них окно, которое закроет пользователь.
     /// `trace` сохраняется, когда показ кончился.
     fn spawn(life: Option<Duration>, mut trace: Option<Trace>, outputs: impl FnOnce() -> Result<(Vec<Box<dyn Output>>, bool), String> + Send + 'static) -> Show {
         quiet_viewer();

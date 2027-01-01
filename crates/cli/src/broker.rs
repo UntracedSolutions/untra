@@ -926,6 +926,10 @@ impl PageBackend for EnginePage {
         self.op(op::Hover { ref_id, mode })?
     }
 
+    fn upload(&mut self, ref_id: u32, paths: &[String], mode: InputMode) -> Result<Clicked, String> {
+        self.op(op::Upload { ref_id, paths: paths.to_vec(), mode })?
+    }
+
     fn scroll(&mut self, ref_id: Option<u32>, dx: f64, dy: f64, mode: InputMode) -> Result<Scrolled, String> {
         self.op(op::Scroll { ref_id, dx, dy, mode })?
     }

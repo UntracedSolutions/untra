@@ -320,7 +320,7 @@ pub(crate) fn unseal(s: &str) -> String {
 /// Ссылка или номер элемента, над которым действие.
 pub(crate) fn target(op: &Op) -> Option<u32> {
     match op {
-        Op::Click(r) | Op::Fill(r, ..) | Op::Select(r, ..) | Op::Hover(r, _) => Some(*r),
+        Op::Click(r) | Op::Fill(r, ..) | Op::Select(r, ..) | Op::Hover(r, _) | Op::Upload(r, ..) => Some(*r),
         Op::Type(r, ..) | Op::Scroll(r, ..) => *r,
         Op::OnTab(_, op) => target(op),
         _ => None,
@@ -344,6 +344,9 @@ pub(crate) fn hint(e: &str) -> Option<&'static str> {
     if e.starts_with("unknown key ") {
         return Some("use one keyboard character or a KeyboardEvent.key name (Enter, Tab, Escape, Backspace, Delete, ArrowDown, Home, PageDown, F5), after modifiers Control, Shift, Alt, Meta joined by +; for other text call type");
     }
+    if e.starts_with("the page did not change: ") && e.ends_with("downloads are not supported") {
+        return Some("the click worked and started a download, which is not saved; read the file with fetch and this URL");
+    }
     let rest = e.strip_prefix("ref ")?.trim_start_matches(|c: char| c.is_ascii_digit());
     [
         (" is not in the ", STALE),
@@ -352,7 +355,7 @@ pub(crate) fn hint(e: &str) -> Option<&'static str> {
         (" is a <select>, ", "call fill with values (option value or label)"),
         (" is an <input type=checkbox>, ", "call fill with checked: true or false"),
         (" is an <input type=radio>, ", "call fill with checked: true"),
-        (" is an <input type=file>, ", "choosing files is not supported"),
+        (" is an <input type=file>, ", "to choose files call upload with this ref and paths"),
         (" is an <input type=submit>, ", "to press it call click"),
         (" is an <input type=button>, ", "to press it call click"),
         (" is an <input type=", "set its value with evaluate, then dispatch input and change events"),
@@ -509,6 +512,7 @@ impl Snaps {
             Op::Type(r, t, s, m) => Op::Type(some(r)?, t, s, m),
             Op::Select(r, v, m) => Op::Select(map(r)?, v, m),
             Op::Hover(r, m) => Op::Hover(map(r)?, m),
+            Op::Upload(r, f, m) => Op::Upload(map(r)?, f, m),
             Op::Scroll(r, dx, dy, m) => Op::Scroll(some(r)?, dx, dy, m),
             Op::OnTab(id, op) => Op::OnTab(id, Box::new(self.prepare(id, *op)?)),
             op => op,

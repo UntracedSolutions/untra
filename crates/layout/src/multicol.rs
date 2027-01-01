@@ -914,11 +914,14 @@ fn compute_inner<T: LayoutTree>(
     let padding = s.padding.resolve_or_zero(parent_size.width, resolve);
     let border = s.border.resolve_or_zero(parent_size.width, resolve);
     let inset = padding + border;
-    let (ih, iv) = (inset.left + inset.right, inset.top + inset.bottom);
+    // Место полос (`BorderScrollbarPadding`): у потока в колонке его вычитает сам Taffy.
+    let bar = crate::scrollbar::taken(s);
+    let ih = inset.left + inset.right + bar.width;
+    let iv = inset.top + inset.bottom + bar.height;
     let adjust = if s.box_sizing == BoxSizing::ContentBox {
         Size {
-            width: ih,
-            height: iv,
+            width: inset.left + inset.right,
+            height: inset.top + inset.bottom,
         }
     } else {
         Size::ZERO
@@ -936,6 +939,7 @@ fn compute_inner<T: LayoutTree>(
         ),
     };
     let rtl = s.direction == taffy::Direction::Rtl;
+    let bar_left = if rtl { bar.width } else { 0.0 };
     let width = match known
         .width
         .or(size.width.maybe_clamp(min.width, max.width))
@@ -1110,8 +1114,8 @@ fn compute_inner<T: LayoutTree>(
                 };
                 for &(dx, _) in &row.shift {
                     let r = Rect {
-                        left: inset.left + dx.to_f32(),
-                        right: inset.left + (dx + cw).to_f32(),
+                        left: inset.left + bar_left + dx.to_f32(),
+                        right: inset.left + bar_left + (dx + cw).to_f32(),
                         top: row_top.to_f32(),
                         bottom: (row_top + h).to_f32(),
                     };
@@ -1202,11 +1206,11 @@ fn compute_inner<T: LayoutTree>(
         oof_candidates: candidates,
         oof_positioning_area: Some(OofPositioningArea {
             size: Size {
-                width: width - border.left - border.right,
-                height: height - border.top - border.bottom,
+                width: width - border.left - border.right - bar.width,
+                height: height - border.top - border.bottom - bar.height,
             },
             offset: Point {
-                x: border.left,
+                x: border.left + bar_left,
                 y: border.top,
             },
         }),

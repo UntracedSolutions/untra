@@ -54,6 +54,7 @@ impl<'f> Theme<'f> {
             track,
             arrows: self.arrows.clone(),
             resizer: b.resizer,
+            corner: b.corner,
         }))
     }
 }

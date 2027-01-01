@@ -4,7 +4,7 @@
 # Проба: HEAVYPERF_ROUNDS=1 HEAVYPERF_MAXLOAD=999 (числа недействительны).
 # Код: 0 — всё снято; 1 — отказы, неполные круги, прерванный прогон (отчёт написан); 2 — нагрузка не спала; 9 — нет файла.
 UL=${1:?бинарник linux}; UW=${2:?untra.exe}
-S=/Volumes/Untra/tmp/sprint; H=$(cd "$(dirname "$0")" && pwd)
+S=${HEAVYPERF_LOGS:?каталог журналов}; H=$(cd "$(dirname "$0")" && pwd)
 CL=/Volumes/Untra/tools/chrome/157.0.8103.78/chrome-linux64/chrome
 CW=/mnt/e/untra-transfer/cft-win64/chrome-win64/chrome.exe
 PROFILE=${HEAVYPERF_PROFILE:-$S/profiles/amd-seed1.json}

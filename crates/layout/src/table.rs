@@ -15,9 +15,8 @@ use selectors::context::QuirksMode;
 use taffy::{
     AlignContent, AvailableSpace, Baselines, BoxSizing, CacheTree, CollapsibleMarginSet, Dimension,
     Direction, Display, Layout, LayoutInput, LayoutOutput, LayoutPartialTree, LengthPercentage,
-    LengthPercentageAuto, Line, MaybeResolve, NodeId, OofCandidates, OofPositioningArea, Overflow,
-    Point, Rect, RequestedAxis, ResolveOrZero, RunMode, Size, SizingMode, Style,
-    compute_oof_layout,
+    LengthPercentageAuto, Line, MaybeResolve, NodeId, OofCandidates, OofPositioningArea, Point,
+    Rect, RequestedAxis, ResolveOrZero, RunMode, Size, SizingMode, Style, compute_oof_layout,
 };
 use untra_style::ComputedStyle;
 
@@ -2770,22 +2769,12 @@ fn commit<T: LayoutTree>(
     if !perform {
         return;
     }
-    let sb = |o: Overflow| {
-        if o == Overflow::Scroll {
-            style.scrollbar_width
-        } else {
-            0.0
-        }
-    };
     let layout = Layout {
         order: t.nodes[c].order.max(0) as u32,
         location: p.location,
         size: p.size,
         scrollable_overflow_rect: p.out.scrollable_overflow_rect,
-        scrollbar_size: Size {
-            width: sb(style.overflow.y),
-            height: sb(style.overflow.x),
-        },
+        scrollbar_size: crate::scrollbar::taken(style),
         border: p.border,
         padding: p.padding,
         margin: p.margin,

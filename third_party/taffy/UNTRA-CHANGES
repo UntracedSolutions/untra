@@ -121,4 +121,9 @@ LICENSE — текст файла LICENSE из репозитория апстр
      колонок строки у нас считаются заново, у Blink остаются прежними (там же; страница «p101»).
   Тесты — crates/layout/tests/layout.rs subgrid_*, crates/layout/tests/layout/subgrid_debts.rs,
   crates/layout/tests/layout/subgrid_baseline.rs и grid_baseline.rs (рамки Chrome).
+- src/style/mod.rs, src/compute: толщина полос прокрутки своя у каждой оси — `scrollbar_width`
+  (вертикальная) и новое поле и метод `scrollbar_height` (горизонтальная; `::-webkit-scrollbar`,
+  Blink `PaintLayerScrollableArea::HypotheticalScrollbarThickness`): Blink считает толщину каждой
+  ориентации отдельно. У апстрима одна на обе.
+  Тесты — crates/layout/tests/layout/custom_scrollbar.rs и scrollbar_axes.rs, crates/layout/src/scrollbar.rs.
 - examples/ с секциями `[[example]]` и Cargo.toml.orig убраны (№146): в сборке не участвуют.

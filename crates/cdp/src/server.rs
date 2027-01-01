@@ -100,10 +100,15 @@ impl Server {
         self.listener.local_addr()
     }
 
-    /// Обслуживает соединения, пока задачу не отменят.
+    /// Обслуживает соединения, пока задачу не отменят или клиент не пришлёт `Browser.close` (тогда `Ok`: браузер
+    /// гасит вызывающий). Окно просмотра ([`Self::with_handoff`]) браузером не распоряжается.
     pub async fn serve(self) -> io::Result<()> {
         loop {
-            let (sock, _) = match self.listener.accept().await {
+            let accepted = tokio::select! {
+                () = self.hub.quitting(), if self.handoff.is_none() => return Ok(()),
+                c = self.listener.accept() => c,
+            };
+            let (sock, _) = match accepted {
                 Ok(c) => c,
                 Err(e) if transient_accept_error(&e) => {
                     // Нехватка дескрипторов или оборванное до accept соединение — не повод гасить сервер.
@@ -1103,7 +1108,11 @@ impl<'a> Pipe<'a> {
 async fn session(sock: TcpStream, buf: Vec<u8>, conn: Connection, rx: Events, hub: &Arc<Hub>, sub: u64) -> io::Result<()> {
     let mut p = Pipe::new(sock, conn, rx, hub, sub);
     let r = serve_socket(&mut p, buf).await;
+    let quits = p.conn.as_ref().is_some_and(Connection::quits);
     p.leave();
+    if quits {
+        hub.quit();
+    }
     r
 }
 

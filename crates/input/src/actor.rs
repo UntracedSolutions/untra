@@ -9,7 +9,7 @@ use crate::keymap::stroke_for;
 use crate::persona::{Environment, InputSettings, Mode, Persona};
 use crate::pointer::plan_move;
 use crate::rng::Rng;
-use crate::schedule::{Button, RawKind, Schedule};
+use crate::schedule::{Button, RawEvent, RawKind, Schedule};
 use crate::scroll::plan_scroll;
 use crate::typing::{TypingOptions, plan_typing};
 
@@ -104,10 +104,16 @@ impl Actor {
         }
     }
 
-    /// Последнее расписание прервано через `ms` после начала, до первого нажатия: этого нажатия не
-    /// было, счёт продолжится от прежнего, часы сессии — от момента прерывания.
-    pub fn interrupted(&mut self, ms: f64) {
+    /// Последнее расписание прервано через `ms` после начала, страница получила только его события
+    /// `delivered`: счёт нажатий продолжится от последнего доставленного (нет их — от прежнего),
+    /// часы сессии — от момента прерывания.
+    pub fn interrupted(&mut self, ms: f64, delivered: &[RawEvent]) {
         (self.clock_ms, self.last_press) = self.before;
+        for e in delivered {
+            if let RawKind::MouseDown { x, y, button, click_count } = e.kind {
+                self.last_press = Some((x, y, button, self.clock_ms + e.t_ms, click_count));
+            }
+        }
         self.elapse(ms);
     }
 

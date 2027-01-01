@@ -171,10 +171,13 @@ fn compute_container_constants<Tree: LayoutGridContainer>(
     // Scrollbar gutters are reserved when the `overflow` property is set to `Overflow::Scroll`.
     // However, the axis are switched (transposed) because a node that scrolls vertically needs
     // *horizontal* space to be reserved for a scrollbar
-    let scrollbar_gutter = style.overflow().transpose().map(|overflow| match overflow {
-        Overflow::Scroll => style.scrollbar_width(),
-        _ => 0.0,
-    });
+    let scrollbar_gutter = {
+        let overflow = style.overflow();
+        Point {
+            x: if overflow.y == Overflow::Scroll { style.scrollbar_width() } else { 0.0 },
+            y: if overflow.x == Overflow::Scroll { style.scrollbar_height() } else { 0.0 },
+        }
+    };
     #[cfg(feature = "content_size")]
     let is_scroll_container = {
         let overflow = style.overflow();

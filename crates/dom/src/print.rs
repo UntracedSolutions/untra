@@ -8,7 +8,7 @@
 
 use crate::screenshot::{ClipRect, ImageSource, ScrollbarTheme, display_list, document_size, fetch_image, missing_outline, paint};
 use crate::{Node, Window, emulation, events, rendering, style};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use untra_gfx::{self as gfx, PdfInfo, PdfLink, PdfPage, PdfPart, PdfTarget, PdfTime};
 use untra_js::{Gc, Scope};
 use untra_layout::{Child, Color, LayoutTree, PaintItem, PhysicalRect, TextMeasure};
@@ -492,13 +492,6 @@ fn layout_pages<'s>(
         let numbers = page_numbers(ranges, tops.len())?;
         // Экономия: фон бокса — белый, картинки фона и фон холста не рисуются, текст темнее.
         let mut owned_images = Vec::new();
-        let with_images: HashSet<u32> = items
-            .iter()
-            .filter_map(|i| match i {
-                PaintItem::Images(im) if !im.images.background.is_empty() => Some(im.el),
-                _ => None,
-            })
-            .collect();
         for i in &items {
             if let PaintItem::Images(im) = i
                 && economy(im.el)
@@ -511,10 +504,13 @@ fn layout_pages<'s>(
         let mut owned = owned_images.iter();
         let items: Vec<PaintItem<'_>> = items
             .iter()
-            .map(|i| match i {
+            .enumerate()
+            .map(|(at, i)| match i {
                 PaintItem::Box(b) if economy(b.el) => {
                     let mut b = *b;
-                    if b.background.is_some_and(|c| c.a > 0.0) || with_images.contains(&b.el) {
+                    // Картинки — сразу за своим боксом; боксов у элемента бывает несколько: части его полос.
+                    let images = matches!(items.get(at + 1), Some(PaintItem::Images(im)) if im.el == b.el && !im.images.background.is_empty());
+                    if b.background.is_some_and(|c| c.a > 0.0) || images {
                         b.background = Some(Color { r: 255.0, g: 255.0, b: 255.0, a: 1.0 });
                     }
                     PaintItem::Box(b)

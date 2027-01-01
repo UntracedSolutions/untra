@@ -271,6 +271,12 @@ pub struct Fonts {
     pub antialiasing: Antialiasing,
     pub hinting: Hinting,
     pub subpixel_positioning: bool,
+    /// Контраст сглаживания текста, 0..1 (Skia `SkSurfaceProps::textContrast`); нет — 1.0.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text_contrast: Option<f64>,
+    /// Гамма сглаживания текста, 0..<4 (`textGamma`): 0 — кривая sRGB, 1 — линейная, иначе степень; нет — 0.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text_gamma: Option<f64>,
     /// Запасные шрифты из эталона (`CSS.getPlatformFontsForNode`): `font-family` пробы
     /// (`standard` — без `font-family`) → ключ пробы → семейства в порядке выдачи. Ключ: ISO 15924
     /// (`Latn`, `Cyrl`, `Grek`, `Hani`, `Hira`, `Hang`, `Arab`, `Hebr`, `Deva`, `Thai`, `Zsye` и ещё

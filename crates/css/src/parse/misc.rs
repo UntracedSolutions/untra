@@ -9,14 +9,17 @@
 //   css_parsing_utils.cc (ConsumeImageSet, ConsumeImageSetOption, ConsumeImageSetType,
 //     ConsumeResolution, ConsumeRatio, ConsumeCounterStyleName,
 //     ShouldLowerCaseCounterStyleNameOnParse, ConsumeImageOrNone, ConsumeUrlAsToken)
+//   css_parser_fast_paths.cc (IsValidKeywordPropertyAndValue: resize)
 //   css/ua_counter_style_map.cc (имена предопределённых счётчиков)
 
 //! Грамматики `vertical-align`, `aspect-ratio`, `background-image`, `list-style-type`,
-//! `-webkit-locale`, `scrollbar-gutter`, `scrollbar-color` и промежутков ячеек таблицы.
+//! `-webkit-locale`, `scrollbar-gutter`, `scrollbar-color`, `resize` и промежутков ячеек таблицы.
 
 use cssparser::Token;
 
-use super::{Bound, Context, P, R, color, ident, ident_in, is_css_wide_in, length_percent, number};
+use super::{
+    Bound, Context, P, R, color, ident, ident_in, is_css_wide_in, keyword_of, length_percent, number,
+};
 use crate::PropertyId as Id;
 use crate::calc::{CalcCategory, ValueRange};
 use crate::keywords::ValueId as K;
@@ -366,6 +369,18 @@ pub(super) fn scrollbar_color(p: &mut P, ctx: &Context) -> R<Value> {
     let thumb = color(p, ctx)?;
     let track = color(p, ctx)?;
     Some(Value::List(Sep::Space, vec![thumb, track]))
+}
+
+/// `resize` (`CSSParserFastPaths::IsValidKeywordPropertyAndValue`): к словам свойства —
+/// `-internal-textarea-auto` листа UA и `auto` с флагом `CSSResizeAuto`.
+pub(super) fn resize(p: &mut P, ctx: &Context) -> R<Value> {
+    if let Some(v) = ident_in(p, ctx, &[K::InternalTextareaAuto]) {
+        return Some(Value::Ident(v));
+    }
+    if (ctx.enabled)("CSSResizeAuto") && let Some(v) = ident_in(p, ctx, &[K::Auto]) {
+        return Some(Value::Ident(v));
+    }
+    keyword_of(Id::Resize, p, ctx)
 }
 
 /// `WebkitBorder{Horizontal,Vertical}Spacing`: неотрицательная длина.

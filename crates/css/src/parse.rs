@@ -759,6 +759,7 @@ fn longhand(prop: Id, p: &mut P, ctx: &Context) -> R<Value> {
         WebkitLocale => misc::locale(p, ctx),
         ScrollbarGutter => misc::scrollbar_gutter(p, ctx),
         ScrollbarColor => misc::scrollbar_color(p, ctx),
+        Resize => misc::resize(p, ctx),
         ColorScheme => misc::color_scheme(p, ctx),
         WebkitBorderHorizontalSpacing | WebkitBorderVerticalSpacing => misc::border_spacing(p, ctx),
         LetterSpacing | WordSpacing => text::spacing(p, ctx),

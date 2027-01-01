@@ -343,6 +343,10 @@ pub trait PageBackend: CapturePage {
     fn hover(&mut self, _ref_id: u32, _mode: InputMode) -> Result<Clicked, String> {
         unsupported("hover")
     }
+    /// Выбрать файлы `paths` в поле `ref_id`; другой элемент нажимается, и файлы получает поле, выбор для которого он открыл.
+    fn upload(&mut self, _ref_id: u32, _paths: &[String], _mode: InputMode) -> Result<Clicked, String> {
+        unsupported("upload")
+    }
     /// Прокрутка колесом: на (`dx`, `dy`) пикселей, а с `ref_id` — пока элемент не станет виден.
     fn scroll(&mut self, _ref_id: Option<u32>, _dx: f64, _dy: f64, _mode: InputMode) -> Result<Scrolled, String> {
         unsupported("scroll")
@@ -453,6 +457,7 @@ pub(crate) enum Op {
     PressKey(String, InputMode),
     Select(u32, Vec<String>, InputMode),
     Hover(u32, InputMode),
+    Upload(u32, Vec<String>, InputMode),
     Scroll(Option<u32>, f64, f64, InputMode),
     TabNew(Option<Url>, Duration),
     TabList,
@@ -593,6 +598,7 @@ fn handle(page: &mut dyn PageBackend, op: Op) -> Result<Out, String> {
         Op::PressKey(k, m) => page.press_key(&k, m).map(Out::Clicked),
         Op::Select(r, v, m) => page.select_option(r, &v, m).map(Out::Clicked),
         Op::Hover(r, m) => page.hover(r, m).map(Out::Clicked),
+        Op::Upload(r, f, m) => page.upload(r, &f, m).map(Out::Clicked),
         Op::Scroll(r, dx, dy, m) => page.scroll(r, dx, dy, m).map(Out::Scrolled),
         Op::TabNew(u, w) => page.tab_new(u.as_ref(), w).map(Out::Tab),
         Op::TabList => page.tab_list().map(Out::Tabs),

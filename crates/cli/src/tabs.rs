@@ -454,6 +454,15 @@ impl Tabs {
         Ok(self.opened(c))
     }
 
+    /// [`Self::input`] из нескольких действий: смена страницы посреди него — ошибка [`untra_mcp::Untra::LEFT`].
+    fn input_or_left(&mut self, f: impl FnOnce(&mut dyn PageBackend) -> Result<Clicked, String> + Send + 'static) -> Result<Clicked, String> {
+        match self.on_active(f)? {
+            Ok(c) => Ok(self.opened(c)),
+            Err(e) if e.starts_with(untra_mcp::Untra::LEFT) => Err(self.left_page(e)),
+            Err(e) => Err(e),
+        }
+    }
+
     /// Итог ввода `c` с вкладками, о которых попросила страница.
     fn opened(&mut self, mut c: Clicked) -> Clicked {
         self.note(&c.url);
@@ -730,11 +739,7 @@ impl PageBackend for Tabs {
 
     fn type_text(&mut self, ref_id: Option<u32>, text: &str, submit: bool, mode: InputMode) -> Result<Clicked, String> {
         let text = text.to_string();
-        match self.on_active(move |p| p.type_text(ref_id, &text, submit, mode))? {
-            Ok(c) => Ok(self.opened(c)),
-            Err(e) if e.starts_with(untra_mcp::Untra::LEFT) => Err(self.left_page(e)),
-            Err(e) => Err(e),
-        }
+        self.input_or_left(move |p| p.type_text(ref_id, &text, submit, mode))
     }
 
     fn press_key(&mut self, key: &str, mode: InputMode) -> Result<Clicked, String> {
@@ -749,6 +754,11 @@ impl PageBackend for Tabs {
 
     fn hover(&mut self, ref_id: u32, mode: InputMode) -> Result<Clicked, String> {
         self.input(move |p| p.hover(ref_id, mode))
+    }
+
+    fn upload(&mut self, ref_id: u32, paths: &[String], mode: InputMode) -> Result<Clicked, String> {
+        let paths = paths.to_vec();
+        self.input_or_left(move |p| p.upload(ref_id, &paths, mode))
     }
 
     fn scroll(&mut self, ref_id: Option<u32>, dx: f64, dy: f64, mode: InputMode) -> Result<Scrolled, String> {

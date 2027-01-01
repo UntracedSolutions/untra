@@ -297,7 +297,7 @@ impl<T: LayoutTree> BoxTree<'_, T> {
         self.nodes[n].claims = claims;
         self.nodes[n].replaced = sized;
         self.nodes[parent].children.push(n);
-        self.scrollbars(n, parent, style);
+        self.scrollbars(n, parent, style, None);
         Some((n, level, floats_or_oof))
     }
 

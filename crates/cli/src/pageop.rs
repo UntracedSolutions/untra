@@ -1275,7 +1275,9 @@ ops! {
         |s, f| f.with_page(|pg| pg.cdp_computed_style(s.backend)).and_then(|r| r);
     OverlayNodeCheck = 96 { backend: u32 } -> Result<(), String>, |s, f| f.with_page(|pg| pg.cdp_highlight_check(s.backend)).and_then(|r| r);
     // Выбор файлов (`cdpfiles.rs`).
-    SetFileChooserMode = 75 { mode: FileChooserMode } -> (), |s, _fp| untra_page::set_file_chooser_mode(s.mode);
+    SetFileChooserMode = 75 { mode: FileChooserMode } -> (), |s, _fp| {
+        untra_page::set_file_chooser_mode(s.mode);
+    };
     SetFileInputFiles = 77 { backend: u32, files: Vec<String> } -> Result<(), String>, |s, f| {
         let paths: Vec<std::path::PathBuf> = s.files.iter().map(Into::into).collect();
         f.with_page(|pg| pg.set_file_input_files(s.backend, &paths)).and_then(|r| r)
@@ -1322,6 +1324,9 @@ ops! {
         |s, f| PageBackend::select_option(f, s.ref_id, &s.values, s.mode);
     #[cfg(unix)]
     Hover = 68 { ref_id: u32, mode: InputMode } -> Result<Clicked, String>, |s, f| PageBackend::hover(f, s.ref_id, s.mode);
+    #[cfg(unix)]
+    Upload = 81 { ref_id: u32, paths: Vec<String>, mode: InputMode } -> Result<Clicked, String>,
+        |s, f| PageBackend::upload(f, s.ref_id, &s.paths, s.mode);
     #[cfg(unix)]
     Scroll = 69 { ref_id: Option<u32>, dx: f64, dy: f64, mode: InputMode } -> Result<Scrolled, String>,
         |s, f| PageBackend::scroll(f, s.ref_id, s.dx, s.dy, s.mode);

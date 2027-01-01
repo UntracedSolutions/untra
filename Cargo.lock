@@ -3374,6 +3374,7 @@ dependencies = [
  "flate2",
  "hpack",
  "rcgen",
+ "rustix 1.1.6",
  "rustls",
  "serde_json",
  "sha2 0.10.9",

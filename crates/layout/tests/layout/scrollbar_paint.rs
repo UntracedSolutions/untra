@@ -93,6 +93,45 @@ fn box_scrollbars() {
     assert!(!x.left && !x.resizer && !x.dark && x.colors.is_none());
 }
 
+/// Ручка (`LayoutBox::CanResize`, layout_box.cc:1469) — у контейнера прокрутки с `resize`, и без полос;
+/// без них она толщиной `auto` (`CornerRect`, paint_layer_scrollable_area.cc:347). Ожидания — из кода
+/// Blink 157, съёмки Chrome ещё нет.
+#[test]
+fn resizer_needs_scroll_container() {
+    let hidden = "overflow: hidden; resize: both";
+    #[rustfmt::skip]
+    let cases = [
+        // Стиль; есть ли полосы; есть ли ручка.
+        ("div", "overflow: auto; scrollbar-width: none; resize: both", false, true),
+        ("div", "overflow: auto; scrollbar-width: thin; resize: both", false, true),
+        ("div", hidden, false, true),
+        ("div", "overflow: scroll; resize: none", true, false),
+        ("div", "overflow: hidden; resize: none", false, false),
+        ("div", "overflow: visible; resize: both", false, false),
+        // `IsScrollContainer`: `clip` прокрутки не даёт (layout_object.h:1606).
+        ("div", "overflow: clip; resize: both", false, false),
+        // `LayoutFieldset::RespectsCSSOverflow` (layout_fieldset.h:61); содержимому `resize` не
+        // передаётся (layout_fieldset.cc:193).
+        ("fieldset", hidden, false, false),
+        ("fieldset", "overflow: scroll; resize: both", true, false),
+        // `AdjustOverflow` оставляет таблице только `hidden` (style_adjuster.cc:667).
+        ("div", "display: table; overflow: hidden; resize: both", false, true),
+        ("div", "display: table; overflow: scroll; resize: both", false, false),
+    ];
+    for (tag, css, bars, resizer) in cases {
+        let (mut t, body) = doc();
+        t.bars = LINUX_BARS;
+        let el = t.el(body, tag, &format!("display: block; width: 100px; height: 60px; {css}"));
+        let l = run_mono(&t);
+        let f = found(&l, &t, &ScrollState::default());
+        let got = f.iter().find(|x| x.el == Some(el)).map(|x| {
+            assert!(!x.thin, "{tag} {css}");
+            (x.horizontal.is_some() && x.vertical.is_some(), x.resizer)
+        });
+        assert_eq!(got, (bars || resizer).then_some((bars, resizer)), "{tag} {css}");
+    }
+}
+
 /// Полосы окна — отдельно от команд документа, от начала окна.
 #[test]
 fn window_scrollbars_item() {

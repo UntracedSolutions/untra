@@ -286,7 +286,7 @@ fn scrollbars_stay() {
             let el = (!fixed).then_some(1);
             PaintItem::Scrollbars(PaintScrollbars {
                 el, border_box, border, horizontal, vertical, fixed,
-                left: false, thin: false, colors: None, dark: false, system_scheme: false, resizer: false,
+                left: false, thin: false, colors: None, dark: false, system_scheme: false, resizer: false, corner: Default::default(),
             })
         };
         let items = [

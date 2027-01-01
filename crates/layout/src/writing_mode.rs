@@ -266,6 +266,8 @@ pub(crate) fn to_logical(s: &Style, frame: Frame) -> Style {
             x: s.overflow.y,
             y: s.overflow.x,
         },
+        scrollbar_width: s.scrollbar_height,
+        scrollbar_height: s.scrollbar_width,
         inset: frame.sides(s.inset),
         size: frame.size(s.size),
         min_size: frame.size(s.min_size),
@@ -288,6 +290,8 @@ pub(crate) fn to_physical_style(s: &Style, frame: Frame) -> Style {
             x: s.overflow.y,
             y: s.overflow.x,
         },
+        scrollbar_width: s.scrollbar_height,
+        scrollbar_height: s.scrollbar_width,
         inset: frame.physical_sides(s.inset),
         size: frame.size(s.size),
         min_size: frame.size(s.min_size),
@@ -788,6 +792,7 @@ impl Node {
             bars.apply(s);
             if frame.vertical() {
                 s.overflow = s.overflow.transpose();
+                std::mem::swap(&mut s.scrollbar_width, &mut s.scrollbar_height);
             }
         };
         let outer = self.outer_frame();

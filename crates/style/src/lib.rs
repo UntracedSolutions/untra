@@ -54,7 +54,7 @@ pub use interpolate::{
 pub use invalidation::{DomState, Reach};
 pub use link_colors::{LinkColors, SelectionColors, ThemeColors};
 pub use logical::is_logical;
-pub use pseudo::Pseudo;
+pub use pseudo::{Pseudo, ScrollbarPart, ScrollbarPseudo, ScrollbarState};
 pub use registered::Registration;
 pub use rules::{Imported, Origin, StyleSheet};
 pub use state::UserState;

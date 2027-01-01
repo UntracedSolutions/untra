@@ -71,8 +71,8 @@ pub use spacing::Spacing;
 pub use raster::{
     Border, BorderContour, BorderStyle, BoxShadow, Contour, Decoration, DisplayList, FrameContent, FrameSlot, Frames,
     Ink, InnerContour, Item, LineKind, LineOffset, LinePosition, LineSpec, LineStyle, LineThickness, MAX_JPEG_QUALITY,
-    MAX_PIXELS, MAX_SIDE, Pixels, Radii, RasterError, Rect, Rgba, Sampling, ScrollArrows, ScrollAxis, Scrollbars, Shadow,
-    ShadowLayer, Surface,
+    MAX_PIXELS, MAX_SIDE, Pixels, Radii, RasterError, Rect, Rgba, Sampling, ScrollArrows, ScrollAxis, ScrollCorner,
+    Scrollbars, Shadow, ShadowLayer, Surface,
     encode_jpeg, encode_png, rasterize, rasterize_with, record, record_frame, record_with,
 };
 
@@ -352,7 +352,7 @@ impl Fonts {
             widths: RefCell::new(Widths::default()),
             spaced_widths: RefCell::new(Widths::default()),
             dwrite: RefCell::new(HashMap::new()),
-            dw_masks: RefCell::default(),
+            dw_masks: RefCell::new(dwmask::Cache::new(dwmask::Preblend::new(settings.text_contrast, settings.text_gamma))),
             strikes: RefCell::new(HashMap::new()),
         })
     }

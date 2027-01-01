@@ -5,9 +5,9 @@ use std::net::{TcpListener, TcpStream};
 use std::process::Command;
 use std::time::{Duration, Instant};
 
-use serde_json::Value;
+use serde_json::{Value, json};
 
-use crate::cdp::{Cdp, start_args};
+use crate::cdp::{Cdp, call, connect, send, start_args};
 
 const PROFILE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../profile/examples/windows-x64-cft157-ref.json");
 
@@ -184,6 +184,58 @@ fn run_cdp(args: &[&str]) -> (Option<i32>, String) {
         Some(c) => (c, text),
         None => panic!("untra cdp не завершился за 60 с (сервер поднялся, а должен был отказать): {text}"),
     }
+}
+
+/// `Browser.close` гасит процесс с кодом 0 и при странице в бесконечном цикле; cookies сессии на диске, файл готовности убран.
+fn browser_close_ends_the_process(engine: &str) {
+    let dir = tmp(&format!("close-{engine}"));
+    let ready = dir.join("ready.json");
+    std::fs::create_dir_all(&dir).unwrap();
+    let session = dir.join("session");
+    let args = ["--session", session.to_str().unwrap(), "--ready-file", ready.to_str().unwrap()];
+    let mut c = start_args(PROFILE, engine, &args, &[]);
+    let mut s = connect(&c);
+    let cookie = json!({"name": "k", "value": "v", "domain": "example.test", "path": "/", "expires": 4102444800i64});
+    let (_, r) = call(&mut s, 1, None, "Storage.setCookies", json!({"cookies": [cookie]}));
+    assert!(r["error"].is_null(), "{r}");
+    let (_, r) = call(&mut s, 2, None, "Target.createTarget", json!({"url": "about:blank"}));
+    let (_, r) = call(&mut s, 3, None, "Target.attachToTarget", json!({"targetId": r["result"]["targetId"], "flatten": true}));
+    let sid = r["result"]["sessionId"].as_str().unwrap().to_string();
+    let (_, r) = call(&mut s, 4, Some(&sid), "Runtime.evaluate", json!({"expression": "1"}));
+    assert_eq!(r["result"]["result"]["value"], 1, "{r}");
+    send(&mut s, json!({"id": 5, "sessionId": sid, "method": "Runtime.evaluate", "params": {"expression": "for (;;);"}}));
+
+    // Закрывает другое соединение: первое занято циклом.
+    let mut other = connect(&c);
+    let (_, r) = call(&mut other, 1, None, "Browser.close", json!({}));
+    assert_eq!(r["result"], json!({}), "{r}");
+    let end = Instant::now() + Duration::from_secs(15);
+    let status = loop {
+        match c.child.try_wait().unwrap() {
+            Some(st) => break st,
+            None => assert!(Instant::now() < end, "процесс жив после Browser.close"),
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    assert_eq!(status.code(), Some(0));
+    assert!(!ready.exists(), "файл готовности остался");
+
+    let c = start_args(PROFILE, engine, &args, &[]);
+    let (_, r) = call(&mut connect(&c), 1, None, "Storage.getCookies", json!({}));
+    assert_eq!(r["result"]["cookies"][0]["value"], "v", "{r}");
+    drop(c);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn thread_browser_close_ends_the_process() {
+    browser_close_ends_the_process("thread");
+}
+
+#[cfg(unix)]
+#[test]
+fn process_browser_close_ends_the_process() {
+    browser_close_ends_the_process("process");
 }
 
 #[test]

@@ -1,7 +1,7 @@
 # Сборка
 target/
 
-# Локальное Claude Code
+# Локальные настройки инструментов
 .claude/settings.local.json
 .claude/worktrees/
 

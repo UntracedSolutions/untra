@@ -289,23 +289,65 @@ pub(crate) fn coverage(path: &Path, m: &Matrix, mode: Mode) -> Option<Coverage> 
     Some(Coverage { left, top, width, height, counts, full })
 }
 
-/// `SkColorSpaceLuminance` sRGB (SkMaskGamma.cpp: `SkSRGBColorSpaceLuminance`).
-fn srgb_to_luma(v: f32) -> f32 {
-    if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) }
+/// Контраст и гамма предсмешивания в том виде, в каком их хранит дескриптор strike Skia
+/// (`SkScalerContextRec`, src/core/SkScalerContext.h:88-101): контраст — в 1/255 с округлением,
+/// гамма — в 1/64 с отбрасыванием, 0 — кривая sRGB.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(crate) struct Preblend {
+    contrast: u8,
+    gamma: u8,
 }
 
-fn srgb_from_luma(v: f32) -> f32 {
-    if v <= 0.003_130_8 { v * 12.92 } else { 1.055 * v.powf(1.0 / 2.4) - 0.055 }
+impl Default for Preblend {
+    /// Chrome Windows (skia/BUILD.gn: `SK_GAMMA_CONTRAST=1.0`, `SK_GAMMA_SRGB`).
+    fn default() -> Preblend {
+        Preblend::new(None, None)
+    }
 }
 
-/// `SkTMaskGamma_build_correcting_lut` для sRGB: контраст и гамма Chrome Windows
-/// (skia/BUILD.gn: `SK_GAMMA_SRGB`, `SK_GAMMA_CONTRAST=1.0`).
-pub(crate) fn correcting_lut(src_i: u8, contrast: f32) -> [u8; 256] {
+impl Preblend {
+    /// Контраст `0..=1` и гамма `0..4` (`SkSurfaceProps`); `None` — значение Chrome Windows.
+    pub(crate) fn new(contrast: Option<f64>, gamma: Option<f64>) -> Preblend {
+        Preblend {
+            contrast: (contrast.unwrap_or(1.0) as f32 * 255.0 + 0.5) as u8,
+            gamma: (gamma.unwrap_or(0.0) as f32 * 64.0) as u8,
+        }
+    }
+
+    fn contrast(self) -> f32 {
+        f32::from(self.contrast) / 255.0
+    }
+
+    /// `SkColorSpaceLuminance::Fetch` (SkMaskGamma.cpp): 0 — sRGB, иначе степень; линейная
+    /// кривая Skia (гамма 1) — та же степень с показателем 1.
+    fn value_to_luma(self, v: f32) -> f32 {
+        if self.gamma != 0 {
+            v.powf(f32::from(self.gamma) / 64.0)
+        } else if v <= 0.04045 {
+            v / 12.92
+        } else {
+            ((v + 0.055) / 1.055).powf(2.4)
+        }
+    }
+
+    fn luma_to_value(self, v: f32) -> f32 {
+        if self.gamma != 0 {
+            v.powf(1.0 / (f32::from(self.gamma) / 64.0))
+        } else if v <= 0.003_130_8 {
+            v * 12.92
+        } else {
+            1.055 * v.powf(1.0 / 2.4) - 0.055
+        }
+    }
+}
+
+/// `SkTMaskGamma_build_correcting_lut`.
+fn correcting_lut(src_i: u8, preblend: Preblend) -> [u8; 256] {
     let src = f32::from(src_i) / 255.0;
-    let lin_src = srgb_to_luma(src);
+    let lin_src = preblend.value_to_luma(src);
     let dst = 1.0 - src;
-    let lin_dst = srgb_to_luma(dst);
-    let adjusted = contrast * lin_dst;
+    let lin_dst = preblend.value_to_luma(dst);
+    let adjusted = preblend.contrast() * lin_dst;
     let mut table = [0u8; 256];
     for (i, t) in table.iter_mut().enumerate() {
         let raw = i as f32 / 255.0;
@@ -314,7 +356,7 @@ pub(crate) fn correcting_lut(src_i: u8, contrast: f32) -> [u8; 256] {
             255.0 * srca
         } else {
             let lin_out = lin_src * srca + (1.0 - srca) * lin_dst;
-            let out = srgb_from_luma(lin_out);
+            let out = preblend.luma_to_value(lin_out);
             255.0 * ((out - dst) / (src - dst))
         };
         // sk_float_round2int: floor(x + 0.5).
@@ -362,7 +404,7 @@ const CACHE_BYTES: usize = 2 << 20;
 const ENTRY_BYTES: usize = 96;
 
 /// Ключ маски: гарнитура (`uniqueID`), размер и масштаб устройства, глиф, сдвиг в выборках,
-/// яркость таблицы — как дескриптор strike Skia плюс `SkPackedGlyphID`.
+/// яркость, контраст и гамма таблицы — как дескриптор strike Skia плюс `SkPackedGlyphID`.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 struct GlyphKey {
     face: u32,
@@ -372,6 +414,7 @@ struct GlyphKey {
     glyph: GlyphId,
     offset: u8,
     luminance: u8,
+    preblend: Preblend,
 }
 
 /// Готовая маска глифа в координатах от начала глифа на устройстве.
@@ -409,11 +452,17 @@ struct Generation {
 pub(crate) struct Cache {
     cur: Generation,
     old: Generation,
-    /// Таблицы предсмешивания по яркости (8 канонических уровней).
-    luts: HashMap<u8, [u8; 256]>,
+    /// Контраст и гамма новых масок: настройки набора шрифтов.
+    preblend: Preblend,
+    /// Таблицы предсмешивания по яркости (8 канонических уровней), контрасту и гамме.
+    luts: HashMap<(u8, Preblend), [u8; 256]>,
 }
 
 impl Cache {
+    pub(crate) fn new(preblend: Preblend) -> Cache {
+        Cache { preblend, ..Cache::default() }
+    }
+
     /// Модель ни разу не применялась: режим гарнитуры не спрашивали ([`draw_glyphs`]).
     #[cfg(test)]
     pub(crate) fn is_unused(&self) -> bool {
@@ -458,8 +507,8 @@ impl Cache {
         h
     }
 
-    fn lut(&mut self, luminance: u8) -> &[u8; 256] {
-        self.luts.entry(luminance).or_insert_with(|| correcting_lut(luminance, 1.0))
+    fn lut(&mut self, luminance: u8, preblend: Preblend) -> &[u8; 256] {
+        self.luts.entry((luminance, preblend)).or_insert_with(|| correcting_lut(luminance, preblend))
     }
 
     fn glyph(&mut self, key: GlyphKey, make: impl FnOnce(&[u8; 256]) -> Glyph) -> Glyph {
@@ -468,7 +517,7 @@ impl Cache {
         }
         let g = match self.old.glyphs.remove(&key) {
             Some(g) => g,
-            None => make(self.lut(key.luminance)),
+            None => make(self.lut(key.luminance, key.preblend)),
         };
         self.cur.glyphs.insert(key, g.clone());
         self.charge(g.bytes());
@@ -769,6 +818,7 @@ pub(crate) fn draw_glyphs(
             glyph: g,
             offset: (offset * DW_X_SAMPLES as f32) as u8,
             luminance,
+            preblend: cache.preblend,
         };
         let glyph = cache.glyph(key, |lut| make_glyph(font, mode, hinter.as_deref(), g, (sx, sy), offset, lut));
         if let Glyph::Mask { left, top, width, height, .. } = glyph {
@@ -903,12 +953,198 @@ mod tests {
     /// уровнями пикселей Chrome Windows (чёрный по прозрачному: 57 -> 51, 241 -> 245).
     #[test]
     fn lut_values() {
-        let t = correcting_lut(0, 1.0);
+        let t = correcting_lut(0, Preblend::default());
         assert_eq!((t[0], t[255]), (0, 255));
         assert!(t.windows(2).all(|w| w[0] <= w[1]));
         assert_eq!((t[57], t[128], t[241]), (51, 119, 245));
-        let w = correcting_lut(255, 1.0);
+        let w = correcting_lut(255, Preblend::default());
         assert_eq!((w[57], w[128], w[241]), (130, 188, 249));
+    }
+
+    /// Таблицы целиком — как у самой Skia: значения сняты программой, собранной с
+    /// `src/core/SkMaskGamma.cpp` (`SkTMaskGamma_build_correcting_lut`), уровни 57, 128, 241 и
+    /// FNV-1a всех 256 байт. Контраст 0 с гаммой 1 — тождество (`linear_gamma`).
+    #[test]
+    fn preblend_tables_match_skia() {
+        let fnv = |t: &[u8; 256]| t.iter().fold(2_166_136_261u32, |h, &b| (h ^ u32::from(b)).wrapping_mul(16_777_619));
+        for (contrast, gamma, src, levels, hash) in [
+            (1.0, 0.0, 0, (51, 119, 245), 0x0cc7_ae7d),
+            (1.0, 0.0, 73, (54, 124, 240), 0x7822_35d2),
+            (1.0, 0.0, 146, (73, 149, 245), 0xa7ba_74cd),
+            (1.0, 0.0, 255, (130, 188, 249), 0xf7ac_d47e),
+            (0.5, 0.0, 0, (39, 91, 208), 0xd48b_7cc8),
+            (0.0, 1.0, 73, (57, 128, 241), 0x90a4_58c5),
+            (1.0, 1.0, 0, (101, 192, 254), 0x22c2_7905),
+            (0.2, 1.2, 0, (57, 125, 236), 0xddd0_6c52),
+            (0.2, 1.2, 255, (72, 143, 243), 0x04cf_cc16),
+            (0.5, 2.2, 73, (48, 112, 235), 0x82a8_5b2c),
+            (0.5, 2.2, 146, (69, 144, 244), 0xdabc_2300),
+            (1.0, 3.9, 0, (31, 77, 198), 0xdc13_a91d),
+            (1.0, 3.9, 255, (174, 214, 251), 0x9b84_ea14),
+        ] {
+            let t = correcting_lut(src, Preblend::new(Some(contrast), Some(gamma)));
+            assert_eq!((t[0], t[255]), (0, 255), "{contrast} {gamma} {src}");
+            assert_eq!(((t[57], t[128], t[241]), fnv(&t)), (levels, hash), "{contrast} {gamma} {src}");
+        }
+    }
+
+    /// Поля нет — значение Chrome Windows; значения ложатся на сетку дескриптора Skia, гамма у
+    /// самой границы (в f32 уже 4.0) остаётся последней ступенью.
+    #[test]
+    fn preblend_steps() {
+        assert_eq!(Preblend::default(), Preblend::new(Some(1.0), Some(0.0)));
+        assert_eq!(Preblend::new(Some(0.5), Some(1.2)), Preblend { contrast: 128, gamma: 76 });
+        assert_eq!(Preblend::new(Some(0.0), Some(1.0 / 65.0)), Preblend { contrast: 0, gamma: 0 });
+        assert_eq!(Preblend::new(None, Some(3.999_999_999)), Preblend { contrast: 255, gamma: 255 });
+    }
+
+    /// Чем текст отличается от прямого системного шрифта профиля Windows.
+    #[derive(Clone, Copy, Debug, PartialEq)]
+    enum Case {
+        Plain,
+        Rotated,
+        /// `scale(-1, 1)`.
+        Mirrored,
+        SyntheticBold,
+        SyntheticItalic,
+        /// Встроенный растр на этом размере (`EBLC`): маску DW модель не строит.
+        EmbeddedBitmap,
+        /// Веб-шрифт, который строит Fontations (`fontations_web_face`).
+        Fontations,
+        /// Обводка: только холст.
+        Stroke,
+        /// `fonts.antialiasing`: `grayscale` и `none`.
+        Grayscale,
+        NoAntialiasing,
+        /// Размытая тень; сам текст — за краем.
+        BlurredShadow,
+        LinuxProfile,
+    }
+
+    impl Case {
+        /// Рисуется ли хоть один глиф маской DirectWrite.
+        fn masked(self, canvas: bool) -> bool {
+            match self {
+                Case::Plain => true,
+                // Страница берёт маски только при `Edging::SubpixelAntiAlias` (`raster::draw_text`). У тени
+                // холста маской нарисован сам текст.
+                Case::Grayscale | Case::BlurredShadow => canvas,
+                _ => false,
+            }
+        }
+    }
+
+    /// Текст «Quick Ящик» шрифтом DejaVu Serif на холсте или странице; контраст и гамма — поля профиля.
+    fn text_pixels(case: Case, canvas: bool, contrast: Option<f64>, gamma: Option<f64>) -> crate::Pixels {
+        use untra_profile::types::Antialiasing;
+        crate::testfonts::setup();
+        let windows = case != Case::LinuxProfile;
+        let load = |name: &str| {
+            let path = format!("{}/../profile/examples/{name}.json", env!("CARGO_MANIFEST_DIR"));
+            untra_profile::load(&std::fs::read_to_string(path).unwrap()).unwrap().fonts
+        };
+        let linux = crate::Fonts::new(&load("linux-x64-cft157-ref")).unwrap();
+        let q = crate::FontQuery { families: &["DejaVu Serif"], size_px: 15.0, weight: 400, italic: false };
+        let mut tf = linux.font(&q).unwrap().font.typeface();
+        if case == Case::EmbeddedBitmap {
+            let eblc = crate::embedded_strike_tests::eblc(15, 4, 4671);
+            let data = crate::strike_memo_tests::with_table(&crate::font_file(&tf).unwrap().0, b"EBLC", &eblc);
+            tf = sk::FontMgr::new().new_from_data(sk::Data::new_copy(&data), None).unwrap();
+            assert!(crate::has_embedded_strike(&tf, 15.0));
+        }
+        let mut settings = load(if windows { "windows-x64-cft157-ref" } else { "linux-x64-cft157-ref" });
+        (settings.text_contrast, settings.text_gamma) = (contrast, gamma);
+        match case {
+            Case::Grayscale => settings.antialiasing = Antialiasing::Grayscale,
+            Case::NoAntialiasing => settings.antialiasing = Antialiasing::None,
+            _ => {}
+        }
+        let fonts = crate::Fonts::new(&settings).unwrap().windows_rules(windows);
+        let mut font = fonts.font_of("DejaVu Serif", tf, 15.0);
+        font.font.set_embolden(case == Case::SyntheticBold);
+        font.font.set_skew_x(if case == Case::SyntheticItalic { -0.25 } else { 0.0 });
+        font.fontations = case == Case::Fontations;
+        // Строки матрицы: x' = a·x + c·y + e, y' = b·x + d·y + f.
+        let [a, b, c, d, e, f] = match case {
+            Case::Rotated => [0.995, 0.0998, -0.0998, 0.995, 0.0, 0.0],
+            Case::Mirrored => [-1.0, 0.0, 0.0, 1.0, 120.0, 0.0],
+            _ => [1.0, 0.0, 0.0, 1.0, 0.0, 0.0f64],
+        };
+        let (text, x, baseline) = ("Quick Ящик", 4.3, 20.0);
+        let pixels = if canvas {
+            let mut g = crate::Canvas2D::with_raster(120, 40, crate::CanvasRaster::Cpu, windows).unwrap();
+            g.transform(a as f32, b as f32, c as f32, d as f32, e as f32, f as f32);
+            let away = if case == Case::BlurredShadow { 400.0 } else { 0.0 };
+            if away != 0.0 {
+                g.set_shadow(away, 0.0, 2.0, crate::Color { r: 0.0, g: 0.0, b: 0.0, a: 1.0 });
+            }
+            g.fill_text(&font, text, x - away, baseline, case == Case::Stroke);
+            g.snapshot().unwrap()
+        } else {
+            let (text, spacing) = (text.to_string(), crate::Spacing::default());
+            let item = if case == Case::BlurredShadow {
+                let layer = crate::ShadowLayer { blur: 2.0, color: [0.0, 0.0, 0.0, 1.0], ..Default::default() };
+                crate::Item::Shadow(crate::Shadow::Text { font, text, x, baseline, spacing, layer })
+            } else {
+                crate::Item::Text { font, text, x, baseline, color: crate::Rgba::new(0, 0, 0, 255), spacing }
+            };
+            let matrix = Box::new([a, c, e, b, d, f, 0.0, 0.0, 1.0]);
+            let items = match case {
+                Case::Rotated | Case::Mirrored => vec![crate::Item::PushTransform(matrix), item, crate::Item::PopTransform],
+                _ => vec![item],
+            };
+            let white = Some(crate::Rgba::new(255, 255, 255, 255));
+            crate::rasterize(&crate::DisplayList { items }, crate::Rect::new(0.0, 0.0, 120.0, 40.0), 1.0, white).unwrap()
+        };
+        assert!(pixels.data().iter().any(|&v| v != pixels.data()[0]), "{case:?}, холст {canvas}: пусто");
+        assert_eq!(!fonts.dw_masks.borrow().cur.glyphs.is_empty(), case.masked(canvas), "{case:?}, холст {canvas}");
+        pixels
+    }
+
+    /// Контраст и гамма порознь меняют пиксели текста и холста, и страницы; повтор — те же.
+    #[test]
+    fn preblend_reaches_canvas_and_page() {
+        for (case, canvas) in [(Case::Plain, true), (Case::Plain, false), (Case::Grayscale, true)] {
+            let draw = |contrast, gamma| text_pixels(case, canvas, contrast, gamma);
+            let base = draw(None, None);
+            assert_eq!(base, draw(Some(1.0), Some(0.0)), "{case:?}, холст {canvas}");
+            let (contrast, gamma) = (draw(Some(0.2), None), draw(None, Some(2.2)));
+            assert_ne!(contrast, base, "{case:?}, холст {canvas}");
+            assert_ne!(gamma, base, "{case:?}, холст {canvas}");
+            assert_ne!(gamma, contrast, "{case:?}, холст {canvas}");
+            assert_eq!(contrast, draw(Some(0.2), None), "{case:?}, холст {canvas}");
+        }
+    }
+
+    #[track_caller]
+    fn same_with_any_preblend(case: Case, canvas: bool) {
+        let base = text_pixels(case, canvas, None, None);
+        for (contrast, gamma) in [(Some(0.2), None), (None, Some(2.2)), (Some(0.0), Some(1.0))] {
+            assert!(text_pixels(case, canvas, contrast, gamma) == base, "{case:?}, холст {canvas}: {contrast:?} {gamma:?}");
+        }
+    }
+
+    /// Известный предел, а не поведение Chrome: этот текст рисует Skia с контрастом и гаммой
+    /// поверхности, а поля профиля до поверхностей не доведены (долг — crates/gfx/SPEC.md,
+    /// `fonts.text_contrast`). Когда дойдут, случаи переносятся в `preblend_reaches_canvas_and_page`.
+    #[test]
+    fn known_limit_skia_text_ignores_profile_preblend() {
+        for case in [Case::Rotated, Case::Mirrored, Case::SyntheticBold, Case::SyntheticItalic, Case::EmbeddedBitmap, Case::Fontations] {
+            same_with_any_preblend(case, true);
+            same_with_any_preblend(case, false);
+        }
+        same_with_any_preblend(Case::Stroke, true);
+        same_with_any_preblend(Case::Grayscale, false);
+    }
+
+    /// Не предел: размытую тень Skia рисует без предсмешивания (`SkScalerContext::PreprocessRec`), текст без
+    /// сглаживания — двухцветной маской, а с профилем Linux поля не действуют.
+    #[test]
+    fn preblend_never_applies() {
+        for case in [Case::BlurredShadow, Case::NoAntialiasing, Case::LinuxProfile] {
+            same_with_any_preblend(case, true);
+            same_with_any_preblend(case, false);
+        }
     }
 
     #[test]
@@ -1004,7 +1240,7 @@ mod tests {
     }
 
     fn key(glyph: GlyphId) -> GlyphKey {
-        GlyphKey { face: 1, size: 0, sx: 0, sy: 0, glyph, offset: 0, luminance: 0 }
+        GlyphKey { face: 1, size: 0, sx: 0, sy: 0, glyph, offset: 0, luminance: 0, preblend: Preblend::default() }
     }
 
     /// Маска строится один раз; память кеша ограничена, недавно использованное переживает
@@ -1026,6 +1262,23 @@ mod tests {
             assert!(cache.cur.bytes + cache.old.bytes <= CACHE_BYTES + mask(64).bytes());
         }
         assert!(cache.cur.glyphs.len() + cache.old.glyphs.len() < 2000);
+    }
+
+    /// Маски и таблицы разных контраста и гаммы в одном кеше не подменяют друг друга.
+    #[test]
+    fn cache_keeps_preblends_apart() {
+        let mut cache = Cache::default();
+        let mut level = |preblend| {
+            let made = cache.glyph(GlyphKey { preblend, ..key(7) }, |lut| {
+                Glyph::Mask { left: 0, top: 0, width: 1, height: 1, data: vec![lut[128]].into() }
+            });
+            let Glyph::Mask { data, .. } = made else { panic!("нет маски") };
+            data[0]
+        };
+        let (base, other) = (Preblend::default(), Preblend::new(Some(0.5), Some(2.2)));
+        for _ in 0..2 {
+            assert_eq!((level(base), level(other)), (119, 93));
+        }
     }
 
     /// Буфер прогона даёт те же пиксели, что маски по глифу, в том числе при наложении глифов,

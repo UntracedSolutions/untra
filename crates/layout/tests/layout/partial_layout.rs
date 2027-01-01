@@ -47,7 +47,8 @@ const TEXT: NoTextShaping = NoTextShaping {
 const EDITS: usize = 8;
 const SERIES: u64 = 24;
 
-/// Содержимое псевдоэлементов страниц `generated` и `counters`, подложка `top_layer`.
+/// Содержимое псевдоэлементов страниц `generated` и `counters`, подложка `top_layer`, свои полосы
+/// страницы `own_bars`.
 const GENERATED: &str = ".tail::after { content: 'хвост'; display: inline-block; padding: 3px }
     .head::before { content: 'начало'; display: block }
     .count::before { content: counter(c) ' '; counter-increment: c }
@@ -57,7 +58,12 @@ const GENERATED: &str = ".tail::after { content: 'хвост'; display: inline-b
     .bars::backdrop { overflow: scroll; right: 400px }
     .wide::backdrop { right: 100px }
     .edge:first-child { padding-top: 7px }
-    .edge:last-child { margin-bottom: 9px }";
+    .edge:last-child { margin-bottom: 9px }
+    .own::-webkit-scrollbar { width: 7px; height: 11px }
+    .own::-webkit-scrollbar:disabled { width: 9px }
+    .own::-webkit-scrollbar:corner-present { height: 5px }
+    .wide::-webkit-scrollbar { width: 13px }
+    .gone::-webkit-scrollbar { display: none }";
 
 fn styles() -> Styles {
     Styles::new(
@@ -861,6 +867,17 @@ fn scrollers() -> Tree {
     t
 }
 
+/// [`scrollers`] со своими полосами: толщина — от состояния полосы.
+fn own_bars() -> Tree {
+    let mut t = scrollers();
+    for i in 0..t.nodes.len() as u32 {
+        if t.nodes[i as usize].tag == "div" {
+            t.attr(i, "class", "own");
+        }
+    }
+    t
+}
+
 fn percents() -> Tree {
     let (mut t, body) = doc();
     let a = t.el(body, "div", "display: block; height: 300px; width: 80%");
@@ -1319,6 +1336,19 @@ fn partial_layout_top_layer_renumbers() {
 #[test]
 fn partial_layout_scrollers() {
     check("прокрутка", scrollers);
+}
+
+/// Среди правок — снятие контейнера со своими полосами, появление и уход переполнения, смена
+/// действующих правил полосы.
+#[test]
+fn partial_layout_own_bars() {
+    check_with("свои полосы", own_bars, |rng| match rng.below(3) {
+        0 => Edit::Class {
+            at: rng.below(1 << 16),
+            class: rng.of(&["", "own", "own wide", "own gone", "wide", "gone"]),
+        },
+        _ => rng.edit(),
+    });
 }
 
 #[test]

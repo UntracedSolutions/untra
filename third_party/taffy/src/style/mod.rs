@@ -132,6 +132,11 @@ pub trait CoreStyle {
     fn scrollbar_width(&self) -> f32 {
         0.0
     }
+    /// The thickness of the horizontal scrollbar; `scrollbar_width` is that of the vertical one.
+    #[inline(always)]
+    fn scrollbar_height(&self) -> f32 {
+        0.0
+    }
 
     // Position properties
     /// What should the `position` value of this struct use as a base offset?
@@ -731,6 +736,8 @@ pub struct Style<S: CheapCloneStr = DefaultCheapStr> {
     pub overflow: Point<Overflow>,
     /// How much space (in points) should be reserved for the scrollbars of `Overflow::Scroll` and `Overflow::Auto` nodes.
     pub scrollbar_width: f32,
+    /// The thickness of the horizontal scrollbar; `scrollbar_width` is that of the vertical one.
+    pub scrollbar_height: f32,
     /// The layout-affecting parts of the CSS `contain` property
     pub contain: Contain,
 
@@ -893,6 +900,7 @@ impl<S: CheapCloneStr> Style<S> {
         direction: Direction::Ltr,
         overflow: Point { x: Overflow::Visible, y: Overflow::Visible },
         scrollbar_width: 0.0,
+        scrollbar_height: 0.0,
         contain: Contain::NONE,
         #[cfg(feature = "float_layout")]
         float: Float::None,
@@ -1010,6 +1018,10 @@ impl<S: CheapCloneStr> CoreStyle for Style<S> {
         self.scrollbar_width
     }
     #[inline(always)]
+    fn scrollbar_height(&self) -> f32 {
+        self.scrollbar_height
+    }
+    #[inline(always)]
     fn position(&self) -> Position {
         self.position
     }
@@ -1112,6 +1124,10 @@ impl<T: CoreStyle> CoreStyle for &'_ T {
     #[inline(always)]
     fn scrollbar_width(&self) -> f32 {
         (*self).scrollbar_width()
+    }
+    #[inline(always)]
+    fn scrollbar_height(&self) -> f32 {
+        (*self).scrollbar_height()
     }
     #[inline(always)]
     fn position(&self) -> Position {
@@ -1680,6 +1696,7 @@ mod tests {
             direction: Default::default(),
             overflow: Default::default(),
             scrollbar_width: 0.0,
+            scrollbar_height: 0.0,
             contain: Default::default(),
             position: Default::default(),
             #[cfg(feature = "flexbox")]

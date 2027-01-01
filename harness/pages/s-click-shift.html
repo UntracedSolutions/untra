@@ -1,0 +1,86 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>click shift</title>
+<style>
+body { margin: 0; font: 16px/20px monospace; }
+#row { position: absolute; left: 240px; top: 200px; width: 160px; }
+#row button { display: block; box-sizing: border-box; width: 160px; height: 40px; margin: 0; }
+#banner { height: 0; }
+</style></head>
+<body>
+<div id="row" data-n="row"><div id="banner" data-n="banner"></div><button id="neighbour" data-n="neighbour" type="button">Like</button><button id="target" data-n="target" type="button">Open</button></div>
+<script>
+'use strict';
+// arm(when, what): одна перестройка what в момент when; seen — события нажатия по элементам.
+const row = document.getElementById('row');
+const banner = document.getElementById('banner');
+const neighbour = document.getElementById('neighbour');
+const target = document.getElementById('target');
+const seen = {};
+let fired = 0;
+for (const t of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click', 'dblclick']) {
+  addEventListener(t, e => {
+    const k = (e.target.dataset && e.target.dataset.n || e.target.nodeName || 'window') + '.' + t;
+    seen[k] = (seen[k] || 0) + 1;
+  }, true);
+}
+const count = (n, ...types) => types.reduce((s, t) => s + (seen[n + '.' + t] || 0), 0);
+const presses = () => Object.keys(seen).filter(k => /down$/.test(k)).reduce((s, k) => s + seen[k], 0);
+
+const changes = {
+  // Вставка сверху: сосед ровно на прежнем месте цели.
+  shift() { banner.style.height = '40px'; },
+  // Новый сосед на месте цели, цель ниже.
+  insert() { target.before(neighbour); },
+  // Сосед поверх цели, цель на месте.
+  cover() { neighbour.style.cssText = 'position:absolute; left:0; bottom:0; z-index:1'; row.append(neighbour); },
+  // Цель выросла, прежнее её место закрыл сосед.
+  expand() {
+    target.style.height = '200px';
+    neighbour.style.cssText = 'position:absolute; left:0; top:0; z-index:1';
+    row.append(neighbour);
+  },
+  // От цели открыта часть: верхние 12 px, правые 40 или правая половина.
+  leave_top() { changes.cover(); neighbour.style.height = '28px'; },
+  leave_right() { changes.cover(); neighbour.style.width = '120px'; },
+  leave_half() { changes.cover(); neighbour.style.width = '80px'; },
+  // Цель ушла за край окна.
+  leave() { row.style.left = '-1000px'; },
+  // Вместо цели — новый такой же узел.
+  replace() {
+    const fresh = target.cloneNode(true);
+    fresh.removeAttribute('id');
+    fresh.dataset.n = 'fresh';
+    target.replaceWith(fresh);
+  },
+};
+
+function arm(when, what) {
+  if (what !== 'shift') neighbour.remove();
+  const fire = () => { if (!fired++) changes[what](); };
+  const quiet = (el, f) => {
+    let timer = 0;
+    el.addEventListener('pointermove', () => { clearTimeout(timer); timer = setTimeout(f, 4); });
+  };
+  switch (when) {
+    case 'snapshot': fire(); break;
+    case 'move': addEventListener('mousemove', fire); break;
+    // Клавиша-модификатор: цель уже замерена, указатель ещё не двигался.
+    case 'keydown': addEventListener('keydown', fire); break;
+    case 'near': target.addEventListener('mousemove', fire); break;
+    // Указатель уже стоит на цели, нажатия ещё нет.
+    case 'dwell': quiet(target, fire); break;
+    // Над целью была завеса; она снята под неподвижным указателем, и первое событие цели — граница.
+    case 'uncover': {
+      const veil = document.createElement('div');
+      veil.dataset.n = 'veil';
+      veil.style.cssText = 'position:fixed; inset:0; z-index:2';
+      document.body.append(veil);
+      quiet(veil, () => veil.remove());
+      target.addEventListener('pointerover', fire);
+      break;
+    }
+    default: target.addEventListener(when, fire);
+  }
+}
+</script>
+</body></html>

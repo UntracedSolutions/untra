@@ -352,7 +352,7 @@ impl<T: LayoutTree> BoxTree<'_, T> {
         if let Some(r) = role {
             self.nodes[n].table = Some(Box::new(convert::table_part(style, r)));
         }
-        self.scrollbars(n, parent, style);
+        self.scrollbars(n, parent, style, None);
         let mut p = None;
         self.generated_items(host, owner, style, items, symbol, n, &mut p);
         self.close_box(n, level, floats_or_oof, prev);

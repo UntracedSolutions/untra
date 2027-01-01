@@ -278,7 +278,7 @@ fn subgrid_box<Tree: LayoutGridContainer>(
     let mut edges = margin + border + padding;
     let style = tree.get_grid_child_style(item.node);
     if item.overflow.x == Overflow::Scroll {
-        edges.bottom += style.scrollbar_width();
+        edges.bottom += style.scrollbar_height();
     }
     if item.overflow.y == Overflow::Scroll {
         let side = if style.direction().is_rtl() { &mut edges.left } else { &mut edges.right };

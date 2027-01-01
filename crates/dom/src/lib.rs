@@ -151,6 +151,7 @@ mod text_track;
 mod vtt;
 mod range;
 mod range_input;
+mod radio_group;
 mod undo;
 mod clipboard_commands;
 mod rich_edit;
@@ -274,7 +275,7 @@ pub use window::{Window, window_frames_for_testing};
 pub use frame_geometry::{box_model, content_quads};
 pub use node_geometry::{GeometryError, NodeBoxModel, NodeDescription, NodeRect, Quad, describe_node, node_windows, scroll_into_view_if_needed, scroll_window_to};
 pub use keyboard::{KeyAction, KeyInput, dispatch_key, insert_text};
-pub use pointer::{MOD_ALT, MOD_CTRL, MOD_META, MOD_SHIFT, MouseAction, MouseButton, MouseInput, WheelInput, dispatch_mouse, dispatch_wheel, hit_test, viewport_size};
+pub use pointer::{MOD_ALT, MOD_CTRL, MOD_META, MOD_SHIFT, MouseAction, MouseButton, MouseInput, WheelInput, dispatch_mouse, dispatch_wheel, hit_test, viewport_size, wheel_heard};
 pub use worker::{
     FromWorker, Worker, WorkerError, WorkerHost, WorkerInit, WorkerLink, WorkerLocation, WorkerScope, WorkerScripts,
     WorkerStart, set_worker_host,

@@ -205,6 +205,27 @@ fn wheel_steps_join() {
     assert_eq!(actions(&w), [ActionKind::Scroll { dx: 0.0, dy: 300.0 }]);
 }
 
+/// Прокручивать нечего: неуслышанное колесо — два щелчка, у слушающей страницы (хоть пассивно, хоть в тени) — десять.
+#[test]
+fn a_wheel_nobody_hears_stops_at_once() {
+    const SHADOW: &str = "<div id=h style='height:600px'></div><script>h.attachShadow({mode: 'open'}).innerHTML = '<p style=\"height:600px\">x</p>'; h.shadowRoot.addEventListener('wheel', () => {})</script>";
+    for (html, clicks) in [
+        ("<p>short</p>", 2.0),
+        ("<p>short</p><script>document.body.onclick = onscroll = () => {}</script>", 2.0),
+        ("<p>short</p><script>addEventListener('wheel', () => {}, {passive: true})</script>", 10.0),
+        ("<p>short</p><script>document.onmousewheel = () => {}</script>", 10.0),
+        (SHADOW, 10.0),
+    ] {
+        let w = Watch::new();
+        let mut p = load(html, Some(w.clone()));
+        let mut a = p.actor(4).unwrap();
+        let r = p.scroll(&mut a, 0.0, 3000.0).unwrap();
+        assert!(!r.moved && r.end, "{html}: {r:?}");
+        let turned: f32 = actions(&w).iter().map(|k| if let ActionKind::Scroll { dy, .. } = k { *dy } else { 0.0 }).sum();
+        assert_eq!(turned, clicks * 100.0, "{html}");
+    }
+}
+
 #[test]
 fn frame_only_on_request_and_change() {
     let w = Watch::new();

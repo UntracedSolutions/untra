@@ -300,8 +300,19 @@ impl NonTSPseudoClass for PseudoClass {
         matches!(self, PseudoClass::Never(n) if n == "hover" || n == "active")
     }
 
+    /// `selectors` спрашивает это только о псевдоклассе после псевдоэлемента, принимающего
+    /// состояния (`accepts_state_pseudo_classes`), — у нас после частей полосы прокрутки: список —
+    /// Blink `IsScrollbarPseudoClass` (css_selector_parser.cc:1151).
     fn is_user_action_state(&self) -> bool {
-        matches!(self, PseudoClass::Never(n) if matches!(n.as_str(), "hover" | "active" | "focus" | "focus-within" | "focus-visible"))
+        match self {
+            PseudoClass::Enabled | PseudoClass::Disabled => true,
+            PseudoClass::Never(n) => matches!(
+                n.as_str(),
+                "hover" | "active" | "horizontal" | "vertical" | "decrement" | "increment" | "start" | "end"
+                    | "double-button" | "single-button" | "no-button" | "corner-present" | "window-inactive"
+            ),
+            _ => false,
+        }
     }
 }
 
@@ -384,7 +395,13 @@ impl PseudoElement {
     }
 }
 
-impl selectors::parser::PseudoElement for PseudoElement {}
+impl selectors::parser::PseudoElement for PseudoElement {
+    /// После частей полосы прокрутки допустимы её состояния (`IsPseudoClassValidAfterPseudoElement`,
+    /// css_selector_parser.cc:1204).
+    fn accepts_state_pseudo_classes(&self) -> bool {
+        self.arg.is_none() && WEBKIT_PSEUDO_ELEMENTS.contains(&self.name.as_str())
+    }
+}
 
 impl ToCss for PseudoElement {
     fn to_css<W: fmt::Write>(&self, dest: &mut W) -> fmt::Result {

@@ -53,6 +53,8 @@ struct FlexItem {
     contain: Contain,
     /// The width of the scrollbars (if it has any)
     scrollbar_width: f32,
+    /// The thickness of the item's horizontal scrollbar
+    scrollbar_height: f32,
     /// The flex shrink style of the item
     flex_shrink: f32,
     /// The flex grow style of the item
@@ -676,10 +678,13 @@ fn compute_constants(
     // Scrollbar gutters are reserved when the `overflow` property is set to `Overflow::Scroll`.
     // However, the axis are switched (transposed) because a node that scrolls vertically needs
     // *horizontal* space to be reserved for a scrollbar
-    let scrollbar_gutter = style.overflow().transpose().map(|overflow| match overflow {
-        Overflow::Scroll => style.scrollbar_width(),
-        _ => 0.0,
-    });
+    let scrollbar_gutter = {
+        let overflow = style.overflow();
+        Point {
+            x: if overflow.y == Overflow::Scroll { style.scrollbar_width() } else { 0.0 },
+            y: if overflow.x == Overflow::Scroll { style.scrollbar_height() } else { 0.0 },
+        }
+    };
     #[cfg(feature = "content_size")]
     let is_scroll_container = {
         let overflow = style.overflow();
@@ -847,6 +852,7 @@ fn generate_anonymous_flex_items(
                 overflow: child_style.overflow(),
                 contain: child_style.contain(),
                 scrollbar_width: child_style.scrollbar_width(),
+                scrollbar_height: child_style.scrollbar_height(),
                 flex_grow: child_style.flex_grow(),
                 flex_shrink: child_style.flex_shrink(),
                 flex_basis_is_definite: false,
@@ -2626,7 +2632,7 @@ fn calculate_flex_item(
     };
     let scrollbar_size = Size {
         width: if item.overflow.y == Overflow::Scroll { item.scrollbar_width } else { 0.0 },
-        height: if item.overflow.x == Overflow::Scroll { item.scrollbar_width } else { 0.0 },
+        height: if item.overflow.x == Overflow::Scroll { item.scrollbar_height } else { 0.0 },
     };
 
     tree.set_unrounded_layout(

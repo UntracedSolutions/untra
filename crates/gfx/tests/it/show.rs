@@ -1,11 +1,12 @@
 //! Рисование окна `--show`: свойства по пикселям и эталонные картинки (`tests/data/show`).
 
 use untra_gfx::RasterError;
-use untra_gfx::show::{Painter, RawFrame, Ring, RingButton, Scene};
+use untra_gfx::show::{Held, Marks, Painter, RawFrame, Ring, RingButton, Scene};
 
 const PAGE: [u8; 3] = [255, 255, 255];
 const VIEWPORT: (f32, f32) = (400.0, 300.0);
-const EMPTY: Scene<'static> = Scene { page: None, viewport: VIEWPORT, cursor: None, trail: &[], rings: &[], page_id: 0, scale: 1.0 };
+const EMPTY: Scene<'static> = Scene { page: None, viewport: VIEWPORT, cursor: None, trail: &[], rings: &[], page_id: 0, scale: 1.0, marks: NONE };
+const NONE: Marks<'static> = Marks { status: "", typed: "", scroll: None, held: None };
 
 fn page(width: u32, height: u32, color: impl Fn(u32, u32) -> [u8; 3]) -> RawFrame {
     let bgra = (0..height).flat_map(|y| (0..width).map(move |x| (x, y))).flat_map(|(x, y)| {
@@ -233,6 +234,127 @@ fn window_scale_grows_marks_only() {
     }
 }
 
+/// Прямоугольник изменённых пикселей: слева, сверху, справа, снизу; ничего не изменилось — `None`.
+fn bounds(drawn: &[(u32, u32)]) -> Option<[u32; 4]> {
+    let (x, y) = (|| drawn.iter().map(|d| d.0), || drawn.iter().map(|d| d.1));
+    Some([x().min()?, y().min()?, x().max()?, y().max()?])
+}
+
+/// Место отметок `marks` на белой странице 800x600; курсор, если есть, вычтен.
+fn placed(cursor: Option<(f32, f32)>, scale: f32, marks: Marks<'_>) -> Option<[u32; 4]> {
+    let src = page(800, 600, |_, _| PAGE);
+    let plain = Scene { page: Some(&src), viewport: (800.0, 600.0), cursor, scale, ..EMPTY };
+    let mut p = Painter::new();
+    let base = p.compose(&plain, 800, 600);
+    bounds(&changed(&base, &p.compose(&Scene { marks, ..plain }, 800, 600)))
+}
+
+/// Плашки: высота и отступы — целые пиксели при любом масштабе, поэтому края резкие.
+#[test]
+fn plates_are_sharp_at_every_scale() {
+    let src = page(800, 600, |_, _| PAGE);
+    for (scale, margin, high) in [(1.0, 8, 24), (1.25, 10, 30), (1.5, 12, 36), (2.0, 16, 48)] {
+        let marks = Marks { status: "загрузка — https://h.test/", ..NONE };
+        let [left, top, right, bottom] = placed(None, scale, marks).expect("плашка");
+        assert_eq!((left, top, bottom + 1 - top), (margin, margin, high), "{scale}");
+        let scene = Scene { page: Some(&src), viewport: (800.0, 600.0), scale, marks, ..EMPTY };
+        let f = Painter::new().compose(&scene, 800, 600);
+        let middle = (left + right) / 2;
+        // Край плашки — сразу за белым пикселем страницы, без размытого между ними.
+        assert_eq!(px(&f, middle, top - 1), PAGE, "{scale}");
+        let edge = px(&f, middle, top);
+        assert!(edge.iter().all(|&c| c < 140), "{scale} {edge:?}");
+        assert_eq!(edge, px(&f, middle + 1, top), "{scale}");
+        // Буквы светлые на тёмном.
+        let light = (left + 4..right - 4).flat_map(|x| (top + 4..bottom - 4).map(move |y| (x, y))).filter(|&(x, y)| px(&f, x, y)[0] > 200).count();
+        assert!(light > 50, "{scale}: светлых пикселей {light}");
+    }
+}
+
+#[test]
+fn typed_plate_stays_by_the_cursor_and_inside_the_window() {
+    let typed = Marks { typed: "«привет» [Enter]", ..NONE };
+    let [left, top, ..] = placed(Some((300.0, 200.0)), 1.0, typed).expect("плашка");
+    assert_eq!((left, top), (300, 228));
+    for at in [(799.0, 599.0), (0.0, 0.0), (799.0, 0.0), (0.0, 599.0), (5000.0, -5000.0)] {
+        let [left, top, right, bottom] = placed(Some(at), 1.5, typed).expect("плашка");
+        assert!(left >= 12 && top >= 12 && right < 788 && bottom < 588, "{at:?}: {left} {top} {right} {bottom}");
+    }
+    // Без курсора и у курсора под верхней плашкой — ниже неё.
+    let both = Marks { status: "загрузка", ..typed };
+    for at in [None, Some((20.0, -20.0))] {
+        let [_, top, _, bottom] = placed(at, 1.0, both).expect("плашки");
+        assert_eq!((top, bottom + 1), (8, 8 + 24 + 4 + 24), "{at:?}");
+    }
+}
+
+/// Длинная строка не выходит за окно: у адреса видно начало, у набора — конец.
+#[test]
+fn long_plates_are_cut() {
+    let (a, b) = ("i".repeat(400), "W".repeat(400));
+    let (start, end) = (format!("{a}{b}"), format!("{b}{a}"));
+    let shown = |status, typed| {
+        let marks = Marks { status, typed, ..NONE };
+        let [left, _, right, _] = placed(None, 1.0, marks).expect("плашка");
+        assert!(left == 8 && right < 792, "{left} {right}");
+        let src = page(800, 600, |_, _| PAGE);
+        Painter::new().compose(&Scene { page: Some(&src), viewport: (800.0, 600.0), marks, ..EMPTY }, 800, 600)
+    };
+    // Видно одно и то же начало (конец) — картинки равны, хотя дальше строки разные.
+    assert_eq!(shown(&start, ""), shown(&a, ""));
+    assert_eq!(shown("", &end), shown("", &a));
+    assert_ne!(shown(&start, ""), shown(&end, ""));
+}
+
+#[test]
+fn scroll_arrow_points_the_way() {
+    let src = page(800, 600, |_, _| PAGE);
+    let at = |cursor, way| {
+        let marks = Marks { scroll: Some(way), ..NONE };
+        let place = placed(cursor, 1.0, marks);
+        let scene = Scene { page: Some(&src), viewport: (800.0, 600.0), cursor, marks, ..EMPTY };
+        (place, Painter::new().compose(&scene, 800, 600))
+    };
+    assert_eq!(at(None, (0, 0)).0, None);
+    // Без курсора — посередине окна по ширине.
+    for (dx, dy) in [(0, 1), (0, -1), (1, 0), (-1, 0)] {
+        let (place, f) = at(None, (dx, dy));
+        let [left, top, right, bottom] = place.expect("стрелка");
+        assert!(left.abs_diff(388) <= 1 && right.abs_diff(411) <= 1 && top.abs_diff(300) <= 1 && bottom.abs_diff(323) <= 1, "{place:?}");
+        // Впереди наконечник: в стороне от оси он светлый, позади там же — фон кружка.
+        let side = |along: i32, across: i32| {
+            let (x, y) = (400 + i32::from(dx) * along - i32::from(dy) * across, 312 + i32::from(dy) * along + i32::from(dx) * across);
+            px(&f, x as u32, y as u32)[0]
+        };
+        for across in [-2, 2] {
+            assert!(side(2, across) > 150 && side(-5, across * 2) < 90, "{dx} {dy}: {} {}", side(2, across), side(-5, across * 2));
+        }
+    }
+    // У правого края — слева от курсора, целиком в окне.
+    let [left, _, right, _] = at(Some((790.0, 300.0)), (0, 1)).0.expect("стрелка");
+    assert!(left >= 747 && right < 790, "{left} {right}");
+    let [left, _, right, _] = at(Some((300.0, 300.0)), (0, 1)).0.expect("стрелка");
+    assert!(left >= 317 && right <= 342, "{left} {right}");
+}
+
+#[test]
+fn held_button_ties_the_press_to_the_cursor() {
+    let src = page(800, 600, |_, _| PAGE);
+    let show = |button, cursor| {
+        let marks = Marks { held: Some(Held { x: 100.0, y: 300.5, button }), ..NONE };
+        Painter::new().compose(&Scene { page: Some(&src), viewport: (800.0, 600.0), cursor, marks, ..EMPTY }, 800, 600)
+    };
+    let [left, right] = [RingButton::Left, RingButton::Right].map(|b| show(b, Some((500.0, 300.5))));
+    for x in [100, 200, 300, 480] {
+        let (l, r) = (px(&left, x, 300), px(&right, x, 300));
+        assert!(l[2] > l[0] && r[0] > r[2], "{x}: {l:?} {r:?}");
+    }
+    // Мышь на месте: точка и кольцо вокруг неё, линии нет.
+    let still = show(RingButton::Left, Some((100.0, 300.5)));
+    assert_eq!(px(&still, 130, 300), PAGE);
+    assert_ne!(px(&still, 90, 300), PAGE);
+}
+
 #[test]
 fn extremes_do_not_panic() {
     let src = white();
@@ -251,7 +373,15 @@ fn extremes_do_not_panic() {
             }
         }
     }
-    for scale in [f32::MIN_POSITIVE, 0.01, 1000.0, f32::MAX] {
+    let long = "я".repeat(300);
+    for scale in [f32::MIN_POSITIVE, 0.01, 1.0, 1000.0, f32::MAX] {
+        for (x, y) in trail.iter().map(|p| (p.0, p.1)) {
+            let marks = Marks { status: &long, typed: "\u{0}\n\u{202e}", scroll: Some((i8::MIN, i8::MAX)), held: Some(Held { x, y, button: RingButton::Other }) };
+            for (w, h) in [(1, 1), (2, 89), (89, 2), (120, 60)] {
+                let f = p.compose(&Scene { cursor: Some((y, x)), marks, scale, ..EMPTY }, w, h);
+                assert!(f.bgra.as_chunks::<4>().0.iter().all(|c| c[3] == 255));
+            }
+        }
         let scene = Scene { page: Some(&src), cursor: Some((5.0, 5.0)), rings: &rings, scale, ..EMPTY };
         assert_eq!(p.compose(&scene, 300, 200).bgra.len(), 300 * 200 * 4);
     }

@@ -5,11 +5,14 @@
 use untra_css::{PropertyId as P, Sep, Value, ValueId as K};
 use untra_style::ComputedStyle;
 
-use super::Color;
+use untra_gfx::ScrollCorner;
+
+use super::custom_bar::Place;
+use super::{Color, PaintItem};
 use crate::scrollbar::Bars;
 use crate::{
     BoxEdges, Geom, Layout, LayoutUnit, PhysicalOffset, PhysicalRect, PhysicalSize, Repaint,
-    ScrollState, convert,
+    ScrollOffset, ScrollState, convert,
 };
 
 /// Ось прокрутки полосы.
@@ -43,13 +46,14 @@ pub struct PaintScrollbars {
     pub system_scheme: bool,
     /// Ручка изменения размера (Blink `LayoutBox::CanResize`).
     pub resizer: bool,
+    pub corner: ScrollCorner,
     pub fixed: bool,
 }
 
 /// Стиль полос контейнера прокрутки.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct BarStyle {
-    /// Есть ли полосы: горизонтальная, вертикальная.
+    /// Есть ли полосы темы: горизонтальная, вертикальная.
     on: (bool, bool),
     left: bool,
     thin: bool,
@@ -62,11 +66,16 @@ pub(crate) struct BarStyle {
 }
 
 impl BarStyle {
-    /// Полосы `bars` контейнера прокрутки со стилем `s`; `None` — рисовать нечего.
-    pub(crate) fn of(s: &ComputedStyle, bars: &Bars) -> Option<BarStyle> {
-        let left = convert::direction(s) == taffy::Direction::Rtl && !convert::vertical_writing(s);
-        let resizer = !matches!(convert::ident(s, P::Resize), None | Some(K::None));
-        BarStyle::new(s, bars, left, resizer)
+    /// Полосы `bars` бокса со стилем `s` и ручка `resizer` (бывает и без полос: `overflow: hidden`,
+    /// `scrollbar-width: none`); `None` — рисовать нечего.
+    pub(crate) fn of(s: &ComputedStyle, bars: Option<&Bars>, resizer: bool) -> Option<BarStyle> {
+        let on = bars.map_or((false, false), Bars::themed);
+        BarStyle::new(s, on, BarStyle::on_left(s), resizer)
+    }
+
+    /// Вертикальная полоса бокса со стилем `s` — слева.
+    pub(crate) fn on_left(s: &ComputedStyle) -> bool {
+        convert::direction(s) == taffy::Direction::Rtl && !convert::vertical_writing(s)
     }
 
     /// Полосы окна: `s` — стиль корня (`StyleResolver::PropagateStyleToViewport`), `left` — сторона
@@ -77,19 +86,20 @@ impl BarStyle {
         left: bool,
         main: bool,
     ) -> Option<BarStyle> {
-        BarStyle::new(s, bars, left, false).map(|b| BarStyle {
+        BarStyle::new(s, bars.themed(), left, false).map(|b| BarStyle {
             system_scheme: main && s.normal_scheme(),
             main,
             ..b
         })
     }
 
-    fn new(s: &ComputedStyle, bars: &Bars, left: bool, resizer: bool) -> Option<BarStyle> {
-        let on = bars.on();
-        (on.0 || on.1 || resizer).then(|| BarStyle {
+    fn new(s: &ComputedStyle, on: (bool, bool), left: bool, resizer: bool) -> Option<BarStyle> {
+        let any = on.0 || on.1;
+        (any || resizer).then(|| BarStyle {
             on,
             left,
-            thin: convert::ident(s, P::ScrollbarWidth) == Some(K::Thin),
+            // Ручка без полос — толщины `auto` (`PaintLayerScrollableArea::CornerRect`).
+            thin: any && convert::ident(s, P::ScrollbarWidth) == Some(K::Thin),
             colors: colors(s),
             dark: s.dark_scheme(),
             system_scheme: false,
@@ -129,6 +139,7 @@ impl BarStyle {
             dark: self.dark,
             system_scheme: self.system_scheme,
             resizer: self.resizer,
+            corner: ScrollCorner::Auto,
             fixed,
         }
     }
@@ -153,8 +164,41 @@ fn colors(s: &ComputedStyle) -> Option<(Color, Color)> {
 }
 
 impl Layout {
-    /// Полосы бокса `el`, сдвинутого прокруткой предков на `shift`, с частями `fresh`; `None` — их нет.
-    pub(super) fn box_scrollbars(
+    /// Команды полос бокса `el` — темы и своих; аргументы — как у [`Layout::box_scrollbars`].
+    pub(super) fn paint_scrollbars<'a>(
+        &'a self,
+        el: u32,
+        g: &Geom,
+        shift: PhysicalOffset,
+        state: &ScrollState,
+        fresh: Option<&Repaint>,
+        out: &mut Vec<PaintItem<'a>>,
+    ) {
+        let theme = self.box_scrollbars(el, g, shift, state, fresh);
+        let Some(own) = self.own_bars.get(&el) else {
+            out.extend(theme.map(PaintItem::Scrollbars));
+            return;
+        };
+        let (at, range) = (self.element_scroll(state, el), g.scroll_range());
+        let place = Place {
+            border_box: PhysicalRect { offset: g.rect.offset + shift, size: g.rect.size },
+            border: BoxEdges {
+                top: g.border_top,
+                right: g.border_right,
+                bottom: g.border_bottom,
+                left: g.border_left,
+            },
+            total: g.scroll_size,
+            visible: g.padding_box_size(),
+            at: ScrollOffset { x: at.x - range.x.0, y: at.y - range.y.0 },
+            fixed: !g.window_scrolled,
+        };
+        own.paint(theme, &place, out);
+    }
+
+    /// Полосы темы бокса `el`, сдвинутого прокруткой предков на `shift`, с частями `fresh`; `None` —
+    /// их нет.
+    fn box_scrollbars(
         &self,
         el: u32,
         g: &Geom,
@@ -187,8 +231,32 @@ impl Layout {
         Some(style.item(Some(el), border_box, border, axes, !g.window_scrolled))
     }
 
-    /// Полосы окна в координатах окна; рисуются поверх страницы и с ней не прокручиваются. `fresh` —
-    /// как у [`Layout::paint_screen`]. `None` — их нет.
+    /// Команды полос окна, темы или своих (`::-webkit-scrollbar` у `body` или корня), в координатах
+    /// окна; рисуются поверх страницы и с ней не прокручиваются. `fresh` — как у
+    /// [`Layout::paint_screen`].
+    pub fn paint_window_scrollbars(&self, state: &ScrollState, fresh: Option<&Repaint>) -> Vec<PaintItem<'_>> {
+        let theme = self.window_scrollbars(state, fresh);
+        let Some(own) = &self.window_own_bars else {
+            return theme.map(PaintItem::Scrollbars).into_iter().collect();
+        };
+        let (at, range) = (self.window_scroll(state), self.window_range());
+        let place = Place {
+            border_box: PhysicalRect {
+                offset: PhysicalOffset::default(),
+                size: PhysicalSize { width: self.viewport.width, height: self.viewport.height },
+            },
+            border: BoxEdges::default(),
+            total: self.document_size,
+            visible: self.client,
+            at: ScrollOffset { x: at.x - range.x.0, y: at.y - range.y.0 },
+            fixed: true,
+        };
+        let mut out = Vec::new();
+        own.paint(theme, &place, &mut out);
+        out
+    }
+
+    /// Полосы темы у окна; `None` — их нет. Аргументы — как у [`Layout::paint_window_scrollbars`].
     pub fn window_scrollbars(&self, state: &ScrollState, fresh: Option<&Repaint>) -> Option<PaintScrollbars> {
         let style = fresh.and_then(|f| f.window_bars.as_ref()).or(self.window_bar_style.as_ref())?;
         let at = self.window_scroll(state);

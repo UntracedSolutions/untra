@@ -4,6 +4,7 @@
 # Чужие файлы хранятся байт в байт: у wreq-proto часть файлов с CRLF, у данных Chromium сверяется sha256.
 /third_party/wreq-proto/** -text
 /third_party/chromium-data/** -text
+/third_party/boringssl/** -text
 
 # Эталоны Chrome сверяются по sha256 (meta.json).
 /reference/** -text

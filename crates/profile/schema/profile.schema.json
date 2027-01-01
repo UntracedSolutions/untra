@@ -178,6 +178,8 @@
         "antialiasing": { "enum": ["none", "grayscale", "subpixel"], "x-site": "indirect", "x-api": "pixels of canvas text", "x-engine": "yes" },
         "hinting": { "enum": ["none", "slight", "medium", "full"], "x-site": "indirect", "x-api": "pixels of canvas text" },
         "subpixel_positioning": { "type": "boolean", "x-site": "indirect", "x-api": "width of text; pixels of canvas text", "x-engine": "yes" },
+        "text_contrast": { "type": "number", "minimum": 0, "maximum": 1, "x-site": "indirect", "x-api": "pixels of canvas text", "x-engine": "partly: Windows profile only, a Linux profile does not change; not applied to rotated, skewed or mirrored text, synthetic bold or italic, canvas strokeText, blurred shadows, text above 256 px, embedded bitmap glyphs, web fonts with COLR 1, CBDT, sbix, CFF2 or avar 2; with fonts.antialiasing grayscale it changes canvas text but not page text, with none it changes nothing" },
+        "text_gamma": { "type": "number", "minimum": 0, "exclusiveMaximum": 4, "x-site": "indirect", "x-api": "pixels of canvas text", "x-engine": "partly: Windows profile only, a Linux profile does not change; not applied to rotated, skewed or mirrored text, synthetic bold or italic, canvas strokeText, blurred shadows, text above 256 px, embedded bitmap glyphs, web fonts with COLR 1, CBDT, sbix, CFF2 or avar 2; with fonts.antialiasing grayscale it changes canvas text but not page text, with none it changes nothing" },
         "fallback": {
           "description": "font-family пробы -> ключ пробы (ISO 15924, block:<ICU>, char:U+…, plane:U+…, <ISO>:<Jpan|Kore|Hans|Hant>) -> семейства",
           "type": "object", "x-whole": [],

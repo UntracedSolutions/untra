@@ -736,11 +736,11 @@ impl ElementMethods<Dom> for Node {
     /// Blink `Element::clientWidth`: у элемента прокрутки окна — окно без полос прокрутки, иначе
     /// поле отступа; округление.
     fn client_width<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>) -> i32 {
-        crate::style::element_layout(cx, this, |l, t, _, i| l.client_size(t, i).width.round()).unwrap_or(0)
+        crate::style::element_layout(cx, this, |l, t, _, i| l.client_pixels(t, i).0).unwrap_or(0)
     }
     /// Blink `Element::clientHeight`.
     fn client_height<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>) -> i32 {
-        crate::style::element_layout(cx, this, |l, t, _, i| l.client_size(t, i).height.round()).unwrap_or(0)
+        crate::style::element_layout(cx, this, |l, t, _, i| l.client_pixels(t, i).1).unwrap_or(0)
     }
     /// Blink `Element::scrollWidth` (целые px из раскладки).
     fn scroll_width<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>) -> i32 {

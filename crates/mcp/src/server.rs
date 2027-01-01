@@ -30,6 +30,7 @@ use crate::convert::{self, Format, is_text_type, looks_like_html, media_type};
 use crate::handoff::{DOCUMENT_OBSTACLE, Handoff, PageLink};
 use crate::report::{self, RequestFilter, StatusFilter};
 use crate::session::{Evaluated, InputMode, Navigated, Op, Out, PageFactory, Pages, ShotFormat, ShotOptions, SelState, SnapNode, TRAVERSE_UNSUPPORTED, TabInfo, WaitCond};
+use crate::upload::UploadDir;
 use crate::snapref::{address_and_text, one_line, page_text, page_url, seal, unseal};
 use untra_net::cookies::{CookieDetails, CookieJar};
 
@@ -54,6 +55,7 @@ pub const FILL_DESCRIPTION: &str = "Fill form fields by ref from snapshot with t
 pub const TYPE_DESCRIPTION: &str = "Type text key by key into the element with this ref (or the focused element); ref\\=7 is typed as ref=7; submit presses Enter afterwards. mode=human (default, human pace) or fast. Trusted keyboard events. Returns whether it navigated.";
 pub const PRESS_KEY_DESCRIPTION: &str = "Press one key or chord (KeyboardEvent.key names, e.g. Enter, Tab, Escape, ArrowDown, Control+a) in the focused element with trusted input. mode=human (default) or fast.";
 pub const HOVER_DESCRIPTION: &str = "Move the pointer over an element by its ref from snapshot, firing hover events and revealing hover-only content. mode=human (default, curved path) or fast.";
+pub const UPLOAD_DESCRIPTION: &str = "Choose local files in a file input by its ref from snapshot, or give the ref of the button or area that opens the file chooser: it is clicked and the files go to the field it opens. Only files inside the upload directory of the server (untra mcp --upload-dir, default its working directory), no hidden files. The form is not submitted.";
 pub const SCROLL_DESCRIPTION: &str = "Scroll with the mouse wheel under the pointer: by dx/dy pixels (stops at the edge), or with ref until that element is visible. Returns the page scroll position, what moved and whether the end is reached. mode=human (default, wheel steps with pauses) or fast.";
 pub const HISTORY_DESCRIPTION: &str = "action: back or forward in this tab's history like the browser buttons (without such an entry it stays, navigated: false), or reload. If the result has an obstacle, stop or call a human; retry only after retry_after_s.";
 pub const TABS_DESCRIPTION: &str = "action: new (url optional; becomes current), list, select (id), close (id, default current: the page is unloaded). Cookies and storage are shared. If the result has an obstacle, stop or call a human; retry only after retry_after_s.";
@@ -187,6 +189,8 @@ pub struct Untra {
     snaps: Mutex<crate::snapref::Snaps>,
     /// Каталог тел, не поместившихся в ответ; заводится с первым.
     spill: Arc<Mutex<Option<Arc<SpillDir>>>>,
+    /// Каталог файлов для `upload` или почему его нет.
+    uploads: Result<UploadDir, String>,
     tool_router: ToolRouter<Self>,
 }
 
@@ -337,8 +341,15 @@ impl Untra {
             turn: tokio::sync::Mutex::new(()),
             snaps: Mutex::default(),
             spill: Arc::default(),
+            uploads: Err("no directory to take files from".into()),
             tool_router,
         }
+    }
+
+    /// Каталог, файлы которого отдаёт `upload`; ошибка — почему его нет.
+    pub fn with_uploads(mut self, dir: Result<UploadDir, String>) -> Untra {
+        self.uploads = dir;
+        self
     }
 
     /// Каталог сессии для больших тел — общий с журналом запросов; без него свой заводится при первом таком теле.
@@ -437,11 +448,11 @@ impl Untra {
         let called = crate::snapref::target(&op);
         let op = lock(&self.snaps).prepare(tab, op)?;
         let node = crate::snapref::target(&op);
-        let acts = matches!(op, Op::Navigate(..) | Op::Traverse(..) | Op::Click(_) | Op::Fill(..) | Op::Type(..) | Op::PressKey(..) | Op::Select(..));
+        let acts = matches!(op, Op::Navigate(..) | Op::Traverse(..) | Op::Click(_) | Op::Fill(..) | Op::Type(..) | Op::PressKey(..) | Op::Select(..) | Op::Upload(..));
         let traverses = matches!(op, Op::Traverse(..));
-        let (types, scrolls) = (matches!(op, Op::Type(..)), matches!(op, Op::Scroll(..)));
+        let (types, scrolls) = (matches!(op, Op::Type(..) | Op::Upload(..)), matches!(op, Op::Scroll(..)));
         let out = p.call(op, deadline).await.map_err(|e| crate::snapref::rename(e, node, called));
-        // Набор и прокрутка, которых застала смена страницы: для номеров и «назад» это переход.
+        // Набор, выбор файлов и прокрутка, которых застала смена страницы: для номеров и «назад» это переход.
         let left = out.as_ref().err().filter(|_| types || scrolls).and_then(|e| crate::snapref::left(e));
         let left = left.map(|(url, _)| Ok(Out::Clicked(crate::Clicked { navigated: !url.is_empty(), url: url.into(), ..Default::default() })));
         let seen = left.as_ref().unwrap_or(&out);
@@ -636,6 +647,18 @@ pub struct HoverParams {
     #[serde(rename = "ref")]
     #[schemars(rename = "ref")]
     ref_id: u32,
+    /// "human" (default) or "fast".
+    mode: Option<String>,
+}
+
+#[derive(Deserialize, schemars::JsonSchema)]
+pub struct UploadParams {
+    /// File input, or the element that opens the file chooser: the number in [ref=N] of the last snapshot or find.
+    #[serde(rename = "ref")]
+    #[schemars(rename = "ref")]
+    ref_id: u32,
+    /// Files, absolute or relative to the upload directory; several only for a field that takes several.
+    paths: Vec<String>,
     /// "human" (default) or "fast".
     mode: Option<String>,
 }
@@ -1576,9 +1599,6 @@ impl Untra {
     async fn click(&self, Parameters(p): Parameters<ClickParams>) -> Result<CallToolResult, ErrorData> {
         match self.page_call(Op::Click(p.ref_id), EVALUATE_DEADLINE).await {
             Ok(out) => self.input_done(Ok(out), "clicked").await,
-            Err(e) if !e.starts_with("ref ") && (e.contains("раскладки") || e.contains("layout") || e.contains("not supported")) => fail(format!(
-                "{e}\nhint: click is unavailable: this server has no element layout or trusted-input support yet, and scripts are not used to fake clicks; open the link URL from snapshot with navigate instead"
-            )),
             Err(e) => fail(input_error("", &e, "")),
         }
     }
@@ -1962,6 +1982,29 @@ impl Untra {
         };
         let r = self.page_call(Op::Hover(p.ref_id, mode), EVALUATE_DEADLINE).await;
         self.input_done(r, "hovered").await
+    }
+
+    #[tool(name = "upload", description = UPLOAD_DESCRIPTION)]
+    async fn upload(&self, Parameters(p): Parameters<UploadParams>) -> Result<CallToolResult, ErrorData> {
+        let mode = match parse_mode(p.mode.as_deref()) {
+            Ok(m) => m,
+            Err(e) => return fail(e),
+        };
+        if p.paths.is_empty() {
+            return fail("paths must name at least one file");
+        }
+        let files = match &self.uploads {
+            Ok(d) => d.files(&p.paths),
+            Err(e) => Err(format!("{e}; start untra mcp with --upload-dir <dir>")),
+        };
+        let files = match files {
+            Ok(f) => f,
+            Err(e) => return fail(format!("not uploaded: {}", one_line(&e))),
+        };
+        let names: Vec<_> = files.iter().filter_map(|f| std::path::Path::new(f).file_name()?.to_str()).collect();
+        let verb = page_text(&one_line(&format!("chosen: {}", names.join(", "))));
+        let r = self.page_call(Op::Upload(p.ref_id, files, mode), TYPE_DEADLINE).await;
+        self.input_done(r, &verb).await
     }
 
     #[tool(name = "scroll", description = SCROLL_DESCRIPTION)]
@@ -2634,7 +2677,7 @@ mod tests {
             names,
             [
                 "click", "console_messages", "cookies", "evaluate", "fetch", "fill", "history", "hover", "navigate", "network_request",
-                "network_requests", "page_source", "pdf", "press_key", "screenshot", "scroll", "snapshot", "tabs", "type", "wait_for"
+                "network_requests", "page_source", "pdf", "press_key", "screenshot", "scroll", "snapshot", "tabs", "type", "upload", "wait_for"
             ]
         );
         let req = |n: &str| -> Vec<String> {
@@ -2655,6 +2698,7 @@ mod tests {
         assert_eq!(req("type"), ["text"]);
         assert_eq!(req("press_key"), ["key"]);
         assert_eq!(req("hover"), ["ref"]);
+        assert_eq!(req("upload"), ["ref", "paths"]);
         assert_eq!(req("history"), ["action"]);
         assert_eq!(req("tabs"), ["action"]);
         assert!(req("fill").is_empty() && req("scroll").is_empty() && req("screenshot").is_empty());

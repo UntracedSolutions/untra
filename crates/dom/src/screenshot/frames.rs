@@ -8,7 +8,7 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 
 use untra_gfx::{self as gfx, Contour, DisplayList, FrameContent, FrameSlot, Item};
 use untra_js::{Gc, MemberVec, Scope};
-use untra_layout::{BoxRects, DocumentText, Layout, PaintImages, PaintItem, PaintScrollbars};
+use untra_layout::{BoxRects, DocumentText, Layout, PaintImages, PaintItem};
 
 use super::images::{ImageSource, image_for, missing_outline};
 use super::{CaptureLayout, ClipRect, ScrollbarTheme, blend, canvas_in_group, display_list, paint_screen, rgba};
@@ -84,10 +84,19 @@ fn list<'f>(
     list
 }
 
-/// Полосы окна кадра при его прокрутке `scroll`: отдельным списком — с содержимым не прокручиваются и
-/// в его слой cc не входят.
-fn window_bars<'f>(bars: Option<PaintScrollbars>, theme: &ScrollbarTheme<'f>, scroll: (f32, f32)) -> DisplayList<'f> {
-    DisplayList { items: bars.map(|b| theme.item(&b, scroll)).into_iter().collect() }
+/// Полосы окна кадра `items` при его прокрутке `scroll`: отдельным списком — с содержимым не
+/// прокручиваются и в его слой cc не входят.
+fn window_bars<'f>(
+    l: &Layout,
+    items: &[PaintItem<'_>],
+    theme: &ScrollbarTheme<'f>,
+    (scroll, slot): ((f32, f32), &FrameSlot),
+    (tree, reader): (&LTree<'_, '_, '_>, Reader),
+) -> DisplayList<'f> {
+    let mut fetch = |el: u32, src: ImageSource<'_>| image_for(tree, el, src, reader);
+    let vp = l.viewport();
+    let viewport = ClipRect::new(scroll.0, scroll.1, vp.width.to_f32(), vp.height.to_f32());
+    display_list(l, items, false, slot.area(scroll), scroll, viewport, None, theme, &mut fetch, &mut |_, _| None)
 }
 
 /// Область прокрутки окна, если содержимое кадра — свой слой cc: пользователь его прокручивает,
@@ -136,7 +145,8 @@ pub(super) fn page<'s>(cx: &mut Scope<'s, '_>, holes: &Holes<'s>, id: u32, slot:
         let ground = (l.canvas_background().and_then(|c| c.color), color_scheme::frame_ground(owner, l.dark_root()));
         let list = list(l, &paint_screen(l, tree, scroll, text.as_ref().map(|t| (t, dpr as f32))), ground, (shift, slot), (text.as_ref(), &bars), (tree, &inner, Reader::Viewer));
         let area = scrolled(l, &list, dpr);
-        (list, window_bars(l.window_scrollbars(scroll, None), &bars, shift), shift, area)
+        let over = window_bars(l, &l.paint_window_scrollbars(scroll, None), &bars, (shift, slot), (tree, Reader::Viewer));
+        (list, over, shift, area)
     });
     drop(passive);
     let Some((list, over, scroll, area)) = drawn else { return Ok(None) };
@@ -331,7 +341,8 @@ impl<'a> Viewing<'a> {
             let ground = (canvas, color_scheme::frame_ground(owner, dark));
             let list = list(l, &l.paint_screen_with(tree, scroll, fresh, text.as_ref().map(|t| (t, dpr as f32))), ground, (shift, slot), (text.as_ref(), &bars), (tree, &inner, Reader::Viewer));
             let area = scrolled(l, &list, dpr);
-            (list, window_bars(l.window_scrollbars(scroll, fresh), &bars, shift), shift, area)
+            let over = window_bars(l, &l.paint_window_scrollbars(scroll, fresh), &bars, (shift, slot), (tree, Reader::Viewer));
+            (list, over, shift, area)
         });
         let (list, over, scroll, area) = match drawn {
             None => return Ok(None),

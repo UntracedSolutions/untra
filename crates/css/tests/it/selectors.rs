@@ -205,7 +205,7 @@ fn functional_serialization() {
 fn chrome_157_stable_pseudo_classes() {
     // Без признака или за признаком `stable` в 157 (`CSSScrollMarkerTargetBeforeAfter`,
     // `UnboundedElement`, `NavigationSourcePseudoClass`); состояния полосы прокрутки допустимы
-    // и вне `::-webkit-scrollbar*` (после него — открытый вопрос SPEC).
+    // и вне `::-webkit-scrollbar*` (после него — `scrollbar_part_states`).
     for ok in [
         ":active-view-transition", ":interest-source", ":interest-target",
         ":-webkit-full-page-media", ":-webkit-full-screen-ancestor", ":target-before",
@@ -219,6 +219,36 @@ fn chrome_157_stable_pseudo_classes() {
         }
     }
     assert_eq!(spec("div:horizontal:decrement"), [2 * CLASS + TYPE]);
+}
+
+/// Псевдоклассы после частей полосы прокрутки (`IsPseudoClassValidAfterPseudoElement`,
+/// css_selector_parser.cc:1204): только её состояния, в том числе внутри `:not()`.
+#[test]
+fn scrollbar_part_states() {
+    let ser = |t: &str| parse_selector_list(t).map(|l| l.to_css_string());
+    for part in [
+        "resizer", "scrollbar", "scrollbar-button", "scrollbar-corner", "scrollbar-thumb",
+        "scrollbar-track", "scrollbar-track-piece",
+    ] {
+        for state in [
+            "enabled", "disabled", "hover", "active", "horizontal", "vertical", "decrement",
+            "increment", "start", "end", "double-button", "single-button", "no-button",
+            "corner-present", "window-inactive",
+        ] {
+            let s = format!("div::-webkit-{part}:{state}");
+            assert_eq!(ser(&s), Some(s));
+        }
+        for bad in ["focus", "focus-within", "focus-visible", "checked", "first-child", "root", "lang(en)", "has(a)"] {
+            let s = format!("::-webkit-{part}:{bad}");
+            assert_eq!(ser(&s), None, "{s}");
+        }
+    }
+    let s = "::-webkit-scrollbar-button:single-button:vertical:not(:hover)";
+    assert_eq!(ser(s).as_deref(), Some(s));
+    assert_eq!(spec("a::-webkit-scrollbar:horizontal"), [CLASS + 2 * TYPE]);
+    for bad in ["::-webkit-scrollbar:not(:focus)", "::-webkit-scrollbar .a", "::before:horizontal", "::before:enabled"] {
+        assert_eq!(ser(bad), None, "{bad}");
+    }
 }
 
 #[test]

@@ -1,11 +1,17 @@
-//! Рисование окна `--show` (№135, №136): кадр страницы на всё окно, поверх — курсор, след и кольца
-//! кликов, в одну непрозрачную картинку BGRA8. Вызывает зритель `cli` на своём потоке; страница об этом не знает.
+//! Рисование окна `--show`: кадр страницы на всё окно, поверх — отметки (`show_marks.rs`),
+//! в одну непрозрачную картинку BGRA8. Вызывает зритель `cli` на своём потоке; страница об этом не знает.
+
+use std::cell::OnceCell;
 
 use skia_safe as sk;
-use sk::{AlphaType, Color, ColorType, ImageInfo, Paint, PaintCap, PaintJoin, PaintStyle, PathBuilder, Point, TileMode, gradient};
+use sk::{AlphaType, ColorType, ImageInfo, Paint};
 
 use crate::raster::page_color;
 use crate::{MAX_PIXELS, MAX_SIDE, RasterError};
+
+#[path = "show_marks.rs"]
+mod marks;
+pub use marks::{Held, Marks, Ring, RingButton};
 
 /// Картинка BGRA8: строки сверху вниз, шаг `width * 4`, непрозрачная.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -61,23 +67,6 @@ impl Recorded {
     }
 }
 
-/// Кнопка мыши, которой сделан клик.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum RingButton {
-    Left,
-    Right,
-    Other,
-}
-
-/// Кольцо клика: точка в CSS px `viewport`, возраст 0..1 (1 — погасло).
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Ring {
-    pub x: f32,
-    pub y: f32,
-    pub age: f32,
-    pub button: RingButton,
-}
-
 /// Что нарисовать; координаты — CSS px `viewport`.
 #[derive(Debug, Clone, Copy)]
 pub struct Scene<'a> {
@@ -89,34 +78,23 @@ pub struct Scene<'a> {
     /// Настоящие точки пути: x, y, возраст 0..1 (1 — погас); старшие первыми.
     pub trail: &'a [(f32, f32, f32)],
     pub rings: &'a [Ring],
+    /// Что делает агент: переход и загрузка, набор, прокрутка, удержание кнопки.
+    pub marks: Marks<'a>,
     /// Номер кадра `page`: сменился кадр — сменился номер. По нему [`Painter`] держит страницу в размере окна.
     pub page_id: u64,
-    /// DPI окна / 96: размер курсора, следа и колец; на размер страницы не влияет.
+    /// DPI окна / 96: размер отметок; на размер страницы не влияет.
     pub scale: f32,
 }
 
 /// Окно без кадра страницы (BGRA).
 const BACKDROP: [u8; 4] = [0x18, 0x16, 0x15, 0xff];
-/// Больше этого масштаб отметок не растёт.
-const MAX_SCALE: f32 = 16.0;
-
-const TRAIL: Color = Color::from_rgb(0x9b, 0x4d, 0xff);
-const TRAIL_WIDTH: f32 = 3.0;
-/// Радиус кольца: в начале и сколько прибавляется к концу.
-const RING_RADIUS: (f32, f32) = (5.0, 19.0);
-const RING_WIDTH: f32 = 3.0;
-
-/// Стрелка: вершины от острия, пиксели окна при масштабе 1. Обводка идёт по центрам пикселей, поэтому пиксель
-/// острия — ровно тот, в который попала точка.
-const ARROW: [(f32, f32); 7] = [(0.0, 0.0), (0.0, 21.0), (5.0, 16.5), (8.0, 23.5), (11.5, 22.0), (8.5, 15.0), (15.0, 15.0)];
-
-/// Дальше этого от начала окна (px) точки не рисуются: Skia считает во `f32`.
-const FAR: f32 = 1e6;
 
 /// Рисует картинку окна; живёт на потоке зрителя.
 #[derive(Default)]
 pub struct Painter {
     fitted: Option<Fitted>,
+    /// Шрифт плашек: ищется при первой из них.
+    letters: OnceCell<Option<marks::Letters>>,
 }
 
 /// Страница в размере окна: наложение перерисовывается чаще, чем приходят кадры.
@@ -189,14 +167,7 @@ impl Painter {
         };
         swap_page_order(&mut out.bgra);
         if let Some(mut surface) = sk::surfaces::wrap_pixels(&info(width, height), &mut out.bgra, None, None) {
-            let canvas = surface.canvas();
-            let view = View { size: (width as f32, height as f32), viewport: scene.viewport };
-            let scale = mark_scale(scene.scale);
-            draw_trail(canvas, view, scene.trail, scale);
-            draw_rings(canvas, view, scene.rings, scale);
-            if let Some(at) = scene.cursor.and_then(|(x, y)| view.point(x, y)) {
-                draw_cursor(canvas, at, scale);
-            }
+            marks::draw(surface.canvas(), scene, (width as f32, height as f32), &self.letters);
         }
         swap_page_order(&mut out.bgra);
         out
@@ -213,37 +184,6 @@ impl Painter {
 
 fn backdrop(width: u32, height: u32) -> RawFrame {
     RawFrame { width, height, bgra: BACKDROP.repeat(width as usize * height as usize) }
-}
-
-/// Не число, бесконечность, ноль и меньше — 1.
-fn mark_scale(scale: f32) -> f32 {
-    if scale.is_finite() && scale > 0.0 { scale.min(MAX_SCALE) } else { 1.0 }
-}
-
-/// Пересчёт CSS px `viewport` в пиксели окна, по каждой оси отдельно.
-#[derive(Clone, Copy)]
-struct View {
-    size: (f32, f32),
-    viewport: (f32, f32),
-}
-
-impl View {
-    /// `None` — не число (в том числе из-за нулевого `viewport`) или слишком далеко.
-    fn point(self, x: f32, y: f32) -> Option<Point> {
-        let p = Point::new(x * self.size.0 / self.viewport.0, y * self.size.1 / self.viewport.1);
-        (p.x.abs() <= FAR && p.y.abs() <= FAR).then_some(p)
-    }
-}
-
-/// Непрозрачность по возрасту: линейно от 1 до 0; не число — погасло.
-fn fade(age: f32) -> f32 {
-    if age.is_nan() { 0.0 } else { 1.0 - age.clamp(0.0, 1.0) }
-}
-
-fn stroke(color: Color, alpha: f32, width: f32) -> Paint {
-    let mut p = Paint::new(sk::Color4f { a: alpha, ..color.into() }, None);
-    p.set_anti_alias(true).set_style(PaintStyle::Stroke).set_stroke_width(width);
-    p
 }
 
 /// Кадр, растянутый ровно на `w` x `h`; линейная выборка, за краем кадра — его крайние пиксели.
@@ -268,48 +208,4 @@ fn resize(page: &RawFrame, w: u32, h: u32) -> RawFrame {
     }
     swap_page_order(&mut out.bgra);
     out
-}
-
-/// Отрезки между соседними точками; непрозрачность вдоль отрезка — от возраста одной точки к другой.
-fn draw_trail(canvas: &sk::Canvas, view: View, trail: &[(f32, f32, f32)], scale: f32) {
-    for pair in trail.windows(2) {
-        let [(ax, ay, a_age), (bx, by, b_age)] = [pair[0], pair[1]];
-        let (Some(a), Some(b)) = (view.point(ax, ay), view.point(bx, by)) else { continue };
-        let (from, to) = (fade(a_age), fade(b_age));
-        if a == b || (from == 0.0 && to == 0.0) {
-            continue;
-        }
-        let colors = [from, to].map(|k| sk::Color4f { a: k, ..TRAIL.into() });
-        let colors = gradient::Colors::new(&colors, None, TileMode::Clamp, None);
-        let mut p = stroke(TRAIL, 1.0, TRAIL_WIDTH * scale);
-        p.set_shader(gradient::shaders::linear_gradient((a, b), &gradient::Gradient::new(colors, gradient::Interpolation::default()), None));
-        canvas.draw_line(a, b, &p);
-    }
-}
-
-fn draw_rings(canvas: &sk::Canvas, view: View, rings: &[Ring], scale: f32) {
-    for ring in rings {
-        let alpha = fade(ring.age);
-        let Some(at) = view.point(ring.x, ring.y).filter(|_| alpha > 0.0) else { continue };
-        let color = match ring.button {
-            RingButton::Left => Color::from_rgb(0x1e, 0x88, 0xff),
-            RingButton::Right => Color::from_rgb(0xff, 0x57, 0x22),
-            RingButton::Other => Color::from_rgb(0x2e, 0xb8, 0x72),
-        };
-        let radius = (RING_RADIUS.0 + RING_RADIUS.1 * (1.0 - alpha)) * scale;
-        // Белая кайма: кольцо видно и на фоне своего цвета.
-        canvas.draw_circle(at, radius, &stroke(Color::WHITE, alpha * 0.6, (RING_WIDTH + 2.0) * scale));
-        canvas.draw_circle(at, radius, &stroke(color, alpha, RING_WIDTH * scale));
-    }
-}
-
-fn draw_cursor(canvas: &sk::Canvas, at: Point, scale: f32) {
-    let points = ARROW.map(|(x, y)| Point::new(at.x.floor() + (0.5 + x) * scale, at.y.floor() + (0.5 + y) * scale));
-    let path = PathBuilder::new().add_polygon(&points, true).detach();
-    let mut fill = Paint::new(sk::Color4f::from(Color::WHITE), None);
-    fill.set_anti_alias(true);
-    canvas.draw_path(&path, &fill);
-    let mut edge = stroke(Color::BLACK, 1.0, 1.25 * scale);
-    edge.set_stroke_join(PaintJoin::Round).set_stroke_cap(PaintCap::Round);
-    canvas.draw_path(&path, &edge);
 }

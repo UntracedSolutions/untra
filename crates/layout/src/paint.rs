@@ -17,6 +17,7 @@ use crate::{
     PhysicalSize, Repaint, ScrollState, TextGeom, convert, counts, first_body, inline, scroll_shift,
 };
 
+mod custom_bar;
 mod decoration;
 mod effects;
 mod planes;
@@ -27,13 +28,14 @@ mod shadow;
 pub(crate) mod stacking;
 mod transform;
 
+pub(crate) use custom_bar::CustomBars;
 pub use decoration::Decoration;
 pub(crate) use effects::Effects;
 pub use radius::RoundedClip;
 pub(crate) use scrollbar::BarStyle;
 pub use scrollbar::{PaintScrollbars, ScrollbarAxis};
 pub use shadow::Shadow;
-pub use untra_gfx::Radii;
+pub use untra_gfx::{Radii, ScrollCorner};
 
 use crate::generated::{Owner, What};
 use crate::transform::SceneRole;
@@ -778,7 +780,7 @@ impl Layout {
             offset: border_box.offset
                 + PhysicalOffset {
                     left: g.client_left(),
-                    top: g.border_top,
+                    top: g.client_top(),
                 },
             size: g.padding_box_size(),
         };
@@ -1027,9 +1029,7 @@ impl<'a> Emitter<'a, '_> {
                                 fixed,
                             }));
                         }
-                        if let Some(bars) = l.box_scrollbars(el, g, shift, self.state, self.fresh) {
-                            self.out.push(PaintItem::Scrollbars(bars));
-                        }
+                        l.paint_scrollbars(el, g, shift, self.state, self.fresh, &mut self.out);
                     }
                 }
             }
@@ -1158,7 +1158,7 @@ impl<'a> Emitter<'a, '_> {
                         + shift
                         + PhysicalOffset {
                             left: pg.client_left(),
-                            top: pg.border_top,
+                            top: pg.client_top(),
                         },
                     size: pg.padding_box_size(),
                 },

@@ -251,6 +251,24 @@ fn mcp_keeps_the_page() {
     assert_eq!(m.call("evaluate", json!({"expression": "location.pathname + window.old"})).1, "\"/start1\"");
 }
 
+/// Щелчок сработал, загрузку сервер не сохраняет: ответ говорит это и зовёт `fetch`, страница остаётся.
+#[test]
+fn mcp_click_that_starts_a_download_points_to_fetch() {
+    let base = site();
+    for engine in ["thread", "process"] {
+        let mut m = Mcp::start_in(engine, PROFILE, &["--allow-private"]);
+        let (err, text, _) = m.call("navigate", json!({"url": format!("{base}/start")}));
+        assert!(!err, "{engine}: {text}");
+        m.call("evaluate", json!({"expression": "window.old = 1; document.body.insertAdjacentHTML('beforeend', '<a href=/dl>File</a>')"}));
+        let (_, aria, _) = m.call("snapshot", json!({"format": "aria"}));
+        let (err, text, _) = m.call("click", json!({"ref": ref_of(&aria, "File"), "mode": "fast"}));
+        assert!(err && text.contains(&format!("{base}/dl: ")), "{engine}: {text}");
+        assert!(text.contains("\nhint: the click worked") && text.contains("with fetch") && !text.contains("unavailable"), "{engine}: {text}");
+        assert_eq!(m.call("fetch", json!({"url": format!("{base}/dl")})).1.lines().last(), Some("file"), "{engine}");
+        assert_eq!(m.call("evaluate", json!({"expression": "location.pathname + window.old"})).1, "\"/start1\"", "{engine}");
+    }
+}
+
 #[test]
 fn run_keeps_the_page_and_reports_an_empty_answer() {
     let base = site();

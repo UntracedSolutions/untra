@@ -9,6 +9,9 @@
 //!
 //! Роли — из AAM-правил Blink, а не из `mcp/src/aria.rs`: там правила Playwright.
 
+mod names;
+
+use self::names::{Limits, Ready, Walk, joined};
 use crate::Page;
 use crate::snapshot::NodeRefs;
 use std::collections::{HashMap, HashSet};
@@ -1289,6 +1292,16 @@ struct Ax<'a> {
     /// Узел нужен чьему-то имени: пропущенный остаётся в дереве.
     named: Vec<bool>,
     included: Vec<bool>,
+    /// Цель `aria-labelledby` или `aria-describedby`.
+    cited: Vec<bool>,
+    /// Место узла в порядке ссылок ([`Ax::learn_names`]).
+    place: Vec<usize>,
+    limits: Limits,
+    /// Готовые имена целей: по ссылке `aria-*` (`true`) и по разметке.
+    ready: HashMap<(usize, bool), Vec<Ready>>,
+    /// Сколько раз считалось имя.
+    #[cfg(test)]
+    steps: std::cell::Cell<usize>,
 }
 
 /// Как считается имя вглубь: по ссылке (`aria-labelledby`, подпись) и скрыт ли сам её корень.
@@ -1296,13 +1309,6 @@ struct Ax<'a> {
 struct Mode {
     by_ref: bool,
     root_hidden: bool,
-}
-
-/// Обход имени: посещённые узлы и вложенность.
-#[derive(Default)]
-struct Walk {
-    seen: HashSet<Id>,
-    depth: usize,
 }
 
 /// Источник имени до замены номеров снимка на `backendDOMNodeId`.
@@ -1374,7 +1380,7 @@ impl Search<'_> {
 }
 
 impl<'a> Ax<'a> {
-    fn new(s: &'a [Src], title: &'a str) -> Ax<'a> {
+    fn new(s: &'a [Src], title: &'a str, limits: Limits) -> Ax<'a> {
         let n = s.len();
         let mut ax = Ax {
             s,
@@ -1396,6 +1402,12 @@ impl<'a> Ax<'a> {
             ignored: vec![None; n],
             named: vec![false; n],
             included: vec![false; n],
+            cited: vec![false; n],
+            place: vec![0; n],
+            limits,
+            ready: HashMap::new(),
+            #[cfg(test)]
+            steps: std::cell::Cell::new(0),
         };
         for (i, x) in s.iter().enumerate() {
             for (k, kid) in x.kids.iter().enumerate() {
@@ -1420,6 +1432,7 @@ impl<'a> Ax<'a> {
             for name in [ax.labelledby(i), "aria-describedby"] {
                 for t in ax.refs(i, name) {
                     ax.target[t] = true;
+                    ax.cited[t] = true;
                 }
             }
             for t in ax.refs(i, "aria-owns") {
@@ -1459,6 +1472,7 @@ impl<'a> Ax<'a> {
             ax.named[i] = ax.needed_for_name(i);
             ax.included[i] = ax.is_in_tree(i);
         }
+        ax.learn_names();
         ax
     }
 
@@ -2962,9 +2976,11 @@ impl<'a> Ax<'a> {
         id: Id,
         recursive: bool,
         mode: Mode,
-        visited: &mut Walk,
+        visited: &mut Walk<'_>,
         list: Option<&mut Vec<Source>>,
     ) -> (String, NameFrom) {
+        #[cfg(test)]
+        self.steps.set(self.steps.get() + 1);
         let i = id.n;
         let mut search = Search {
             list,
@@ -2972,14 +2988,14 @@ impl<'a> Ax<'a> {
             hit: None,
         };
         if let Some(text) = self.text_part(id) {
-            visited.seen.insert(id);
+            visited.add(id);
             search.add(Source {
                 text: Some(text),
                 ..Source::new(NameFrom::Contents)
             });
             return search.result();
         }
-        let again = visited.seen.contains(&id);
+        let again = visited.has(id);
         if recursive
             && !again
             && id.part == AxPart::Own
@@ -2987,7 +3003,7 @@ impl<'a> Ax<'a> {
         {
             return (value, NameFrom::Value);
         }
-        visited.seen.insert(id);
+        visited.add(id);
         if id.part != AxPart::Own {
             // Части тени браузера: атрибутов ARIA у них нет.
             search.add(Source::attr(NameFrom::Related, "aria-labelledby"));
@@ -3103,8 +3119,13 @@ impl<'a> Ax<'a> {
     /// Имя узла как часть чужого (`AXObject::RecursiveTextAlternative`): посещённый узел вне обхода по
     /// `aria-labelledby` ничего не даёт — иначе поле внутри своей подписи читало бы её без конца. Каждый
     /// виток обхода, кроме вложенных пропущенных узлов ([`MAX_VISITED`]), идёт здесь: тут и [`MAX_DEPTH`].
-    fn recursive_alternative(&self, id: Id, mode: Mode, visited: &mut Walk) -> (String, NameFrom) {
-        if visited.depth == MAX_DEPTH || !mode.by_ref && visited.seen.contains(&id) {
+    fn recursive_alternative(
+        &self,
+        id: Id,
+        mode: Mode,
+        visited: &mut Walk<'_>,
+    ) -> (String, NameFrom) {
+        if !visited.goes_deeper(self.limits.depth) || !mode.by_ref && visited.has(id) {
             return (String::new(), NameFrom::Nothing);
         }
         visited.depth += 1;
@@ -3118,33 +3139,24 @@ impl<'a> Ax<'a> {
         &self,
         targets: &[usize],
         labelledby: bool,
-        visited: &mut Walk,
+        visited: &mut Walk<'_>,
     ) -> (String, Vec<(usize, String)>) {
         let mut related = Vec::new();
         for t in targets {
-            let mode = if labelledby {
-                Mode {
-                    by_ref: true,
-                    root_hidden: self.hidden[*t] != NONE || self.hidden_by_style(*t).is_some(),
-                }
-            } else {
-                Mode::default()
-            };
+            if let Some(text) = self.ready_text(*t, labelledby, visited) {
+                related.push((*t, text));
+                continue;
+            }
+            let mode = self.ref_mode(*t, labelledby);
             let (text, _) = self.recursive_alternative(own(*t), mode, visited);
-            visited.seen.insert(own(*t));
+            visited.add(own(*t));
             related.push((*t, text));
         }
-        let text = related
-            .iter()
-            .map(|r| r.1.as_str())
-            .filter(|t| !t.is_empty())
-            .collect::<Vec<_>>()
-            .join(" ");
-        (text, related)
+        (joined(&related), related)
     }
 
     /// Имя по разметке (`NativeTextAlternative`).
-    fn native_sources(&self, i: usize, visited: &mut Walk, search: &mut Search<'_>) {
+    fn native_sources(&self, i: usize, visited: &mut Walk<'_>, search: &mut Search<'_>) {
         let e = &self.s[i];
         if e.kind == Kind::Document {
             // В списке источников Blink заводит `aria-label` корня сразу вытесненным.
@@ -3311,7 +3323,7 @@ impl<'a> Ax<'a> {
             let mut s = Source::new(NameFrom::Related);
             s.native = Some("legend");
             if let Some(l) = kid(&|k| k.html("legend"))
-                && !visited.seen.contains(&own(l))
+                && !visited.has(own(l))
             {
                 let (text, related) = self.text_of_refs(&[l], false, visited);
                 s.text = Some(text);
@@ -3350,7 +3362,7 @@ impl<'a> Ax<'a> {
     }
 
     /// Значение поля как часть чужого имени (`GetValueContributionToName`).
-    fn value_in_name(&self, i: usize, mode: Mode, visited: &mut Walk) -> Option<String> {
+    fn value_in_name(&self, i: usize, mode: Mode, visited: &mut Walk<'_>) -> Option<String> {
         let e = &self.s[i];
         let role = self.role[i];
         if e.atomic_text_field() {
@@ -3425,7 +3437,13 @@ impl<'a> Ax<'a> {
     }
 
     /// Имя из содержимого (`TextFromDescendants`).
-    fn descendants_text(&self, id: Id, recursive: bool, mode: Mode, visited: &mut Walk) -> String {
+    fn descendants_text(
+        &self,
+        id: Id,
+        recursive: bool,
+        mode: Mode,
+        visited: &mut Walk<'_>,
+    ) -> String {
         if id.part == AxPart::Own && !self.can_have_children(id.n) {
             return if recursive {
                 String::new()
@@ -3436,14 +3454,14 @@ impl<'a> Ax<'a> {
         let mut out = String::new();
         let mut prev: Option<(Id, NameFrom)> = None;
         for c in self.children(id) {
-            if visited.seen.len() > MAX_VISITED {
+            if visited.full(self.limits.visited) {
                 break;
             }
             if self.hidden_for_name(c, mode) {
                 continue;
             }
             let (text, from) = if self.part_role(c) == R::None {
-                visited.seen.insert(c);
+                visited.add(c);
                 (
                     self.descendants_text(c, true, mode, visited),
                     NameFrom::Nothing,
@@ -3513,14 +3531,11 @@ impl<'a> Ax<'a> {
 
     /// Имя узла в выдаче с источниками (`GetName`).
     fn name(&self, id: Id) -> (String, NameFrom, Vec<Source>) {
-        let mut sources = Vec::new();
-        let (text, from) = self.alternative(
-            id,
-            false,
-            Mode::default(),
-            &mut Walk::default(),
-            Some(&mut sources),
-        );
+        let ((text, from), sources) = self.walk(|w| {
+            let mut sources = Vec::new();
+            let out = self.alternative(id, false, Mode::default(), w, Some(&mut sources));
+            (out, sources)
+        });
         let role = self.part_role(id);
         if role == R::InlineTextBox {
             return (text, from, Vec::new());
@@ -3542,13 +3557,13 @@ impl<'a> Ax<'a> {
         }
         let refs = self.refs(i, "aria-describedby");
         if !refs.is_empty() {
-            return simplify(&self.text_of_refs(&refs, true, &mut Walk::default()).0);
+            return simplify(&self.walk(|w| self.text_of_refs(&refs, true, w).0));
         }
         if let Some(v) = self.attr(i, "aria-description") {
             return simplify(v);
         }
         let kid = |f: &dyn Fn(&Src) -> bool| e.kids.iter().copied().find(|k| f(&self.s[*k]));
-        let text_of = |k: usize| simplify(&self.text_of_refs(&[k], false, &mut Walk::default()).0);
+        let text_of = |k: usize| simplify(&self.walk(|w| self.text_of_refs(&[k], false, w).0));
         let mut found = String::new();
         if e.ns == Ns::Svg
             && let Some(d) = kid(&|k| k.svg("desc"))
@@ -3572,12 +3587,8 @@ impl<'a> Ax<'a> {
             found = text_of(c);
         }
         if found.is_empty() && e.html("summary") && from != NameFrom::Contents {
-            found = simplify(&self.descendants_text(
-                own(i),
-                false,
-                Mode::default(),
-                &mut Walk::default(),
-            ));
+            found =
+                simplify(&self.walk(|w| self.descendants_text(own(i), false, Mode::default(), w)));
         }
         if found.is_empty() && from != NameFrom::Title {
             found = simplify(self.tooltip(i).text.as_deref().unwrap_or(""));
@@ -3585,7 +3596,7 @@ impl<'a> Ax<'a> {
         if found.is_empty() && self.prohibits_name(i) {
             found = simplify(
                 &self
-                    .alternative(own(i), false, Mode::default(), &mut Walk::default(), None)
+                    .walk(|w| self.alternative(own(i), false, Mode::default(), w, None))
                     .0,
             );
         }
@@ -4746,7 +4757,7 @@ impl Page {
             };
             let (src, nodes) = collect(cx, doc);
             let title = untra_dom::document_title(cx, doc);
-            let ax = Ax::new(&src, &title);
+            let ax = Ax::new(&src, &title, Limits::DEFAULT);
             let mut shown = HashSet::new();
             let tree = ax.build(|n| {
                 let id = untra_js::nested(cx, |cx| {

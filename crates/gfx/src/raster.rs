@@ -31,7 +31,7 @@ pub(crate) use contour::Snapped;
 pub use decoration::{Decoration, Ink, LineKind, LineOffset, LinePosition, LineSpec, LineStyle, LineThickness};
 pub use frame::{FrameContent, FrameSlot, Frames, record_frame};
 pub(crate) use frame::none as no_frames;
-pub use scrollbar::{ScrollArrows, ScrollAxis, Scrollbars};
+pub use scrollbar::{ScrollArrows, ScrollAxis, ScrollCorner, Scrollbars};
 pub use shadow::{BoxShadow, Shadow, ShadowLayer};
 pub use surface::Surface;
 use shaped::Shaped;

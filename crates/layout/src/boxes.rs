@@ -448,6 +448,18 @@ pub(crate) const VIEW: usize = 0;
 pub(crate) const GONE: u32 = u32::MAX;
 
 impl Node {
+    /// Контейнер ли это прокрутки (Blink `LayoutObject::IsScrollContainer`): кроме замещаемых, строк
+    /// и групп таблицы (`RespectsCSSOverflow`).
+    pub(crate) fn is_scroll_container(&self) -> bool {
+        use crate::table::Role;
+        let o = self.style.overflow;
+        let role = self.table.as_deref().map(|t| t.role);
+        o.x.is_scroll_container()
+            && o.y.is_scroll_container()
+            && self.replaced.is_none()
+            && matches!(role, None | Some(Role::Table | Role::Cell | Role::Caption))
+    }
+
     /// Сброс запомненных раскладок бокса.
     fn forget(&mut self) {
         self.cache.clear();
@@ -478,6 +490,7 @@ impl<'a, T: LayoutTree> BoxTree<'a, T> {
                 y: taffy::Overflow::Scroll,
             },
             scrollbar_width: 0.0,
+            scrollbar_height: 0.0,
             size: Size {
                 width: taffy::Dimension::length(viewport.width.to_f32()),
                 height: taffy::Dimension::length(viewport.height.to_f32()),
@@ -694,17 +707,19 @@ impl<'a, T: LayoutTree> BoxTree<'a, T> {
     /// Начало следующей раскладки сохранённого дерева в окне `viewport`: полосы контейнеров
     /// прокрутки — как после сборки с подсказкой этого дерева (`hint`), изменившиеся сбрасывают
     /// запомненные раскладки. `false` — сборка зависела от окна, нужна новая.
-    pub fn restart(&mut self, viewport: Viewport) -> bool {
+    pub fn restart(&mut self, styles: &mut Styles, viewport: Viewport) -> bool {
         if self.viewport_bound {
             return false;
         }
         for i in 0..self.scrollers.len() {
             let (n, mut style, bars) = self.scrollers[i].clone();
             let mut bars = bars.fresh();
-            if let Kind::Element { idx, pseudo: None, .. } = &self.nodes[n].kind
-                && let Some(&on) = self.hint.elements.get(idx)
+            // Снятый элемент ([`Self::renumber`]): бокс уйдёт при пересборке.
+            if let Kind::Element { idx, pseudo: None, .. } = self.nodes[n].kind
+                && idx != GONE
             {
-                bars.resume(on);
+                let restyled = styles.restyled(idx);
+                bars.begin(self.tree, styles, idx, self.hint.elements.get(&idx), restyled);
             }
             bars.apply(&mut style);
             let node = &mut self.nodes[n];
@@ -1036,21 +1051,19 @@ impl<'a, T: LayoutTree> BoxTree<'a, T> {
             )
     }
 
-    /// Полосы `auto` после раскладки — подсказка следующей: окна (`window`) и контейнеров
-    /// прокрутки элементов.
+    /// Полосы после раскладки — подсказка следующей: окна (`window`) и контейнеров прокрутки
+    /// элементов, чьи полосы зависят от раскладки.
     pub fn scrollbar_hint(&self, window: Option<&Bars>) -> scrollbar::ScrollbarHint {
         let elements = self
             .nodes
             .iter()
             .filter_map(|n| match (&n.kind, n.bars) {
-                (Kind::Element { idx, pseudo: None, .. }, Some(b)) if b.has_auto() => {
-                    Some((*idx, b.on()))
-                }
+                (Kind::Element { idx, pseudo: None, .. }, Some(b)) if b.follows_layout() => Some((*idx, b.settled())),
                 _ => None,
             })
             .collect();
         scrollbar::ScrollbarHint {
-            window: window.map_or((false, false), Bars::on),
+            window: window.map(Bars::settled),
             elements,
         }
     }
@@ -1446,7 +1459,7 @@ impl<'a, T: LayoutTree> BoxTree<'a, T> {
                     self.nodes[n].table = Some(crate::table::part(self.tree, idx, &style, r));
                 }
                 crate::multicol::attach(self, n);
-                self.scrollbars(n, parent, &style);
+                self.scrollbars(n, parent, &style, Some(styles));
                 n
             }
         };
@@ -1606,45 +1619,47 @@ impl<'a, T: LayoutTree> BoxTree<'a, T> {
         self.nodes[parent].children.push(n);
     }
 
-    /// Полосы прокрутки бокса `n` — контейнера прокрутки: кроме замещаемых и частей таблицы, к
-    /// которым `overflow` с прокруткой не применяется.
-    pub(crate) fn scrollbars(&mut self, n: usize, parent: usize, style: &ComputedStyle) {
-        use crate::table::Role;
-        let flex_row = {
+    /// Полосы прокрутки бокса `n`, если он контейнер прокрутки; у самой таблицы их не бывает
+    /// (`StyleAdjuster::AdjustOverflow` оставляет ей только `hidden`). `styles` — `None` у
+    /// псевдоэлемента: своих полос (`::-webkit-scrollbar`) у него нет.
+    pub(crate) fn scrollbars(&mut self, n: usize, parent: usize, style: &ComputedStyle, styles: Option<&mut Styles>) {
+        let flex_item = {
             let p = &self.nodes[parent].style;
-            p.display == Display::Flex && convert::is_row(p.flex_direction)
+            (p.display == Display::Flex).then(|| convert::is_row(p.flex_direction))
         };
         let node = &mut self.nodes[n];
-        if !node.style.overflow.x.is_scroll_container()
-            || !node.style.overflow.y.is_scroll_container()
-            || node.replaced.is_some()
-            || node
-                .table
-                .as_deref()
-                .is_some_and(|t| !matches!(t.role, Role::Cell | Role::Caption))
+        if !node.is_scroll_container()
+            || node.table.as_deref().is_some_and(|t| t.role == crate::table::Role::Table)
         {
             return;
         }
-        node.bars = Bars::new(
-            convert::scrollbar_modes(style),
-            style,
-            self.tree.scrollbars(),
-        );
-        if let (Some(b), Kind::Element { idx, pseudo: None, .. }) = (&mut node.bars, &node.kind)
-            && let Some(&on) = self.hint.elements.get(idx)
-        {
-            b.resume(on);
+        let mode = convert::scrollbar_modes(style);
+        let mut own = match (styles, &node.kind) {
+            (Some(styles), &Kind::Element { idx, pseudo: None, .. }) => Some((styles, idx)),
+            _ => None,
+        };
+        let custom = own.as_mut().is_some_and(|(styles, idx)| scrollbar::custom(self.tree, styles, *idx));
+        node.bars = if custom {
+            let resizer = !node.fieldset && convert::has_resizer(style);
+            Some(Bars::new_custom(mode, style, resizer))
+        } else {
+            Bars::new(mode, style, scrollbar::theme(style, self.tree.scrollbars()))
+        };
+        if let (Some(b), Some((styles, idx))) = (&mut node.bars, own) {
+            let restyled = styles.restyled(idx);
+            b.begin(self.tree, styles, idx, self.hint.elements.get(&idx), restyled);
         }
-        if let Some(b) = &node.bars {
+        if let Some(b) = &mut node.bars {
             b.apply(&mut node.style);
-            b.reserve_start(&mut node.style, flex_row, convert::vertical_writing(style));
+            b.reserve_start(&mut node.style, flex_item);
         }
     }
 
-    /// Раскладка с полосами `auto`: появилась или исчезла полоса — раскладка заново (Blink
-    /// `BlockNode::FinishLayout`). Изменившая полосу коробка своих полос больше не убирает
-    /// (`FreezeScrollbarsRootScope`), её потомки решают заново.
-    pub fn settle(&mut self, viewport: Viewport) {
+    /// Раскладка с полосами: появилась или исчезла полоса `auto`, у своей сменилась толщина —
+    /// раскладка заново (Blink `BlockNode::FinishLayout`). Коробка, у которой полоса появилась или
+    /// исчезла, своих полос больше не убирает (`FreezeScrollbarsRootScope`), её потомки решают
+    /// заново.
+    pub fn settle(&mut self, styles: &mut Styles, viewport: Viewport) {
         /// Предел проходов: после первых `REMOVE` полосы только добавляются.
         const PASSES: usize = 16;
         const REMOVE: usize = 8;
@@ -1652,10 +1667,11 @@ impl<'a, T: LayoutTree> BoxTree<'a, T> {
         self.compute(viewport);
         for pass in 0..PASSES {
             let mut changed = Vec::new();
+            let mut switched = Vec::new();
             let mut pinned = Vec::new();
             for n in 0..self.nodes.len() {
                 let node = &self.nodes[n];
-                let Some(mut bars) = node.bars.filter(Bars::has_auto) else {
+                let Some(mut bars) = node.bars.filter(Bars::follows_layout) else {
                     continue;
                 };
                 let before = bars;
@@ -1671,7 +1687,19 @@ impl<'a, T: LayoutTree> BoxTree<'a, T> {
                 let (x, y) = crate::reach(self, n, &node.logical_area(), Frame::Horizontal);
                 let reach = node.frame.size(Size { width: x, height: y });
                 // Место `both-edges` уже в рамке Taffy.
-                if bars.update(client, (reach.width, reach.height), pass < REMOVE) {
+                let falls = pass < REMOVE;
+                if bars.update(client, (reach.width, reach.height), falls, falls) {
+                    if let (true, &Kind::Element { idx, .. }) = (bars.custom, &node.kind) {
+                        bars.refresh(self.tree, styles, idx, &before);
+                    }
+                    if !bars.differs(&before) {
+                        self.nodes[n].bars = Some(bars);
+                        continue;
+                    }
+                    bars.hold_appeared(&before);
+                    if bars.on() != before.on() {
+                        switched.push(n);
+                    }
                     let horizontal = !node.frame.vertical() && !node.outer_frame().vertical();
                     let hold = (horizontal && bars.vertical_appeared(&before))
                         .then(|| scrollbar::hold(self, &self.parent, n))
@@ -1701,24 +1729,28 @@ impl<'a, T: LayoutTree> BoxTree<'a, T> {
             if stale.is_empty() {
                 return;
             }
-            let mut inner: Vec<usize> = Vec::new();
+            // Ранг 2 — у предка появилась полоса: `enabled` держится (`FreezeScrollbarsScope`), кроме `switched`.
+            let mut inner: Vec<(usize, u8)> = Vec::new();
             for &n in &changed {
-                inner.extend(&self.nodes[n].children);
+                let hold = self.nodes[n].bars.is_some_and(|b| b.held.x || b.held.y);
+                inner.extend(self.nodes[n].children.iter().map(|&c| (c, 1 + u8::from(hold))));
             }
-            let mut seen = vec![false; self.nodes.len()];
-            for &n in &changed {
+            let mut seen = vec![0; self.nodes.len()];
+            for &n in &switched {
                 if let Some(b) = &mut self.nodes[n].bars {
                     b.frozen = true;
                 }
             }
-            while let Some(n) = inner.pop() {
-                if std::mem::replace(&mut seen[n], true) {
+            while let Some((n, rank)) = inner.pop() {
+                if seen[n] >= rank {
                     continue;
                 }
-                if let Some(b) = &mut self.nodes[n].bars {
+                seen[n] = rank;
+                if let (false, Some(b)) = (rank == 2 && switched.contains(&n), &mut self.nodes[n].bars) {
                     b.frozen = false;
+                    b.held = taffy::Point { x: rank == 2, y: rank == 2 };
                 }
-                inner.extend(&self.nodes[n].children);
+                inner.extend(self.nodes[n].children.iter().map(|&c| (c, rank)));
             }
             self.invalidate(&stale);
             self.compute(viewport);
@@ -2888,6 +2920,8 @@ struct ViewportPropagation {
     overflow: Option<u32>,
     /// `direction` окна: от первого `body`, если у корня и `body` есть боксы, иначе от корня.
     direction: taffy::Direction,
+    /// Вертикальное ли письмо окна: от того же элемента, что `direction`.
+    vertical: bool,
 }
 
 impl ViewportPropagation {
@@ -2895,6 +2929,7 @@ impl ViewportPropagation {
         let mut p = ViewportPropagation {
             overflow: None,
             direction: taffy::Direction::Ltr,
+            vertical: false,
         };
         let Some(root) = tree.document_element() else {
             return p;
@@ -2905,6 +2940,7 @@ impl ViewportPropagation {
         }
         p.overflow = Some(root);
         p.direction = convert::direction(&root_style);
+        p.vertical = convert::vertical_writing(&root_style);
         let Some(body) = crate::first_body(tree) else {
             return p;
         };
@@ -2919,6 +2955,7 @@ impl ViewportPropagation {
         }
         if matches!(body_kind, BoxKind::Box(_)) {
             p.direction = convert::direction(&body_style);
+            p.vertical = convert::vertical_writing(&body_style);
         }
         p
     }
@@ -2936,10 +2973,11 @@ pub(crate) fn window_user_scrolls<T: LayoutTree>(tree: &T, styles: &mut Styles) 
 
 /// Полосы окна: `overflow` — от элемента, определяющего окно (Blink
 /// `LayoutView::CalculateScrollbarModes`), `scrollbar-width` и `scrollbar-gutter` — от корня
-/// (`StyleResolver::PropagateStyleToViewport`).
+/// (`StyleResolver::PropagateStyleToViewport`), `::-webkit-scrollbar` — от `body` с боксом, иначе
+/// от корня, если у корня не заданы `scrollbar-width` и `scrollbar-color` (`ScrollbarStyleSource`,
+/// paint_layer_scrollable_area.cc:1576).
 pub(crate) fn window_bars<T: LayoutTree>(tree: &T, styles: &mut Styles) -> Option<Bars> {
-    let widths = tree.scrollbars();
-    if widths == crate::ScrollbarWidths::default() || !tree.window_scrollbars() {
+    if !tree.window_scrollbars() {
         return None;
     }
     let root = tree.document_element()?;
@@ -2947,7 +2985,8 @@ pub(crate) fn window_bars<T: LayoutTree>(tree: &T, styles: &mut Styles) -> Optio
         x: Mode::Auto,
         y: Mode::Auto,
     };
-    if let Some(el) = ViewportPropagation::new(tree, styles).overflow {
+    let from = ViewportPropagation::new(tree, styles);
+    if let Some(el) = from.overflow {
         let s = styles.resolve(tree, el);
         let o = convert::overflow(&s);
         let m = convert::scrollbar_modes(&s);
@@ -2958,8 +2997,43 @@ pub(crate) fn window_bars<T: LayoutTree>(tree: &T, styles: &mut Styles) -> Optio
             mode.y = m.y;
         }
     }
-    let root = styles.resolve(tree, root);
-    Bars::new(mode, &root, widths)
+    let style = styles.resolve(tree, root);
+    let bars = match window_bar_source(tree, styles) {
+        Some(idx) => {
+            let mut own = Bars::new_custom(mode, &style, false);
+            own.body = idx != root;
+            Some(own)
+        }
+        None => Bars::new(mode, &style, scrollbar::theme(&style, tree.scrollbars())),
+    };
+    bars.map(|b| b.written(from.vertical))
+}
+
+/// Элемент, чьи `::-webkit-scrollbar` у полос окна; `None` — полосы темы (см. [`window_bars`]).
+pub(crate) fn window_bar_source<T: LayoutTree>(tree: &T, styles: &mut Styles) -> Option<u32> {
+    let root = tree.document_element()?;
+    let standard = styles.resolve(tree, root).uses_standard_scrollbar_style();
+    let own_body = crate::first_body(tree).filter(|&body| {
+        let s = styles.resolve(tree, body);
+        !standard
+            && matches!(convert::box_kind(&s, false), BoxKind::Box(_))
+            && convert::outer_display(&s) != convert::Outer::Inline
+            && scrollbar::custom(tree, styles, body)
+    });
+    own_body.or_else(|| scrollbar::custom(tree, styles, root).then_some(root))
+}
+
+/// Ставил ли Blink окну стиль после прошлой раскладки (`StyleResolver::PropagateStyleToViewport`): при
+/// своих полосах у элемента, определяющего `overflow`, — каждым обновлением стилей, иначе — только
+/// когда сменилось переходящее с корня и `body` (здесь — любая смена их стиля).
+pub(crate) fn window_restyled<T: LayoutTree>(tree: &T, styles: &mut Styles) -> bool {
+    let Some(root) = tree.document_element().filter(|_| styles.updated()) else {
+        return false;
+    };
+    let from = ViewportPropagation::new(tree, styles).overflow.unwrap_or(root);
+    scrollbar::custom(tree, styles, from)
+        || styles.restyled(root)
+        || crate::first_body(tree).is_some_and(|body| styles.restyled(body))
 }
 
 /// Вертикальная полоса окна слева (Blink `LayoutView::ShouldPlaceBlockDirectionScrollbarOnLogicalLeft`):

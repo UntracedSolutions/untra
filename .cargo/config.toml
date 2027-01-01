@@ -1,5 +1,10 @@
 # ADR 017: btls-sys собирает BoringSSL из исходников ревизии Chrome 157
-# (versions.toml [boringssl]); патчи btls-sys не применяются.
+# (versions.toml [boringssl]) — third_party/boringssl; патчи btls-sys не применяются.
+# Переменная окружения с тем же именем главнее значения отсюда.
 [env]
-BORING_BSSL_SOURCE_PATH = "/Volumes/Untra/refs/boringssl"
+BORING_BSSL_SOURCE_PATH = { value = "third_party/boringssl", relative = true }
 BORING_BSSL_ASSUME_PATCHED = "1"
+# Skia — только из исходников: ключ готовых архивов skia-bindings не учитывает SKIA_GN_ARGS, чужой архив встал бы молча.
+SKIA_BINARIES_URL = "file:///nonexistent/skia-binaries-{key}.tar.gz"
+# Копия packaging/skia-gn-args.txt: сверяет ./x fresh-build.
+SKIA_GN_ARGS = 'extra_cflags_cc=["-DSK_ENABLE_LEGACY_SHADERCONTEXT","-DSK_SUPPORT_LEGACY_CONIC_CHOP","-DSK_SUPPORT_LEGACY_RRECT_TRANSFORM","-DSK_AVOID_SLOW_RASTER_PIPELINE_BLURS","-DSK_LEGACY_INITWITHPREV_LAYER_SIZING","-DSK_SUPPORT_LEGACY_ANISOTROPIC_MIPMAP_SCALE","-DHB_NO_SUBSET_LAYOUT","-DHB_NO_SUBSET_CFF"]'

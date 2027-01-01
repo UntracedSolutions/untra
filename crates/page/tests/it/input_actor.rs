@@ -1,7 +1,7 @@
 #![forbid(unsafe_code)]
 //! Исполнение расписаний `untra_input::Actor` страницей (ADR 016): клик, наведение, набор,
 //! заполнение и прокрутка колесом по ссылкам снимка; замкнутый контур (цель сдвинулась —
-//! перепланирование, перекрыта — щелчок получает верхний элемент, вызывающему ошибка); `WheelEvent`. Профиль windows-x64 (окно
+//! перепланирование, перекрыта — ошибка без нажатия); `WheelEvent`. Профиль windows-x64 (окно
 //! 929×861), виртуальные часы, режим `Fast`.
 
 use std::sync::Arc;
@@ -158,7 +158,7 @@ fn click_button() {
     assert_eq!(ev(&mut p, "document.activeElement.id"), "b");
 }
 
-/// Перекрытая цель: как у человека, щелчок получает верхний элемент; ошибка называет его.
+/// Перекрытая цель: указатель подведён, нажатия не получает никто; ошибка называет верхний элемент.
 #[test]
 fn click_occluded() {
     let mut p = load(&format!(
@@ -169,7 +169,7 @@ fn click_occluded() {
     let e = p.click(&mut a, b, Button::Left, ClickKind::Single).unwrap_err();
     assert!(e.contains("is covered: div#cover.x.y"), "{e}");
     let log = take_log(&mut p);
-    assert!(log.ends_with("pointerdown@cover mousedown@cover pointerup@cover mouseup@cover click@cover"), "{log}");
+    assert!(log.ends_with("pointerover@cover mouseover@cover"), "{log}");
     assert!(!log.contains("@b"), "{log}");
 }
 
@@ -735,6 +735,7 @@ fn click_hit_through_shadow_and_label() {
     let cb2 = ref_of(&mut p, "cb2");
     let e = p.click(&mut a, cb2, Button::Left, ClickKind::Single).unwrap_err();
     assert!(e.contains("is covered: button#inner"), "{e}");
+    assert!(!take_log(&mut p).contains("down@inner"));
 }
 
 /// Колесо над посторонним прокручиваемым блоком досталось бы ему, а не окну (cc
@@ -839,7 +840,7 @@ fn click_under_sticky_header() {
     assert!(!log.contains("down@hdr") && !log.contains("click@hdr"), "{log}");
 }
 
-/// Перекрытие, которое колесо не уберёт — сразу щелчок и «перекрыт», без серий колеса (их
+/// Перекрытие, которое колесо не уберёт — сразу «перекрыт» без нажатия и без серий колеса (их
 /// видит страница): перекрывший внутри того же закреплённого элемента, что и цель; цель
 /// закреплена относительно окна (`position: fixed`), перекрывший — другой закреплённый.
 #[test]
@@ -859,7 +860,7 @@ fn pinned_target_no_useless_wheel() {
         let e = p.click(&mut a, r, Button::Left, ClickKind::Single).unwrap_err();
         assert!(e.contains(&format!("is covered: {over}")), "{id}: {e}");
         let log = take_log(&mut p);
-        assert!(!log.contains("wheel@"), "{id}: {log}");
+        assert!(!log.contains("wheel@") && !log.contains("down@"), "{id}: {log}");
     }
     assert_eq!(ev(&mut p, "scrollY"), "1000");
 }

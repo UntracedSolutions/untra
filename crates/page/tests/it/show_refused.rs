@@ -1,7 +1,7 @@
 //! Отказ в кадре из-за близкой работы страницы ([`untra_page::Watch::crowded`]): когда помнится и когда забыт.
 
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use untra_page::{Crowded, LoadOptions, Page, RunLimits, Watch};
 
@@ -61,17 +61,29 @@ fn a_refusal_is_forgotten_with_its_page_and_its_tab() {
     let p = load(&watch);
     assert_eq!(watch.crowded(), None, "новый документ");
     drop(p);
+    // Отдых после съёма: о нём окну говорит срок, а не цена. Наблюдатель свой: невыполненную просьбу прежней
+    // страницы новая исполнила бы ещё при загрузке, и отдых шёл бы по цене съёма на этой машине.
+    let watch = Watch::new();
     let mut p = page(&watch);
-    // Отдых после съёма: о нём окну говорит срок, а не цена.
-    p.expect_capture_cost_for_testing(Duration::from_millis(100));
+    // Ближе таймера, а отдых после такого съёма дольше любого прогона.
+    let cost = Duration::from_secs(100);
+    p.expect_capture_cost_for_testing(cost);
     watch.request_frame(320, 200);
-    // Кадр, заказанный раскладкой, ближе этой цены: он проходит, остаётся далёкий таймер.
-    p.run_until_idle(RunLimits { max_tasks: 10_000, max_time: Duration::from_secs(1) });
-    p.serve_watch();
-    assert!(watch.take_frame().is_some());
+    // Кадр, заказанный раскладкой, и тишина сети ближе этой цены: они проходят, остаётся далёкий таймер.
+    let end = Instant::now() + Duration::from_secs(60);
+    let frame = loop {
+        p.run_until_idle(RunLimits { max_tasks: 10_000, max_time: Duration::from_secs(1) });
+        p.serve_watch();
+        if let Some(frame) = watch.take_frame() {
+            break frame;
+        }
+        assert!(Instant::now() < end, "кадра нет");
+    };
+    assert_eq!(frame.cost, cost, "отдых — по заданной цене");
     p.evaluate("p.textContent = 'другой'; p.offsetWidth").unwrap();
     watch.request_frame(320, 200);
     p.serve_watch();
-    assert!(watch.take_frame().is_none() && watch.state(0).resting.is_some());
+    assert!(watch.take_frame().is_none(), "кадр в отдыхе");
+    assert!(watch.state(0).resting.is_some(), "отдых не сообщён");
     assert_eq!(watch.crowded(), None);
 }

@@ -15,7 +15,7 @@ use std::sync::{Arc, OnceLock};
 use css::{Atom, DeclarationBlock, MediaEnv, MediaList, PropertyId, SelectorImpl};
 use selectors::SelectorList;
 use selectors::context::QuirksMode;
-use selectors::parser::{AncestorHashes, Component, Selector};
+use selectors::parser::{AncestorHashes, Combinator, Component, Selector};
 
 use crate::container::ContainerRule;
 use crate::pseudo::Pseudo;
@@ -239,6 +239,15 @@ impl Entry {
     pub fn ancestor_hashes(&self, quirks: QuirksMode) -> &AncestorHashes {
         &self.hashes[usize::from(quirks == QuirksMode::Quirks)]
     }
+
+    /// Начало сопоставляемой части селектора: 0, у видов полосы прокрутки — составной хозяина.
+    pub fn host(&self) -> usize {
+        if self.pseudo.is_some_and(Pseudo::is_scrollbar) {
+            host_offset(&self.selector)
+        } else {
+            0
+        }
+    }
 }
 
 /// Вид записи (Blink `RuleSet::FindBestRuleSetAndAdd`, rule_set.cc:598/778): `::slotted()` в
@@ -281,6 +290,12 @@ fn kind_of(sel: &Selector<SelectorImpl>) -> Option<Kind> {
     host_compound(&mut compound).then_some(Kind::Host {
         featureless: !context,
     })
+}
+
+/// Место составного хозяина псевдоэлемента в порядке сопоставления.
+fn host_offset(sel: &Selector<SelectorImpl>) -> usize {
+    let split = |c: &Component<SelectorImpl>| matches!(c, Component::Combinator(Combinator::PseudoElement));
+    sel.iter_raw_match_order().position(split).map_or(0, |i| i + 1)
 }
 
 /// Составной с `:host`/`:host-context()` может совпасть с хозяином без признаков (как
@@ -451,8 +466,8 @@ struct Index {
     /// Правила элементов и (индекс — `Pseudo::index`) псевдоэлементов.
     elements: Buckets,
     pseudo: [Buckets; Pseudo::COUNT],
-    /// Правила `::highlight(name)` по имени.
-    highlights: HashMap<Pseudo, Buckets>,
+    /// Правила видов без `Pseudo::index`: `::highlight(name)`, полосы прокрутки.
+    rare: HashMap<Pseudo, Buckets>,
     /// Записи [`Kind::Host`] и [`Kind::Slotted`] в порядке появления (любого псевдоэлемента).
     host: Vec<u32>,
     slotted: Vec<u32>,
@@ -462,14 +477,14 @@ impl Index {
     fn pseudo_buckets(&self, p: Pseudo) -> Option<&Buckets> {
         match p.index() {
             Some(i) => Some(&self.pseudo[i]),
-            None => self.highlights.get(&p),
+            None => self.rare.get(&p),
         }
     }
 
     fn buckets_mut(&mut self, p: Pseudo) -> &mut Buckets {
         match p.index() {
             Some(i) => &mut self.pseudo[i],
-            None => self.highlights.entry(p).or_default(),
+            None => self.rare.entry(p).or_default(),
         }
     }
 
@@ -479,8 +494,8 @@ impl Index {
         for (to, from) in self.pseudo.iter_mut().zip(&o.pseudo) {
             to.append(from, first);
         }
-        for (&p, from) in &o.highlights {
-            self.highlights.entry(p).or_default().append(from, first);
+        for (&p, from) in &o.rare {
+            self.rare.entry(p).or_default().append(from, first);
         }
         self.host.extend(o.host.iter().map(|&i| i + first));
         self.slotted.extend(o.slotted.iter().map(|&i| i + first));
@@ -1021,11 +1036,14 @@ impl Builder<'_> {
         let set = &mut self.set;
         let rule = set.blocks.len() as u32;
         set.blocks.push((block.clone(), self.base.clone()));
-        for (sel, &specificity) in selectors.slice().iter().zip(specificities) {
+        let kinds = selectors.slice().iter().zip(specificities).flat_map(|(sel, &specificity)| {
+            crate::pseudo::scrollbar_kinds(sel).map(move |bar| (sel, specificity, bar))
+        });
+        for (sel, specificity, bar) in kinds {
             let at = set.entries.len() as u32;
             // Селектор с псевдоэлементом стилизует псевдоэлемент, а не элемент.
             let pseudo = match sel.pseudo_element() {
-                Some(pe) => match Pseudo::of(pe) {
+                Some(pe) => match bar.or_else(|| Pseudo::of(pe)) {
                     Some(p) => Some(p),
                     // `kPseudoWebKitCustomElement` подсказки: только элемент тени агента
                     // (`GetPseudoId` — `kPseudoIdNone`, у `getComputedStyle` вида нет).
@@ -1344,6 +1362,11 @@ impl RuleSet {
         self.with_pseudo.iter().any(|&e| p.takes_rules_of(e))
     }
 
+    /// Есть ли правила вида полосы прокрутки, которого нет в `was`.
+    pub fn adds_bars(&self, was: &RuleSet) -> bool {
+        self.pseudos().any(|p| p.is_scrollbar() && !was.with_pseudo.contains(&p))
+    }
+
     /// Псевдоэлементы, у которых есть правила.
     pub fn pseudos(&self) -> impl Iterator<Item = Pseudo> + '_ {
         self.with_pseudo.iter().copied()
@@ -1416,11 +1439,12 @@ impl<'a> TreeRef<'a> {
             Vec::new()
         };
         // Вид и виды, чьи правила на него действуют (`Pseudo::takes_rules_of`).
-        let kinds: &[Option<Pseudo>] = match pseudo {
-            Some(Pseudo::InputPlaceholder) => &[Some(Pseudo::InputPlaceholder), Some(Pseudo::Placeholder)],
-            _ => &[pseudo],
+        let also = match pseudo {
+            Some(Pseudo::InputPlaceholder) => Some(Pseudo::Placeholder),
+            Some(Pseudo::ScrollbarPart(s)) => Some(Pseudo::Scrollbar(s.part.pseudo())),
+            _ => None,
         };
-        for &kind in kinds {
+        for kind in std::iter::once(pseudo).chain(also.map(Some)) {
             let buckets = match kind {
                 Some(p) => match self.index().pseudo_buckets(p) {
                     Some(b) => b,

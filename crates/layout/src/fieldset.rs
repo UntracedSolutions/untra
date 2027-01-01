@@ -4,8 +4,8 @@
 
 use taffy::{
     AvailableSpace, BoxSizing, Dimension, Layout, LayoutInput, LayoutOutput, LayoutPartialTree,
-    LengthPercentage, LengthPercentageAuto, MaybeResolve, NodeId, Overflow, Point, ResolveOrZero,
-    RunMode, Size,
+    LengthPercentage, LengthPercentageAuto, MaybeResolve, NodeId, Point, ResolveOrZero, RunMode,
+    Size,
 };
 
 use crate::{LayoutTree, LayoutUnit};
@@ -173,22 +173,12 @@ pub(crate) fn compute<T: LayoutTree>(
         x: x + shift.x,
         y: y + shift.y,
     };
-    let bar = |o: Overflow| {
-        if o == Overflow::Scroll {
-            style.scrollbar_width
-        } else {
-            0.0
-        }
-    };
     let layout = Layout {
         order: 0,
         location,
         size: l.out.size,
         scrollable_overflow_rect: l.out.scrollable_overflow_rect,
-        scrollbar_size: Size {
-            width: bar(style.overflow.y),
-            height: bar(style.overflow.x),
-        },
+        scrollbar_size: crate::scrollbar::taken(style),
         border: style.border.resolve_or_zero(Some(inner), resolve),
         padding: style.padding.resolve_or_zero(Some(inner), resolve),
         margin: l.margin,

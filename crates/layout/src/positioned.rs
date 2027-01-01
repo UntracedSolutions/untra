@@ -396,6 +396,9 @@ impl CoreStyle for CbStyle<'_> {
     fn scrollbar_width(&self) -> f32 {
         self.style.scrollbar_width()
     }
+    fn scrollbar_height(&self) -> f32 {
+        self.style.scrollbar_height()
+    }
     fn position(&self) -> taffy::Position {
         self.style.position()
     }
@@ -751,7 +754,7 @@ impl Layout {
                     let origin = sg.rect.offset
                         + PhysicalOffset {
                             left: sg.client_left(),
-                            top: sg.border_top,
+                            top: sg.client_top(),
                         };
                     let p = sg.padding;
                     let client = PhysicalRect {
@@ -776,7 +779,7 @@ impl Layout {
                     offset: cg.rect.offset
                         + PhysicalOffset {
                             left: cg.client_left(),
-                            top: cg.border_top,
+                            top: cg.client_top(),
                         }
                         - origin,
                     size: cg.padding_box_size(),

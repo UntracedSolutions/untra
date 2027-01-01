@@ -94,7 +94,8 @@ const RUN: &str = "usage: untra run <file.html | http(s)-URL> [--url <url>] [--p
 
 const MCP: &str = "usage: untra mcp [--profile <file> | --identity <name>] [--session <dir>] [--proxy <url> [--proxy-auth-file <file>] [--proxy-bypass <rules>]] [--allow-private]
              [--handoff [--handoff-port N] [--handoff-bind <ip>] [--handoff-allow-remote]]
-             [--ca-file <pem>] [--resolve host:port:addr]... [--script-timeout-ms <ms>] [--engine thread|process] [--show] [--print-config]
+             [--ca-file <pem>] [--resolve host:port:addr]... [--script-timeout-ms <ms>] [--engine thread|process] [--show] [--upload-dir <dir>] [--print-config]
+         --upload-dir <dir>   the only directory the upload tool takes files from (default: the working directory, unless it is / or the home)
          --print-config       print the client configuration block for these flags and exit
          --handoff            a view window for a human (captcha, login)
          --engine process     pages in a child engine process (ADR 008, 070)";

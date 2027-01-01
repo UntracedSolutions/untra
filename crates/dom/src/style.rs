@@ -239,6 +239,8 @@ pub(crate) struct DocStyles {
     /// Состояние (дерево, таблицы, `:hover`/`:focus`, переопределения медиа, окно просмотра),
     /// при котором собраны изображения стилей ([`style_images`]): без изменений повторно не собираются.
     images: Option<ImagesState>,
+    /// Части своих полос прокрутки, чьи изображения уже собраны ([`style_images`]).
+    bar_parts: Vec<(u32, untra_style::ScrollbarState)>,
     recs: Vec<Rec>,
     /// Следующий свободный `Rec::key`.
     next_key: u32,
@@ -1300,6 +1302,7 @@ impl DocStyles {
             sheet_version: SHEETS.with(std::cell::Cell::get),
             sheet_set: 0,
             images: None,
+            bar_parts: Vec::new(),
             recs: Vec::new(),
             next_key: 0,
             sheets: Vec::new(),
@@ -1665,7 +1668,7 @@ impl DocStyles {
             let field = list || matches!(rec.local.as_str(), "input" | "textarea");
             let mut input = match dirt {
                 Dirt::Attr(name) => field && !style_only_attribute(name),
-                Dirt::Data | Dirt::Form => field,
+                Dirt::Data(_) | Dirt::Form => field,
                 _ => false,
             };
             match dirt {
@@ -1731,7 +1734,10 @@ impl DocStyles {
                         self.others(&mut targets, &[DomState::Checked, DomState::Indeterminate, DomState::Default]);
                     }
                 }
-                Dirt::Data => {
+                Dirt::Data(text) => {
+                    if *text {
+                        self.styles.text_inserted(idx);
+                    }
                     if self.recs[idx as usize].local == "textarea" {
                         reach = self.own_state(DomState::PlaceholderShown, list, &mut has);
                     }
@@ -1758,7 +1764,11 @@ impl DocStyles {
                     }
                     parents.push(idx);
                 }
-                Dirt::Content => {}
+                Dirt::Content(text) => {
+                    if *text {
+                        self.styles.text_inserted(idx);
+                    }
+                }
                 // Поддерево собрано заново (`restructure`).
                 Dirt::Inserted => {
                     reaches.push(Reach::None);
@@ -2425,6 +2435,44 @@ impl DocStyles {
         c.repaint = fresh_paint(&c.layout, &tree, &self.styles);
     }
 
+    /// Обновление стилей без раскладки: Blink пересчитывает свои полосы прокрутки при каждом
+    /// ([`Layout::restyle_bars`]). Страницам без своих полос не нужно.
+    fn restyle_bars<'s>(&mut self, cx: &mut Scope<'s, '_>, doc: Gc<'s, Node>, nodes: &MemberVec<Node>, profile: &Profile, quirks: QuirksMode) {
+        let rebuilt = self.rebuilt;
+        if !self.styles.updated() {
+            return;
+        }
+        let Some(c) = self.layout.as_mut().filter(|c| c.key.rebuilt == rebuilt && c.layout.scrollbar_hint().has_custom()) else { return };
+        let elements = self.edits.elements.as_deref();
+        // После вставки и удаления дерево раскладки уже не то.
+        let shape = elements.map(|_| Shape::of(cx, doc, nodes));
+        let cell = RefCell::new(&mut *cx);
+        let tree = LTree {
+            tree: Tree { cx: &cell, nodes, recs: &self.recs, quirks, containers: &self.containers, modal: OnceCell::new() },
+            shape: shape.as_ref().unwrap_or(&c.shape),
+            scrollbars: c.key.scrollbars,
+            window_bars: c.key.window_bars,
+            language: language_of(profile),
+            elements: None,
+        };
+        self.styles.update(&tree);
+        c.layout.restyle_bars(&tree, &mut self.styles, elements);
+    }
+
+    /// [`Self::restyle_bars`] перед чтением стиля элемента `el` (его `pseudo`) — если ради него стили обновил бы
+    /// Blink ([`Styles::flushes`]).
+    fn restyle_bars_for<'s>(&mut self, cx: &mut Scope<'s, '_>, el: Gc<'s, Node>, pseudo: Option<untra_style::Pseudo>, doc: Gc<'s, Node>, nodes: &MemberVec<Node>, profile: &Profile) {
+        if !self.layout.as_ref().is_some_and(|c| c.layout.scrollbar_hint().has_custom()) {
+            return;
+        }
+        let Some(idx) = dense(cx, nodes, el) else { return };
+        let recs = &self.recs;
+        if self.styles.flushes(idx, pseudo, |i| recs.get(i as usize)?.parent) {
+            let quirks = crate::selectors::quirks_of(cx, doc);
+            self.restyle_bars(cx, doc, nodes, profile, quirks);
+        }
+    }
+
     /// Раскладка после правок с прошлой (`untra_layout::relayout_partial`) по новому дереву
     /// `shape`; окно, среда и шрифты прежние, стили сверены (`Styles::refresh`). `Err` —
     /// причина полной раскладки.
@@ -2732,10 +2780,11 @@ impl Rec {
 #[derive(Clone, Debug, PartialEq)]
 enum Dirt {
     Attr(String),
-    Data,
-    /// Вставлен или удалён текст или комментарий прямо в теневом корне хозяина: стили прежние
-    /// (`:empty` хозяина смотрит на его собственных детей), раскладка — нет.
-    Content,
+    /// Сменились данные; `true` — среди правок есть вставка текста ([`Styles::text_inserted`]).
+    Data(bool),
+    /// Вставлен (текст — `true`) или удалён текст или комментарий прямо в теневом корне хозяина: стили
+    /// прежние (`:empty` хозяина смотрит на его собственных детей), раскладка — нет.
+    Content(bool),
     Form,
     /// Вставлен или удалён ребёнок-элемент; `true` — мог смениться `:empty` родителя.
     Children(bool, Spot),
@@ -2979,7 +3028,7 @@ fn nth_targets(recs: &[Rec], nth: &[(u32, Reach)], marked: impl Fn(&[u32]) -> bo
 pub(crate) fn note_dirty<'s>(cx: &mut Scope<'s, '_>, el: Gc<'s, Node>, dirt: node::StyleDirt<'_>) -> bool {
     let dirt = match dirt {
         node::StyleDirt::Attr(n) => Dirt::Attr(n.to_owned()),
-        node::StyleDirt::Data => Dirt::Data,
+        node::StyleDirt::Data => Dirt::Data(false),
         node::StyleDirt::Form => Dirt::Form,
         node::StyleDirt::State(s) => Dirt::State(s),
         node::StyleDirt::Animation => Dirt::Animation,
@@ -3007,10 +3056,11 @@ pub(crate) fn note_structure<'s>(cx: &mut Scope<'s, '_>, parent: Gc<'s, Node>, c
         return false;
     }
     let in_root = host.is_some();
+    let text = insert && child.is_text();
     let parent = host.unwrap_or(parent);
     if in_root {
         if child.is_char_data() {
-            return note(cx, parent, Dirt::Content, None);
+            return note(cx, parent, Dirt::Content(text), None);
         }
         let mut cur = Some(child);
         while let Some(n) = cur {
@@ -3021,7 +3071,7 @@ pub(crate) fn note_structure<'s>(cx: &mut Scope<'s, '_>, parent: Gc<'s, Node>, c
         }
     }
     if child.is_char_data() {
-        return parent.is_document() || (parent.is_element() && note_dirty(cx, parent, node::StyleDirt::Data));
+        return parent.is_document() || (parent.is_element() && note(cx, parent, Dirt::Data(text), None));
     }
     if !child.is_element() || !parent.is_element() {
         // Документ без собранных стилей (`DOMParser`, `createHTMLDocument`; Blink: без `LayoutView`
@@ -3315,7 +3365,14 @@ fn note<'s>(cx: &mut Scope<'s, '_>, el: Gc<'s, Node>, dirt: Dirt, inserted: Opti
     rare.styles.with(cx, |s| match s.as_mut() {
         Some(st) if st.version != u64::MAX && st.pending.len() <= st.recs.len().max(64) => {
             let Some(idx) = idx else { return later };
-            if st.pending.last() != Some(&(idx, dirt.clone())) {
+            let known = match (st.pending.last_mut(), &dirt) {
+                (Some((i, Dirt::Data(was))), Dirt::Data(text)) | (Some((i, Dirt::Content(was))), Dirt::Content(text)) if *i == idx => {
+                    *was |= *text;
+                    true
+                }
+                (last, _) => last.is_some_and(|(i, d)| *i == idx && *d == dirt),
+            };
+            if !known {
                 st.pending.push((idx, dirt));
             }
             st.pending.extend(inserted.map(|i| (i, Dirt::Inserted)));
@@ -3734,6 +3791,7 @@ fn computed_with<'s>(
         }
     }
     st.set_media(media_of(&profile, media_vp), media_env_of(&profile, quirks, media_vp, crate::color_scheme::preferred(cx, window)));
+    st.restyle_bars_for(cx, el, pseudo.map(|(p, _)| p), doc, nodes, &profile);
     // Стили с `@container` и `cq*` зависят от раскладки, но только внутри контейнера размера (Blink
     // `UpdateStyleAndLayoutTreeForElement`, `ElementLayoutUpgrade::ShouldUpgrade`); вне его `cq*`
     // берут размер окна.
@@ -3951,9 +4009,15 @@ pub(crate) fn style_images<'s>(cx: &mut Scope<'s, '_>, doc: Gc<'s, Node>, shown:
     let mut synced = !fresh && st.sync(cx, doc, nodes, &profile, quirks).is_ok();
     // Blink откладывает стили потомков контейнера до его раскладки (`SkipStyleRecalcForContainer`):
     // ресурсов правил, выбранных без размера контейнера, он не просит.
-    if synced && st.needs_containers() {
+    // Какие свои полосы есть, тоже известно после раскладки.
+    let bars = (fresh || synced) && st.styles.has_scrollbar_rules();
+    let (mut laid, mut bar_parts) = (false, Vec::new());
+    if bars || synced && st.needs_containers() {
         rare.styles.with(cx, |s| *s = Some(st));
-        synced = layout_with(cx, doc, &profile, vp, false, None, |_, _, _, _| ()).is_some();
+        let parts = layout_with(cx, doc, &profile, vp, false, None, |l, _, _, _| if bars { l.scrollbar_parts() } else { Vec::new() });
+        laid = parts.is_some();
+        synced &= laid;
+        bar_parts = parts.unwrap_or_default();
         st = match rare.styles.with(cx, Option::take) {
             Some(st) => st,
             None => return out,
@@ -4041,6 +4105,23 @@ pub(crate) fn style_images<'s>(cx: &mut Scope<'s, '_>, doc: Gc<'s, Node>, shown:
                 n.displayed.set(cx, !h);
             }
         }
+    }
+    // Стиль частей Blink вычисляет при создании полос, после стилей дерева
+    // (`CustomScrollbar::GetScrollbarPseudoElementStyle`); `display: none` загрузку отменяет.
+    if synced || laid && st.bar_parts != bar_parts {
+        let quirks = crate::selectors::quirks_of(cx, doc);
+        let cell = RefCell::new(&mut *cx);
+        let tree = Tree { cx: &cell, nodes, recs: &st.recs, quirks, containers: &st.containers, modal: OnceCell::new() };
+        for &(i, part) in &bar_parts {
+            let Some(s) = st.styles.scrollbar_part(&tree, i, part) else { continue };
+            let off = display.and_then(|d| s.get(d)).is_some_and(|v| matches!(v, css::Value::Ident(id) if *id == none));
+            let urls = if off { Vec::new() } else { style_urls(&s, &props) };
+            if !urls.is_empty() {
+                found.push((i, urls));
+            }
+        }
+        st.bar_parts = bar_parts;
+        st.synced();
     }
     // Неудачная синхронизация не закрепляется: следующий вызов повторит сбор.
     if synced {
@@ -5702,6 +5783,10 @@ pub(crate) fn window_view<'s, R>(
         };
         kept_bars(all_bars(&c.layout, elements).renumbered(&now), &anew, &st.recs)
     });
+    // Нет у страницы сбросов после её раскладки — полосы эти стили уже прочли.
+    if page.as_deref().is_some_and(|p| p.styles.cached(0).is_some()) {
+        st.styles.laid_out();
+    }
     let selector = crate::fonts::ViewedFonts::new(w);
     let text = ProfileText::new(&profile, &selector);
     let viewport = Viewport { width: LayoutUnit::from_f64(f64::from(vp.0)), height: LayoutUnit::from_f64(f64::from(vp.1)) };
@@ -5926,7 +6011,9 @@ fn layout_dyn<'s>(
         let same = |k: &LayoutKey| same_but_images(k) && k.images == images;
         let top_layer = top_layer_of(cx, doc, nodes);
         // Отрисовке нужны и стили, взятые раскладкой, а не только геометрия.
-        let usable = |c: &CachedLayout| same(&c.key) && !(paint && c.paint_stale) && c.shape.top_layer == top_layer;
+        let usable = |c: &CachedLayout| {
+            same(&c.key) && !(paint && c.paint_stale) && c.shape.top_layer == top_layer && !c.layout.bars_moved()
+        };
         let mut fresh =
             st.layout.as_ref().is_some_and(|c| usable(c) && c.key.state == st.state && c.key.sheets == st.sheet_version);
         // Сброс от смены состояния пользователя (`:hover`…): раскладка годна, если пересчёт
@@ -5951,7 +6038,8 @@ fn layout_dyn<'s>(
                         c.repaint = None;
                     }
                 }
-                // После метки: отрисовке раскладка с прежними стилями не годится.
+                st.restyle_bars(cx, doc, nodes, profile, qm);
+                // После метки и полос: отрисовке раскладка с прежними стилями не годится.
                 fresh = st.layout.as_ref().is_some_and(usable);
                 // Ленивое состояние, заведённое при сопоставлении, стили не меняет.
                 st.synced();
@@ -5984,6 +6072,7 @@ fn layout_dyn<'s>(
                     (k.window_bars != window_bars, "window bars"),
                     (k.zoom != zoom, "zoom"),
                     (paint && c.paint_stale, "paint"),
+                    (c.layout.bars_moved(), "bars"),
                 ];
                 let why: Vec<&str> = why.iter().filter(|w| w.0).map(|w| w.1).collect();
                 format!("layout {}", why.join("+"))
@@ -6053,6 +6142,7 @@ fn layout_dyn<'s>(
                 }
                 Ok(layout) => {
                     st.styles.baseline();
+                    st.styles.laid_out();
                     st.geometry_moved = false;
                     st.edits = Edits::default();
                     st.synced();
@@ -6113,6 +6203,7 @@ fn layout_dyn<'s>(
             }
             // Раскладка прочитала текущие стили: различие отсчитывается от них.
             st.styles.baseline();
+            st.styles.laid_out();
             st.geometry_moved = false;
             st.edits = Edits::default();
             // Ленивое состояние, заведённое при сопоставлении, стили не меняет.

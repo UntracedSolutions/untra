@@ -165,8 +165,9 @@ deps = [
 [crate.untra-harness]
 dir = "harness"
 level = 3
+# rustix (Linux): posix_fadvise без unsafe — файл untra уходит из кэша страниц перед замером RSS.
 deps = [
-  "brotli", "flate2", "hpack", "rcgen", "rustls", "serde_json", "sha2", "socket2", "toml", "untra-input", "untra-js",
+  "brotli", "flate2", "hpack", "rcgen", "rustix", "rustls", "serde_json", "sha2", "socket2", "toml", "untra-input", "untra-js",
   "untra-page", "untra-profile", "zstd",
 ]
 

@@ -2019,6 +2019,30 @@ impl PageBackend for FullPage {
         self.settle(out)
     }
 
+    fn upload(&mut self, ref_id: u32, paths: &[String], mode: InputMode) -> Result<Clicked, String> {
+        let mut done = Clicked::default();
+        let field = match self.current()?.file_field(ref_id)? {
+            Some(f) => f,
+            None => {
+                let was = self.place()?;
+                self.current()?.take_file_choosers();
+                let old = untra_page::set_file_chooser_mode(untra_page::FileChooserMode { suppress: true, cancel: false, report: true });
+                let clicked = self.click_in(ref_id, mode);
+                untra_page::set_file_chooser_mode(old);
+                done = clicked?;
+                self.stays(was, &mut done, "files not chosen")?;
+                let Some(opened) = self.current()?.take_file_choosers().pop() else {
+                    self.dialogs.replace(done.dialogs);
+                    return Err("clicked, but no file chooser opened: give the ref of the file input or of the button that opens the chooser".into());
+                };
+                opened.backend
+            }
+        };
+        let paths: Vec<std::path::PathBuf> = paths.iter().map(Into::into).collect();
+        let out = self.current()?.choose_files(field, &paths)?;
+        Ok(done.then(self.settle(out)?))
+    }
+
     fn scroll(&mut self, ref_id: Option<u32>, dx: f64, dy: f64, mode: InputMode) -> Result<Scrolled, String> {
         let page = self.current()?;
         let (document, was) = (page.document_id(), page.window_scroll());

@@ -47,10 +47,10 @@ wreq = "6.0.0-rc.31"      # third_party/wreq (ADR 017)
 btls = "0.5.6"            # third_party/btls, third_party/btls-sys
 target_profile = "chrome157"
 
-# ADR 017: BoringSSL ревизии из DEPS Chromium тега [chrome].tag; исходники вне репозитория.
+# ADR 017: BoringSSL ревизии из DEPS Chromium тега [chrome].tag; исходники без тестов — third_party/boringssl.
 [boringssl]
 revision = "5b83e5d1abf0ae0033ae52ab579d906b67633b2c"
-source = "/Volumes/Untra/refs/boringssl"
+source = "third_party/boringssl"
 
 # Инструменты на томе (ADR 011): /Volumes/Untra/tools/, архивы — рядом с каталогами Chrome или в tools/dl/.
 [tools.chrome_for_testing]

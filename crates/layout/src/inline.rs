@@ -3160,18 +3160,12 @@ impl<T: LayoutTree> BoxTree<'_, T> {
         };
         let rtl = s.direction == Direction::Rtl;
         let scroll = s.overflow.x.is_scroll_container() || s.overflow.y.is_scroll_container();
-        let bar = s.overflow.transpose().map(|o| {
-            if o == Overflow::Scroll {
-                s.scrollbar_width
-            } else {
-                0.0
-            }
-        });
+        let bar = crate::scrollbar::taken(s);
         let gutter = Rect {
-            left: if rtl { bar.x } else { 0.0 },
-            right: if rtl { 0.0 } else { bar.x },
+            left: if rtl { bar.width } else { 0.0 },
+            right: if rtl { 0.0 } else { bar.width },
             top: 0.0,
-            bottom: bar.y,
+            bottom: bar.height,
         };
         let inset = padding + border + gutter;
         let (inset_h, inset_v) = (inset.left + inset.right, inset.top + inset.bottom);
@@ -3982,18 +3976,7 @@ impl<T: LayoutTree> BoxTree<'_, T> {
                                 location,
                                 size,
                                 scrollable_overflow_rect: c.out.scrollable_overflow_rect,
-                                scrollbar_size: Size {
-                                    width: if style.overflow.y == Overflow::Scroll {
-                                        style.scrollbar_width
-                                    } else {
-                                        0.0
-                                    },
-                                    height: if style.overflow.x == Overflow::Scroll {
-                                        style.scrollbar_width
-                                    } else {
-                                        0.0
-                                    },
-                                },
+                                scrollbar_size: crate::scrollbar::taken(style),
                                 border: style.border.resolve_or_zero(Some(cw), resolve),
                                 padding: style.padding.resolve_or_zero(Some(cw), resolve),
                                 margin: c.margin,

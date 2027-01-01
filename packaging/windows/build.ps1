@@ -1,26 +1,30 @@
-﻿# Сборка untra.exe и untra.dll под Windows x64 (ADR 116, ADR 130, release-checklist §1, §4). V8 — только из кэша v8.ps1.
-#   -Stage fetch    — исходники: клон Untra из bundle в <корень>\src, BoringSSL ревизии versions.toml, тулчейн Rust;
+﻿# Сборка untra.exe и untra.dll под Windows x64 (ADR 116, ADR 130). V8 — только из кэша v8.ps1.
+# Исходники: без -Bundle — репозиторий, в котором лежит скрипт, на месте; с -Bundle — клон <корень>\src. Скрипт из самого
+# <корень>\src или вне репозитория без -Bundle обновляет этот клон из его origin.
+#   -Stage fetch    — клон или его обновление (кроме сборки на месте), тулчейн Rust, крейты из Cargo.lock;
 #   -Stage natives  — Skia и BoringSSL один раз (cargo build -p untra-gfx -p untra-net) и укладка в кэш;
 #   -Stage cli      — cargo build --profile dist -p untra-launcher -p untra-engine -> <корень>\out\untra.exe (загрузчик) и
 #                     <корень>\out\untra.dll (движок); нет любого из двух — ошибка, не пропуск;
-#   -Stage check    — проверка поставки (§4) для обоих файлов: размер загрузчика, стек, экспорты, зависимости, --version, profile new/check, fetch и run на example.com, числа;
-#   -Stage all      — всё по порядку. natives и cli тяжёлые: запускать по правилу нагрузки update-69.
+#   -Stage check    — проверка поставки для обоих файлов: размер загрузчика, стек, экспорты, зависимости, --version, profile new/check, fetch и run на example.com, числа;
+#   -Stage all      — всё по порядку. natives и cli тяжёлые.
 # Каталоги сборки не чистятся: после обрыва cargo/ninja продолжают с места.
 param(
     [string]$Root = $env:UNTRA_WIN_ROOT,
     [ValidateSet('fetch', 'natives', 'cli', 'check', 'all')] [string]$Stage = 'all',
-    [string]$Bundle = $env:UNTRA_BUNDLE,         # git bundle с исходниками Untra
+    [string]$Bundle = $env:UNTRA_BUNDLE,         # git bundle с исходниками Untra; не задан — см. выше
     [string]$Branch = 'main',
-    [string]$BoringRepo = 'https://boringssl.googlesource.com/boringssl',
     [string]$CheckUrl = 'https://example.com/'
 )
-. (Join-Path $PSScriptRoot 'env.ps1') -Root $Root
-$git = (Get-Command git.exe).Source
-$SrcDir = Join-Path $Root 'src'
+$ScriptRepo = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
+$CloneDir = if ($Root) { [IO.Path]::GetFullPath((Join-Path $Root 'src')) } else { $null }   # пустой корень отвергнет env.ps1
+$InPlace = -not $Bundle -and $ScriptRepo -ne $CloneDir -and (Test-Path (Join-Path $ScriptRepo 'Cargo.toml'))
+$SrcDir = if ($InPlace) { $ScriptRepo } else { $CloneDir }
 
 # Окружение перечитывается на уровне скрипта (не в функции — иначе переменные останутся в её области):
 # после клона src появляется skia-gn-args.txt, после natives — кэш BoringSSL.
 $EnvPs1 = Join-Path $PSScriptRoot 'env.ps1'
+. $EnvPs1 -Root $Root -Repo $SrcDir
+$git = (Get-Command git.exe).Source
 
 function Get-ToolchainVersion {
     $t = Get-TomlValue (Join-Path $SrcDir 'rust-toolchain.toml') 'toolchain' 'channel'
@@ -35,9 +39,22 @@ function Get-CargoArgs([string[]]$CargoArgs) {
 
 function Invoke-Cargo([string]$Log, [string[]]$CargoArgs) { Invoke-Logged $Log 'cargo' (Get-CargoArgs $CargoArgs) $SrcDir }
 
+# BoringSSL собираемого дерева: ревизия исходников записана в third_party\README.md и должна быть той же, что в versions.toml.
+function Assert-BoringSource {
+    $dir = Join-Path $SrcDir 'third_party\boringssl'
+    if (-not (Test-Path (Join-Path $dir 'CMakeLists.txt'))) { throw "Нет исходников BoringSSL: $dir" }
+    $want = Get-TomlValue (Join-Path $SrcDir 'versions.toml') 'boringssl' 'revision'
+    $row = Select-String -Path (Join-Path $SrcDir 'third_party\README.md') -Pattern '^\| `boringssl/` .*revision `([0-9a-f]{40})`' | Select-Object -First 1
+    $have = if ($row) { $row.Matches[0].Groups[1].Value } else { $null }
+    if (-not $want -or $have -ne $want) { throw "BoringSSL: в $dir ревизия '$have' (third_party\README.md), в versions.toml '$want'" }
+}
+
 function Step-Fetch {
-    Set-Status 'src' "начало: $Bundle ($Branch) -> $SrcDir"
-    if (-not (Test-Path (Join-Path $SrcDir '.git'))) {
+    if ($InPlace) { Set-Status 'src' "исходники на месте: $SrcDir" }
+    else { Set-Status 'src' "начало: $Bundle ($Branch) -> $SrcDir" }
+    if ($InPlace) {
+        # Чужой рабочий каталог: ни fetch, ни checkout.
+    } elseif (-not (Test-Path (Join-Path $SrcDir '.git'))) {
         if (-not $Bundle -or -not (Test-Path $Bundle)) { throw "Нет bundle: -Bundle <файл> или `$env:UNTRA_BUNDLE" }
         if (Test-Path $SrcDir) { throw "$SrcDir есть, но не git-клон — разобрать вручную" }
         Invoke-Logged 'src' $git @('-c', 'core.longpaths=true', 'clone', '--branch', $Branch, $Bundle, $SrcDir)
@@ -65,20 +82,11 @@ function Step-Fetch {
         throw "Тулчейн $toolchain без rust-std: rustup toolchain uninstall и повторить"
     }
 
-    # BoringSSL ревизии Chrome 157 (versions.toml [boringssl] revision, ADR 017).
-    $rev = Get-TomlValue (Join-Path $SrcDir 'versions.toml') 'boringssl' 'revision'
-    if (-not $rev) { throw 'Нет [boringssl] revision в versions.toml' }
-    if (-not (Test-Path (Join-Path $BoringSrc '.git'))) {
-        Invoke-Logged 'boringssl' $git @('init', '--quiet', $BoringSrc)
-    }
-    $head = (& $git -C $BoringSrc rev-parse --verify --quiet HEAD)
-    if ($head -ne $rev) {
-        Set-Status 'boringssl-src' "загрузка $rev"
-        Invoke-Logged 'boringssl' $git @('-C', $BoringSrc, 'fetch', '--depth', '1', $BoringRepo, $rev)
-        Invoke-Logged 'boringssl' $git @('-C', $BoringSrc, '-c', 'advice.detachedHead=false', 'switch', '--detach', 'FETCH_HEAD')
-    }
-    if ((& $git -C $BoringSrc rev-parse HEAD) -ne $rev) { throw "BoringSSL не на ревизии $rev" }
-    Set-Status 'boringssl-src' "готово: $rev"
+    Assert-BoringSource
+    # Крейты заранее: признаки и исходники Skia читаются из реестра cargo ещё до первой сборки (env.ps1, Step-SkiaSource).
+    $env:RUSTUP_TOOLCHAIN = $toolchain
+    Invoke-Logged 'src' 'cargo' @('fetch', '--locked', '--target', $Triple) $SrcDir
+    Set-Status 'src' 'крейты выкачаны'
 }
 
 # skia-bindings этой сборки по сообщениям самого cargo (повтор готовой сборки): признаки, OUT_DIR и вывод build.rs.
@@ -154,14 +162,14 @@ function Save-BoringCache {
     New-Item -ItemType Directory -Force -Path (Join-Path $part 'lib') | Out-Null
     foreach ($name in $libs.Keys) { Copy-Item $libs[$name] (Join-Path $part "lib\$name") }
     Copy-Item -Recurse (Join-Path $BoringSrc 'include') (Join-Path $part 'include')
-    $rev = (& $git -C $BoringSrc rev-parse HEAD)
-    Set-Content -Path (Join-Path $part 'REVISION') -Value $rev -Encoding ascii
+    Set-Content -Path (Join-Path $part 'REVISION') -Value $boringRev -Encoding ascii
     if (Test-Path $BoringCache) { Remove-Item -Recurse -Force $BoringCache }
     Move-Item $part $BoringCache
     Set-Status 'boringssl-cache' ("готово: {0} ({1})" -f $BoringCache, (($libs.Values) -join ', '))
 }
 
-# Исходники Skia в коротком <корень>\sk: копия skia из крейта skia-bindings (без externals) и свежая git-sync-deps.
+# Исходники Skia в коротком <корень>\sk: копия skia из крейта skia-bindings (без externals), если его build.rs её уже
+# скачал, иначе тот же архив с GitHub; и свежая git-sync-deps.
 # Идемпотентно: метка .untra-synced; после обрыва git-sync-deps запускается снова (он дозагружает недостающее).
 function Step-SkiaSource {
     if (-not $SkiaCrate) { throw 'Нет крейта skia-bindings (Cargo.lock / реестр cargo): cargo fetch' }
@@ -171,12 +179,26 @@ function Step-SkiaSource {
         Set-Status 'skia-src' ("метка '{0}' != '{1}': sk пересоздаётся" -f (Get-Content -Raw $stampFile).Trim(), $SkiaCrate.Stamp)
         Remove-Item -Recurse -Force $SkiaSrc
     }
-    $crate = [pscustomobject]@{ FullName = $SkiaCrate.Dir }
-    Set-Status 'skia-src' "копия $($crate.FullName)\skia -> $SkiaSrc"
-    $rc = Join-Path $env:WINDIR 'System32\robocopy.exe'
-    # /XF Cargo.toml: символьная ссылка src\ports\fontations\Cargo.toml (для bazel) на NTFS без привилегии не копируется.
-    & $rc (Join-Path $crate.FullName 'skia') $SkiaSrc /E /XF Cargo.toml /XD (Join-Path $crate.FullName 'skia\third_party\externals') /NFL /NDL /NJH /NJS /NP | Out-Null
-    if ($LASTEXITCODE -ge 8) { throw "robocopy завершился с кодом $LASTEXITCODE" }
+    $crateSkia = Join-Path $SkiaCrate.Dir 'skia'
+    # Cargo.toml: символьная ссылка src\ports\fontations\Cargo.toml (для bazel) на NTFS без привилегии не создаётся.
+    if (Test-Path (Join-Path $crateSkia 'DEPS')) {
+        Set-Status 'skia-src' "копия $crateSkia -> $SkiaSrc"
+        $rc = Join-Path $env:WINDIR 'System32\robocopy.exe'
+        & $rc $crateSkia $SkiaSrc /E /XF Cargo.toml /XD (Join-Path $crateSkia 'third_party\externals') /NFL /NDL /NJH /NJS /NP | Out-Null
+        if ($LASTEXITCODE -ge 8) { throw "robocopy завершился с кодом $LASTEXITCODE" }
+    } else {
+        # В пакете crates.io исходников Skia нет: архив того же тега и без infra, как в build.rs крейта (binary_cache/download.rs).
+        $tag = Get-TomlValue (Join-Path $SkiaCrate.Dir 'Cargo.toml') 'package.metadata' 'skia'
+        if (-not $tag) { throw "Нет [package.metadata] skia в $($SkiaCrate.Dir)\Cargo.toml" }
+        $url = "https://codeload.github.com/rust-skia/skia/tar.gz/$tag"
+        Set-Status 'skia-src' "загрузка $url -> $SkiaSrc"
+        $tgz = Join-Path $env:TMP "skia-$tag.tar.gz"
+        Invoke-Logged 'skia-src' (Join-Path $env:WINDIR 'System32\curl.exe') @('-fsSL', '--retry', '3', '-o', $tgz, $url)
+        New-Item -ItemType Directory -Force -Path $SkiaSrc | Out-Null
+        Invoke-Logged 'skia-src' (Join-Path $env:WINDIR 'System32\tar.exe') @('-xzf', $tgz, '-C', $SkiaSrc, '--strip-components=1',
+            '--exclude', "skia-$tag/infra", '--exclude', "skia-$tag/src/ports/fontations/Cargo.toml")
+        Remove-Item $tgz -Force
+    }
     $env:GIT_SYNC_DEPS_PATH = 'DEPS'
     $env:GIT_SYNC_DEPS_SKIP_EMSDK = '1'
     Invoke-Logged 'skia-src' $env:PYTHON @('tools/git-sync-deps') $SkiaSrc
@@ -185,19 +207,20 @@ function Step-SkiaSource {
     }
     Set-Content -Path $stampFile -Value $SkiaCrate.Stamp -Encoding ascii
     Set-Status 'skia-src' 'готово'
-    . $EnvPs1 -Root $Root
+    . $EnvPs1 -Root $Root -Repo $SrcDir
 }
 
 function Step-Natives {
     if (-not $env:SKIA_GN_ARGS) { throw 'SKIA_GN_ARGS пуст: нет packaging\skia-gn-args.txt в исходниках (ADR 105)' }
     if (-not $env:SKIA_SOURCE_DIR -and -not $skiaCached) { Step-SkiaSource }
     Assert-SkiaLocal
+    Assert-BoringSource
     Set-Status 'natives' "начало: Skia ($env:SKIA_BINARIES_URL) и BoringSSL (BORING_BSSL_PATH='$env:BORING_BSSL_PATH')"
     $pkgs = '-p', 'untra-gfx', '-p', 'untra-net'
     Invoke-Cargo 'natives' $pkgs
     if ((Save-SkiaCache $pkgs) -contains $true) {
         # Проверка ключа: теперь Skia должна подтянуться из только что уложенного архива (SKIA_SOURCE_DIR снят env.ps1).
-        . $EnvPs1 -Root $Root
+        . $EnvPs1 -Root $Root -Repo $SrcDir
         if ($env:SKIA_SOURCE_DIR) { throw 'Архив Skia не принят env.ps1 (нет .sha256 или чужая версия)' }
         Invoke-Cargo 'natives' $pkgs
         $last = (Get-SkiaBuild $pkgs).Output
@@ -222,6 +245,7 @@ $Shipped = @(
 function Step-Cli {
     if (-not $env:RUSTY_V8_ARCHIVE) { throw "Нет V8 в кэше ($V8Lib): сначала v8.ps1" }
     Assert-SkiaLocal
+    Assert-BoringSource
     Set-Status 'cli' "начало: V8 $env:RUSTY_V8_ARCHIVE"
     if (-not (Select-String -Path (Join-Path $SrcDir 'Cargo.lock') -Pattern ('^name = "' + [regex]::Escape($EnginePackage) + '"$') -Quiet)) {
         throw "В клоне нет пакета $EnginePackage (cdylib движка, untra.dll): поставка Windows без движка невозможна (ADR 130)"
@@ -291,7 +315,7 @@ function Read-Exports([string[]]$Lines) {
     [pscustomobject]@{ Names = $names; Count = $count }
 }
 
-# Проверка §4 из каталога out (вне WSL); итог — <корень>\out\check.txt.
+# Проверка поставки из каталога out (вне WSL); итог — <корень>\out\check.txt.
 function Step-Check {
     $outDir = Join-Path $Root 'out'
     $exe = Join-Path $outDir 'untra.exe'
@@ -459,7 +483,7 @@ try {
         'natives' { Step-Natives }
         'cli'     { Step-Cli }
         'check'   { Step-Check }
-        'all'     { Step-Fetch; . $EnvPs1 -Root $Root; Step-Natives; . $EnvPs1 -Root $Root; Step-Cli; Step-Check }
+        'all'     { Step-Fetch; . $EnvPs1 -Root $Root -Repo $SrcDir; Step-Natives; . $EnvPs1 -Root $Root -Repo $SrcDir; Step-Cli; Step-Check }
     }
 } catch {
     Set-Status $Stage ('ошибка: ' + $_.Exception.Message)

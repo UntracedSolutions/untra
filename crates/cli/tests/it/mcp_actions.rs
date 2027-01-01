@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 use super::mcp_tabs::Mcp;
 
 /// HTTP/1.1 на 127.0.0.1: тело по пути — из `pages`, прочие пути — страница с путём и `Referer` запроса.
-fn server(pages: &'static [(&'static str, &'static str)]) -> String {
+pub(super) fn server(pages: &'static [(&'static str, &'static str)]) -> String {
     let l = TcpListener::bind("127.0.0.1:0").unwrap();
     let base = format!("http://127.0.0.1:{}", l.local_addr().unwrap().port());
     std::thread::spawn(move || {

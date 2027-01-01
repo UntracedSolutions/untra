@@ -26,7 +26,7 @@ const SCENARIO_LIMIT: Duration = Duration::from_secs(300);
 /// Предел ожидания условия в шаге `Wait`.
 const WAIT_LIMIT: Duration = Duration::from_secs(15);
 const REPORT: &str = "/Volumes/Untra/tmp/agent-report.json";
-const GAPS: &str = "/Volumes/Untra/tmp/sprint/logs/n-agent-gaps.md";
+const GAPS: &str = "/Volumes/Untra/tmp/agent-gaps.md";
 pub(crate) const NODE: &str = "/Volumes/Untra/tools/node-v22.11.0-linux-x64/bin/node";
 pub(crate) const PLAYWRIGHT: &str = "/Volumes/Untra/tools/playwright/pkg/package";
 /// Сайт и число вкладок для замера памяти.

@@ -127,7 +127,12 @@ fn attach_requires_flatten_and_browser_close() {
     assert!(r[0]["error"].is_object());
     let r = call(&mut c, json!({"id": 2, "method": "Target.attachToTarget", "params": {"targetId": "T1", "flatten": true}}));
     assert!(r[1]["result"]["sessionId"].is_string());
-    call(&mut c, json!({"id": 3, "method": "Browser.close"}));
+    let session = r[1]["result"]["sessionId"].clone();
+    let r = call(&mut c, json!({"id": 3, "method": "Browser.close", "sessionId": session}));
+    assert_eq!(r, [json!({"id": 3, "result": {}, "sessionId": session})]);
+    assert!(c.closing());
+    let (mut c, _) = conn();
+    call(&mut c, json!({"id": 1, "method": "Browser.close"}));
     assert!(c.closing());
 }
 
@@ -819,6 +824,58 @@ async fn connection_close_reaches_backend_with_same_id() {
             }
             tokio::time::sleep(std::time::Duration::from_millis(10)).await;
         }
+    })
+    .await
+}
+
+/// `Browser.close` кончает `serve`; гибель цели прямого соединения и то же из окна просмотра — нет.
+#[tokio::test]
+async fn browser_close_ends_serve_but_target_death_and_viewer_do_not() {
+    within(async {
+    let ws = |addr: SocketAddr, path: &str| format!("GET {path} HTTP/1.1\r\nHost: {addr}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n");
+    let close = |addr: SocketAddr, path: String| async move {
+        let mut s = TcpStream::connect(addr).await.unwrap();
+        s.write_all(ws(addr, &path).as_bytes()).await.unwrap();
+        let mut head = Vec::new();
+        while !head.ends_with(b"\r\n\r\n") {
+            head.push(s.read_u8().await.unwrap());
+        }
+        assert!(head.starts_with(b"HTTP/1.1 101"), "{}", String::from_utf8_lossy(&head));
+        s.write_all(&client_frame(br#"{"id":1,"method":"Browser.close"}"#)).await.unwrap();
+        let v: Value = serde_json::from_str(&read_text(&mut s).await).unwrap();
+        assert_eq!(v, json!({"id": 1, "result": {}}));
+        assert_eq!(s.read(&mut [0u8; 8]).await.unwrap(), 0, "соединение закрыто");
+    };
+
+    let b = Arc::new(Fake::default());
+    b.create_page("about:blank", None).unwrap();
+    let gate = Arc::new(untra_cdp::Handoff::new());
+    let token = gate.open("T1").unwrap();
+    let s = Server::bind("127.0.0.1:0".parse().unwrap(), cfg(), b.clone()).await.unwrap().with_handoff(gate.clone());
+    let addr = s.local_addr().unwrap();
+    let viewer = tokio::spawn(s.serve());
+    close(addr, format!("/devtools/page/T1?t={token}")).await;
+    tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    assert!(!viewer.is_finished(), "окно просмотра живо");
+
+    let s = Server::bind("127.0.0.1:0".parse().unwrap(), cfg(), b.clone()).await.unwrap();
+    let addr = s.local_addr().unwrap();
+    let served = tokio::spawn(s.serve());
+    let mut p = page_socket(addr).await;
+    http(addr, &format!("GET /json/close/T1 HTTP/1.1\r\nHost: {addr}\r\n\r\n")).await;
+    ends_detached(&mut p).await;
+    tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    assert!(!served.is_finished(), "гибель цели браузер не гасит");
+    close(addr, "/devtools/browser/bid".into()).await;
+    served.await.unwrap().unwrap();
+
+    // Соединение прямо к странице распоряжается браузером так же.
+    b.create_page("about:blank", None).unwrap();
+    let s = Server::bind("127.0.0.1:0".parse().unwrap(), cfg(), b.clone()).await.unwrap();
+    let addr = s.local_addr().unwrap();
+    let served = tokio::spawn(s.serve());
+    close(addr, "/devtools/page/T1".into()).await;
+    served.await.unwrap().unwrap();
     })
     .await
 }

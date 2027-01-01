@@ -65,6 +65,7 @@ mod mcp_snap_cursor;
 mod mcp_select_shot;
 mod mcp_slim;
 mod mcp_tabs;
+mod mcp_upload;
 mod name_redirect;
 mod nav_about;
 mod nav_empty;

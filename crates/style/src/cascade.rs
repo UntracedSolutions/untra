@@ -24,7 +24,7 @@ use crate::diff::{StyleDifference, difference};
 use crate::interpolate::{filter_computed, animates_as_color, AnimatedDecl, AnimatedProp, AnimationOrigin, animation_property, stack};
 use crate::color_scheme::{ColorSchemeFlags, Schemes};
 use crate::link_colors::{ColorKeyword, DocumentColors, LinkColors, SelectionColors, ThemeColors};
-use crate::pseudo::{self, Pseudo};
+use crate::pseudo::{self, Pseudo, ScrollbarPart, ScrollbarPseudo, ScrollbarState};
 use crate::registered::{Registration, Registry, Scheme, Typed};
 use crate::rules::{ANY_SCOPE, Kind, Origin, RuleSet, SheetRules, StyleSheet, TreeRef};
 use crate::scope::Activations;
@@ -242,6 +242,9 @@ struct Entry {
     /// Момент, с которого у элемента тот же стиль (`Arc`) и тот же родитель: перенос под другого
     /// родителя меняет предков-контейнеров и при прежнем стиле.
     since: u64,
+    /// Последний пересчёт, после которого Blink ставит элементу новый стиль: не он — прежний стиль
+    /// при смене одних ненаследуемых свойств родителя ([`Styles::restyled`]).
+    told: u64,
 }
 
 impl Entry {
@@ -417,6 +420,15 @@ pub struct Styles {
     /// `ChildNeedsStyleRecalc` вместо обхода документа).
     dirty: Vec<u32>,
     dirty_all: bool,
+    /// После [`Self::baseline`] появились правила полос прокрутки нового вида ([`Self::new_bars`]).
+    bars_added: bool,
+    /// Вставленные после последнего пересчёта и сменившийся набор таблиц: сбрасывать нечего, но для
+    /// Blink они — грязные стили ([`Self::flushes`]). `texts` — родители вставленных текстов.
+    inserted: Vec<u32>,
+    texts: Vec<u32>,
+    resheeted: bool,
+    /// Момент [`Self::laid_out`].
+    read: u64,
     /// Стили псевдоэлементов: `parent` — стиль хозяина; какие правила подошли.
     pseudo_cache: HashMap<(u32, Pseudo), (Entry, Matched, Arc<ComputedStyle>)>,
     /// Псевдоэлементы (не подсветка) без `HasPseudoElementStyle` ([`Matched::Box`]), чей стиль не
@@ -522,6 +534,11 @@ impl Styles {
             diff: StyleDifference::None,
             dirty: Vec::new(),
             dirty_all: false,
+            bars_added: false,
+            inserted: Vec::new(),
+            texts: Vec::new(),
+            resheeted: false,
+            read: 0,
             pseudo_cache: HashMap::new(),
             changed: Vec::new(),
             reattached: HashSet::new(),
@@ -670,9 +687,11 @@ impl Styles {
         if gone.is_empty() && added.is_empty() {
             return true;
         }
+        self.resheeted = true;
         let old = std::mem::replace(&mut self.sheets, sheets);
         let rules = RuleSet::new(&self.sheets, self.env.as_ref(), &[&self.rules]);
         let was = std::mem::replace(&mut self.rules, rules);
+        self.bars_added |= self.rules.adds_bars(&was);
         self.shared.clear();
         self.selector_caches = SelectorCaches::default();
         if self.update_registry() {
@@ -719,7 +738,9 @@ impl Styles {
         self.env = Some(env);
         self.set_schemes(Schemes { prefers_dark, ..self.colors.schemes });
         if !kept {
-            self.rules = RuleSet::new(&self.sheets, self.env.as_ref(), &[&self.rules]);
+            let rules = RuleSet::new(&self.sheets, self.env.as_ref(), &[&self.rules]);
+            self.bars_added |= rules.adds_bars(&self.rules);
+            self.rules = rules;
             if !self.update_registry() {
                 self.invalidate(0, Change::All);
             }
@@ -737,6 +758,11 @@ impl Styles {
         self.initial = initial_style(zoom);
         self.rebuild_base();
         self.invalidate(0, Change::All);
+    }
+
+    /// Зум раскладки ([`Self::set_layout_zoom`]).
+    pub fn layout_zoom(&self) -> f32 {
+        self.zoom
     }
 
     /// Минимальные размеры шрифта из настроек: все стили пересчитываются.
@@ -1103,6 +1129,8 @@ impl Styles {
     /// сопоставления сбрасываются. Сброс по смене соседей — [`Self::invalidate`] после.
     pub fn remap(&mut self, from: &[Option<u32>]) {
         self.memo = None;
+        // Удаление стили не обновляет ([`Self::updated`]).
+        self.read += u64::from(self.clock < self.read && !from.contains(&None));
         // Записи старше перестановки отличимы от вычисленных после неё (`Entry::since`).
         self.clock += 1;
         self.selector_caches = SelectorCaches::default();
@@ -1121,9 +1149,10 @@ impl Styles {
                 to.insert(*i, j as u32);
             }
         }
-        for list in [&mut self.dirty, &mut self.changed] {
+        for list in [&mut self.dirty, &mut self.changed, &mut self.inserted, &mut self.texts] {
             *list = list.iter().filter_map(|i| to.get(i).copied()).collect();
         }
+        self.inserted.extend((0u32..).zip(from).filter(|(_, f)| f.is_none()).map(|(j, _)| j));
         self.reattached = self.reattached.iter().filter_map(|i| to.get(i).copied()).collect();
         self.pseudo_cache = std::mem::take(&mut self.pseudo_cache)
             .into_iter()
@@ -1154,6 +1183,12 @@ impl Styles {
                 self.anchored = false;
             }
         }
+    }
+
+    /// В элемент `parent` вставлен текст: своих стилей у него нет, но для Blink он грязный
+    /// ([`Self::flushes`]).
+    pub fn text_inserted(&mut self, parent: u32) {
+        self.texts.push(parent);
     }
 
     /// Новый момент сброса в поле `slot` моментов сбросов элемента `idx`.
@@ -1205,7 +1240,19 @@ impl Styles {
     /// пересчитанных с прежними после [`Self::baseline`] или прошлого `refresh` (Blink
     /// `StyleDifference`: `None` и `Paint` — раскладка, прочитавшая прежние, годна по геометрии).
     pub fn refresh<T: StyleTree>(&mut self, tree: &T) -> StyleDifference {
+        self.update(tree);
+        std::mem::take(&mut self.diff)
+    }
+
+    /// Пересчёт [`Self::refresh`]; различие остаётся ему.
+    pub fn update<T: StyleTree>(&mut self, tree: &T) {
         self.memo = None;
+        self.inserted.clear();
+        self.texts.clear();
+        self.resheeted = false;
+        if !self.dirty_all && self.dirty.is_empty() && !self.bars_added {
+            return;
+        }
         let hit = self.touched(tree);
         // Флаги удалённых элементов.
         if self.flags.len() > 2 * self.cache.len() + 256 {
@@ -1239,7 +1286,24 @@ impl Styles {
                 self.matched_pseudo(tree, idx, pseudo, host);
             }
         }
-        std::mem::take(&mut self.diff)
+        if std::mem::take(&mut self.bars_added) {
+            self.new_bars(tree);
+        }
+    }
+
+    /// Раскладка читала отсутствие правил полос нового вида ([`Self::scrollbar_part`]) и следа не
+    /// оставила: прочесть их заново должны все, кого она о них спрашивала, — контейнеры прокрутки, корень
+    /// и `body` (полосы окна).
+    fn new_bars<T: StyleTree>(&mut self, tree: &T) {
+        const FREE: [ValueId; 2] = [ValueId::Visible, ValueId::Clip];
+        for i in 0..self.cache.len() as u32 {
+            let Some(e) = &self.cache[i as usize] else { continue };
+            let free = [PropertyId::OverflowX, PropertyId::OverflowY].iter().all(|&p| is_overflow(&e.style, p, &FREE));
+            let window = || tree.parent(i).is_none_or(|p| tree.parent(p).is_none());
+            if !e.in_none && (!free || window()) {
+                self.note(i, StyleDifference::Layout);
+            }
+        }
     }
 
     /// Раскладка прочитала текущие стили: различие и сбросы отсчитываются от них.
@@ -1250,6 +1314,77 @@ impl Styles {
         self.reattached.clear();
         self.dirty.clear();
         self.dirty_all = false;
+        self.bars_added = false;
+        self.inserted.clear();
+        self.texts.clear();
+        self.resheeted = false;
+    }
+
+    /// Полосы прокрутки прочли нынешние стили: раскладка закончена или полосы пересчитаны без неё.
+    pub fn laid_out(&mut self) {
+        self.read = self.clock + 1;
+    }
+
+    /// Ставил ли Blink элементу стиль после [`Self::laid_out`] (`LayoutObject::SetStyle`).
+    pub fn restyled(&self, idx: u32) -> bool {
+        self.cache.get(idx as usize).and_then(Option::as_ref).is_some_and(|e| e.told > self.read)
+    }
+
+    /// Были ли после [`Self::laid_out`] сбросы стилей.
+    pub fn updated(&self) -> bool {
+        self.clock >= self.read
+    }
+
+    /// Обновит ли Blink стили документа ради чтения стиля элемента `idx` (document.cc:2937
+    /// `NeedsLayoutTreeUpdateForNodeIncludingDisplayLocked`): да — после смены таблиц и сброса всех
+    /// стилей; иначе — если сам элемент или его предок — корень пересчёта или его сосед
+    /// (`StyleEngine::AnalyzeAncestors`). Корень — единственный сброшенный или общий предок нескольких
+    /// (`StyleTraversalRoot::Update`). `pseudo` — читается псевдоэлемент: судят по нему самому, если
+    /// он есть (`CSSComputedStyleDeclaration::StyledElement`). `parent` — родитель в плоском дереве.
+    /// Ответ «да» смену таблиц забирает: обновить — дело вызывающего.
+    pub fn flushes(&mut self, idx: u32, pseudo: Option<Pseudo>, parent: impl Fn(u32) -> Option<u32>) -> bool {
+        if std::mem::take(&mut self.resheeted) || self.dirty_all {
+            return true;
+        }
+        let boxed = |p: u32| self.cache.get(p as usize).and_then(Option::as_ref).is_some_and(|e| !e.in_none);
+        // Вставленное в родителя без стиля Blink не помечает (`ContainerNode::ChildrenChanged`).
+        let inserted = self.inserted.iter().map(|&d| (Some(d), parent(d)));
+        let inserted = inserted.chain(self.texts.iter().map(|&p| (None, Some(p))));
+        let inserted = inserted.filter(|&(_, up)| up.is_none_or(boxed));
+        let mut reset = HashSet::new();
+        // Blink `ChildNeedsStyleRecalc`.
+        let mut above = HashSet::new();
+        // Корень (`None` — текст) и его родитель.
+        let mut root: Option<(Option<u32>, Option<u32>)> = None;
+        let mut common = false;
+        for (d, up) in inserted.chain(self.dirty.iter().map(|&d| (Some(d), parent(d)))) {
+            if d.is_some_and(|d| !reset.insert(d)) {
+                continue;
+            }
+            let mut at = up;
+            while let Some(a) = at.filter(|&a| above.insert(a)) {
+                if reset.contains(&a) {
+                    break;
+                }
+                at = parent(a);
+            }
+            if up.is_some_and(|p| reset.contains(&p)) {
+                continue;
+            }
+            match (root, at) {
+                (Some((r, _)), Some(a)) if r == Some(a) || reset.contains(&a) => common = true,
+                // Корень — документ.
+                (Some(_), Some(_)) if common => return true,
+                (Some(_), Some(a)) => (root, common) = (Some((Some(a), parent(a))), true),
+                (was, _) => (root, common) = (Some((d, up)), was.is_some()),
+            }
+        }
+        let Some((_, scope)) = root else { return false };
+        // Сам корень, его соседи и их потомки — всё, что внутри его родителя; псевдоэлемент — внутри
+        // хозяина.
+        let own = pseudo.is_some_and(|p| p != Pseudo::FirstLine && boxed(idx) && self.pseudo_box_read(idx, p).is_some());
+        let first = if own { Some(idx) } else { parent(idx) };
+        scope.is_none_or(|p| std::iter::successors(first, |&i| parent(i)).any(|i| i == p))
     }
 
     /// Элементы, чей стиль или стиль псевдоэлемента после [`Self::baseline`] сменился, — плотные
@@ -1288,10 +1423,15 @@ impl Styles {
 
     /// Готовый стиль псевдоэлемента с боксом — [`Self::pseudo_box`] без вычислений.
     pub fn cached_pseudo_box(&self, idx: u32, pseudo: Pseudo) -> Option<&Arc<ComputedStyle>> {
-        let style = self.cached_pseudo(idx, pseudo)?;
-        let matched = self.pseudo_cache.get(&(idx, pseudo))?.1;
-        let ruled = matched == Matched::Box || !matches!(pseudo, Pseudo::Before | Pseudo::After);
-        (ruled && pseudo::generates_box(style, self.cached(idx)?, pseudo, matched != Matched::No)).then_some(style)
+        self.settled().then(|| self.pseudo_box_read(idx, pseudo)).flatten()
+    }
+
+    /// [`Self::cached_pseudo_box`] до последнего пересчёта: сбросы после него не учтены.
+    fn pseudo_box_read(&self, idx: u32, pseudo: Pseudo) -> Option<&Arc<ComputedStyle>> {
+        let (Entry { style, .. }, matched, _) = self.pseudo_cache.get(&(idx, pseudo))?;
+        let host = &self.cache.get(idx as usize)?.as_ref()?.style;
+        let ruled = *matched == Matched::Box || !matches!(pseudo, Pseudo::Before | Pseudo::After);
+        (ruled && pseudo::generates_box(style, host, pseudo, *matched != Matched::No)).then_some(style)
     }
 
     /// Сбросов после последнего пересчёта нет.
@@ -1460,6 +1600,35 @@ impl Styles {
             return None;
         }
         self.matched_pseudo(tree, idx, pseudo, host)
+    }
+
+    /// Есть ли правила своих полос прокрутки (`::-webkit-scrollbar*`, `::-webkit-resizer`).
+    pub fn has_scrollbar_rules(&self) -> bool {
+        self.rules.pseudos().any(Pseudo::is_scrollbar)
+    }
+
+    /// Стиль части своей полосы элемента `idx` в состоянии `bar`; `None` — правил части нет или
+    /// своей полосы нет: нет правила без псевдоклассов (`HasPseudoElementStyle(kPseudoIdScrollbar)`)
+    /// или заданы `scrollbar-width`/`scrollbar-color` (`ComputedStyle::HasCustomScrollbarStyle`).
+    /// Уголку и ручке своя полоса не нужна, но уголок стандартные свойства тоже отменяют
+    /// (`UpdateScrollCornerStyle`, `UpdateResizerStyle`, paint_layer_scrollable_area.cc).
+    pub fn scrollbar_part<T: StyleTree>(
+        &mut self,
+        tree: &T,
+        idx: u32,
+        bar: ScrollbarState,
+    ) -> Option<Arc<ComputedStyle>> {
+        const BAR: Pseudo = Pseudo::Scrollbar(ScrollbarPseudo::Bar);
+        if matches!(bar.part, ScrollbarPart::Corner | ScrollbarPart::Resizer) {
+            let style = self.pseudo_matched(tree, idx, Pseudo::ScrollbarPart(bar))?;
+            let off = bar.part == ScrollbarPart::Corner && self.resolve(tree, idx).uses_standard_scrollbar_style();
+            return (!off).then_some(style);
+        }
+        self.pseudo_matched(tree, idx, BAR)?;
+        if self.resolve(tree, idx).uses_standard_scrollbar_style() {
+            return None;
+        }
+        self.pseudo_matched(tree, idx, Pseudo::ScrollbarPart(bar))
     }
 
     /// Стиль псевдоэлемента для раскладки; `None` — бокса нет
@@ -1699,6 +1868,7 @@ impl Styles {
             at: self.clock + 1,
             queried,
             since: self.clock + 1,
+            told: 0,
         };
         self.pseudo_cache
             .insert((idx, pseudo), (entry, matched, host.style.clone()));
@@ -1857,6 +2027,13 @@ impl Styles {
                     let since = old
                         .filter(|(o, p, _)| Arc::ptr_eq(o, &s) && Arc::ptr_eq(p, &parent))
                         .map_or(self.clock + 1, |o| o.2);
+                    let quiet = |e: &&Entry| {
+                        e.at > own_force
+                            && (!e.queried || e.at >= query)
+                            && Arc::ptr_eq(&e.style, &s)
+                            && e.parent.inherits_equal(&parent)
+                    };
+                    let told = self.cache.get(i as usize).and_then(Option::as_ref).filter(quiet).map_or(self.clock + 1, |e| e.told);
                     if self.cache.len() <= i as usize {
                         self.cache.resize_with(i as usize + 1, || None);
                     }
@@ -1869,6 +2046,7 @@ impl Styles {
                         at: self.clock + 1,
                         queried,
                         since,
+                        told,
                     });
                     (s, since)
                 }
@@ -2120,7 +2298,7 @@ impl<'a, T: StyleTree> SheetScopes<'a, T> {
         &mut self,
         sheet: &'a SheetRules,
         scope: u32,
-        selector: &Selector<SelectorImpl>,
+        selector: (&Selector<SelectorImpl>, usize),
         cx: &mut MatchingContext<'_, SelectorImpl>,
     ) -> Option<u32> {
         let at = match self.sheets.iter().position(|(s, _)| std::ptr::eq(*s, sheet)) {
@@ -2157,8 +2335,8 @@ fn collect<'a, T: StyleTree>(
     let quirks = tree.quirks_mode();
     let mut cx = MatchingContext::new(
         match pseudo {
-            Some(_) => MatchingMode::ForStatelessPseudoElement,
-            None => MatchingMode::Normal,
+            Some(p) if !p.is_scrollbar() => MatchingMode::ForStatelessPseudoElement,
+            _ => MatchingMode::Normal,
         },
         inputs.filter,
         caches,
@@ -2181,13 +2359,13 @@ fn collect<'a, T: StyleTree>(
             cx.featureless = matches!(e.kind, Kind::Host { featureless: true });
             // Близость: ближайшая активация `@scope`, при которой селектор совпал.
             let proximity = match e.scope {
-                Some(s) => match scopes.matches(sheet, s, &e.selector, &mut cx) {
+                Some(s) => match scopes.matches(sheet, s, (&e.selector, e.host()), &mut cx) {
                     Some(p) => u16::MAX - p.min(u32::from(u16::MAX)) as u16,
                     None => continue,
                 },
                 None if matches_selector(
                     &e.selector,
-                    0,
+                    e.host(),
                     hashed.then(|| e.ancestor_hashes(quirks)),
                     el,
                     &mut cx,
@@ -2780,8 +2958,8 @@ fn any_match<'a, T: StyleTree>(
     let mut scopes = SheetScopes::new(tree, idx);
     let mut cx = MatchingContext::new(
         match pseudo {
-            Some(_) => MatchingMode::ForStatelessPseudoElement,
-            None => MatchingMode::Normal,
+            Some(p) if !p.is_scrollbar() => MatchingMode::ForStatelessPseudoElement,
+            _ => MatchingMode::Normal,
         },
         None,
         caches,
@@ -2796,8 +2974,8 @@ fn any_match<'a, T: StyleTree>(
             let (sheet, e) = area.entry(i);
             cx.featureless = matches!(e.kind, Kind::Host { featureless: true });
             hit = match e.scope {
-                Some(s) => scopes.matches(sheet, s, &e.selector, &mut cx).is_some(),
-                None => matches_selector(&e.selector, 0, None, el, &mut cx),
+                Some(s) => scopes.matches(sheet, s, (&e.selector, e.host()), &mut cx).is_some(),
+                None => matches_selector(&e.selector, e.host(), None, el, &mut cx),
             };
             if hit {
                 break;
@@ -3525,6 +3703,11 @@ fn apply<'a>(
             p if image_valued(p) => image_computed(computed(p, &v, b, ctx), b, &colors),
             p if line_width(p) => border_width(computed(p, &v, b, ctx), inputs.zoom, line_width_max(p)),
             PropertyId::OutlineOffset => outline_offset(computed(p, &v, b, ctx), inputs.zoom),
+            // `Resize::ApplyValue` (`TextAreasAreResizable` по умолчанию включено).
+            PropertyId::Resize => match computed(p, &v, b, ctx) {
+                Value::Ident(ValueId::Auto | ValueId::InternalTextareaAuto) => Value::Ident(ValueId::Both),
+                v => v,
+            },
             _ => grid::computed(p, computed(p, &v, b, ctx)),
         }
     };
@@ -3990,8 +4173,8 @@ fn writing_mode(decls: &[Decl<'_>], parent: &ComputedStyle) -> crate::logical::M
 mod tests {
     use super::*;
 
-    /// `css` не разбирает `fill: url() red` и `scrollbar-color`, поэтому преобразование цветов в
-    /// списке проверяется на значениях напрямую.
+    /// `css` не разбирает `fill: url() red`, поэтому преобразование цветов в списке проверяется на
+    /// значениях напрямую.
     #[test]
     fn named_colors_inside_lists() {
         let env = Env { dark: false, keyword: &|_| None, bases: None };

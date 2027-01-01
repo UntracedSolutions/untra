@@ -61,7 +61,7 @@ pub use repaint::Repaint;
 pub use scrollbar::ScrollbarHint;
 pub use paint::{
     Border, BorderSide, BorderStyle, CanvasBackground, Color, Decoration, PaintBox, PaintClip, PaintImages, PaintItem,
-    PaintScrollbars, PaintSurface, PaintText, Radii, RoundedClip, ScrollbarAxis, Shadow,
+    PaintScrollbars, PaintSurface, PaintText, Radii, RoundedClip, ScrollCorner, ScrollbarAxis, Shadow,
 };
 pub use scroll::{ScrollAlign, ScrollBehavior, ScrolledArea};
 pub use font_select::{FaceLookup, FontSelector, NoFontFaces};
@@ -506,9 +506,12 @@ struct Geom {
     /// Поля и внешние отступы (используемые значения).
     padding: BoxEdges,
     margin: BoxEdges,
-    /// Место полос прокрутки и `scrollbar-gutter`: всего по осям и часть слева.
+    /// Место полос прокрутки и `scrollbar-gutter`: всего по осям, части слева и сверху.
     scrollbar: PhysicalSize,
     scrollbar_left: LayoutUnit,
+    scrollbar_top: LayoutUnit,
+    /// Элемент `fieldset`: полосы — у анонимного бокса содержимого, свои `client*` без них.
+    fieldset: bool,
     positioned: bool,
     fixed: bool,
     out_of_flow: bool,
@@ -564,6 +567,11 @@ impl Geom {
     /// Левый край поля отступа без полос прокрутки от рамки (Blink `LayoutBox::ClientLeft`).
     fn client_left(&self) -> LayoutUnit {
         self.border_left + self.scrollbar_left
+    }
+
+    /// Верхний край того же (Blink `LayoutBox::ClientTop`).
+    fn client_top(&self) -> LayoutUnit {
+        self.border_top + self.scrollbar_top
     }
 
     /// Поле отступа без полос прокрутки.
@@ -641,6 +649,8 @@ pub struct Layout {
     inner: Viewport,
     /// Окно без полос прокрутки (`clientWidth`/`clientHeight` корня).
     client: PhysicalSize,
+    /// [`Styles::layout_zoom`].
+    zoom: f32,
     boxes: HashMap<u32, Geom>,
     /// Фрагменты строчных боксов по строкам, координаты документа.
     fragments: HashMap<u32, Vec<PhysicalRect>>,
@@ -667,6 +677,9 @@ pub struct Layout {
     decor: HashMap<u32, paint::Decor>,
     /// Стиль полос прокрутки боксов, у которых они есть (только такие), и окна.
     bar_styles: HashMap<u32, paint::BarStyle>,
+    /// Свои полосы, уголок и ручка боксов (`::-webkit-scrollbar-*`).
+    own_bars: HashMap<u32, paint::CustomBars>,
+    window_own_bars: Option<paint::CustomBars>,
     window_bar_style: Option<paint::BarStyle>,
     /// Картинки фона, маски и содержимого (только у боксов, где они есть).
     images: HashMap<u32, background::Images>,
@@ -704,6 +717,8 @@ pub struct Layout {
     decorating_pseudo: HashSet<u32>,
     /// Полосы прокрутки `auto` этой раскладки — начало следующей.
     scrollbar_hint: ScrollbarHint,
+    /// Свои полосы сменились после раскладки ([`Layout::restyle_bars`]).
+    bars_moved: bool,
     /// Замещаемые элементы, чей размер от собственного не зависит ([`Layout::sized_without_natural`]).
     natural_free: HashSet<u32>,
     /// Боксы со слоями `background-attachment: fixed`, которые под преобразованием действуют как
@@ -883,7 +898,7 @@ pub fn relayout_natural<T: LayoutTree>(
     let (bars, bar_left) = window_bars(tree, styles, &hint);
     let window = scrollbar::Window::new(viewport, bars.as_ref(), bar_left);
     let mut b = boxes::BoxTree::resume(tree, text, &hint, *retained);
-    if !b.restart(window.inner) || !b.renatural(changed) {
+    if !b.restart(styles, window.inner) || !b.renatural(changed) {
         return None;
     }
     crate::counts::add(|c| c.relayouts += 1);
@@ -898,10 +913,26 @@ fn window_bars<T: LayoutTree>(
 ) -> (Option<scrollbar::Bars>, bool) {
     let mut bars = boxes::window_bars(tree, styles);
     if let Some(w) = &mut bars {
-        w.resume(hint.window);
+        let source = boxes::window_bar_source(tree, styles);
+        let restyled = boxes::window_restyled(tree, styles);
+        w.begin(tree, styles, source.unwrap_or(0), hint.window.as_ref(), restyled);
     }
     let bar_left = bars.is_some() && boxes::window_bar_left(tree, styles);
     (bars, bar_left)
+}
+
+/// Толщина своих полос окна по их состоянию.
+fn refresh_window<T: LayoutTree>(
+    bars: &mut scrollbar::Bars,
+    tree: &T,
+    styles: &mut Styles,
+    was: &scrollbar::Bars,
+) {
+    if bars.custom
+        && let Some(idx) = boxes::window_bar_source(tree, styles)
+    {
+        bars.refresh(tree, styles, idx, was);
+    }
 }
 
 /// Проходы раскладки дерева `b` до решения полос окна и вывод.
@@ -917,9 +948,11 @@ fn finish<'a, T: LayoutTree>(
     bar_left: bool,
 ) -> Layout {
     let mut window = scrollbar::Window::new(viewport, bars.as_ref(), bar_left);
-    let mut first = true;
+    /// Проходы, на которых своя полоса окна ещё может выключиться, дальше — только включиться.
+    const DISABLE: usize = 8;
+    let mut pass = 0;
     let (rx, ry) = loop {
-        b.settle(window.inner);
+        b.settle(styles, window.inner);
         writing_mode::to_physical(&mut b);
         let root = &b.nodes[boxes::VIEW];
         let r = reach(&b, boxes::VIEW, &Area::physical(root), root.frame);
@@ -929,10 +962,16 @@ fn finish<'a, T: LayoutTree>(
             width: window.inner.width.to_f32(),
             height: window.inner.height.to_f32(),
         };
-        let remove = std::mem::replace(&mut first, false);
-        if !bars.as_mut().is_some_and(|w| w.update(inner, r, remove)) {
+        let Some(w) = &mut bars else { break r };
+        let before = *w;
+        if w.update(inner, r, pass == 0, pass < DISABLE) {
+            refresh_window(w, tree, styles, &before);
+        }
+        if !w.differs(&before) {
             break r;
         }
+        w.hold_appeared(&before);
+        pass += 1;
         // Меньше окно — то же дерево с новым начальным содержащим блоком (Blink раскладывает
         // `LayoutView` заново, `LayoutObject` и `InlineNodeData` остаются); заново — только если
         // сборка сама зависела от размера окна.
@@ -945,6 +984,7 @@ fn finish<'a, T: LayoutTree>(
         viewport,
         inner: window.inner,
         client: window.client,
+        zoom: styles.layout_zoom(),
         boxes: HashMap::new(),
         fragments: HashMap::new(),
         opaque: HashMap::new(),
@@ -957,6 +997,11 @@ fn finish<'a, T: LayoutTree>(
         effects: HashMap::new(),
         decor: HashMap::new(),
         bar_styles: HashMap::new(),
+        own_bars: HashMap::new(),
+        window_own_bars: bars.as_ref().filter(|w| w.custom).and_then(|w| {
+            let host = boxes::window_bar_source(tree, styles)?;
+            paint::CustomBars::of(tree, styles, host, Some(w), false, bar_left)
+        }),
         window_bar_style: bars.as_ref().zip(tree.document_element()).and_then(|(w, root)| {
             paint::BarStyle::window(&styles.resolve(tree, root), w, bar_left, tree.outermost_main_frame())
         }),
@@ -983,6 +1028,7 @@ fn finish<'a, T: LayoutTree>(
         decorating: HashMap::new(),
         decorating_pseudo: HashSet::new(),
         scrollbar_hint: b.scrollbar_hint(bars.as_ref()),
+        bars_moved: false,
         natural_free: HashSet::new(),
         unfixed: HashSet::new(),
         undisplayed: b.undisplayed.clone(),
@@ -996,11 +1042,16 @@ fn finish<'a, T: LayoutTree>(
         transform: None,
         transformed: false,
     };
-    let origin = PhysicalOffset {
-        left: window.left,
-        top: LayoutUnit::ZERO,
-    };
-    collect(&b, boxes::VIEW, origin, view, &mut out, false, &text_decoration::Chain::new(boxes::VIEW));
+    let chain = text_decoration::Chain::new(boxes::VIEW);
+    collect(&b, boxes::VIEW, window.origin, view, &mut out, false, &chain);
+    for node in b.nodes.iter().filter(|n| n.is_scroll_container()) {
+        let boxes::Kind::Element { idx, inline_box: false, cs, pseudo: None, .. } = &node.kind else { continue };
+        let resizer = !node.fieldset && convert::has_resizer(cs);
+        let left = paint::BarStyle::on_left(cs);
+        if let Some(own) = paint::CustomBars::of(tree, styles, *idx, node.bars.as_ref(), resizer, left) {
+            out.own_bars.insert(*idx, own);
+        }
+    }
     out.find_escapes(b.tree);
     out.canvas = paint::canvas_background(tree, |el| Some(styles.resolve(tree, el)), &out.boxes);
     out.retained = Some(RetainedKey::store(b.into_retained()));
@@ -1454,7 +1505,7 @@ fn used_insets<T: LayoutTree>(
         let (left, top, size) = match cg {
             Some(cg) => (
                 origin.left + cg.client_left(),
-                origin.top + cg.border_top,
+                origin.top + cg.client_top(),
                 cg.padding_box_size(),
             ),
             None => (origin.left, origin.top, out.inner_size()),
@@ -1744,7 +1795,8 @@ fn collect<T: LayoutTree>(
             // Вертикальная полоса слева — только в горизонтальном письме.
             let rtl = child.style.direction == taffy::Direction::Rtl && !child.frame.vertical();
             // Место `both-edges` в Taffy — часть рамки на стороне начала строки.
-            let start = unit(child.bars.map_or(0.0, |b| b.start()));
+            let start = child.bars.map_or(taffy::Size::ZERO, |b| b.start());
+            let (start, start_top) = (unit(start.width), unit(start.height));
             let bar = unit(l.scrollbar_size.width);
             let (start_left, start_right) = if rtl {
                 (LayoutUnit::ZERO, start)
@@ -1756,15 +1808,17 @@ fn collect<T: LayoutTree>(
                 first,
                 container: origin,
                 border_left: unit(l.border.left) - start_left,
-                border_top: unit(l.border.top),
+                border_top: unit(l.border.top) - start_top,
                 border_right: unit(l.border.right) - start_right,
                 border_bottom: unit(l.border.bottom),
                 padding: BoxEdges::of(l.padding),
                 margin: BoxEdges::of(l.margin),
                 scrollbar: PhysicalSize {
                     width: bar + start,
-                    height: unit(l.scrollbar_size.height),
+                    height: unit(l.scrollbar_size.height) + start_top,
                 },
+                scrollbar_top: start_top,
+                fieldset: child.fieldset,
                 scrollbar_left: if rtl { bar } else { start },
                 positioned: position.is_positioned(),
                 fixed: position == taffy::Position::Fixed,
@@ -1838,7 +1892,10 @@ fn collect<T: LayoutTree>(
             if let Some(d) = paint::Decor::of(cs, widths, inline) {
                 out.decor.insert(idx, d);
             }
-            if let Some(b) = child.bars.as_ref().and_then(|b| paint::BarStyle::of(cs, b)) {
+            // `LayoutBox::CanResize`; `fieldset` — не контейнер прокрутки, а анонимному содержимому
+            // `resize` не передаётся (`LayoutFieldset::UpdateAnonymousChildStyle`).
+            let resizer = child.is_scroll_container() && !child.fieldset && convert::has_resizer(cs);
+            if let Some(b) = paint::BarStyle::of(cs, child.bars.as_ref(), resizer) {
                 out.bar_styles.insert(idx, b);
             }
             let mut images = background::Images::of(cs, child.replaced.is_some());
@@ -2063,22 +2120,67 @@ impl Layout {
         &self.scrollbar_hint
     }
 
+    /// Стили обновлены без раскладки: свои полосы элементов с новым стилем и окна пересчитываются
+    /// (Blink `PaintLayerScrollableArea::UpdateAfterStyleChange`) в подсказке следующей раскладки.
+    /// Дерево — нынешнее, стили сверены ([`Styles::update`]); `elements` — номера элементов этой
+    /// раскладки в нём ([`Change::elements`]).
+    pub fn restyle_bars<T: LayoutTree>(
+        &mut self,
+        tree: &T,
+        styles: &mut Styles,
+        elements: Option<&[Option<u32>]>,
+    ) {
+        if !styles.updated() {
+            return;
+        }
+        for (&was, b) in &mut self.scrollbar_hint.elements {
+            let now = elements.map_or(Some(was), |m| m.get(was as usize).copied().flatten());
+            let Some(idx) = now else { continue };
+            if b.custom && styles.restyled(idx) && scrollbar::custom(tree, styles, idx) {
+                self.bars_moved |= b.restyle(tree, styles, idx);
+            }
+        }
+        if let Some(was) = self.scrollbar_hint.window.filter(|w| w.custom)
+            && let (Some(now), _) = window_bars(tree, styles, &self.scrollbar_hint)
+        {
+            self.bars_moved |= now.differs(&was);
+            self.scrollbar_hint.window = Some(now);
+        }
+        styles.laid_out();
+    }
+
+    /// После раскладки [`Self::restyle_bars`] сменила полосы: раскладка устарела.
+    pub fn bars_moved(&self) -> bool {
+        self.bars_moved
+    }
+
+    /// Части своих полос (`::-webkit-scrollbar-*`), чьи стили читает Blink: элемент-хозяин и состояние,
+    /// контейнеры — по порядку дерева, за ними окно. Стиль — [`untra_style::Styles::scrollbar_part`].
+    pub fn scrollbar_parts(&self) -> Vec<(u32, untra_style::ScrollbarState)> {
+        let mut boxes: Vec<&paint::CustomBars> = self.own_bars.values().collect();
+        boxes.sort_unstable_by_key(|b| b.host());
+        let bars = boxes.into_iter().chain(&self.window_own_bars);
+        bars.flat_map(|b| b.asked().into_iter().map(|s| (b.host(), s))).collect()
+    }
+
     /// `clientWidth`/`clientHeight` (CSSOM View §7): у элемента прокрутки окна (корень, в режиме
     /// quirks — `document.body`) — окно (`Viewport`, `SPEC.md`); иначе поле отступа без полос
-    /// прокрутки; без бокса и у строчного бокса — 0. IDL-значение — `round()`.
+    /// прокрутки; без бокса и у строчного бокса — 0. IDL-значение — [`Self::client_pixels`].
     pub fn client_size<T: LayoutTree>(&self, tree: &T, el: u32) -> PhysicalSize {
-        let viewport_element = if tree.quirks_mode() == QuirksMode::Quirks {
-            tree.body()
-        } else {
-            tree.document_element()
-        };
-        if Some(el) == viewport_element {
+        if Self::shows_viewport(tree, el) {
             return self.client;
         }
         self.boxes
             .get(&el)
             .filter(|g| !g.inline)
-            .map(Geom::padding_box_size)
+            .map(|g| {
+                let mut size = g.padding_box_size();
+                if g.fieldset {
+                    size.width += g.scrollbar.width;
+                    size.height += g.scrollbar.height;
+                }
+                size
+            })
             .unwrap_or_default()
     }
 
@@ -2089,14 +2191,39 @@ impl Layout {
         let Some(g) = self.boxes.get(&el).filter(|g| !g.inline) else {
             return PhysicalOffset::default();
         };
+        if g.fieldset {
+            return PhysicalOffset {
+                left: g.border_left,
+                top: g.border_top,
+            };
+        }
         PhysicalOffset {
             left: g.client_left(),
-            top: g.border_top,
+            top: g.client_top(),
         }
     }
 }
 
 impl Layout {
+    /// Blink `Element::IsViewportScrollElement`.
+    fn shows_viewport<T: LayoutTree>(tree: &T, el: u32) -> bool {
+        let quirks = tree.quirks_mode() == QuirksMode::Quirks;
+        Some(el) == if quirks { tree.body() } else { tree.document_element() }
+    }
+
+    /// Значения `clientWidth` и `clientHeight`: у прочих — `round()`, у окна — из целых точек экрана (`AdjustForAbsoluteZoom::AdjustInt`;
+    /// 0,01 — допуск `RoundForImpreciseConversion`). Полоса усечена до 1/64 px; ровно половина точки — вниз: по CSS px точку не узнать.
+    pub fn client_pixels<T: LayoutTree>(&self, tree: &T, el: u32) -> (i32, i32) {
+        let PhysicalSize { width, height } = self.client_size(tree, el);
+        if !Self::shows_viewport(tree, el) {
+            return (width.round(), height.round());
+        }
+        let zoom = f64::from(self.zoom);
+        let half = if zoom > 1.0 { 0.5 } else { 0.0 };
+        let adjust = |v: LayoutUnit| (((v.to_f64() * zoom - zoom / 64.0).round() + half) / zoom + 0.01) as i32;
+        (adjust(width), adjust(height))
+    }
+
     /// `document.scrollingElement` (CSSOM View §7, Blink `Document::ScrollingElementNoLayout`):
     /// в режиме quirks — первый `body` корня `html`, если он не контейнер прокрутки, иначе
     /// корень.

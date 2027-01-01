@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Свои полосы прокрутки</title>
+<style>
+body { margin: 0; background: #fff; }
+.b { position: absolute; top: 20px; width: 120px; height: 120px; overflow: auto; background: #eef; }
+.b > div { width: 300px; height: 300px; }
+.none::-webkit-scrollbar { display: none; }
+.flat::-webkit-scrollbar { width: 0; height: 0; }
+.low::-webkit-scrollbar { height: 0; }
+.own::-webkit-scrollbar { width: 8px; height: 8px; }
+.own::-webkit-scrollbar-track { background: #ccc; }
+.own::-webkit-scrollbar-thumb { background: #06c; border-radius: 4px; }
+@media (min-width: 1px) { .wide::-webkit-scrollbar { display: none; } }
+@media (max-width: 1px) { .narrow::-webkit-scrollbar { display: none; } }
+</style>
+<!-- слева направо: обычные полосы, display:none, нулевой размер, height:0, оформленные, скрытые в @media, несработавший @media -->
+<div class="b" style="left:20px"><div></div></div>
+<div class="b none" style="left:160px"><div></div></div>
+<div class="b flat" style="left:300px"><div></div></div>
+<div class="b low" style="left:440px"><div></div></div>
+<div class="b own" style="left:580px"><div></div></div>
+<div class="b wide" style="left:720px"><div></div></div>
+<div class="b narrow" style="left:860px"><div></div></div>

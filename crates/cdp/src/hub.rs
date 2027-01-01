@@ -201,11 +201,22 @@ fn size(ev: &TargetEvent) -> usize {
 pub struct Hub {
     subs: Mutex<Vec<Sub>>,
     next: AtomicU64,
+    /// Соединение закончилось по `Browser.close`.
+    quit: tokio::sync::Notify,
 }
 
 impl Hub {
     pub fn new() -> Arc<Hub> {
         Arc::new(Hub::default())
+    }
+
+    /// Клиент закрыл браузер; ответ ему уже ушёл.
+    pub(crate) fn quit(&self) {
+        self.quit.notify_one();
+    }
+
+    pub(crate) async fn quitting(&self) {
+        self.quit.notified().await;
     }
 
     pub fn subscribe(&self) -> (u64, Events) {

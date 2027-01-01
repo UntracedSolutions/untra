@@ -37,6 +37,8 @@
 | `fonts.families` | array | items: at least 1; each: string, not empty | indirectly | width of text; document.fonts.check | yes |
 | `fonts.hinting` | string | `none`, `slight`, `medium`, `full` | indirectly | pixels of canvas text | reads by code, not checked on a page |
 | `fonts.subpixel_positioning` | boolean |  | indirectly | width of text; pixels of canvas text | yes |
+| `fonts.text_contrast` | number, optional | at least 0; at most 1 | indirectly | pixels of canvas text | partly: Windows profile only, a Linux profile does not change; not applied to rotated, skewed or mirrored text, synthetic bold or italic, canvas strokeText, blurred shadows, text above 256 px, embedded bitmap glyphs, web fonts with COLR 1, CBDT, sbix, CFF2 or avar 2; with fonts.antialiasing grayscale it changes canvas text but not page text, with none it changes nothing |
+| `fonts.text_gamma` | number, optional | at least 0; below 4 | indirectly | pixels of canvas text | partly: Windows profile only, a Linux profile does not change; not applied to rotated, skewed or mirrored text, synthetic bold or italic, canvas strokeText, blurred shadows, text above 256 px, embedded bitmap glyphs, web fonts with COLR 1, CBDT, sbix, CFF2 or avar 2; with fonts.antialiasing grayscale it changes canvas text but not page text, with none it changes nothing |
 | `gpu.drawing_buffer_color_space` | string, optional | `srgb`, `display-p3` | yes | WebGL | no: WebGL takes the values of gpu.webgl and gpu.webgl2 |
 | `gpu.extensions` | array, optional | each: string, not empty | yes | WebGL | not what a site sees: set gpu.webgl.extensions and gpu.webgl2.extensions; no: WebGL takes the values of gpu.webgl and gpu.webgl2 |
 | `gpu.params` | object, optional | `aliased_line_width_range`, `aliased_point_size_range`, `max_combined_texture_image_units`, `max_cube_map_texture_size`, `max_fragment_uniform_vectors`, `max_renderbuffer_size`, `max_texture_image_units`, `max_texture_size`, `max_varying_vectors`, `max_vertex_attribs`, `max_vertex_texture_image_units`, `max_vertex_uniform_vectors`, `max_viewport_dims` | yes | WebGL | no: WebGL takes the values of gpu.webgl and gpu.webgl2 |
@@ -175,4 +177,4 @@
 | `timing.performance_now_isolated_resolution_us` | integer | at least 1 | indirectly | step of performance.now | no: the engine has its own constant |
 | `timing.performance_now_resolution_us` | integer | at least 1 | indirectly | step of performance.now | no: the engine has its own constant |
 
-A site can see 162 fields. `untra profile set` changes and the engine reads 117 of them, 103 checked on a page.
+A site can see 164 fields. `untra profile set` changes and the engine reads 117 of them, 103 checked on a page.

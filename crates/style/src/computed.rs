@@ -663,6 +663,14 @@ impl ComputedStyle {
         bases.extend(base.map(|b| (prop, Arc::from(b))));
     }
 
+    /// Заданы `scrollbar-width` или `scrollbar-color`: `::-webkit-scrollbar` не действует
+    /// (`ComputedStyle::UsesStandardScrollbarStyle`, computed_style.h:725).
+    pub fn uses_standard_scrollbar_style(&self) -> bool {
+        [PropertyId::ScrollbarWidth, PropertyId::ScrollbarColor]
+            .into_iter()
+            .any(|p| !matches!(self.get(p), None | Some(Value::Ident(ValueId::Auto))))
+    }
+
     /// Бокс элемента при смене стиля на `o` остаётся прежним: `display` и `content` те же (Blink
     /// `ComputedStyle::NeedsReattachLayoutTree`).
     pub fn same_box(&self, o: &ComputedStyle) -> bool {

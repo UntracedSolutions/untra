@@ -23,6 +23,20 @@ pub enum ScrollArrows<'f> {
     Icons(Option<Font<'f>>),
 }
 
+/// Место уголка и ручки (`PaintLayerScrollableArea::CornerRect`, `ScrollCornerRect`).
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub enum ScrollCorner {
+    /// Есть при обеих полосах или ручке темы, стороны — толщина полосы темы.
+    #[default]
+    Auto,
+    /// То же, и есть при одной полосе: ручку рисует не тема.
+    Filled,
+    /// Место вычтено из полос, но уголок рисует не тема.
+    Bare,
+    /// Ширина и высота уголка полос не темы, CSS px.
+    Sized(f32, f32),
+}
+
 /// Полосы прокрутки одного бокса или окна.
 #[derive(Clone)]
 pub struct Scrollbars<'f> {
@@ -42,6 +56,7 @@ pub struct Scrollbars<'f> {
     pub arrows: ScrollArrows<'f>,
     /// Ручка изменения размера.
     pub resizer: bool,
+    pub corner: ScrollCorner,
 }
 
 /// Размеры темы (native_theme_fluent.h) в DIP: толщина полосы, длина кнопки, толщина ползунка,
@@ -108,7 +123,7 @@ pub(super) fn paint(canvas: &sk::Canvas, map: Map, b: &Scrollbars<'_>) {
     let painter = Painter { canvas, bars: b, theme, scale: map.s };
     let (h, v) = (b.horizontal, b.vertical);
     // paint_layer_scrollable_area.cc:317 `CornerRect`: обе полосы либо ручка.
-    let corner = b.resizer || (h.is_some() && v.is_some());
+    let corner = b.resizer || (h.is_some() && v.is_some()) || matches!(b.corner, ScrollCorner::Filled | ScrollCorner::Bare);
     let cut = if corner { theme.bar } else { 0 };
     let client = |len: i32, bar: bool| (len - if bar { theme.bar } else { 0 }).max(0);
     if let Some(axis) = h {
@@ -122,9 +137,14 @@ pub(super) fn paint(canvas: &sk::Canvas, map: Map, b: &Scrollbars<'_>) {
         painter.bar(r, true, axis, client(p.b - p.t, h.is_some()));
     }
     if corner {
-        let l = if b.left { p.l } else { p.r - theme.bar };
-        let r = IRect { l, t: p.b - theme.bar, r: l + theme.bar, b: p.b };
-        if h.is_some() || v.is_some() {
+        let px = |v: f32| (v * map.s).round() as i32;
+        let (w, height) = match b.corner {
+            ScrollCorner::Sized(w, h) => (px(w), px(h)),
+            _ => (theme.bar, theme.bar),
+        };
+        let l = if b.left { p.l } else { p.r - w };
+        let r = IRect { l, t: p.b - height, r: l + w, b: p.b };
+        if b.corner != ScrollCorner::Bare && (h.is_some() || v.is_some()) {
             painter.fill(r, b.track);
         }
         if b.resizer {

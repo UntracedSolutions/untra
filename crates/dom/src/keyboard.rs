@@ -453,6 +453,9 @@ fn input_default<'s>(cx: &mut Scope<'s, '_>, ctx: &Ctx, phase: Phase, el: Gc<'s,
     if phase == Phase::Down && input.key == " " && (checkable || clickable) {
         set_key_active(cx, el, true);
     }
+    if phase == Phase::Down && ty == "radio" && crate::radio_group::arrow(cx, el, &input.key, input.modifiers) {
+        return true;
+    }
     if phase == Phase::Down && ty == "range" && crate::range_input::key_down(cx, el, &input.key) {
         return true;
     }
@@ -533,7 +536,7 @@ pub(crate) fn implicit_submission<'s>(cx: &mut Scope<'s, '_>, el: Gc<'s, Node>, 
 
 /// Blink `EventDispatcher::DispatchSimulatedClick` из клавиатуры: только доверенный `click`
 /// (`PointerEvent`, `pointerId` −1, без координат), модификаторы исходного события.
-fn simulated_click<'s>(cx: &mut Scope<'s, '_>, el: Gc<'s, Node>, mods: u16) {
+pub(crate) fn simulated_click<'s>(cx: &mut Scope<'s, '_>, el: Gc<'s, Node>, mods: u16) {
     if crate::html_element::is_disabled_form_control(cx, el) {
         return;
     }

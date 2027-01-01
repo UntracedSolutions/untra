@@ -43,9 +43,14 @@ pub struct WheelOutcome {
 const EDGE_TICKS: u32 = 3;
 /// То же для серии, которая ничего не сдвинула и не меняет DOM (страница может обрабатывать колесо сама).
 const IDLE_TICKS: u32 = 10;
+/// То же, когда колесо под указателем никто не слушает: ждать нечего. Не больше самой короткой очереди щелчков
+/// (`Persona::wheel_burst`), чтобы не выдерживать паузу чтения там, где читать дальше нечего.
+const DEAF_TICKS: u32 = 2;
 
 /// Сколько раз цель может сдвинуться под указателем, прежде чем действие откажет.
 const MAX_REPLANS: usize = 8;
+/// Ячеек по стороне в сетке, которой ищется открытая часть перекрытой цели ([`Page::open_part`]).
+const OPEN_CELLS: usize = 8;
 /// Сколько серий колеса допускается, чтобы довести цель до окна (ADR 016 п. 4).
 const MAX_SCROLLS: usize = 16;
 
@@ -894,16 +899,41 @@ enum Run {
     Moved(Rect),
     /// Цель пропала из окна или из документа.
     Lost(String),
-    /// В решающей точке верхний элемент — не цель и не её потомок: чем перекрыта (расписание
-    /// исполнено до конца — событие получил верхний элемент).
+    /// В решающей точке верхний элемент — не цель ([`Hit::Over`]): чем перекрыта. Нажатие не
+    /// доставлено; у наведения последнее движение исполнено.
     Occluded(String),
 }
 
-/// Цель расписания: узел ссылки, видимая часть при планировании и индекс решающего события.
+/// Наибольший по площади прямоугольник из ячеек сетки с узлами `xs` × `ys`, все узлы которого
+/// открыты (`clear` — по строкам).
+fn largest_open(xs: &[f64], ys: &[f64], clear: &[bool]) -> Option<Rect> {
+    let mut best: Option<Rect> = None;
+    for top in 0..ys.len() {
+        for left in 0..xs.len() {
+            let mut right = xs.len();
+            for bottom in top..ys.len() {
+                let row = &clear[bottom * xs.len()..][..xs.len()];
+                right = (left..right).find(|&x| !row[x]).unwrap_or(right);
+                if right < left + 2 {
+                    break;
+                }
+                let part = rect_of((xs[left], ys[top], xs[right - 1], ys[bottom]));
+                if part.w >= 1.0 && part.h >= 1.0 && best.is_none_or(|b| part.w * part.h > b.w * b.h) {
+                    best = Some(part);
+                }
+            }
+        }
+    }
+    best
+}
+
+/// Цель расписания: узел ссылки, видимая часть при планировании, индекс решающего события и
+/// указатель до расписания (план переносит указатель сессии в свой конец).
 struct Aim {
     ref_id: u32,
     rect: Rect,
     decisive: usize,
+    from: Point,
 }
 
 /// Нажатые к текущему событию модификаторы (биты `untra_dom::MOD_*`) и кнопки мыши.
@@ -1187,10 +1217,10 @@ impl Page {
 
     /// Исполняет расписание `s` от текущего момента часов цикла. С целью `aim` — замкнутый
     /// контур (ADR 016 п. 5): до решающего события каждое событие предваряет замер цели; сдвиг,
-    /// уводящий решающую точку из цели, — `Run::Moved`. Перед решающим событием — проверка
-    /// попадания: цель перекрыта — расписание доигрывается как у человека (нажатие получает то,
-    /// что сверху), исход — `Run::Occluded`. Остановка до конца переносит указатель `actor` в
-    /// последнюю доставленную точку.
+    /// уводящий решающую точку из цели, — `Run::Moved`. Перед решающим событием и перед каждым
+    /// следующим нажатием — ещё и проверка попадания ([`Self::check_aim`]): нажатие, которое досталось
+    /// бы не цели, не доставляется. Остановка до конца переносит указатель `actor` в последнюю
+    /// доставленную точку (движений не было — туда, где он был до расписания), его часы и счёт нажатий — к доставленному ([`Actor::interrupted`]).
     fn run_schedule(&mut self, actor: &mut Actor, s: &Schedule, aim: Option<&Aim>) -> Result<Run, String> {
         self.run_schedule_held(actor, s, aim, &mut 0)
     }
@@ -1210,40 +1240,75 @@ impl Page {
         let step = actor.persona().env.wheel_step_px;
         let mut last: Option<(i32, i32)> = None;
         let mut occluded = None;
-        let stop = |actor: &mut Actor, last: Option<(i32, i32)>| {
-            if let Some((x, y)) = last {
-                actor.set_pointer(Point::new(f64::from(x), f64::from(y)));
-            }
-        };
+        let at_px = |(x, y): (i32, i32)| Point::new(f64::from(x), f64::from(y));
         for (i, e) in s.events.iter().enumerate() {
             self.run_until(start + Duration::from_secs_f64(e.t_ms.max(0.0) / 1000.0));
-            if let Some(aim) = aim.filter(|a| i <= a.decisive) {
-                let at = point_of(&s.events[aim.decisive].kind).unwrap_or_default();
-                let Some(now) = self.probe(aim.ref_id)? else {
-                    stop(actor, last);
-                    return Ok(Run::Lost(format!("node {}: target left the viewport", aim.ref_id)));
-                };
-                if now != aim.rect && !now.contains(Point::new(f64::from(at.0), f64::from(at.1))) {
-                    stop(actor, last);
-                    return Ok(Run::Moved(now));
-                }
-                if i == aim.decisive {
-                    occluded = self.occluder(aim.ref_id, at)?;
+            let press = matches!(e.kind, RawKind::MouseDown { .. });
+            if let Some(aim) = aim.filter(|a| i <= a.decisive || press) {
+                let at = point_of(&s.events[i.max(aim.decisive)].kind).unwrap_or_default();
+                match self.check_aim(aim, at, i >= aim.decisive) {
+                    Ok(Run::Done) => {}
+                    Ok(Run::Occluded(over)) if !press => occluded = Some(over),
+                    stopped => {
+                        actor.set_pointer(last.map_or(aim.from, at_px));
+                        let delivered = &s.events[..i];
+                        actor.interrupted(self.loop_now().saturating_sub(start).as_secs_f64() * 1000.0, delivered);
+                        let clicks = delivered.iter().filter(|e| matches!(e.kind, RawKind::MouseDown { .. })).count();
+                        return if clicks == 0 { stopped } else { Ok(after_clicks(aim.ref_id, clicks, stopped)) };
+                    }
                 }
             }
             let moved = self.dispatch_raw(&e.kind, held, step);
             if let Some(p) = point_of(&e.kind) {
                 last = Some(p);
             }
-            if matches!(e.kind, RawKind::Wheel { .. }) && held.edge.as_mut().is_some_and(|edge| edge.tick(moved, self.dom_version())) {
-                stop(actor, last);
-                break;
+            if let (RawKind::Wheel { x, y, .. }, Some(edge)) = (&e.kind, held.edge.as_mut()) {
+                let done = edge.tick(moved, self.dom_version());
+                if done || (!edge.moved && edge.still == DEAF_TICKS && !self.wheel_heard(f64::from(*x), f64::from(*y))) {
+                    if let Some(p) = last {
+                        actor.set_pointer(at_px(p));
+                    }
+                    break;
+                }
             }
         }
         // Длину расписания часы сессии уже учли; сверх неё — время, на которое исполнение задержала страница.
         let took = self.loop_now().saturating_sub(start);
         actor.elapse(took.as_secs_f64() * 1000.0 - s.duration_ms());
         Ok(occluded.map_or(Run::Done, Run::Occluded))
+    }
+
+    /// Замер цели перед событием: `Run::Done` — точка `at` решающего события по-прежнему в ней, с `hit`
+    /// — и верхний элемент там годится ([`hit_verdict`]).
+    fn check_aim(&mut self, aim: &Aim, at: (i32, i32), hit: bool) -> Result<Run, String> {
+        let Some(now) = self.probe(aim.ref_id)? else {
+            return Ok(Run::Lost(format!("node {}: target left the viewport", aim.ref_id)));
+        };
+        if now != aim.rect && !now.contains(Point::new(f64::from(at.0), f64::from(at.1))) {
+            return Ok(Run::Moved(now));
+        }
+        let over = if hit { self.occluder(aim.ref_id, at)? } else { None };
+        Ok(over.map_or(Run::Done, Run::Occluded))
+    }
+
+    /// Наибольший прямоугольник видимой части `whole` узла ссылки `ref_id`, где цель не перекрыта:
+    /// проверка попадания ([`hit_verdict`]) в узлах сетки [`OPEN_CELLS`]. Открытого нет — `None`.
+    fn open_part(&mut self, ref_id: u32, whole: Rect) -> Result<Option<Rect>, String> {
+        // Узлы — целые точки внутри видимой части, как у событий мыши.
+        let nodes = |from: f64, size: f64| {
+            let (lo, hi) = (from.ceil(), (from + size).ceil() - 1.0);
+            let mut v: Vec<f64> = (0..=OPEN_CELLS).map(|k| (lo + (hi - lo) * k as f64 / OPEN_CELLS as f64).round()).collect();
+            v.dedup();
+            v
+        };
+        let (xs, ys) = (nodes(whole.x, whole.w), nodes(whole.y, whole.h));
+        let mut clear = Vec::with_capacity(xs.len() * ys.len());
+        for &y in &ys {
+            for &x in &xs {
+                clear.push(self.occluder(ref_id, (x as i32, y as i32))?.is_none());
+            }
+        }
+        Ok(largest_open(&xs, &ys, &clear))
     }
 
     /// Видимая часть узла ссылки `ref_id`: четырёхугольники, обрезанные содержащими его
@@ -1561,9 +1626,11 @@ impl Page {
         mods: &mut u16,
         plan: &mut impl FnMut(&mut Actor, Rect) -> Result<Schedule, ActionError>,
     ) -> Result<(), String> {
+        let mut part = None;
+        let mut over = None;
         for _ in 0..=MAX_REPLANS {
-            let rect_now = *rect;
-            let s = plan(actor, rect_now).map_err(|e| format!("node {ref_id}: {e:?}"))?;
+            let (rect_now, from) = (*rect, actor.pointer());
+            let s = plan(actor, part.take().unwrap_or(rect_now)).map_err(|e| format!("node {ref_id}: {e:?}"))?;
             let decisive = s
                 .events
                 .iter()
@@ -1572,24 +1639,30 @@ impl Page {
             if s.events.is_empty() {
                 return Ok(());
             }
-            let aim = Aim { ref_id, rect: rect_now, decisive };
-            let start = self.loop_now();
-            let run = self.run_schedule_held(actor, &s, Some(&aim), mods);
-            if !matches!(run, Ok(Run::Done | Run::Occluded(_))) {
-                // Остановлено до решающего события: нажатия расписания не доставлены.
-                actor.interrupted(self.loop_now().saturating_sub(start).as_secs_f64() * 1000.0);
-            }
-            match run? {
+            let aim = Aim { ref_id, rect: rect_now, decisive, from };
+            match self.run_schedule_held(actor, &s, Some(&aim), mods)? {
                 Run::Done => return Ok(()),
-                Run::Moved(r) => *rect = r,
+                Run::Moved(r) => (*rect, over) = (r, None),
                 Run::Lost(why) => return Err(why),
-                Run::Occluded(over) => return Err(format!("node {ref_id} is covered: {over}")),
+                // Точка закрыта, а рядом цель открыта — указатель идёт туда; наведение уже доведено.
+                Run::Occluded(what) => {
+                    let covered = covered(ref_id, &what);
+                    if !matches!(s.events[decisive].kind, RawKind::MouseDown { .. }) {
+                        return Err(covered);
+                    }
+                    let Some(now) = self.probe(ref_id)? else { return Err(covered) };
+                    part = self.open_part(ref_id, now)?;
+                    if part.is_none() {
+                        return Err(covered);
+                    }
+                    (*rect, over) = (now, Some(covered));
+                }
             }
         }
-        Err(format!("node {ref_id}: target does not stay under the pointer"))
+        Err(over.unwrap_or_else(|| format!("node {ref_id}: target does not stay under the pointer")))
     }
 
-    fn outcome(&mut self, before: &Url) -> InputOutcome {
+    pub(crate) fn outcome(&mut self, before: &Url) -> InputOutcome {
         let url = self.document_url();
         InputOutcome { navigated: self.leaves() || url != *before, url }
     }
@@ -1597,9 +1670,9 @@ impl Page {
     /// Клик по элементу ссылки `ref_id` из [`Page::snapshot_refs`] (ADR 016 п. 6): цель вне окна
     /// — прокрутка колесом, затем траектория, пауза, нажатие и отпускание в точке видимой части
     /// по расписанию `actor` (режим — `actor.mode`). Цель сдвинулась — расписание перестраивается
-    /// от текущей точки; перекрыта в точке нажатия — щелчок, как у человека, получает верхний
-    /// элемент, а вызывающему — ошибка с перекрывшим элементом (решение №23, дополнение
-    /// ADR 016); узла нет или нет бокса — ошибка без событий.
+    /// от текущей точки; перекрыта в точке нажатия — указатель идёт к открытой части; перекрыта вся,
+    /// пропала или заменена другим узлом — ошибка (с перекрывшим элементом) без нажатия; узла нет
+    /// или нет бокса — ошибка без событий. Часть щелчков кратного уже доставлена — ошибка называет их число.
     pub fn click(
         &mut self,
         actor: &mut Actor,
@@ -1665,7 +1738,7 @@ impl Page {
 
     /// Прокрутка колесом на `dx` (вправо — положительно, колесо с Shift), затем на `dy` px (вниз — положительно) в точке
     /// указателя (вне окна — центр). У края серия прекращается: после сдвига — через `EDGE_TICKS` тиков без него,
-    /// без единого сдвига — через `IDLE_TICKS`.
+    /// без единого сдвига — через `IDLE_TICKS`, а если колесо под указателем никто не слушает — через `DEAF_TICKS`.
     pub fn scroll(&mut self, actor: &mut Actor, dx: f64, dy: f64) -> Result<WheelOutcome, String> {
         let url = self.document_url();
         let (w, h) = self.prepare(actor)?;
@@ -1684,6 +1757,14 @@ impl Page {
         Ok(WheelOutcome { input: self.outcome(&url), moved, end })
     }
 
+    fn wheel_heard(&mut self, x: f64, y: f64) -> bool {
+        self.with_scope(|scope, window| {
+            let cx = glue::cx(scope);
+            let w = window.get(cx);
+            untra_dom::wheel_heard(cx, w, x, y)
+        })
+    }
+
     /// Сессия ввода по профилю страницы ([`Actor::from_profile`], шум — из зерна `seed`):
     /// указатель начинается над верхним краем окна, по центру, и входит в окно первым подводом.
     pub fn actor(&mut self, seed: u64) -> Result<Actor, String> {
@@ -1693,6 +1774,24 @@ impl Page {
         self.prepare(&mut actor)?;
         Ok(actor)
     }
+}
+
+/// Ошибка действия: цель перекрыта элементом `over`.
+fn covered(ref_id: u32, over: &str) -> String {
+    format!("node {ref_id} is covered: {over}")
+}
+
+/// Кратный щелчок остановлен (`stopped`) после `clicks` доставленных: расписание заново не строится,
+/// причина вызывающему — с их числом сразу за номером узла.
+fn after_clicks(ref_id: u32, clicks: usize, stopped: Result<Run, String>) -> Run {
+    let node = format!("node {ref_id}");
+    let why = match stopped {
+        Ok(Run::Occluded(over)) => covered(ref_id, &over),
+        Ok(Run::Lost(why)) | Err(why) => why,
+        Ok(Run::Moved(_) | Run::Done) => format!("{node}: target moved"),
+    };
+    let rest = why.strip_prefix(&node).unwrap_or(&why);
+    Run::Lost(format!("{node} (clicks already delivered: {clicks}){rest}"))
 }
 
 /// `тег#id.класс` элемента (у прочих узлов — имя узла).

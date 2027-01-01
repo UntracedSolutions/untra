@@ -44,6 +44,11 @@ impl ProxyArgs {
         self.ignore_env = true;
     }
 
+    /// Файл с логином и паролем (`--proxy-auth-file`).
+    pub fn auth_file(&self) -> Option<std::path::PathBuf> {
+        self.auth_file.as_ref().map(Into::into)
+    }
+
     /// Задан ли хоть один флаг группы.
     pub fn any(&self) -> bool {
         self.url.is_some() || self.auth_file.is_some() || self.bypass.is_some()

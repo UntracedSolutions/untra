@@ -1,8 +1,8 @@
-﻿# Окружение сборки Untra под Windows x64 (ADR 116). Подключается точкой: . .\env.ps1 -Root <корень>
+﻿# Окружение сборки Untra под Windows x64 (ADR 116). Подключается точкой: . .\env.ps1 -Root <корень> [-Repo <дерево>]
 # Корень (-Root или $env:UNTRA_WIN_ROOT) — каталог на NTFS; в нём всё: CARGO_HOME, RUSTUP_HOME, target,
-# исходники V8/BoringSSL, кэш нативных частей (cache\), журналы (logs\), STATUS.txt. На диск системы ничего крупного.
+# исходники V8 и Skia, кэш нативных частей (cache\), журналы (logs\), STATUS.txt. На диск системы ничего крупного.
 # Инструменты не ставит и настройки Windows не меняет: PATH собирается только для этого процесса.
-param([string]$Root = $env:UNTRA_WIN_ROOT)
+param([string]$Root = $env:UNTRA_WIN_ROOT, [string]$Repo)
 
 $ErrorActionPreference = 'Stop'
 if (-not $Root) { throw 'Корень сборки не задан: -Root <каталог> или $env:UNTRA_WIN_ROOT' }
@@ -12,12 +12,12 @@ foreach ($d in 'cargo', 'rustup', 'target', 'cache', 'cache\v8', 'cache\skia', '
     New-Item -ItemType Directory -Force -Path (Join-Path $Root $d) | Out-Null
 }
 
-# Репозиторий Untra: тот, в котором лежит скрипт, иначе клон <корень>\src.
-$UntraRepo = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
-if (-not (Test-Path (Join-Path $UntraRepo 'Cargo.toml'))) { $UntraRepo = Join-Path $Root 'src' }
+# Собираемое дерево Untra: -Repo (его задаёт build.ps1), иначе репозиторий скрипта, иначе клон <корень>\src.
+$UntraRepo = if ($Repo) { $Repo } else { [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..')) }
+if (-not $Repo -and -not (Test-Path (Join-Path $UntraRepo 'Cargo.toml'))) { $UntraRepo = Join-Path $Root 'src' }
 
 $Triple = 'x86_64-pc-windows-msvc'
-$Jobs = 8   # update-69: ninja -j 8 из 12 ядер
+$Jobs = 8   # предел для cargo и ninja (V8, Skia)
 
 function Set-Status([string]$Step, [string]$State) {
     $line = '{0} {1} {2}' -f (Get-Date -Format 'yyyy-MM-ddTHH:mm:sszzz'), $Step, $State
@@ -69,7 +69,7 @@ $env:Path = (@((Join-Path $Root 'bin'), $rustupBin, $nasmDir, $cmakeDir, (Join-P
 
 foreach ($t in @((Join-Path $env:LLVM_HOME 'bin\clang-cl.exe'), (Join-Path $env:LLVM_HOME 'bin\libclang.dll'),
                  (Join-Path $nasmDir 'nasm.exe'), (Join-Path $cmakeDir 'cmake.exe'), (Join-Path $rustupBin 'rustup.exe'))) {
-    if (-not (Test-Path $t)) { throw "Нет инструмента: $t (ставить сам скрипт не будет)" }
+    if (-not (Test-Path $t)) { throw "Нет инструмента: $t (скрипт ничего не ставит; список — docs/usage.md, «Windows»)" }
 }
 if (-not $env:PYTHON) {
     $py = Get-Command python.exe -All -ErrorAction SilentlyContinue |
@@ -249,12 +249,13 @@ $env:GIT_CONFIG_COUNT = '1'
 $env:GIT_CONFIG_KEY_0 = 'core.longpaths'
 $env:GIT_CONFIG_VALUE_0 = 'true'
 
-# BoringSSL ревизии Chrome 157 (ADR 017): собранный кэш, иначе исходники в кэше.
-$BoringSrc = Join-Path $Root 'cache\boringssl-src'
+# BoringSSL ревизии Chrome 157 (ADR 017): собранный кэш, иначе исходники из репозитория.
+$BoringSrc = Join-Path $UntraRepo 'third_party\boringssl'
 $BoringCache = Join-Path $Root 'cache\boringssl'
 $env:BORING_BSSL_SOURCE_PATH = $BoringSrc
 $env:BORING_BSSL_ASSUME_PATCHED = '1'
-$boringRev = Get-TomlValue (Join-Path $UntraRepo 'versions.toml') 'boringssl' 'revision'
+$versionsToml = Join-Path $UntraRepo 'versions.toml'   # до первого клона его нет
+$boringRev = if (Test-Path $versionsToml) { Get-TomlValue $versionsToml 'boringssl' 'revision' } else { $null }
 $boringCacheRev = if (Test-Path (Join-Path $BoringCache 'REVISION')) { (Get-Content -Raw (Join-Path $BoringCache 'REVISION')).Trim() } else { $null }
 if ($boringRev -and $boringCacheRev -and $boringCacheRev -ne $boringRev) {
     Write-Host "BoringSSL: в кэше $boringCacheRev, нужна $boringRev — кэш не используется, будет пересборка"

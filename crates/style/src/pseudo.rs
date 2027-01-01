@@ -8,7 +8,8 @@
 //! (`DetermineValidPropertyFilter`), `css/properties/longhands/longhands_custom.cc`
 //! (`Content::ApplyValue`).
 
-use css::{PropertyId, PseudoElement, Sep, Unit, Value, ValueId};
+use css::{PropertyId, PseudoClass, PseudoElement, SelectorImpl, Sep, Unit, Value, ValueId};
+use selectors::parser::{Component, Selector};
 
 use crate::computed::{ComputedStyle, writing_mode};
 use crate::rules::Origin;
@@ -41,8 +42,115 @@ pub enum Pseudo {
     /// `::placeholder` (одна корзина `ua_shadow_pseudo`, rule_set.cc:407; совпадение —
     /// `MatchesUAShadowElement`, selector_checker.cc:3362). Стиль нарисованной подсказки.
     InputPlaceholder,
+    /// `::-webkit-scrollbar*` без псевдоклассов. Правило `::-webkit-scrollbar` включает свою полосу
+    /// прокрутки (`HasPseudoElementStyle(kPseudoIdScrollbar)`; с псевдоклассом — нет,
+    /// selector_checker.cc:1009).
+    Scrollbar(ScrollbarPseudo),
+    /// Часть своей полосы в данном состоянии: действуют и правила её [`Pseudo::Scrollbar`].
+    ScrollbarPart(ScrollbarState),
     /// `::highlight(<custom-ident>)`: имя точное, с учётом регистра.
     Highlight(HighlightName),
+}
+
+/// Псевдоэлементы своей полосы прокрутки.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
+pub enum ScrollbarPseudo {
+    Bar,
+    Button,
+    Track,
+    TrackPiece,
+    Thumb,
+    Corner,
+    Resizer,
+}
+
+impl ScrollbarPseudo {
+    fn of(name: &str) -> Option<Self> {
+        Some(match name {
+            "-webkit-scrollbar" => Self::Bar,
+            "-webkit-scrollbar-button" => Self::Button,
+            "-webkit-scrollbar-track" => Self::Track,
+            "-webkit-scrollbar-track-piece" => Self::TrackPiece,
+            "-webkit-scrollbar-thumb" => Self::Thumb,
+            "-webkit-scrollbar-corner" => Self::Corner,
+            "-webkit-resizer" => Self::Resizer,
+            _ => return None,
+        })
+    }
+}
+
+/// Части своей полосы (Blink `ScrollbarPart`), уголок и ручка; порядок — отрисовки
+/// (`CustomScrollbarTheme::PaintTrackBackgroundAndButtons`, custom_scrollbar_theme.cc).
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
+pub enum ScrollbarPart {
+    Bar,
+    BackStart,
+    BackEnd,
+    ForwardStart,
+    ForwardEnd,
+    Track,
+    BackTrack,
+    ForwardTrack,
+    Thumb,
+    Corner,
+    Resizer,
+}
+
+impl ScrollbarPart {
+    /// Части самой полосы.
+    pub const BAR: [Self; 9] = [
+        Self::Bar,
+        Self::BackStart,
+        Self::BackEnd,
+        Self::ForwardStart,
+        Self::ForwardEnd,
+        Self::Track,
+        Self::BackTrack,
+        Self::ForwardTrack,
+        Self::Thumb,
+    ];
+
+    /// `PseudoForScrollbarPart` (custom_scrollbar.cc).
+    pub(crate) fn pseudo(self) -> ScrollbarPseudo {
+        match self {
+            Self::Bar => ScrollbarPseudo::Bar,
+            Self::BackStart | Self::BackEnd | Self::ForwardStart | Self::ForwardEnd => ScrollbarPseudo::Button,
+            Self::Track => ScrollbarPseudo::Track,
+            Self::BackTrack | Self::ForwardTrack => ScrollbarPseudo::TrackPiece,
+            Self::Thumb => ScrollbarPseudo::Thumb,
+            Self::Corner => ScrollbarPseudo::Corner,
+            Self::Resizer => ScrollbarPseudo::Resizer,
+        }
+    }
+}
+
+/// Часть своей полосы прокрутки и состояние полосы: псевдоклассы после `::-webkit-scrollbar*`
+/// (`SelectorChecker::CheckScrollbarPseudoClass`, selector_checker.cc:3667).
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
+pub struct ScrollbarState {
+    pub part: ScrollbarPart,
+    /// `:horizontal`, иначе `:vertical`.
+    pub horizontal: bool,
+    /// `:enabled` — по оси есть что прокручивать, иначе `:disabled` (`Scrollbar::Enabled`).
+    pub enabled: bool,
+    /// `:corner-present` (`ScrollableArea::IsScrollCornerVisible`).
+    pub corner: bool,
+}
+
+impl ScrollbarState {
+    /// Уголок или ручка `part`: полосы у них нет (`scrollbar_` — `nullptr`), состояние одно.
+    pub fn apart(part: ScrollbarPart) -> Self {
+        ScrollbarState { part, horizontal: false, enabled: false, corner: false }
+    }
+
+    /// Все состояния частей псевдоэлемента.
+    fn all(of: ScrollbarPseudo) -> impl Iterator<Item = ScrollbarState> {
+        let bar = ScrollbarPart::BAR.into_iter().flat_map(|part| {
+            (0..8).map(move |i| ScrollbarState { part, horizontal: i & 1 != 0, enabled: i & 2 != 0, corner: i & 4 != 0 })
+        });
+        let apart = [ScrollbarPart::Corner, ScrollbarPart::Resizer].map(Self::apart);
+        bar.chain(apart).filter(move |s| s.part.pseudo() == of)
+    }
 }
 
 /// Имя `::highlight(name)`: номер в таблице имён процесса (ключ `Copy`).
@@ -72,12 +180,24 @@ impl Pseudo {
     }
 
     /// Правила вида `entry` действуют на этот вид: у [`Pseudo::InputPlaceholder`] — и правила
-    /// `::placeholder`.
+    /// `::placeholder`, у части своей полосы — и правила без псевдоклассов.
     pub(crate) fn takes_rules_of(self, entry: Pseudo) -> bool {
-        self == entry || (self == Pseudo::InputPlaceholder && entry == Pseudo::Placeholder)
+        self == entry
+            || match self {
+                Pseudo::InputPlaceholder => entry == Pseudo::Placeholder,
+                Pseudo::ScrollbarPart(s) => entry == Pseudo::Scrollbar(s.part.pseudo()),
+                _ => false,
+            }
     }
 
-    /// Номер в таблице видов; `None` — у `::highlight(name)` (правила по именам).
+    /// Псевдоклассы после псевдоэлемента учтены видом ([`scrollbar_kinds`]): сопоставляется
+    /// только составной хозяина ([`crate::rules::Entry::host`]).
+    pub(crate) fn is_scrollbar(self) -> bool {
+        matches!(self, Pseudo::Scrollbar(_) | Pseudo::ScrollbarPart(_))
+    }
+
+    /// Номер в таблице видов; `None` — правила в карте по виду: `::highlight(name)` и
+    /// полосы прокрутки (на большинстве страниц пустые).
     pub(crate) fn index(self) -> Option<usize> {
         Some(match self {
             Pseudo::Before => 0,
@@ -97,7 +217,7 @@ impl Pseudo {
             Pseudo::FileSelectorButton => 14,
             Pseudo::DetailsContent => 15,
             Pseudo::InputPlaceholder => 16,
-            Pseudo::Highlight(_) => return None,
+            Pseudo::Scrollbar(_) | Pseudo::ScrollbarPart(_) | Pseudo::Highlight(_) => return None,
         })
     }
 
@@ -163,7 +283,9 @@ impl Pseudo {
             | Pseudo::PickerIcon
             | Pseudo::PickerSelect
             | Pseudo::FileSelectorButton
-            | Pseudo::DetailsContent => true,
+            | Pseudo::DetailsContent
+            | Pseudo::Scrollbar(_)
+            | Pseudo::ScrollbarPart(_) => true,
             // `kValidForHighlight` (rule_set.cc:104), для любого источника.
             Pseudo::Selection
             | Pseudo::TargetText
@@ -174,6 +296,55 @@ impl Pseudo {
             Pseudo::FirstLetter => p.valid_for_first_letter(),
             Pseudo::FirstLine => p.valid_for_first_line(),
         }
+    }
+}
+
+/// Виды полосы прокрутки, на которые действует правило с селектором `sel`: `Some` — вид записи,
+/// `None` — селектор не `::-webkit-scrollbar*` (вид даёт [`Pseudo::of`]); пусто — не подходит ни
+/// одной полосе ни в одном состоянии.
+pub(crate) fn scrollbar_kinds(sel: &Selector<SelectorImpl>) -> impl Iterator<Item = Option<Pseudo>> + use<> {
+    let bar = sel.pseudo_element().filter(|pe| pe.argument().is_none()).and_then(|pe| ScrollbarPseudo::of(pe.name()));
+    // Правый составной — псевдоэлемент и псевдоклассы после него.
+    let mut states = sel.iter().filter(|c| !matches!(c, Component::PseudoElement(_))).peekable();
+    let kinds = match bar {
+        None => Vec::new(),
+        Some(p) if states.peek().is_none() => vec![Some(Pseudo::Scrollbar(p))],
+        Some(p) => {
+            let states: Vec<_> = states.collect();
+            let real = ScrollbarState::all(p).filter(|&bar| states.iter().all(|c| scrollbar_state(c, bar)));
+            real.map(|bar| Some(Pseudo::ScrollbarPart(bar))).collect()
+        }
+    };
+    bar.is_none().then_some(None).into_iter().chain(kinds)
+}
+
+/// Псевдокласс `c` у части полосы в состоянии `bar`; указателя над полосой нет, окно активно
+/// (`SelectorChecker::CheckScrollbarPseudoClass`, selector_checker.cc:3667).
+fn scrollbar_state(c: &Component<SelectorImpl>, bar: ScrollbarState) -> bool {
+    let any = |list: &[Selector<SelectorImpl>]| {
+        list.iter().any(|s| s.iter_raw_match_order().all(|c| scrollbar_state(c, bar)))
+    };
+    use ScrollbarPart as S;
+    match c {
+        // `:is()` и `:where()` в `CheckScrollbarPseudoClass` не разобраны — ложны.
+        Component::Negation(l) => !any(l.slice()),
+        _ if matches!(bar.part, S::Corner | S::Resizer) => false,
+        Component::NonTSPseudoClass(PseudoClass::Enabled) => bar.enabled,
+        Component::NonTSPseudoClass(PseudoClass::Disabled) => !bar.enabled,
+        Component::NonTSPseudoClass(PseudoClass::Never(n)) => match n.as_str() {
+            "horizontal" => bar.horizontal,
+            "vertical" => !bar.horizontal,
+            "corner-present" => bar.corner,
+            "decrement" => matches!(bar.part, S::BackStart | S::BackEnd | S::BackTrack),
+            "increment" => matches!(bar.part, S::ForwardStart | S::ForwardEnd | S::ForwardTrack),
+            "start" => matches!(bar.part, S::BackStart | S::ForwardStart | S::BackTrack),
+            "end" => matches!(bar.part, S::BackEnd | S::ForwardEnd | S::ForwardTrack),
+            // У темы Windows и Linux кнопки есть (`NativeThemeHasButtons`, scrollbar_theme_aura.h:47):
+            // `:no-button` ложен.
+            "single-button" => matches!(bar.part, S::BackStart | S::ForwardEnd | S::BackTrack | S::ForwardTrack),
+            _ => false,
+        },
+        _ => false,
     }
 }
 

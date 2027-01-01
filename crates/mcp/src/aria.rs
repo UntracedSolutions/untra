@@ -93,12 +93,16 @@ struct Names<'a> {
     plain: Cell<bool>,
     /// Контейнеры страницы ([`page_containers`]).
     pages: HashSet<*const SnapNode>,
+    /// Поля файлов, которых в выводе нет: скрыты сами или в скрытом предке.
+    unseen_files: HashSet<*const SnapNode>,
+    /// Подписи таких полей: выбрать файл можно только через них, им нужен номер.
+    file_labels: HashSet<*const SnapNode>,
 }
 
 impl<'a> Names<'a> {
     fn new(nodes: &'a [SnapNode]) -> Names<'a> {
         let (mut names, mut labels) = (Names::default(), Vec::new());
-        names.index(nodes, &mut labels);
+        names.index(nodes, false, &mut labels);
         names.pages = page_containers(nodes);
         for l in labels {
             let SnapNode::Element { attrs, children, .. } = l else { continue };
@@ -108,27 +112,43 @@ impl<'a> Names<'a> {
                 None => first,
             };
             if let Some(t) = target {
+                if names.unseen_files.contains(&ptr(t)) && attr(attrs, crate::session::REF_ATTR).is_some() {
+                    names.file_labels.insert(ptr(l));
+                }
                 names.labels.entry(ptr(t)).or_default().push((l, first.is_some_and(|f| std::ptr::eq(f, t))));
             }
         }
         names
     }
 
-    fn index(&mut self, nodes: &'a [SnapNode], labels: &mut Vec<&'a SnapNode>) {
+    fn index(&mut self, nodes: &'a [SnapNode], unseen: bool, labels: &mut Vec<&'a SnapNode>) {
         for n in nodes {
             let SnapNode::Element { tag, attrs, children } = n else { continue };
+            let unseen = unseen || hidden(tag, attrs);
+            if tag == "input" && lower(attrs, "type").as_deref() == Some("file") && (unseen || invisible(attrs)) {
+                self.unseen_files.insert(ptr(n));
+            }
             if let Some(id) = attr(attrs, "id").filter(|i| !i.is_empty()) {
                 self.ids.entry((scope(n), id)).or_insert(n);
             }
             if tag == "label" {
                 labels.push(n);
             }
-            self.index(children, labels);
+            self.index(children, unseen, labels);
         }
     }
 
     fn clickable(&self, n: &SnapNode) -> bool {
-        matches!(n, SnapNode::Element { tag, attrs, .. } if clickable(tag, attrs)) && !self.pages.contains(&ptr(n))
+        self.file_label(n) || (matches!(n, SnapNode::Element { tag, attrs, .. } if clickable(tag, attrs)) && !self.pages.contains(&ptr(n)))
+    }
+
+    fn file_label(&self, n: &SnapNode) -> bool {
+        self.file_labels.contains(&ptr(n))
+    }
+
+    /// Роль элемента без своей роли, по которому щёлкают; у подписи поля файлов (роли ARIA у `label` нет) — `label`.
+    fn click_role(&self, n: &SnapNode) -> &'static str {
+        if self.file_label(n) { "label" } else { "generic" }
     }
 
     /// Учесть ещё один узел; `false` — предел имени исчерпан.
@@ -676,7 +696,7 @@ fn role(tag: &str, attrs: &[(String, String)]) -> Option<String> {
 fn leaf(role: &str) -> bool {
     matches!(
         role,
-        "link" | "button" | "heading" | "img" | "option" | "cell" | "columnheader" | "rowheader" | "gridcell" | "checkbox" | "radio" | "tooltip" | "menuitem" | "menuitemcheckbox" | "menuitemradio" | "tab" | "switch" | "treeitem" | "summary"
+        "link" | "button" | "heading" | "img" | "option" | "cell" | "columnheader" | "rowheader" | "gridcell" | "checkbox" | "radio" | "tooltip" | "menuitem" | "menuitemcheckbox" | "menuitemradio" | "tab" | "switch" | "treeitem" | "summary" | "label"
     )
 }
 
@@ -747,7 +767,7 @@ fn emit(nodes: &[SnapNode], depth: usize, out: &mut Lines<'_>) {
                 }
                 let role = match role(tag, attrs) {
                     Some(r) => r,
-                    None if out.names.clickable(n) => "generic".to_string(),
+                    None if out.names.clickable(n) => out.names.click_role(n).to_string(),
                     None => {
                         emit(children, depth, out);
                         continue;
@@ -756,6 +776,7 @@ fn emit(nodes: &[SnapNode], depth: usize, out: &mut Lines<'_>) {
                 let leaf = leaf(&role);
                 let name = match role.as_str() {
                     "generic" => out.names.click_name(n),
+                    "label" => Some(out.names.click_name(n)).filter(|s| !s.is_empty()).unwrap_or_else(|| out.names.content(n)),
                     r if unnamed(r) => String::new(),
                     _ => out.names.name(n),
                 };
@@ -798,7 +819,7 @@ fn emit(nodes: &[SnapNode], depth: usize, out: &mut Lines<'_>) {
                 out.push(line);
                 if !leaf {
                     emit(children, depth + 1, out);
-                } else if matches!(role.as_str(), "heading" | "cell" | "columnheader" | "rowheader" | "gridcell" | "menuitem" | "treeitem" | "summary") {
+                } else if matches!(role.as_str(), "heading" | "cell" | "columnheader" | "rowheader" | "gridcell" | "menuitem" | "treeitem" | "summary" | "label") {
                     // Имя взято из текста; интерактивное внутри не теряем.
                     emit_interactive(children, depth + 1, out);
                 }
@@ -825,7 +846,7 @@ fn emit_interactive(nodes: &[SnapNode], depth: usize, out: &mut Lines<'_>) {
             _ if out.names.clickable(n) && matches!(tag.as_str(), "svg" | "img") => emit(std::slice::from_ref(n), depth, out),
             r if out.names.clickable(n) => {
                 // Текст уже в имени листа: только имя автора и номер.
-                let role = r.unwrap_or("generic");
+                let role = r.unwrap_or_else(|| out.names.click_role(n));
                 let name = out.names.click_name(n);
                 let mut line = format!("{}- {role}", "  ".repeat(depth));
                 if !name.is_empty() {
@@ -851,11 +872,11 @@ fn interactive(role: &str) -> bool {
 }
 
 /// Ссылки страницы в дереве (`REF_ATTR`) — в номера `[ref=N]`, те же, что у aria-снимка; у элементов
-/// без номера атрибут снимается. `all` — номера всех элементов с ролью, иначе только интерактивных и
-/// со своим слушателем `click`.
+/// без номера атрибут снимается. `all` — номера всех элементов с ролью, иначе только интерактивных,
+/// со своим слушателем `click` и подписей скрытых полей файлов.
 pub fn number(nodes: &mut [SnapNode], all: bool, refs: &mut dyn FnMut(u32, &str, &str) -> u32) {
     let (mut nums, mut clicks) = (HashMap::new(), HashSet::new());
-    click_refs(nodes, &page_containers(nodes), &mut clicks);
+    click_refs(nodes, &Names::new(nodes), &mut clicks);
     tree(nodes, &mut |node, role, name| {
         let n = refs(node, role, name);
         if all || interactive(role) || clicks.contains(&node) {
@@ -866,14 +887,14 @@ pub fn number(nodes: &mut [SnapNode], all: bool, refs: &mut dyn FnMut(u32, &str,
     apply(nodes, &nums);
 }
 
-/// Ссылки страницы у элементов со слушателем `click`, кроме контейнеров страницы `pages`.
-fn click_refs(nodes: &[SnapNode], pages: &HashSet<*const SnapNode>, out: &mut HashSet<u32>) {
+/// Ссылки страницы у элементов, по которым щёлкают ([`Names::clickable`]).
+fn click_refs(nodes: &[SnapNode], names: &Names<'_>, out: &mut HashSet<u32>) {
     for n in nodes {
-        let SnapNode::Element { tag, attrs, children } = n else { continue };
-        if clickable(tag, attrs) && !pages.contains(&ptr(n)) {
+        let SnapNode::Element { attrs, children, .. } = n else { continue };
+        if names.clickable(n) {
             out.extend(attr(attrs, crate::session::REF_ATTR).and_then(|r| r.parse::<u32>().ok()));
         }
-        click_refs(children, pages, out);
+        click_refs(children, names, out);
     }
 }
 
@@ -1301,6 +1322,34 @@ mod tests {
         }
         refs(&nodes, &mut left);
         assert_eq!(left, ["3", "5", "7", "8", "10"]);
+    }
+
+    /// Скрытого поля файлов в снимке нет, выбрать файл можно только через его `label`: номер — у него. Видимому полю
+    /// и полям других видов подпись с номером не нужна.
+    #[test]
+    fn label_of_an_unseen_file_field_gets_a_number() {
+        let r = |n: &'static str| (" ref", n);
+        let file = |more: &[(&str, &str)]| el("input", &[&[("type", "FILE")][..], more].concat(), vec![]);
+        let none = ("hidden", "");
+        let mut nodes = [
+            el("label", &[r("1")], vec![el("b", &[r("2")], vec![t("Attach")]), t(" a file"), file(&[none, r("3")])]),
+            el("label", &[r("4"), ("for", "f")], vec![el("svg", &[r("5")], vec![])]),
+            el("div", &[none, r("6")], vec![file(&[("id", "f"), r("7")])]),
+            el("label", &[r("8"), ("aria-label", "Photo")], vec![file(&[(INVISIBLE_ATTR, ""), r("9")]), el("button", &[r("10")], vec![t("Help")])]),
+            el("h2", &[r("11")], vec![el("label", &[r("12")], vec![t("Logo"), file(&[none])])]),
+            el("label", &[r("13")], vec![t("Shown"), file(&[r("14")])]),
+            el("label", &[r("15")], vec![t("Name"), el("input", &[none, r("16")], vec![])]),
+            el("label", &[r("17"), none], vec![t("Gone"), file(&[none])]),
+        ];
+        assert_eq!(
+            tree(&nodes),
+            "- label \"Attach a file\" [ref=1]\n- label [ref=4]\n- label \"Photo\" [ref=8]\n  - button \"Help\" [ref=10]\n\
+             - heading \"Logo\" [ref=11] [level=2]\n  - label [ref=12]\n- text \"Shown\"\n- textbox \"Shown\" [ref=14]\n- text \"Name\""
+        );
+        let base = url::Url::parse("http://h.test/").unwrap();
+        number(&mut nodes, false, &mut |r, _, _| r);
+        let md = crate::convert::snapshot(nodes[..1].to_vec(), &base, crate::convert::Format::Markdown).text;
+        assert!(md.ends_with("a file [ref=1]"), "{md}");
     }
 
     #[test]

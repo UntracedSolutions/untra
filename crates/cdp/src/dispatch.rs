@@ -769,6 +769,11 @@ impl Connection {
         self.closing
     }
 
+    /// Соединение кончается по `Browser.close`, а не с гибелью своей цели.
+    pub(crate) fn quits(&self) -> bool {
+        self.closing && !self.gone
+    }
+
     /// `sessionId`, как у Chrome (`DevToolsSession` — `base::UnguessableToken`): случайные 32 шестнадцатеричных знака в верхнем
     /// регистре из ОС (ADR 055); источник тот же, что у идентификаторов целей. Отказ источника на старте сервера уже
     /// выявлен выбором `browserId`.
@@ -878,7 +883,8 @@ impl Connection {
         }
         // `Page.close` меняет цели соединения: исполняется с соединением целиком, как `Target.closeTarget`. Поведение
         // загрузок ставит процесс браузера (`BrowserHandler` есть и у сессии страницы): очереди страницы оно не ждёт.
-        if matches!(method, "Page.close" | "Browser.setDownloadBehavior" | "Page.setDownloadBehavior") {
+        // Там же `Browser.close` (`headless_devtools_session.cc:37-38`, `browser_handler.cc:76-81`).
+        if matches!(method, browser::CloseParams::METHOD | "Page.close" | "Browser.setDownloadBehavior" | "Page.setDownloadBehavior") {
             return Step::Browser(req);
         }
         let human = self.human.clone().filter(|_| method == "Input.dispatchMouseEvent");

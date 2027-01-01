@@ -31,6 +31,10 @@ zstd = { version = "=0.14.4", default-features = false }
 # сырой сокет AF_PACKET без unsafe: ловушка любых выходов в proxyleak
 socket2 = { version = "=0.6.5", features = ["all"] }
 
+[target.'cfg(target_os = "linux")'.dependencies]
+# `perf`: файл untra вытесняется из кэша страниц перед замером RSS, без unsafe
+rustix = { version = "1.1", default-features = false, features = ["std", "fs"] }
+
 [dev-dependencies]
 workspace-hack = { version = "0.1", path = "../crates/workspace-hack" }
 untra-page = { workspace = true, features = ["testing"] }

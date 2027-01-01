@@ -150,7 +150,7 @@ impl<'a, T: StyleTree> Activations<'a, T> {
     pub(crate) fn matches(
         &mut self,
         scope: u32,
-        selector: &Selector<SelectorImpl>,
+        (selector, offset): (&Selector<SelectorImpl>, usize),
         cx: &mut MatchingContext<'_, SelectorImpl>,
     ) -> Option<u32> {
         let acts = self.of(scope, cx);
@@ -158,7 +158,7 @@ impl<'a, T: StyleTree> Activations<'a, T> {
         let outer = cx.scope_element;
         let found = acts.iter().rev().find_map(|&(root, prox)| {
             cx.scope_element = self.opaque(root);
-            matches_selector(selector, 0, None, el, cx).then_some(prox)
+            matches_selector(selector, offset, None, el, cx).then_some(prox)
         });
         cx.scope_element = outer;
         found
