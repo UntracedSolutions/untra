@@ -275,3 +275,185 @@ fn generated_key_fills_index_holes() {
     assert_eq!(keys(Source::Index(s, compound)), vec![(IdbKey::Array(vec![one.clone(), IdbKey::string("a")]), one.clone())]);
     assert_eq!(keys(Source::Index(s, by_id)), vec![(one.clone(), one)]);
 }
+
+/// Уход клиента виден другому клиенту по порядку: соединение за соединением в порядке открытия,
+/// у каждого транзакции по возрастанию номера (по исходнику Chromium 157, `connection.cc`).
+#[test]
+fn disconnect_goes_connection_by_connection() {
+    let (h, _) = host();
+    let (a, b) = (h.connect_client(None), h.connect_client(None));
+    let names: Vec<String> = (0..6).map(|i| format!("d{}", 5 - i)).collect();
+    for n in &names[..3] {
+        open_with(&h, a, n, 1, |_| {});
+    }
+    let mut stores = Vec::new();
+    let conn_a = open_with(&h, a, "w", 1, |tx| {
+        stores = (0..6).map(|i| h.create_store(tx, &format!("s{i}"), KeyPath::None, false).unwrap()).collect();
+    });
+    for n in &names[3..] {
+        open_with(&h, a, n, 1, |_| {});
+    }
+    h.open(b, O, "w", Some(1), 1);
+    let m = h.take_messages(b);
+    let [Message::Opened { conn: conn_b, .. }] = m[..] else { panic!("{m:?}") };
+    for &s in &stores {
+        h.transaction(conn_a, vec![s], Mode::ReadWrite, Durability::Default).unwrap();
+    }
+    for (i, &s) in stores.iter().enumerate() {
+        let tx = h.transaction(conn_b, vec![s], Mode::ReadOnly, Durability::Default).unwrap();
+        h.request(tx, 100 + i as u64, Op::Count { source: Source::Store(s), range: KeyRange::all() });
+    }
+    for (i, n) in names.iter().enumerate() {
+        h.delete_database(b, O, n, 10 + i as u64);
+    }
+    assert!(h.take_messages(b).is_empty());
+    h.disconnect_client(a);
+    let got: Vec<u64> = h
+        .take_messages(b)
+        .into_iter()
+        .map(|m| match m {
+            Message::Deleted { req, .. } | Message::Result { req, .. } => req,
+            m => panic!("{m:?}"),
+        })
+        .collect();
+    assert_eq!(got, [10, 11, 12, 100, 101, 102, 103, 104, 105, 13, 14, 15]);
+}
+
+/// Ушедший клиент ждал апгрейда: база не остаётся занятой его соединением, версия прежняя.
+#[test]
+fn upgrade_of_gone_client_does_not_hold_the_database() {
+    // Ждал закрытия собственного соединения.
+    let (h, _) = host();
+    let (a, b) = (h.connect_client(None), h.connect_client(None));
+    open_with(&h, a, "db", 1, |_| {});
+    h.open(a, O, "db", Some(2), 2);
+    h.disconnect_client(a);
+    h.open(b, O, "db", None, 3);
+    let m = h.take_messages(b);
+    assert!(matches!(&m[..], [Message::Opened { req: 3, meta, .. }] if meta.version == 1), "{m:?}");
+
+    // Ждал закрытия чужого.
+    let (h, _) = host();
+    let (a, b) = (h.connect_client(None), h.connect_client(None));
+    let conn = open_with(&h, b, "db", 1, |_| {});
+    h.open(a, O, "db", Some(2), 2);
+    h.disconnect_client(a);
+    h.take_messages(b);
+    h.close(conn);
+    h.open(b, O, "db", None, 3);
+    let m = h.take_messages(b);
+    assert!(matches!(&m[..], [Message::Opened { req: 3, meta, .. }] if meta.version == 1), "{m:?}");
+}
+
+/// Сколько запросов страница ставит в очередь в тестах глубины стека.
+const WAITING: u64 = 100_000;
+
+/// Клиент с соединением версии 1 ставит апгрейд, за ним `WAITING` открытий версии `version` и уходит;
+/// открытие второго клиента в той же базе доходит до конца.
+fn leave_with_waiting_opens(version: u64) {
+    let (h, _) = host();
+    let (a, b) = (h.connect_client(None), h.connect_client(None));
+    open_with(&h, a, "db", 1, |_| {});
+    h.open(a, O, "db", Some(2), 2);
+    for i in 0..WAITING {
+        h.open(a, O, "db", Some(version), 3 + i);
+    }
+    h.open(b, O, "db", None, 9);
+    assert!(h.take_messages(b).is_empty());
+    h.disconnect_client(a);
+    let m = h.take_messages(b);
+    assert!(matches!(&m[..], [Message::Opened { req: 9, meta, .. }] if meta.version == 1), "{m:?}");
+    let s = h.lock();
+    assert_eq!((s.conns.len(), s.txs.len()), (1, 0));
+    assert!(s.origins[O]["db"].queue.is_empty());
+}
+
+#[test]
+fn gone_client_with_many_waiting_upgrades() {
+    leave_with_waiting_opens(2);
+}
+
+#[test]
+fn gone_client_with_many_waiting_opens_of_current_version() {
+    leave_with_waiting_opens(1);
+}
+
+/// Запросы ушедшего клиента брокер доводит (Chromium 157, `connection_coordinator.cc`: `OpenRequest`
+/// смотрит `factory_client_.is_connected()` только при исходе, `DeleteRequest` — никогда).
+#[test]
+fn requests_of_gone_client_run_in_queue_order() {
+    let (h, _) = host();
+    let (a, b) = (h.connect_client(None), h.connect_client(None));
+    open_with(&h, a, "db", 1, |_| {});
+    h.open(a, O, "db", Some(2), 2);
+    h.open(b, O, "db", None, 9);
+    h.open(a, O, "db", Some(2), 3);
+    h.disconnect_client(a);
+    let m = h.take_messages(b);
+    let [Message::Opened { req: 9, conn, .. }, Message::VersionChange { conn: to, old: 1, new: Some(2) }] = m[..] else { panic!("{m:?}") };
+    assert_eq!(conn, to);
+    h.close(conn);
+    h.databases(b, O, 1);
+    assert_eq!(h.take_messages(b), vec![Message::Databases { req: 1, list: vec![("db".into(), 1)] }]);
+
+    let a = h.connect_client(None);
+    h.open(a, O, "db", None, 1);
+    h.open(a, O, "db", Some(2), 2);
+    h.delete_database(a, O, "db", 3);
+    h.disconnect_client(a);
+    h.databases(b, O, 2);
+    assert_eq!(h.take_messages(b), vec![Message::Databases { req: 2, list: vec![] }]);
+}
+
+/// Живой клиент: подряд идущие удаления, открытия и отказы отвечают по порядку.
+#[test]
+fn many_waiting_requests_of_live_client() {
+    let (h, _) = host();
+    let (a, b) = (h.connect_client(None), h.connect_client(None));
+    let conn = open_with(&h, b, "gone", 1, |_| {});
+    for i in 0..WAITING {
+        h.delete_database(a, O, "gone", i);
+    }
+    h.close(conn);
+    let m = h.take_messages(a);
+    assert_eq!(m.len() as u64, WAITING);
+    assert!(m.iter().enumerate().all(|(i, m)| *m == Message::Deleted { req: i as u64, old: u64::from(i == 0) }));
+
+    h.open(a, O, "db", Some(2), 0);
+    for i in 1..=WAITING {
+        h.open(a, O, "db", Some(1 + i % 2), i);
+    }
+    let m = h.take_messages(a);
+    let [Message::UpgradeNeeded { tx, .. }] = m[..] else { panic!("{} сообщений", m.len()) };
+    h.commit(tx);
+    let m = h.take_messages(a);
+    assert_eq!(m.len() as u64, WAITING + 2);
+    assert!(m[1..].iter().enumerate().all(|(i, m)| match m {
+        Message::Opened { req, .. } => *req == i as u64 && (i == 0 || i % 2 == 1),
+        Message::OpenFailed { req, error } => *req == i as u64 && i % 2 == 0 && error.name == "VersionError",
+        _ => false,
+    }));
+}
+
+/// Ждущие транзакции с уже запрошенной фиксацией завершаются одна за другой без вложенных вызовов:
+/// при вложенных малого стека потока не хватает.
+#[test]
+fn many_committed_transactions_behind_one() {
+    let run = || {
+        let (h, _) = host();
+        let c = h.connect_client(None);
+        let mut s = 0;
+        let conn = open_with(&h, c, "db", 1, |tx| {
+            s = h.create_store(tx, "s", KeyPath::None, false).unwrap();
+        });
+        let txs: Vec<TxId> = (0..2000).map(|_| h.transaction(conn, vec![s], Mode::ReadWrite, Durability::Default).unwrap()).collect();
+        for &tx in &txs[1..] {
+            h.commit(tx);
+        }
+        assert!(h.take_messages(c).is_empty());
+        h.commit(txs[0]);
+        let want: Vec<Message> = txs.iter().map(|&tx| Message::Complete { tx }).collect();
+        assert!(h.take_messages(c) == want);
+    };
+    std::thread::Builder::new().stack_size(256 * 1024).spawn(run).expect("поток").join().expect("тест");
+}

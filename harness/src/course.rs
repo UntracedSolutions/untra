@@ -122,6 +122,11 @@ fn start_site() -> Result<Site, String> {
     Ok(Site { port, ca_pem: cert.pem(), hits })
 }
 
+/// Поля ответа инструмента MCP для программ: модель их не видит, её ответ — `content`.
+pub(crate) fn fields(r: &Value) -> &Value {
+    &r["_meta"]["untra"]
+}
+
 pub(crate) struct Mcp {
     pub(crate) child: Child,
     rx: Receiver<String>,
@@ -189,11 +194,11 @@ impl Mcp {
         Ok(r)
     }
 
-    /// `tools/call fetch`: (ошибка инструмента?, structuredContent, текст).
+    /// `tools/call fetch`: (ошибка инструмента?, поля для программ, текст).
     pub(crate) fn fetch(&mut self, args: Value) -> Result<(bool, Value, String), String> {
         let r = self.rpc("tools/call", json!({"name": "fetch", "arguments": args}))?;
         let text = r["content"][0]["text"].as_str().unwrap_or("").to_string();
-        Ok((r["isError"] == json!(true), r["structuredContent"].clone(), text))
+        Ok((r["isError"] == json!(true), fields(&r).clone(), text))
     }
 
     pub(crate) fn finish(mut self) -> Option<i32> {

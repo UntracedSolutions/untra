@@ -491,7 +491,7 @@ fn pages(
     let end = Instant::now() + limit;
     loop {
         let r = next(at)?;
-        let s = &r["structuredContent"];
+        let s = crate::course::fields(&r);
         let list = s[key].as_array().ok_or(format!("{name}: нет {key}"))?;
         out.extend(list.iter().cloned());
         at = match &s["next_cursor"] {
@@ -643,7 +643,7 @@ impl Agent {
             args["since"] = n.clone();
         }
         let r = self.tool(name, args)?;
-        let s = &r["structuredContent"];
+        let s = crate::course::fields(&r);
         let list = s[key].as_array().ok_or(format!("{name}: нет {key}"))?;
         match &s["next_since"] {
             Value::Null => Err(format!("выхода нет: в ответе {name} нет next_since")),
@@ -680,7 +680,7 @@ impl Agent {
     /// `network_request`: запись целиком и отдельно тела файлами через `save_to`.
     fn request(&mut self, id: u64, dir: &Path) -> (Seen, [Got<Vec<u8>>; 2]) {
         let s = match self.tool("network_request", json!({"id": id, "part": "all"})) {
-            Ok(r) => exits::mcp_record(&r["structuredContent"], dir),
+            Ok(r) => exits::mcp_record(crate::course::fields(&r), dir),
             Err(e) => Seen::new("", "", &e),
         };
         let files = ["request_body", "response_body"].map(|part| {
@@ -1279,7 +1279,7 @@ mod tests {
 
     #[test]
     fn paging_that_never_ends_is_an_error() {
-        let page = |n: Value| json!({"structuredContent": {"k": [n.clone()], "next_cursor": n}});
+        let page = |n: Value| json!({"_meta": {"untra": {"k": [n.clone()], "next_cursor": n}}});
         let run = |limit, f: &dyn Fn(u64) -> Value| pages("t", "k", limit, |at| Ok(f(at)));
         let s = Duration::from_secs(5);
         let good = run(s, &|at| {

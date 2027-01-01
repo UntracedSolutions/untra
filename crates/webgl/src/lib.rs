@@ -2,10 +2,9 @@
 //!
 //! Что страница может прочитать как описание устройства (строки, пределы, расширения, точности)
 //! — из [`GpuConfig`], который вызывающий заполняет из `profile.gpu`; всё, что вычисляется
-//! (пиксели, ошибки, состояние), — от настоящего контекста ANGLE (ADR 072). Контекст создаётся,
-//! только если профиль описывает тот же рендерер, что загружен: иначе [`Error::ProfileMismatch`],
-//! и вызывающий отдаёт странице `null` из `getContext`. Профиль настоящей карты — отдельный путь
-//! [`Backend::create_card_context`]: объявляется худшее из профиля и рендерера (ADR 159).
+//! (пиксели, ошибки, состояние), — от настоящего контекста ANGLE (ADR 072). Пределы и точности
+//! страница видит как в профиле, даже если рендерер умеет меньше; расширения — только те, что он
+//! умеет; расхождения перечисляет [`declare`] (ADR 159).
 #![deny(unsafe_code)]
 
 mod extensions;
@@ -23,7 +22,7 @@ use extensions::{ContextInfo, Kind, Util};
 use ffi::{Angle, EGL_FALSE, EGL_TRUE, EglPtr, Get};
 use limits::Read;
 pub use ffi::UniformKind;
-pub use limits::{ContextClass, Declared, Reduced, context_class, declare};
+pub use limits::{ContextClass, Declared, Reduced, context_class, declare, device_limit};
 
 /// Перечисления GL/WebGL, которые принимает или возвращает крейт.
 pub mod consts {
@@ -91,7 +90,6 @@ const GL_RGB8: u32 = 0x8051;
 const GL_RGB: u32 = 0x1907;
 const GL_DEPTH24_STENCIL8: u32 = 0x88F0;
 const GL_EXTENSIONS: u32 = 0x1F03;
-const GL_REQUESTABLE_EXTENSIONS_ANGLE: u32 = 0x93A8;
 const GL_SCISSOR_TEST: u32 = 0x0C11;
 const GL_COLOR_WRITEMASK: u32 = 0x0C23;
 const GL_DEPTH_WRITEMASK: u32 = 0x0B72;
@@ -109,6 +107,7 @@ const GL_DEPTH_STENCIL: u32 = 0x84F9;
 const GL_PIXEL_UNPACK_BUFFER: u32 = 0x88EC;
 const GL_PIXEL_UNPACK_BUFFER_BINDING: u32 = 0x88EF;
 const GL_TEXTURE_BINDING_2D: u32 = 0x8069;
+const GL_TEXTURE_BINDING_CUBE_MAP: u32 = 0x8514;
 const GL_RENDERBUFFER_BINDING: u32 = 0x8CA7;
 const GL_RASTERIZER_DISCARD: u32 = 0x8C89;
 const GL_PIXEL_PACK_BUFFER: u32 = 0x88EB;
@@ -154,17 +153,17 @@ const EGL_CONTEXT_OPENGL_BACKWARDS_COMPATIBLE_ANGLE: i32 = 0x3483;
 pub enum Error {
     /// ANGLE не загрузилась или дисплей/контекст EGL не создан.
     Backend(String),
-    /// Профиль описывает другое устройство, чем загруженный рендерер (ADR 072): поле и пара
-    /// «профиль / рендерер».
-    ProfileMismatch { what: String, profile: String, backend: String },
+    /// Таблица умений (`limits`) не сошлась с загруженным рендерером (ADR 159): поле и пара
+    /// «таблица / рендерер».
+    RendererMismatch { what: String, table: String, backend: String },
 }
 
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Error::Backend(e) => write!(f, "ANGLE: {e}"),
-            Error::ProfileMismatch { what, profile, backend } => {
-                write!(f, "profile does not match the renderer: {what}: profile {profile}, renderer {backend}")
+            Error::RendererMismatch { what, table, backend } => {
+                write!(f, "table of limits does not match the renderer: {what}: table {table}, renderer {backend}")
             }
         }
     }
@@ -271,8 +270,6 @@ impl Default for ContextAttributes {
 #[derive(Clone)]
 pub struct Backend {
     angle: Rc<Angle>,
-    /// `MAX_TEXTURE_MAX_ANISOTROPY_EXT` рендерера для WebGL1/WebGL2 (проба — [`Backend::anisotropy`]).
-    anisotropy: Rc<RefCell<[Option<f64>; 2]>>,
     /// Таблица умений (`limits`) сверена с этим ANGLE для WebGL1/WebGL2 ([`Backend::check_abilities`]).
     abilities_checked: Rc<RefCell<[bool; 2]>>,
 }
@@ -287,75 +284,25 @@ impl Backend {
         if !angle.display_extensions().split(' ').any(|e| e == "EGL_KHR_surfaceless_context") {
             return Err(Error::Backend("EGL_KHR_surfaceless_context is missing".into()));
         }
-        Ok(Backend { angle: Rc::new(angle), anisotropy: Rc::default(), abilities_checked: Rc::default() })
+        Ok(Backend { angle: Rc::new(angle), abilities_checked: Rc::default() })
     }
 
-    /// `MAX_TEXTURE_MAX_ANISOTROPY_EXT` рендерера. Перечисление доступно только с включённым
-    /// `GL_EXT_texture_filter_anisotropic`, а включать его в контексте страницы до
-    /// `getExtension` нельзя (иначе он виден странице раньше, чем в Chrome), поэтому значение
-    /// читается в отдельном контексте с теми же атрибутами и запоминается.
-    fn anisotropy(&self, version: Version, attribs: &[i32]) -> Result<f64, Error> {
-        let slot = version as usize;
-        if let Some(v) = self.anisotropy.borrow()[slot] {
-            return Ok(v);
-        }
-        const EXT: &str = "GL_EXT_texture_filter_anisotropic";
-        let a = &self.angle;
-        let ctx = a.create_context(attribs).map_err(Error::Backend)?;
-        let value = a.make_current(ctx).map_err(Error::Backend).and_then(|()| {
-            if !a.get_string(GL_REQUESTABLE_EXTENSIONS_ANGLE).split(' ').any(|e| e == EXT) {
-                return Err(Error::Backend(format!("{EXT} is not offered")));
-            }
-            a.request_extension(EXT);
-            Ok(a.get(Get::Float(c::MAX_TEXTURE_MAX_ANISOTROPY_EXT))[0])
-        });
-        a.destroy_context(ctx);
-        let value = value?;
-        self.anisotropy.borrow_mut()[slot] = Some(value);
-        Ok(value)
+    /// Контекст WebGL профиля SwiftShader на холсте `width × height`: страница видит [`declare`] (ADR 159).
+    pub fn create_context(&self, version: Version, attrs: ContextAttributes, gpu: &GpuConfig, width: u32, height: u32) -> Result<Context, Error> {
+        self.create(false, version, attrs, gpu, (width, height))
     }
 
-    /// Контекст WebGL на холсте `width × height`. Проверка согласованности с профилем
-    /// (ADR 072) — до того, как странице что-то видно.
-    pub fn create_context(
-        &self,
-        version: Version,
-        attrs: ContextAttributes,
-        gpu: &GpuConfig,
-        width: u32,
-        height: u32,
-    ) -> Result<Context, Error> {
-        let api = match version {
-            Version::WebGl1 => gpu.webgl1.clone(),
-            Version::WebGl2 => gpu.webgl2.clone(),
-        };
-        let mut context = self.open(version, attrs, api, gpu, (width, height))?;
-        context.check_profile(self, &context_attribs(version))?;
-        context.init_drawing_buffer()?;
-        Ok(context)
+    /// То же для профиля настоящей карты.
+    pub fn create_card_context(&self, version: Version, attrs: ContextAttributes, gpu: &GpuConfig, width: u32, height: u32) -> Result<Context, Error> {
+        self.create(true, version, attrs, gpu, (width, height))
     }
 
-    /// Контекст WebGL профиля настоящей карты (ADR 159): страница видит [`declare`], рисует
-    /// загруженный рендерер. Класс SwiftShader сюда не идёт — его сверяет [`Backend::create_context`].
-    pub fn create_card_context(
-        &self,
-        version: Version,
-        attrs: ContextAttributes,
-        gpu: &GpuConfig,
-        width: u32,
-        height: u32,
-    ) -> Result<Context, Error> {
-        let declared = declare(gpu);
-        let api = match version {
-            Version::WebGl1 => declared.webgl1,
-            Version::WebGl2 => declared.webgl2,
-        };
-        let Some(api) = api else {
-            return Err(Error::Backend(format!("{version:?}: declared limits are below the minimum of Chrome")));
-        };
+    fn create(&self, card: bool, version: Version, attrs: ContextAttributes, gpu: &GpuConfig, canvas_size: (u32, u32)) -> Result<Context, Error> {
         self.check_abilities(version, gpu)?;
-        let mut context = self.open(version, attrs, api, gpu, (width, height))?;
-        context.card = true;
+        let declared = declare(gpu);
+        let api = if version == Version::WebGl2 { declared.webgl2 } else { declared.webgl1 };
+        let mut context = self.open(version, attrs, api, gpu, canvas_size)?;
+        context.card = card;
         context.init_drawing_buffer()?;
         Ok(context)
     }
@@ -368,14 +315,14 @@ impl Backend {
             return Ok(());
         }
         let mismatch = |what: &str, table: String, backend: String| {
-            Err(Error::ProfileMismatch { what: format!("{version:?} {what}"), profile: table, backend })
+            Err(Error::RendererMismatch { what: format!("{version:?} {what}"), table, backend })
         };
         let mut probe = self.open(version, ContextAttributes::default(), gpu.webgl1.clone(), gpu, (1, 1))?;
         let renderer = self.angle.get_string(c::RENDERER);
         if !renderer.contains(SWIFTSHADER_DEVICE) {
             return mismatch("renderer", SWIFTSHADER_DEVICE.into(), renderer);
         }
-        let have: Vec<&'static str> = probe.registered().collect();
+        let have: Vec<&'static str> = probe.available().collect();
         let table = limits::renderer_extensions(version);
         if have != table {
             return mismatch("extensions", table.join(", "), have.join(", "));
@@ -399,7 +346,7 @@ impl Backend {
         Ok(())
     }
 
-    /// Контекст ANGLE с декодером, ещё без сверки и буфера рисования.
+    /// Контекст ANGLE с декодером, ещё без буфера рисования.
     fn open(
         &self,
         version: Version,
@@ -508,7 +455,7 @@ pub struct Context {
     ctx: EglPtr,
     version: Version,
     api: ApiConfig,
-    /// Профиль карты (ADR 159): список расширений ограничен объявленным в `api`.
+    /// Профиль карты (ADR 159): пределы расширений WebGL2, которых у профиля SwiftShader не видно ([`state_param`]).
     card: bool,
     unmasked: (String, String),
     requested: ContextAttributes,
@@ -634,69 +581,20 @@ impl Context {
         self.lost
     }
 
-    /// ADR 072: строки, пределы, точности и список расширений профиля должны быть теми, что
-    /// даёт загруженный рендерер; несовпадение — контекст не создаётся. Параметр профиля, который
-    /// нельзя сверить с рендерером, — тоже отказ.
-    fn check_profile(&mut self, backend: &Backend, attribs: &[i32]) -> Result<(), Error> {
-        let mismatch = |what: &str, profile: String, backend: String| {
-            Err(Error::ProfileMismatch { what: what.into(), profile, backend })
-        };
-        let mut anisotropy = None;
-        if self.api.params.iter().any(|(p, _)| *p == c::MAX_TEXTURE_MAX_ANISOTROPY_EXT) {
-            anisotropy = Some(backend.anisotropy(self.version, attribs)?);
-        }
-        self.make_current()?;
-        let gl = Rc::clone(&self.angle);
-        let (vendor, renderer) = (gl.get_string(c::VENDOR), gl.get_string(c::RENDERER));
-        if vendor != self.unmasked.0 {
-            return mismatch("UNMASKED_VENDOR_WEBGL", self.unmasked.0.clone(), vendor);
-        }
-        if !renderer_matches(&self.unmasked.1, &renderer) {
-            return mismatch("UNMASKED_RENDERER_WEBGL", self.unmasked.1.clone(), renderer);
-        }
-        for (pname, want) in &self.api.params {
-            let have = match (*pname, anisotropy) {
-                (c::MAX_TEXTURE_MAX_ANISOTROPY_EXT, Some(v)) => Value::Float(v),
-                _ => match device_param(*pname) {
-                    Some(get) => value_of(get, gl.get(get)),
-                    None => {
-                        return mismatch(&format!("0x{pname:04X}"), format!("{want:?}"), "not checked against the renderer".into());
-                    }
-                },
-            };
-            if &have != want {
-                return mismatch(&format!("0x{pname:04X}"), format!("{want:?}"), format!("{have:?}"));
-            }
-        }
-        for (s, shader) in [c::VERTEX_SHADER, c::FRAGMENT_SHADER].into_iter().enumerate() {
-            for (p, prec) in PRECISIONS.into_iter().enumerate() {
-                let (range_min, range_max, precision) = gl.shader_precision_format(shader, prec);
-                let have = Precision { range_min, range_max, precision };
-                if have != self.api.precisions[s][p] {
-                    let what = format!("getShaderPrecisionFormat(0x{shader:04X}, 0x{prec:04X})");
-                    return mismatch(&what, format!("{:?}", self.api.precisions[s][p]), format!("{have:?}"));
-                }
-            }
-        }
-        let have: Vec<&str> = self.registered().collect();
-        if have != self.api.extensions {
-            return mismatch("getSupportedExtensions", self.api.extensions.join(", "), have.join(", "));
-        }
-        Ok(())
-    }
-
     /// Буфер рисования нового контекста (`webgl_rendering_context_base.cc` `CreateDrawingBuffer`,
     /// `ClampedCanvasSize`; `drawing_buffer.cc` `DrawingBuffer::Initialize`): размер холста —
     /// в пределах 1..`MAX_VIEWPORT_DIMS`, дальше — [`Context::resize_framebuffer`]. Предела площади
     /// здесь у Blink нет, он только в `Reshape` ([`Context::resize`]). Мультисэмпл —
-    /// `min(4, MAX_SAMPLES)`: неявное разрешение, если ANGLE даёт
+    /// `min(4, MAX_SAMPLES)`, пределы — объявленные; неявное разрешение, если ANGLE даёт
     /// `GL_EXT_multisampled_render_to_texture` (декодер запросил его при создании), иначе явное.
     fn init_drawing_buffer(&mut self) -> Result<(), Error> {
         self.make_current()?;
         let gl = Rc::clone(&self.angle);
         let implicit = self.util.angle_has("GL_EXT_multisampled_render_to_texture");
         let max_samples = if self.requested.antialias { gl.get(Get::Int(GL_MAX_SAMPLES_ANGLE))[0] as i32 } else { 0 };
-        let samples = max_samples.min(4);
+        // `MAX_SAMPLES` есть только у WebGL2.
+        let declared = if self.version == Version::WebGl2 { self.limit(c::MAX_SAMPLES).0 } else { 4 };
+        let samples = i64::from(max_samples).min(declared).clamp(0, 4) as i32;
         self.actual.antialias = samples > 0;
         let mut b = DrawingBuffer { implicit_resolve: implicit && samples > 0, samples, ..Default::default() };
         b.fbo = gl.gen_framebuffer();
@@ -709,9 +607,9 @@ impl Context {
             b.depth_stencil = gl.gen_renderbuffer();
         }
         self.buffer = b;
-        let dims = gl.get(Get::Int2(c::MAX_VIEWPORT_DIMS));
+        let dims = self.viewport_dims();
         let (w, h) = self.canvas_size;
-        if !self.resize_framebuffer(&gl, clamp_dimension(w, dims[0] as i32), clamp_dimension(h, dims[1] as i32)) {
+        if !self.resize_framebuffer(&gl, clamp_dimension(w, dims[0]), clamp_dimension(h, dims[1])) {
             return Err(Error::Backend(format!("drawing buffer {w}x{h} is not allocated, samples {samples}, implicit {}", self.buffer.implicit_resolve)));
         }
         gl.viewport(0, 0, self.width, self.height);
@@ -722,11 +620,11 @@ impl Context {
 
     /// Размер буфера рисования — общий для создания и `Reshape` (`drawing_buffer.cc`
     /// `DrawingBuffer::ResizeFramebufferInternal`): каждая сторона не больше `MAX_TEXTURE_SIZE`
-    /// (`AdjustSize`), при неудаче выделения — [`allocate_adjusted`], новый буфер очищен
+    /// (`AdjustSize`, предел объявленный: сверх настоящего выделение не удастся), при неудаче выделения — [`allocate_adjusted`], новый буфер очищен
     /// (`ClearNewlyAllocatedFramebuffers`) и при прежнем размере; привязки страницы возвращаются.
     /// `false` — буфер не выделен (размер 0×0).
     fn resize_framebuffer(&mut self, gl: &Angle, w: i32, h: i32) -> bool {
-        let max = gl.get(Get::Int(c::MAX_TEXTURE_SIZE))[0] as i32;
+        let max = clamp_limit(self.limit(c::MAX_TEXTURE_SIZE).0);
         let mut size = Some((w.min(max), h.min(max)));
         if size != Some((self.width, self.height)) {
             let tex = gl.get(Get::Int(GL_TEXTURE_BINDING_2D))[0] as u32;
@@ -753,6 +651,10 @@ impl Context {
         }
         let es3 = self.version == Version::WebGl2;
         let b = &self.buffer;
+        // Хранилище глубины или явного мультисэмпла за объявленным пределом у Chrome — ошибка и неполный буфер кадра.
+        if (b.depth_stencil != 0 || b.resolve_fbo != 0) && i64::from(w.max(h)) > self.limit(c::MAX_RENDERBUFFER_SIZE).0 {
+            return false;
+        }
         let format = if self.requested.alpha { c::RGBA } else { GL_RGB };
         while gl.get_error() != c::NO_ERROR {}
         gl.bind_texture(GL_TEXTURE_2D, b.color);
@@ -787,7 +689,7 @@ impl Context {
     }
 
     /// Смена размера холста (`webgl_rendering_context_base.cc` `Reshape`): стороны ограничены
-    /// `min(MAX_TEXTURE_SIZE, MAX_RENDERBUFFER_SIZE)` и `MAX_VIEWPORT_DIMS`, площадь — 5760² с
+    /// объявленными `min(MAX_TEXTURE_SIZE, MAX_RENDERBUFFER_SIZE)` и `MAX_VIEWPORT_DIMS`, площадь — 5760² с
     /// сохранением пропорций; ожидающие ошибки GL переходят в порождённые; буфер рисования
     /// выделяется и очищается ([`Context::resize_framebuffer`]) и считается изменённым, состояние
     /// страницы (привязки, `viewport`, значения очистки) не меняется. Размер холста прежний —
@@ -803,10 +705,10 @@ impl Context {
         if unpack != 0 {
             gl.bind_buffer(GL_PIXEL_UNPACK_BUFFER, 0);
         }
-        let max_size = (gl.get(Get::Int(c::MAX_TEXTURE_SIZE))[0] as i32).min(gl.get(Get::Int(c::MAX_RENDERBUFFER_SIZE))[0] as i32);
-        let dims = gl.get(Get::Int2(c::MAX_VIEWPORT_DIMS));
-        let mut w = clamp_dimension(width, max_size.min(dims[0] as i32));
-        let mut h = clamp_dimension(height, max_size.min(dims[1] as i32));
+        let max_size = clamp_limit(self.limit(c::MAX_TEXTURE_SIZE).0.min(self.limit(c::MAX_RENDERBUFFER_SIZE).0));
+        let dims = self.viewport_dims();
+        let mut w = clamp_dimension(width, max_size.min(dims[0]));
+        let mut h = clamp_dimension(height, max_size.min(dims[1]));
         const MAX_AREA: i64 = 5760 * 5760;
         let area = i64::from(w) * i64::from(h);
         if area > MAX_AREA {
@@ -842,22 +744,32 @@ impl Context {
         self.actual
     }
 
-    /// Расширения, которые Blink отдаёт странице сейчас (`ExtensionSupportedAndAllowed`), в
-    /// порядке регистрации. Черновые — только с `--enable-webgl-draft-extensions`, которого у
-    /// Chrome по умолчанию нет; запросы времени (`EXT_disjoint_timer_query*`) — только при обходе
-    /// драйвера `ENABLE_WEBGL_TIMER_QUERY_EXTENSIONS`, которого у SwiftShader нет.
-    fn registered(&self) -> impl Iterator<Item = &'static str> + '_ {
-        let table = if self.version == Version::WebGl2 { extensions::WEBGL2 } else { extensions::WEBGL1 };
-        table
-            .iter()
-            .filter(|(_, kind)| *kind == Kind::Approved)
-            .map(|(name, _)| *name)
-            .filter(|n| !self.card || self.api.extensions.iter().any(|e| e == n))
-            .filter(|n| self.util.supported(n))
+    /// Расширения, которые Blink отдал бы на этом рендерере (`ExtensionSupportedAndAllowed`), в порядке
+    /// регистрации. Черновые — только с `--enable-webgl-draft-extensions`, которого у Chrome по
+    /// умолчанию нет; запросы времени (`EXT_disjoint_timer_query*`) — только при обходе драйвера
+    /// `ENABLE_WEBGL_TIMER_QUERY_EXTENSIONS`, которого у SwiftShader нет.
+    fn available(&self) -> impl Iterator<Item = &'static str> + '_ {
+        self.extension_table().iter().filter_map(|(name, _)| self.available_name(name))
     }
 
-    /// `getSupportedExtensions()`; `None` (`null`) у потерянного контекста. При создании
-    /// контекста совпадает с `profile.gpu` (иначе контекст не создаётся).
+    fn extension_table(&self) -> &'static [(&'static str, Kind)] {
+        if self.version == Version::WebGl2 { extensions::WEBGL2 } else { extensions::WEBGL1 }
+    }
+
+    fn available_name(&self, name: &str) -> Option<&'static str> {
+        let (name, _) = self.extension_table().iter().find(|(n, kind)| *n == name && *kind == Kind::Approved)?;
+        self.util.supported(name).then_some(*name)
+    }
+
+    /// Расширения страницы: объявленные профилем, в его порядке и без повторов, из доступных на рендерере.
+    /// Имя обещает методы, поэтому неподдержанное не объявляется (ADR 159).
+    fn registered(&self) -> impl Iterator<Item = &'static str> + '_ {
+        let declared = &self.api.extensions;
+        let first = declared.iter().enumerate().filter(|(i, e)| !declared[..*i].contains(e));
+        first.filter_map(|(_, e)| self.available_name(e))
+    }
+
+    /// `getSupportedExtensions()`; `None` (`null`) у потерянного контекста.
     pub fn supported_extensions(&self) -> Option<Vec<String>> {
         (!self.lost).then(|| self.registered().map(String::from).collect())
     }
@@ -966,13 +878,17 @@ impl Context {
             _ => {}
         }
         let es3 = self.version == Version::WebGl2;
+        // `DRAW_BUFFERi` за `MAX_DRAW_BUFFERS`: выше объявленного перечисления нет, выше настоящего там `NONE`.
+        let draw_buffer = i64::from(pname) - i64::from(GL_DRAW_BUFFER0);
+        let over = if (0..16).contains(&draw_buffer) { self.over(GL_MAX_DRAW_BUFFERS, draw_buffer + 1) } else { None };
         let allowed = state_param(pname, es3, self.card).filter(|(_, ext)| match ext {
+            _ if over == Some(c::INVALID_VALUE) => false,
             Gate::None => true,
             Gate::Ext(e) => self.extension_enabled(e),
             Gate::ExtOr2(e) => es3 || self.extension_enabled(e),
         });
-        // У карты предел расширения (`MAX_DRAW_BUFFERS_WEBGL`) до `getExtension` не виден; анизотропия — выше.
-        if (!self.card || allowed.is_some() || pname == c::MAX_TEXTURE_MAX_ANISOTROPY_EXT)
+        // Предел расширения (`MAX_DRAW_BUFFERS_WEBGL`) до `getExtension` не виден; анизотропия — выше.
+        if (allowed.is_some() || pname == c::MAX_TEXTURE_MAX_ANISOTROPY_EXT)
             && let Some((_, v)) = self.api.params.iter().find(|(p, _)| *p == pname)
         {
             return v.clone();
@@ -993,11 +909,12 @@ impl Context {
             // `kMaxClientWaitTimeout` WebGL2.
             GL_MAX_CLIENT_WAIT_TIMEOUT_WEBGL if es3 => return Value::Int(0),
             GL_READ_BUFFER if es3 && self.read_framebuffer == 0 => return Value::Int(i64::from(GL_BACK)),
-            p if (es3 || self.extension_enabled("WEBGL_draw_buffers")) && default_fb && (GL_DRAW_BUFFER0..GL_DRAW_BUFFER0 + 16).contains(&p) => {
-                let max = self.gl().map_or(0, |gl| gl.get(Get::Int(GL_MAX_DRAW_BUFFERS))[0] as u32);
-                if p - GL_DRAW_BUFFER0 < max {
-                    return Value::Int(if p == GL_DRAW_BUFFER0 { i64::from(GL_BACK) } else { 0 });
-                }
+            p if (es3 || self.extension_enabled("WEBGL_draw_buffers"))
+                && default_fb
+                && (GL_DRAW_BUFFER0..GL_DRAW_BUFFER0 + 16).contains(&p)
+                && i64::from(p - GL_DRAW_BUFFER0) < self.limit(GL_MAX_DRAW_BUFFERS).0 =>
+            {
+                return Value::Int(if p == GL_DRAW_BUFFER0 { i64::from(GL_BACK) } else { 0 });
             }
             _ => {}
         }
@@ -1005,6 +922,9 @@ impl Context {
             self.synthesize(c::INVALID_ENUM);
             return Value::Null;
         };
+        if over.is_some() {
+            return Value::Int(0);
+        }
         let Some(gl) = self.gl() else { return Value::Null };
         let v = match kind.0 {
             P::Bool => Value::Bool(gl.booleans::<1>(pname)[0]),
@@ -1090,6 +1010,9 @@ impl Context {
     }
 
     pub fn bind_attrib_location(&mut self, program: Program, index: u32, name: &str) {
+        if self.attrib_over(index) {
+            return;
+        }
         self.with(|gl| gl.bind_attrib_location(program.0, index, name));
     }
 
@@ -1124,10 +1047,16 @@ impl Context {
     }
 
     pub fn enable_vertex_attrib_array(&mut self, index: u32) {
+        if self.attrib_over(index) {
+            return;
+        }
         self.with(|gl| gl.enable_vertex_attrib_array(index));
     }
 
     pub fn vertex_attrib_pointer(&mut self, index: u32, size: i32, ty: u32, normalized: bool, stride: i32, offset: u32) {
+        if self.attrib_over(index) {
+            return;
+        }
         self.with(|gl| gl.vertex_attrib_pointer(index, size, ty, normalized, stride, offset as usize));
     }
 
@@ -1139,7 +1068,23 @@ impl Context {
             self.synthesize(c::INVALID_VALUE);
             return;
         }
+        // Размер сверх объявленного GL молча обрезает; между настоящим и объявленным — нехватка памяти.
+        let [max_w, max_h] = self.viewport_dims();
+        let (w, h) = (w.min(max_w), h.min(max_h));
+        let real = self.limit(c::MAX_VIEWPORT_DIMS).1;
+        if i64::from(w.max(h)) > real && i64::from(max_w.max(max_h)) > real {
+            self.decoder_error(c::OUT_OF_MEMORY);
+            return;
+        }
         self.with(|gl| gl.viewport(x, y, w, h));
+    }
+
+    /// Объявленный `MAX_VIEWPORT_DIMS`.
+    fn viewport_dims(&self) -> [i32; 2] {
+        match self.api.params.iter().find(|(p, _)| *p == c::MAX_VIEWPORT_DIMS) {
+            Some((_, Value::Ints(v))) => [v[0].max(1), v[1].max(1)],
+            _ => [clamp_limit(self.limit(c::MAX_VIEWPORT_DIMS).1); 2],
+        }
     }
 
     pub fn clear_color(&mut self, r: f32, g: f32, b: f32, a: f32) {
@@ -1692,6 +1637,9 @@ impl Context {
     }
 
     pub fn disable_vertex_attrib_array(&mut self, index: u32) {
+        if self.attrib_over(index) {
+            return;
+        }
         self.with(|gl| gl.disable_vertex_attrib_array(index));
     }
 
@@ -1909,19 +1857,20 @@ impl Context {
         self.with(|gl| gl.bind_texture(target, texture.map_or(0, |t| t.0)));
     }
 
-    /// `activeTexture`: блок за `MAX_COMBINED_TEXTURE_IMAGE_UNITS` (объявленным; профиль его не задал —
-    /// предел ANGLE) — `INVALID_ENUM`; `true` — блок сменился.
+    /// `activeTexture`: блок за объявленным `MAX_COMBINED_TEXTURE_IMAGE_UNITS` — `INVALID_ENUM`, между
+    /// настоящим и объявленным — `OUT_OF_MEMORY`; `true` — блок сменился.
     pub fn active_texture(&mut self, unit: u32) -> bool {
         if self.lost {
             return false;
         }
-        let declared = self.api.params.iter().find(|(p, _)| *p == c::MAX_COMBINED_TEXTURE_IMAGE_UNITS);
-        let max = match declared {
-            Some((_, Value::Int(v))) => *v as u32,
-            _ => self.with(|gl| gl.get(Get::Int(c::MAX_COMBINED_TEXTURE_IMAGE_UNITS))[0] as u32),
-        };
-        if unit.wrapping_sub(GL_TEXTURE0) >= max {
+        let (declared, real) = self.limit(c::MAX_COMBINED_TEXTURE_IMAGE_UNITS);
+        let n = i64::from(unit.wrapping_sub(GL_TEXTURE0));
+        if n >= declared {
             self.synthesize(c::INVALID_ENUM);
+            return false;
+        }
+        if n >= real {
+            self.decoder_error(c::OUT_OF_MEMORY);
             return false;
         }
         self.with(|gl| gl.active_texture(unit));
@@ -1929,10 +1878,16 @@ impl Context {
     }
 
     pub fn tex_parameter_i(&mut self, target: u32, pname: u32, v: i32) {
+        if self.anisotropy_over(pname, v as f32) {
+            return;
+        }
         self.with(|gl| gl.tex_parameter_i(target, pname, v));
     }
 
     pub fn tex_parameter_f(&mut self, target: u32, pname: u32, v: f32) {
+        if self.anisotropy_over(pname, v) {
+            return;
+        }
         self.with(|gl| gl.tex_parameter_f(target, pname, v));
     }
 
@@ -1950,12 +1905,15 @@ impl Context {
             return;
         }
         let internal = self.tex_internal_format(internal, ty);
+        if self.tex_image_over(target, level, w, h, |gl, level, side| gl.tex_image_2d(target, level, internal, side, side, border, format, ty, None)) {
+            return;
+        }
         // Состояние `UNPACK_*` GL не трогаем: данные уже в нужном порядке строк.
         self.with(|gl| gl.tex_image_2d(target, level, internal, w, h, border, format, ty, data));
     }
 
     /// `ConvertTexInternalFormat`: `RGBA`/`RGB` с `FLOAT` — размерный формат, в который можно рисовать. Только
-    /// WebGL1: у WebGL2 такое сочетание — ошибка (Blink отвергает до замены, здесь — ANGLE).
+    /// WebGL1: в ES 3 ANGLE этих расширений не даёт и само сочетание отвергает.
     fn tex_internal_format(&self, internal: i32, ty: u32) -> i32 {
         let (name, sized) = match u32::try_from(internal) {
             Ok(c::RGBA) => ("GL_CHROMIUM_color_buffer_float_rgba", 0x8814), // RGBA32F
@@ -1986,6 +1944,9 @@ impl Context {
     pub fn tex_image_2d_packed(&mut self, sub: Option<(i32, i32)>, target: u32, level: i32, internal: i32, w: i32, h: i32, format: u32, ty: u32, data: &[u8]) {
         let es3 = self.version == Version::WebGl2;
         let internal = self.tex_internal_format(internal, ty);
+        if sub.is_none() && self.tex_image_over(target, level, w, h, |gl, level, side| gl.tex_image_2d(target, level, internal, side, side, 0, format, ty, None)) {
+            return;
+        }
         let Some(gl) = self.gl() else { return };
         let params: &[(u32, i32)] = if es3 { &UNPACK_PARAMS } else { &UNPACK_PARAMS[..1] };
         let saved: Vec<(u32, i32)> = params
@@ -2022,6 +1983,10 @@ impl Context {
             self.synthesize(c::INVALID_VALUE);
             return;
         };
+        let probe = |gl: &Angle, level, side| gl.tex_image_2d_from_unpack_buffer(None, target, level, internal, side, side, border, format, ty, offset);
+        if sub.is_none() && self.tex_image_over(target, level, w, h, probe) {
+            return;
+        }
         self.with(|gl| gl.tex_image_2d_from_unpack_buffer(sub, target, level, internal, w, h, border, format, ty, offset));
     }
 
@@ -2162,6 +2127,9 @@ impl Context {
             return;
         }
         let internal = if self.version == Version::WebGl1 && internal == GL_DEPTH_STENCIL { GL_DEPTH24_STENCIL8 } else { internal };
+        if self.renderbuffer_over(target, internal, w, h) {
+            return;
+        }
         let Some(gl) = self.gl() else { return };
         gl.renderbuffer_storage_to(target, internal, w, h);
         if self.framebuffer != 0 {
@@ -2219,6 +2187,11 @@ pub fn fail_allocation_for_testing(on: bool) {
 /// `Clamp(size, 1, max)` Blink для стороны холста.
 fn clamp_dimension(size: u32, max: i32) -> i32 {
     i32::try_from(size).unwrap_or(i32::MAX).clamp(1, max.max(1))
+}
+
+/// Объявленный предел как сторона буфера: профиль может записать любое число.
+fn clamp_limit(max: i64) -> i32 {
+    max.clamp(1, i64::from(i32::MAX)) as i32
 }
 
 /// Выделение буфера рисования: не удалось — оба размера умножаются на `kResourceAdjustedRatio` (0.5)
@@ -2352,27 +2325,6 @@ impl Drop for Context {
 
 const PRECISIONS: [u32; 6] = [c::LOW_FLOAT, c::MEDIUM_FLOAT, c::HIGH_FLOAT, c::LOW_INT, c::MEDIUM_INT, c::HIGH_INT];
 
-/// Параметры-описания устройства, которые можно сверить с ANGLE (ADR 072).
-fn device_param(pname: u32) -> Option<Get> {
-    Some(match pname {
-        c::MAX_TEXTURE_SIZE
-        | c::MAX_CUBE_MAP_TEXTURE_SIZE
-        | c::MAX_RENDERBUFFER_SIZE
-        | c::MAX_VERTEX_ATTRIBS
-        | c::MAX_VERTEX_UNIFORM_VECTORS
-        | c::MAX_FRAGMENT_UNIFORM_VECTORS
-        | c::MAX_VARYING_VECTORS
-        | c::MAX_COMBINED_TEXTURE_IMAGE_UNITS
-        | c::MAX_VERTEX_TEXTURE_IMAGE_UNITS
-        | c::MAX_TEXTURE_IMAGE_UNITS
-        | c::MAX_SAMPLES
-        | c::MAX_3D_TEXTURE_SIZE => Get::Int(pname),
-        c::MAX_VIEWPORT_DIMS => Get::Int2(pname),
-        c::ALIASED_LINE_WIDTH_RANGE | c::ALIASED_POINT_SIZE_RANGE => Get::Float2(pname),
-        _ => return None,
-    })
-}
-
 /// Тип значения `getParameter` (как `Get*Parameter` Blink).
 #[derive(Clone, Copy)]
 enum P {
@@ -2467,87 +2419,10 @@ fn value_of(get: Get, v: Vec<f64>) -> Value {
 
 const SWIFTSHADER_DEVICE: &str = "SwiftShader Device (";
 
-/// Известные метки JIT Reactor в имени устройства SwiftShader.
-const JIT_LABELS: [&str; 2] = ["Subzero", "LLVM 10.0.0"];
-
-/// Сверка `UNMASKED_RENDERER_WEBGL` профиля с рендерером бэкенда (ADR 144). SwiftShader на
-/// ARM64 собирается с JIT Reactor LLVM, на x86 — с Subzero; единственное отличие от Chrome x86 —
-/// метка JIT в имени устройства (`SwiftShader Device (LLVM 10.0.0)` против
-/// `SwiftShader Device (Subzero)`). Измерено: растры четырёх сцен треугольника, пределы,
-/// точности и расширения побитово совпадают. Поэтому у строк, где с обеих сторон есть
-/// `SwiftShader Device (` сразу следует одна из известных меток (`JIT_LABELS`) и `)`, метки
-/// могут различаться, остальное — точно. Любая иная метка (произвольная, пустая, со скобкой)
-/// не нормализуется: строки сверяются точно. Прочие рендереры сверяются точно. Страница по-прежнему видит строку профиля.
-fn renderer_matches(profile: &str, backend: &str) -> bool {
-    if profile == backend {
-        return true;
-    }
-    match (swiftshader_split(profile), swiftshader_split(backend)) {
-        (Some(p), Some(b)) => p == b,
-        _ => false,
-    }
-}
-
-/// Строка без метки JIT: (до метки включая префикс, после закрывающей скобки метки).
-fn swiftshader_split(s: &str) -> Option<(&str, &str)> {
-    let at = s.find(SWIFTSHADER_DEVICE)? + SWIFTSHADER_DEVICE.len();
-    let tail = &s[at..];
-    let label = JIT_LABELS.iter().find(|l| {
-        tail.strip_prefix(**l).is_some_and(|r| r.starts_with(')'))
-    })?;
-    Some((&s[..at], &tail[label.len()..]))
-}
-
+#[cfg(test)]
+mod declared_tests;
 #[cfg(test)]
 mod drawing_buffer_tests;
 
 #[cfg(test)]
 mod limits_tests;
-
-#[cfg(test)]
-mod renderer_tests {
-    use super::renderer_matches;
-
-    const SUBZERO: &str = "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)";
-
-    #[test]
-    fn jit_label_is_normalized() {
-        let llvm = SUBZERO.replace("Subzero", "LLVM 10.0.0");
-        assert!(renderer_matches(SUBZERO, SUBZERO));
-        assert!(renderer_matches(SUBZERO, &llvm));
-        assert!(renderer_matches(&llvm, SUBZERO));
-    }
-
-    #[test]
-    fn other_differences_are_refused() {
-        let llvm = SUBZERO.replace("Subzero", "LLVM 10.0.0");
-        assert!(!renderer_matches(SUBZERO, &llvm.replace("0x0000C0DE", "0x0000BEEF")));
-        assert!(!renderer_matches(SUBZERO, &llvm.replace("Vulkan 1.3.0", "Vulkan 1.2.0")));
-        assert!(!renderer_matches(SUBZERO, &llvm.replace("Google,", "Other,")));
-        assert!(!renderer_matches(SUBZERO, &llvm.replace("SwiftShader driver", "other driver")));
-    }
-
-    #[test]
-    fn unknown_label_is_refused() {
-        let fake = |l: &str| SUBZERO.replace("Subzero", l);
-        for l in ["Foo", "", "Fake (GPU", "Subzero (x", "subzero"] {
-            assert!(!renderer_matches(SUBZERO, &fake(l)), "{l:?}");
-            assert!(!renderer_matches(&fake(l), SUBZERO), "{l:?}");
-        }
-        let llvm = fake("LLVM 10.0.0");
-        assert!(!renderer_matches(&llvm, &fake("Foo")));
-        let evil = "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Fake (GPU) (0x0000C0DE)), SwiftShader driver)";
-        assert!(!renderer_matches(SUBZERO, evil));
-        assert!(!renderer_matches(evil, SUBZERO));
-        assert!(renderer_matches(evil, evil));
-    }
-
-    #[test]
-    fn non_swiftshader_is_exact() {
-        let nv = "ANGLE (NVIDIA, NVIDIA GeForce RTX 3080 (Subzero), OpenGL 4.5)";
-        assert!(renderer_matches(nv, nv));
-        assert!(!renderer_matches(nv, &nv.replace("Subzero", "LLVM 10.0.0")));
-        assert!(!renderer_matches(nv, SUBZERO));
-        assert!(!renderer_matches(SUBZERO, "ANGLE (Google, Vulkan 1.3.0 (Other Device (Subzero)))"));
-    }
-}

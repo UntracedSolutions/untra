@@ -123,8 +123,8 @@ pub fn init_with_flags(v8_flags: &str) {
         v8::V8::set_flags_from_string("--no-extensible-ro-snapshot");
         FLAGS.get_or_init(|| v8_flags.to_owned());
         // Платформа по умолчанию, но задачи переднего плана — в цикл изолята
-        // (`crate::engine`), как у Blink.
-        let platform = v8::new_custom_platform(0, false, false, crate::engine::Platform).make_shared();
+        // (`crate::engine`), как у Blink, а настенные часы — `SystemTime`.
+        let platform = crate::engine::new_platform();
         v8::V8::initialize_platform(platform.clone());
         v8::V8::initialize();
         PlatformBox(platform)

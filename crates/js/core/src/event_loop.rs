@@ -25,12 +25,13 @@ use std::collections::{BinaryHeap, HashMap, HashSet, VecDeque};
 use std::marker::PhantomData;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::rc::Rc;
-use std::sync::atomic::{AtomicBool, AtomicU8, Ordering as AtomicOrdering};
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering as AtomicOrdering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 use v8::{Context, Local, PinScope, Weak, cppgc};
 
 mod idle;
+mod precise;
 
 // ---------- часы ----------
 
@@ -139,7 +140,17 @@ pub enum TaskSource {
 /// Очередь задач кадра — после очередей [`TaskSource`], в общем FIFO не-`Idle`; голодающий
 /// кадр — раньше них (ADR 125).
 const RENDERING: usize = TaskSource::Idle as usize + 1;
-const SOURCES: usize = RENDERING + 1;
+/// Созревшие задачи с задержкой всех источников, кроме `Idle` (Chrome `delayed_work_queue`), — в
+/// том же общем порядке, но не больше [`MAX_DELAYED_STARVATION_TASKS`] подряд.
+const DELAYED: usize = RENDERING + 1;
+const SOURCES: usize = DELAYED + 1;
+
+/// Очереди, где стоят таймеры окна: без задержки и созревшие.
+const TIMER_QUEUES: [usize; 2] = [TaskSource::Timer as usize, DELAYED];
+
+/// Сколько созревших задач подряд исполняется, пока ждёт задача без задержки (Chrome
+/// `kMaxDelayedStarvationTasks`, `task_queue_selector.h:171`): затем — одна без задержки.
+const MAX_DELAYED_STARVATION_TASKS: usize = 3;
 
 /// Нативная задача: `'static` замыкание без GC-ссылок (держать объект —
 /// только через `Root`). `Err` — исключение, которое уходит в обработчик
@@ -151,8 +162,8 @@ type IdleTask = Box<dyn for<'s, 'i> FnOnce(&mut Scope<'s, 'i>, Duration) -> Resu
 
 enum Work {
     Native(NativeTask),
-    /// Отменяемая задача ([`post_prioritized_task`]; [`post_cancelable_delayed_task`] — с
-    /// наступившим сроком).
+    /// Отменяемая задача ([`post_prioritized_task`]; [`post_cancelable_delayed_task`] — без
+    /// задержки или с наступившим сроком).
     Cancelable(u64, NativeTask),
     /// Задача простоя ([`post_idle_task`]).
     Idle(IdleTask),
@@ -309,6 +320,8 @@ struct TimerEntry {
     ctx: Weak<Context>,
     due: Duration,
     work: Delayed,
+    /// Точный срок (Chromium `DelayPolicy::kPrecise`), [`precise`].
+    precise: bool,
 }
 
 /// Что ждёт срока: таймер окна или нативная задача (`post_delayed_task`;
@@ -462,12 +475,89 @@ impl TimerHeap {
         self.cancelled = 0;
     }
 
+    /// Есть живая запись с точным сроком раньше `limit`. Вершина точная — без обхода.
+    fn precise_before(&mut self, limit: Duration) -> bool {
+        match self.peek() {
+            Some(top) if top.due < limit && !top.precise => {}
+            top => return top.is_some_and(|e| e.due < limit),
+        }
+        self.heap.iter().any(|e| e.precise && e.due < limit && e.live(&self.armed))
+    }
+
     fn clear(&mut self) {
         *self = TimerHeap::default();
     }
 
     fn is_empty(&mut self) -> bool {
         self.peek().is_none()
+    }
+}
+
+/// Таймеры окна в очереди ([`TIMER_QUEUES`]): без задержки они встают в [`TaskSource::Timer`]
+/// сразу, созревшие — в [`DELAYED`] из [`TimerHeap`]. Отмена — как у кучи: за O(1), мёртвая
+/// задача снимается, дойдя до начала очереди; отменённых больше половины — очередь чистится
+/// целиком.
+#[derive(Default)]
+struct QueuedTimers {
+    /// Серийные номера неотменённых таймеров очереди.
+    armed: HashSet<u64>,
+    /// Отменённые задачи, ещё стоящие в очереди.
+    cancelled: usize,
+}
+
+impl QueuedTimers {
+    fn pushed(&mut self, t: &Task) {
+        if let Work::Timer(k) = &t.work {
+            self.armed.insert(k.serial);
+        }
+    }
+
+    /// Задача вынута из очереди.
+    fn popped(&mut self, t: &Task) {
+        if let Work::Timer(k) = &t.work
+            && !self.armed.remove(&k.serial)
+        {
+            self.cancelled -= 1;
+        }
+    }
+
+    /// Таймер не отменён, контекст и владелец живы; прочие задачи очереди — живые.
+    fn live(&self, t: &Task) -> bool {
+        match &t.work {
+            Work::Timer(k) => self.armed.contains(&k.serial) && !t.ctx.is_empty() && erase(&k.owner).is_some(),
+            _ => true,
+        }
+    }
+
+    /// Отмена таймера `serial`; `false` — в очереди его нет.
+    fn cancel(&mut self, q: &mut VecDeque<Task>, serial: u64) -> bool {
+        if !self.armed.remove(&serial) {
+            return false;
+        }
+        self.cancelled += 1;
+        if self.cancelled * 2 > q.len() {
+            self.sweep(q);
+        }
+        true
+    }
+
+    /// Снимает мёртвые задачи с начала очереди.
+    fn trim(&mut self, q: &mut VecDeque<Task>) {
+        while q.front().is_some_and(|t| !self.live(t)) {
+            count_steps(1);
+            let t = q.pop_front().expect("front");
+            self.popped(&t);
+        }
+    }
+
+    /// Снимает все мёртвые задачи; счёт — заново по очереди.
+    fn sweep(&mut self, q: &mut VecDeque<Task>) {
+        count_steps(q.len());
+        q.retain(|t| self.live(t));
+        *self = QueuedTimers::default();
+        for t in q.iter() {
+            self.pushed(t);
+        }
     }
 }
 
@@ -535,6 +625,9 @@ struct Awaiting {
 pub(crate) struct Shared {
     inbox: Mutex<Inbox>,
     ready: Condvar,
+    /// Номер последней постановки: общий у задач цикла и доставок, поэтому доставка стоит в
+    /// очереди там, где пришла (Chrome `PostImmediateTaskImpl` берёт номер на потоке отправителя).
+    seq: AtomicU64,
     /// HTML «closing flag» цикла ([`TerminateHandle::close`]): задачи не исполняются
     /// и отбрасываются.
     pub(crate) closing: AtomicBool,
@@ -557,8 +650,9 @@ pub(crate) enum Delivery {
     ChannelClosed(u64),
 }
 
-/// Доставка в ящике и группа, в которой она числится «в пути».
+/// Доставка в ящике, её номер постановки и группа, в которой она числится «в пути».
 struct Item {
+    seq: u64,
     what: Delivery,
     group: Option<Arc<crate::workers::GroupInner>>,
 }
@@ -584,6 +678,7 @@ impl Shared {
         Shared {
             inbox: Mutex::new(Inbox::default()),
             ready: Condvar::new(),
+            seq: AtomicU64::new(0),
             closing: AtomicBool::new(false),
             forcing: AtomicBool::new(false),
             yielded: Arc::new(AtomicBool::new(false)),
@@ -593,6 +688,16 @@ impl Shared {
 
     fn lock(&self) -> MutexGuard<'_, Inbox> {
         self.inbox.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn next_seq(&self) -> u64 {
+        // `Relaxed`: единый порядок изменений счётчика даёт рост и уникальность, данные передаёт замок ящика.
+        self.seq.fetch_add(1, AtomicOrdering::Relaxed) + 1
+    }
+
+    /// Номер последней постановки.
+    fn last_seq(&self) -> u64 {
+        self.seq.load(AtomicOrdering::Relaxed)
     }
 
     pub(crate) fn post(&self, what: Delivery) {
@@ -607,7 +712,9 @@ impl Shared {
         if let Some(g) = &group {
             g.sent();
         }
-        inbox.items.push_back(Item { what, group });
+        // Под замком: порядок ящика — порядок номеров.
+        let seq = self.next_seq();
+        inbox.items.push_back(Item { seq, what, group });
         inbox.pokes += 1;
         drop(inbox);
         self.ready.notify_all();
@@ -927,7 +1034,11 @@ pub(crate) struct EventLoop {
     /// Очереди приоритетов ([`post_prioritized_task`]).
     prioritized: PriorityQueues,
     timers: TimerHeap,
-    seq: u64,
+    /// Таймеры окна, уже стоящие в очереди, — по номеру очереди.
+    queued_timers: [QueuedTimers; SOURCES],
+    /// Созревших задач подряд, исполненных при ждущей задаче без задержки (Chrome
+    /// `immediate_starvation_count_`).
+    delayed_run: usize,
     error_hook: ErrorHook,
     rejection_hook: RejectionHook,
     /// HTML «about-to-be-notified rejected promises list»: промис, причина и
@@ -1008,15 +1119,17 @@ impl EventLoop {
     }
 
     /// Срок кадра наступил, пока шла задача: кадр встаёт в очередь раньше задачи, которую
-    /// ставят сейчас (Blink: `BeginMainFrame` ставит поток композитора в момент тика). Таймер
-    /// со сроком раньше кадра ещё не в очереди — порядок с ним разберёт [`Self::next_task`].
+    /// ставят сейчас. Chrome: `BeginMainFrame` ставит поток композитора в момент тика
+    /// (`cc/trees/proxy_impl.cc:848`), номер — при постановке. Созревший за ту же задачу таймер
+    /// номера ещё не имеет (`task_queue_impl.cc:689` — при выборе), поэтому кадра не держит, даже
+    /// если его срок раньше тика.
     fn queue_due_frame(&mut self) {
-        let Some(due) = self.frames.due else {
+        let Some((tick, _)) = self.frames.due else {
             return;
         };
-        if due.0 <= self.now() && self.timers.peek().is_none_or(|t| due < t.order()) {
+        if tick <= self.now() {
             self.purge_frame_hook();
-            self.queue_frame(due.0);
+            self.queue_frame(tick);
         }
     }
 
@@ -1027,7 +1140,8 @@ impl EventLoop {
             queues: Default::default(),
             prioritized: Default::default(),
             timers: TimerHeap::default(),
-            seq: 0,
+            queued_timers: Default::default(),
+            delayed_run: 0,
             error_hook: default_error_hook,
             rejection_hook: default_rejection_hook,
             about_to_notify: Vec::new(),
@@ -1059,9 +1173,8 @@ impl EventLoop {
         }
     }
 
-    fn next_seq(&mut self) -> u64 {
-        self.seq += 1;
-        self.seq
+    fn next_seq(&self) -> u64 {
+        self.remote.next_seq()
     }
 
     fn now(&mut self) -> Duration {
@@ -1079,14 +1192,36 @@ impl EventLoop {
     /// В очередь с номером `queue` (источник или [`RENDERING`]). Цикл
     /// закрывается — задача отбрасывается.
     fn push_at(&mut self, queue: usize, ctx: Weak<Context>, work: Work) {
+        let seq = self.next_seq();
+        self.enqueue(queue, Task { seq, ctx, work });
+    }
+
+    /// Задача с выданным номером — в конец очереди; порядок с более поздними у доставок
+    /// восстанавливает [`Self::take_deliveries`].
+    fn enqueue(&mut self, queue: usize, task: Task) {
         if self.remote.closing() {
             return;
         }
-        let seq = self.next_seq();
-        self.queues[queue].push_back(Task { seq, ctx, work });
+        self.queued_timers[queue].pushed(&task);
+        self.queues[queue].push_back(task);
         if queue == TaskSource::Idle as usize {
             let now = self.now();
             self.idle.posted(now);
+        }
+    }
+
+    /// Задача без задержки — в очередь при постановке (Chrome `TaskQueueImpl::PostImmediateTaskImpl`,
+    /// `task_queue_impl.cc:414`); задержанная получает номер, созрев ([`Self::next_task`]). Кадр,
+    /// чей срок наступил, — раньше неё.
+    fn push_immediate(&mut self, source: TaskSource, ctx: Weak<Context>, work: Work) {
+        self.queue_due_frame();
+        self.push(source, ctx, work);
+    }
+
+    /// Снимает мёртвые таймеры с начала очереди: готовой работой они не считаются.
+    fn trim_timers(&mut self) {
+        for i in TIMER_QUEUES {
+            self.queued_timers[i].trim(&mut self.queues[i]);
         }
     }
 
@@ -1097,7 +1232,7 @@ impl EventLoop {
             now: self.now(),
             wake: self.next_due_tasks(),
             queued: !self.queues[TaskSource::Idle as usize].is_empty(),
-            seq: self.seq,
+            seq: self.remote.last_seq(),
         }
     }
 
@@ -1140,7 +1275,8 @@ impl EventLoop {
         tasks
     }
 
-    /// Пришедшие доставки — в очереди своих источников (в порядке прихода);
+    /// Пришедшие доставки — в очереди своих источников на место по номеру, полученному при
+    /// приходе ([`Shared::post`]): задачи, поставленные после прихода, уже могли встать;
     /// отброшенные ручки — обработчик с `None`. Обработчик снятого ожидания
     /// или закрытого канала (собран контекст) не ищется — значение
     /// отбрасывается. Разобранное перестаёт быть «в пути» в группе активности
@@ -1151,13 +1287,16 @@ impl EventLoop {
             return;
         }
         self.group_busy();
-        for Item { what, group } in items {
+        // Очереди, где доставка встала за более поздней задачей.
+        let mut late = [false; SOURCES];
+        for Item { seq, what, group } in items {
             match what {
                 Delivery::Remote(id, value) => {
                     if let Some(a) = self.awaiting.remove(&id) {
                         let arrival = a.arrival;
                         let task: NativeTask = Box::new(move |cx| arrival(cx, value));
-                        self.push(a.source, a.ctx, Work::Native(task));
+                        late[a.source as usize] |= self.is_late(a.source, seq);
+                        self.enqueue(a.source as usize, Task { seq, ctx: a.ctx, work: Work::Native(task) });
                     }
                 }
                 Delivery::Channel(id, value) => {
@@ -1165,7 +1304,8 @@ impl EventLoop {
                         let handler = c.handler.clone();
                         let (source, ctx) = (c.source, c.ctx.clone());
                         let task: NativeTask = Box::new(move |cx| (handler.borrow_mut())(cx, value));
-                        self.push(source, ctx, Work::Native(task));
+                        late[source as usize] |= self.is_late(source, seq);
+                        self.enqueue(source as usize, Task { seq, ctx, work: Work::Native(task) });
                     }
                 }
                 Delivery::ChannelClosed(id) => drop(self.channels.remove(&id)),
@@ -1174,6 +1314,15 @@ impl EventLoop {
                 g.received(1);
             }
         }
+        for (q, _) in self.queues.iter_mut().zip(late).filter(|(_, late)| *late) {
+            // Два возрастающих ряда: устойчивая сортировка сливает их за линейное время.
+            q.make_contiguous().sort_by_key(|t| t.seq);
+        }
+    }
+
+    /// В очереди `source` уже стоит задача, поставленная после номера `seq`.
+    fn is_late(&self, source: TaskSource, seq: u64) -> bool {
+        self.queues[source as usize].back().is_some_and(|t| t.seq > seq)
     }
 
     /// Цикл закрывается: всё, что ждёт исполнения, отбрасывается.
@@ -1184,6 +1333,7 @@ impl EventLoop {
         }
         self.prioritized.retain(|_| false);
         self.timers.clear();
+        self.queued_timers = Default::default();
         self.awaiting.clear();
         self.channels.clear();
         self.frames.requested = false;
@@ -1285,8 +1435,22 @@ impl EventLoop {
         }
     }
 
+    /// Ближайшее пробуждение требует точного ожидания (Chromium
+    /// `SequenceManagerImpl::NextWakeUpNeedsHighRes`): есть точный срок, и он раньше
+    /// ближайшего гибкого с его допуском [`precise::LEEWAY`].
+    fn needs_precise_wait(&mut self) -> bool {
+        let queued = !self.queues[TaskSource::Idle as usize].is_empty();
+        let precise_frames = self.frames.period.is_some_and(|p| p < precise::MAX_DELAY);
+        let frame = self.frames.due.map(|(d, _)| d);
+        let timer = self.timers.peek().filter(|e| !e.precise).map(|e| e.due);
+        let flexible = [timer, self.idle.due(queued), frame.filter(|_| !precise_frames)];
+        let limit = flexible.into_iter().flatten().min().map_or(Duration::MAX, |d| d.saturating_add(precise::LEEWAY));
+        frame.is_some_and(|d| precise_frames && d < limit) || self.timers.precise_before(limit)
+    }
+
     /// [`known_work`].
     fn known_work(&mut self) -> Option<Duration> {
+        self.trim_timers();
         let ready = self.engine.as_ref().is_some_and(|q| q.has_ready());
         if ready || !self.prioritized.is_empty() || self.queues.iter().any(|q| !q.is_empty()) {
             return Some(Duration::ZERO);
@@ -1300,9 +1464,10 @@ impl EventLoop {
     }
 
     /// Снимает собранные тело кадра и снятые контексты; мёртвые записи сроков
-    /// снимаются с вершины кучи (`TimerHeap::peek`), а не обходом всей кучи.
+    /// снимаются с вершины кучи (`TimerHeap::peek`) и с начала очереди, а не обходом.
     fn purge(&mut self) {
         self.purge_frame_hook();
+        self.trim_timers();
         self.detached.retain(|_, v| {
             v.retain(|d| !d.is_empty());
             !v.is_empty()
@@ -1313,8 +1478,10 @@ impl EventLoop {
     fn idle_reason(&mut self, engine: bool) -> IdleReason {
         // Очередь простоя (`requestIdleCallback`) ждёт периода простоя — это срок, не готовая задача.
         let idle_q = TaskSource::Idle as usize;
+        self.trim_timers();
         let sources: usize = self.queues.iter().enumerate().filter(|(i, _)| *i != idle_q).map(|(_, q)| q.len()).sum();
-        let tasks = sources + self.prioritized.len();
+        let cancelled: usize = self.queued_timers.iter().map(|t| t.cancelled).sum();
+        let tasks = sources - cancelled + self.prioritized.len();
         let loads = self.awaiting.len();
         if tasks > 0 || loads > 0 {
             return IdleReason::Busy { tasks, loads };
@@ -1381,10 +1548,14 @@ impl EventLoop {
                 (Some(_), _) => {
                     let e = self.timers.pop().expect("peek");
                     match e.work {
-                        Delayed::Timer(key) => self.push(TaskSource::Timer, e.ctx, Work::Timer(key)),
-                        Delayed::Native(source, f, None) => self.push(source, e.ctx, Work::Native(f)),
-                        Delayed::Native(source, f, Some(serial)) => {
-                            self.push(source, e.ctx, Work::Cancelable(serial, f))
+                        Delayed::Timer(key) => self.push_at(DELAYED, e.ctx, Work::Timer(key)),
+                        Delayed::Native(source, f, serial) => {
+                            let queue = if source == TaskSource::Idle { source as usize } else { DELAYED };
+                            let work = match serial {
+                                Some(serial) => Work::Cancelable(serial, f),
+                                None => Work::Native(f),
+                            };
+                            self.push_at(queue, e.ctx, work)
                         }
                         Delayed::Prioritized(source, continuation, f, serial) => {
                             self.push_prioritized(source, continuation, e.ctx, Work::Cancelable(serial, f))
@@ -1394,29 +1565,47 @@ impl EventLoop {
                 _ => break,
             }
         }
+        let delayed_run = std::mem::take(&mut self.delayed_run);
         // Голодающий кадр (Blink: очередь кадра — `kVeryHighPriority`,
         // `main_thread_scheduler_impl.cc:2957-2960`) — раньше задач источников.
         if self.frames.starved && !self.queues[RENDERING].is_empty() {
             return self.queues[RENDERING].pop_front();
         }
+        self.trim_timers();
         let idle = TaskSource::Idle as usize;
         let best = (0..SOURCES)
-            .filter(|&i| i != idle)
+            .filter(|&i| i != idle && i != DELAYED)
             .filter_map(|i| self.queues[i].front().map(|t| (t.seq, i)))
             .min();
-        if let Some((rank, seq, i)) = self.prioritized.best()
-            && best.is_none_or(|(s, _)| (rank, seq) < (NORMAL_RANK, s))
-        {
+        let prioritized = self.prioritized.best().filter(|&(rank, seq, _)| best.is_none_or(|(s, _)| (rank, seq) < (NORMAL_RANK, s)));
+        // Самая ранняя задача без задержки: `(ранг, номер)`.
+        let immediate = prioritized.map(|(rank, seq, _)| (rank, seq)).or(best.map(|(seq, _)| (NORMAL_RANK, seq)));
+        if let Some(seq) = self.queues[DELAYED].front().map(|t| t.seq) {
+            // Ждёт ли задача без задержки того же ранга (Chrome `ChooseWithPriority`).
+            let waiting = immediate.is_some_and(|(rank, _)| rank == NORMAL_RANK);
+            let starved = waiting && delayed_run >= MAX_DELAYED_STARVATION_TASKS;
+            if !starved && immediate.is_none_or(|i| (NORMAL_RANK, seq) < i) {
+                self.delayed_run = if waiting { delayed_run + 1 } else { 0 };
+                return self.pop_queue(DELAYED);
+            }
+        }
+        if let Some((_, _, i)) = prioritized {
             return self.prioritized.pop(i);
         }
         if let Some((_, i)) = best {
-            return self.queues[i].pop_front();
+            return self.pop_queue(i);
         }
         if !self.idle_runnable() {
             return None;
         }
         self.picked_idle = true;
         self.queues[idle].pop_front()
+    }
+
+    fn pop_queue(&mut self, queue: usize) -> Option<Task> {
+        let task = self.queues[queue].pop_front()?;
+        self.queued_timers[queue].popped(&task);
+        Some(task)
     }
 
     /// Очередь `Idle` не пуста и других готовых задач нет: шаги Blink перед выбором задачи
@@ -1454,6 +1643,8 @@ thread_local! {
     static CHECKPOINTING: Cell<bool> = const { Cell::new(false) };
     /// Идёт задача цикла (вложенный цикл запрещён).
     static RUNNING: Cell<bool> = const { Cell::new(false) };
+    /// Исполнено задач циклами потока ([`task_count_for_testing`]).
+    static TASKS: Cell<u64> = const { Cell::new(0) };
     /// Идёт задача V8 ([`run_engine_task`]): её исключения сообщает [`on_message`].
     static ENGINE_TASK: Cell<bool> = const { Cell::new(false) };
 }
@@ -1717,7 +1908,8 @@ where
 
 /// Ставит задачу в очередь `source`, когда по часам цикла пройдёт `delay` (HTML
 /// «run steps after a timeout»: без уровня вложенности и отмены): среди
-/// таймеров — по сроку, затем по постановке. Контекст — как у [`post_task`].
+/// таймеров — по сроку, затем по постановке; `delay` 0 — в очередь сразу. Контекст — как у
+/// [`post_task`].
 pub fn post_delayed_task<F>(cx: &mut Scope<'_, '_>, source: TaskSource, delay: Duration, task: F)
 where
     F: for<'s, 'i> FnOnce(&mut Scope<'s, 'i>) -> Result<(), JsValue<'s>> + 'static,
@@ -1729,9 +1921,13 @@ where
     }
     let ctx = Weak::new(s, ctx);
     let st = state(s);
+    if delay.is_zero() {
+        st.push_immediate(source, ctx, Work::Native(Box::new(task)));
+        return;
+    }
     let due = st.now().saturating_add(delay);
     let seq = st.next_seq();
-    st.timers.push(TimerEntry { seq, ctx, due, work: Delayed::Native(source, Box::new(task), None) });
+    st.timers.push(TimerEntry { seq, ctx, due, work: Delayed::Native(source, Box::new(task), None), precise: false });
 }
 
 /// Ставит задачу простоя (Blink `IdleTaskRunner::PostIdleTask`): она исполнится в периоде
@@ -1770,9 +1966,13 @@ where
     }
     let ctx = Weak::new(s, ctx);
     let st = state(s);
+    if delay.is_zero() {
+        st.push_immediate(source, ctx, Work::Cancelable(serial, Box::new(task)));
+        return TaskHandle(serial);
+    }
     let due = st.now().saturating_add(delay);
     let seq = st.next_seq();
-    st.timers.push(TimerEntry { seq, ctx, due, work: Delayed::Native(source, Box::new(task), Some(serial)) });
+    st.timers.push(TimerEntry { seq, ctx, due, work: Delayed::Native(source, Box::new(task), Some(serial)), precise: false });
     TaskHandle(serial)
 }
 
@@ -1819,7 +2019,7 @@ where
         let due = st.now().saturating_add(delay);
         let seq = st.next_seq();
         let work = Delayed::Prioritized(source, continuation, Box::new(task), serial);
-        st.timers.push(TimerEntry { seq, ctx, due, work });
+        st.timers.push(TimerEntry { seq, ctx, due, work, precise: false });
     }
     TaskHandle(serial)
 }
@@ -1857,6 +2057,9 @@ pub(crate) fn detach_context(s: &mut PinScope<'_, '_>, ctx: Local<'_, Context>) 
     let frame_dropped = frame.iter().any(|t| t.ctx == weak && matches!(t.work, Work::Frame(_)));
     for q in &mut st.queues {
         q.retain(|t| t.ctx != weak);
+    }
+    for i in TIMER_QUEUES {
+        st.queued_timers[i].sweep(&mut st.queues[i]);
     }
     st.prioritized.retain(|t| t.ctx != weak);
     st.timers.retain(|e| e.ctx != weak);
@@ -2208,7 +2411,7 @@ pub fn set_clock(rs: &mut RuntimeScope<'_, '_>, clock: impl Clock + 'static) {
     let st = state(rs.pin());
     st.purge();
     assert!(
-        st.timers.is_empty(),
+        st.timers.is_empty() && st.queued_timers.iter().all(|t| t.armed.is_empty()),
         "untra-js: смена часов при живых таймерах"
     );
     st.clock = Rc::new(clock);
@@ -2304,6 +2507,12 @@ pub fn run_one(rs: &mut RuntimeScope<'_, '_>) -> bool {
     step(rs).1
 }
 
+/// Число задач, исполненных циклами потока. Служебные задачи V8 не в счёте: срок их прихода — по
+/// настенным часам, и от хода страницы он не зависит.
+pub fn task_count_for_testing() -> u64 {
+    TASKS.get()
+}
+
 /// Шаг цикла: пришедшие задачи V8 (служебные задачи движка, исполняются попутно
 /// перед задачей страницы и задачей не считаются), затем одна готовая задача.
 /// `(исполнены задачи V8, исполнена задача)`.
@@ -2338,6 +2547,7 @@ fn step(rs: &mut RuntimeScope<'_, '_>) -> (bool, bool) {
     st.group_busy();
     let was_idle = std::mem::take(&mut st.picked_idle);
     let seen = begin();
+    TASKS.set(TASKS.get() + 1);
     let frame = run_task(p, task);
     if let Some((o, start)) = seen {
         o.did_process(start, Instant::now());
@@ -2418,7 +2628,9 @@ pub fn run_until_idle_or(
             // Ждём доставку, задачу V8, простой группы, срок таймера или предел.
             let target = due.map_or(deadline, |d| d.min(deadline));
             let shared = st.remote.clone();
+            let precise = precise::Wait::begin(cfg!(windows) && st.needs_precise_wait());
             clock.wait_until_woken(target, &Wake { shared: &shared, pokes }, real_deadline);
+            drop(precise);
             if !shared.lock().items.is_empty() || shared.pokes() != pokes {
                 continue;
             }
@@ -2474,6 +2686,7 @@ pub fn run_worker(rs: &mut RuntimeScope<'_, '_>, stop: &Stop) {
         }
         let due = st.next_due().unwrap_or(Duration::MAX);
         let clock = st.clock.clone();
+        let _precise = precise::Wait::begin(cfg!(windows) && st.needs_precise_wait());
         clock.wait_until_woken(due, &Wake { shared: &shared, pokes }, None);
     }
     let st = state(rs.pin());
@@ -2822,16 +3035,18 @@ fn start_timer<'s>(
     });
     let s = cx.pin();
     let due = state(s).now().saturating_add(interval);
-    schedule(s, &timers, id, serial, due);
+    schedule(s, &timers, id, serial, due, interval);
     id
 }
 
+/// `interval` — задержка таймера: ноль — он встаёт в очередь сейчас, а не в срок.
 fn schedule(
     s: &mut PinScope<'_, '_>,
     timers: &Gc<'_, Timers>,
     id: i32,
     serial: u64,
     due: Duration,
+    interval: Duration,
 ) {
     let ctx = s.get_current_context();
     if is_detached(s, ctx) {
@@ -2840,18 +3055,14 @@ fn schedule(
     let ctx = Weak::new(s, ctx);
     let owner = cppgc::WeakPersistent::new(&timers.raw());
     let st = state(s);
+    let key = TimerKey { owner, id, serial, due };
+    if interval.is_zero() {
+        st.push_immediate(TaskSource::Timer, ctx, Work::Timer(key));
+        return;
+    }
     let seq = st.next_seq();
-    st.timers.push(TimerEntry {
-        seq,
-        ctx,
-        due,
-        work: Delayed::Timer(TimerKey {
-            owner,
-            id,
-            serial,
-            due,
-        }),
-    });
+    let precise = interval < precise::MAX_TIMEOUT;
+    st.timers.push(TimerEntry { seq, ctx, due, work: Delayed::Timer(key), precise });
 }
 
 /// `clearTimeout`/`clearInterval`: таймер снимается и отпускает колбэк.
@@ -2861,7 +3072,10 @@ pub fn clear_timer(cx: &mut Scope<'_, '_>, timers: Gc<'_, Timers>, id: i32) {
         return;
     };
     timers.remove(cx, k);
-    state(cx.pin()).timers.cancel(serial);
+    let st = state(cx.pin());
+    if !TIMER_QUEUES.iter().any(|&i| st.queued_timers[i].cancel(&mut st.queues[i], serial)) {
+        st.timers.cancel(serial);
+    }
 }
 
 /// Уровень вложенности срабатывающего таймера у его владельца; по выходе —
@@ -2909,7 +3123,7 @@ fn fire_timer(s: &mut PinScope<'_, '_>, key: TimerKey) {
             let late = (now.saturating_sub(key.due)).as_nanos() % meta.interval.as_nanos();
             now + meta.interval - Duration::from_nanos(late as u64)
         };
-        schedule(cx.pin(), &owner, key.id, serial, next);
+        schedule(cx.pin(), &owner, key.id, serial, next, meta.interval);
     } else {
         owner.remove(cx, k);
     }
@@ -3026,12 +3240,17 @@ mod tests {
         })
     }
 
-    fn post_source(cx: &mut Scope<'_, '_>, log: &Log, source: TaskSource, id: &'static str) {
+    /// Тело задачи: пишет `id`.
+    fn write(log: &Log, id: &'static str) -> impl for<'s, 'i> FnOnce(&mut Scope<'s, 'i>) -> Result<(), JsValue<'s>> + 'static {
         let log = log.clone();
-        post_task(cx, source, move |_| {
+        move |_| {
             log.borrow_mut().push(id);
             Ok(())
-        });
+        }
+    }
+
+    fn post_source(cx: &mut Scope<'_, '_>, log: &Log, source: TaskSource, id: &'static str) {
+        post_task(cx, source, write(log, id));
     }
 
     #[test]
@@ -3082,6 +3301,320 @@ mod tests {
         assert_eq!(e.run(), "ub,before,frame,after");
     }
 
+    thread_local! {
+        /// Таймеры и журнал теста — для функций страницы ([`timer_env`]).
+        static TIMERS: RefCell<Option<crate::Root<Timers>>> = const { RefCell::new(None) };
+        static JS_LOG: RefCell<Log> = RefCell::default();
+    }
+
+    /// [`Env`] с функциями JS: `timeout(f, мс)`, `interval(f, мс)`, `clear(номер)`, `note(слово)`
+    /// и `post(слово)` — задача источника `DomManipulation`, пишущая слово.
+    fn timer_env() -> Env {
+        fn timer<'s>(cx: &mut Scope<'s, '_>, a: &Args<'s>, repeat: bool) -> Fallible<JsValue<'s>> {
+            let f = a.get(0).as_function().expect("функция");
+            let ms = a.get(1).0.int32_value(cx.pin()).unwrap_or(0);
+            let t = TIMERS.with_borrow(|t| t.as_ref().expect("Timers").get(cx));
+            let id = set_timer(cx, t, f, &[], ms, repeat);
+            Ok(JsValue(v8::Integer::new(cx.pin(), id).into()))
+        }
+        fn timeout<'s>(cx: &mut Scope<'s, '_>, a: &Args<'s>) -> Fallible<JsValue<'s>> {
+            timer(cx, a, false)
+        }
+        fn interval<'s>(cx: &mut Scope<'s, '_>, a: &Args<'s>) -> Fallible<JsValue<'s>> {
+            timer(cx, a, true)
+        }
+        fn clear<'s>(cx: &mut Scope<'s, '_>, a: &Args<'s>) -> Fallible<JsValue<'s>> {
+            let id = a.get(0).0.int32_value(cx.pin()).unwrap_or(0);
+            let t = TIMERS.with_borrow(|t| t.as_ref().expect("Timers").get(cx));
+            clear_timer(cx, t, id);
+            Ok(JsValue::undefined(cx))
+        }
+        fn word<'s>(cx: &mut Scope<'s, '_>, a: &Args<'s>) -> &'static str {
+            a.get(0).to_string_lossy(cx).leak()
+        }
+        fn note<'s>(cx: &mut Scope<'s, '_>, a: &Args<'s>) -> Fallible<JsValue<'s>> {
+            let w = word(cx, a);
+            JS_LOG.with_borrow(|l| l.borrow_mut().push(w));
+            Ok(JsValue::undefined(cx))
+        }
+        fn message<'s>(cx: &mut Scope<'s, '_>, a: &Args<'s>) -> Fallible<JsValue<'s>> {
+            let w = word(cx, a);
+            JS_LOG.with_borrow(|l| post_source(cx, l, TaskSource::DomManipulation, w));
+            Ok(JsValue::undefined(cx))
+        }
+        let mut e = Env::new();
+        JS_LOG.set(e.log.clone());
+        e.with(|cx, _| {
+            let t = Gc::new(cx, Timers::new());
+            TIMERS.set(Some(crate::Root::new(t)));
+            let fns = [
+                ("timeout", JsFunction::native(cx, timeout, "timeout", 2)),
+                ("interval", JsFunction::native(cx, interval, "interval", 2)),
+                ("clear", JsFunction::native(cx, clear, "clear", 1)),
+                ("note", JsFunction::native(cx, note, "note", 1)),
+                ("post", JsFunction::native(cx, message, "post", 1)),
+            ];
+            let s = cx.pin();
+            let global = s.get_current_context().global(s);
+            for (name, f) in fns {
+                let k = v8::String::new(s, name).unwrap();
+                global.set(s, k.into(), f.unwrap().0.into());
+            }
+        });
+        e
+    }
+
+    fn script(cx: &mut Scope<'_, '_>, src: &str) {
+        let s = cx.pin();
+        let code = v8::String::new(s, src).unwrap();
+        v8::Script::compile(s, code, None).and_then(|x| x.run(s)).expect("скрипт теста");
+    }
+
+    impl Env {
+        fn eval(&mut self, src: &str) {
+            self.with(|cx, _| script(cx, src));
+        }
+    }
+
+    impl Drop for Env {
+        /// Корень таймеров отпускается раньше изолята.
+        fn drop(&mut self) {
+            TIMERS.take();
+        }
+    }
+
+    /// Таймер без задержки стоит в очереди с постановки, с задержкой — с созревания: `t1`
+    /// созрел раньше выбора, но идёт после всего, что поставлено без задержки.
+    #[test]
+    fn zero_timeout_is_numbered_when_set() {
+        let mut e = timer_env();
+        e.eval("timeout(() => note('t1'), 1); timeout(() => note('a'), 0); post('b'); timeout(() => note('c'), 0)");
+        e.clock.advance(Duration::from_millis(5));
+        assert_eq!(e.run(), "a,b,c,t1");
+    }
+
+    /// Созревшие таймеры уступают ждущей задаче без задержки после каждых трёх (Chrome
+    /// `kMaxDelayedStarvationTasks`, `task_queue_selector.cc:172-216`; порядок снят в Chrome 157).
+    #[test]
+    fn ripe_timers_do_not_starve_immediate_tasks() {
+        let mut e = timer_env();
+        e.eval(
+            "for (let i = 1; i <= 12; i++) timeout(() => {
+               note('d' + i);
+               if (i === 1) { timeout(() => note('z1'), 0); post('z2'); timeout(() => note('z3'), 0) }
+             }, 1)",
+        );
+        e.clock.advance(Duration::from_millis(30));
+        assert_eq!(e.run(), "d1,d2,d3,d4,z1,d5,d6,d7,z2,d8,d9,d10,z3,d11,d12");
+        // Снятие созревшего: он уже в очереди.
+        e.eval("timeout(() => { note('x'); clear(y) }, 1); var y = timeout(() => note('y'), 1); timeout(() => note('w'), 1)");
+        e.clock.advance(Duration::from_millis(5));
+        assert_eq!(e.run(), "x,w");
+    }
+
+    /// Непрерывный поток задач без задержки (каждая — 1 мс) не держит ни таймер, ни кадр: оба
+    /// исполняются следующей задачей после срока.
+    #[test]
+    fn immediate_chain_does_not_starve_timers_and_frames() {
+        fn chain(cx: &mut Scope<'_, '_>, clock: VirtualClock, n: u32) {
+            post_task(cx, TaskSource::DomManipulation, move |cx| {
+                clock.advance(Duration::from_millis(1));
+                JS_LOG.with_borrow(|l| l.borrow_mut().push("."));
+                if n > 1 {
+                    chain(cx, clock, n - 1);
+                }
+                Ok(())
+            });
+        }
+        let mut e = timer_env();
+        e.with(|cx, _| {
+            glue::set_frame_period(cx.pin(), Some(Duration::from_millis(16)));
+            let ctx = cx.pin().get_current_context();
+            glue::set_frame_hook(cx.pin(), ctx, |_, _| JS_LOG.with_borrow(|l| l.borrow_mut().push("frame")));
+        });
+        e.clock.advance(Duration::from_millis(1));
+        e.rt.scope(request_frame);
+        e.eval("timeout(() => note('timer'), 5)");
+        let clock = e.clock.clone();
+        e.with(|cx, _| chain(cx, clock, 30));
+        let log = e.run();
+        let at = |w: &str| log.split(',').position(|x| x == w).expect(w);
+        // Созрел на 5-й задаче, 6-я уже стоит; кадр — на 15-й, 16-я уже стоит.
+        assert!(at("timer") <= 6 && at("frame") <= 17, "{log}");
+    }
+
+    /// За задачу созрели таймер (6 мс) и кадр (16 мс), затем поставлен таймер без задержки: кадр
+    /// стоит с тика — первым, созревший таймер получает номер при выборе — последним. Тик ещё не
+    /// наступил — кадр в свой срок. Задача короче порога голодания (100 мс).
+    #[test]
+    fn due_frame_precedes_zero_timeout_despite_ripe_timer() {
+        for (busy, want) in [(20, "frame,zero,timer"), (10, "zero,timer,frame")] {
+            let mut e = timer_env();
+            e.with(|cx, _| {
+                glue::set_frame_period(cx.pin(), Some(Duration::from_millis(16)));
+                let ctx = cx.pin().get_current_context();
+                glue::set_frame_hook(cx.pin(), ctx, |_, _| JS_LOG.with_borrow(|l| l.borrow_mut().push("frame")));
+            });
+            // Тик 0 прошёл бы сразу: заказ — после него, срок — 16 мс.
+            e.clock.advance(Duration::from_millis(1));
+            e.rt.scope(request_frame);
+            e.eval("timeout(() => note('timer'), 5)");
+            let clock = e.clock.clone();
+            e.with(|cx, _| {
+                post_task(cx, TaskSource::DomManipulation, move |cx| {
+                    clock.advance(Duration::from_millis(busy));
+                    script(cx, "timeout(() => note('zero'), 0)");
+                    Ok(())
+                });
+            });
+            assert_eq!(e.run(), want, "занято {busy} мс");
+        }
+    }
+
+    /// Повтор интервала без задержки ставится до колбэка — раньше сообщения из него; с зажимом
+    /// 4 мс (седьмой уровень) — после.
+    #[test]
+    fn zero_interval_repeat_precedes_message_from_callback() {
+        let mut e = timer_env();
+        e.eval(
+            "let n = 0; const id = interval(() => {
+               n++; note('i' + n); post('m' + n); if (n === 8) clear(id);
+             }, 0);",
+        );
+        assert_eq!(e.run(), "i1,i2,m1,i3,m2,i4,m3,i5,m4,i6,m5,m6,i7,m7,i8,m8");
+    }
+
+    /// Нативные задачи без задержки — наравне с [`post_task`]; отменяемая снимается из очереди.
+    #[test]
+    fn zero_delay_native_tasks_are_numbered_when_posted() {
+        let mut e = Env::new();
+        e.with(|cx, log| {
+            post_delayed_task(cx, TaskSource::Networking, Duration::ZERO, write(log, "a"));
+            post_source(cx, log, TaskSource::DomManipulation, "b");
+            post_cancelable_delayed_task(cx, TaskSource::Timer, Duration::ZERO, write(log, "c"));
+            let h = post_cancelable_delayed_task(cx, TaskSource::Timer, Duration::ZERO, write(log, "never"));
+            post_source(cx, log, TaskSource::DomManipulation, "d");
+            cancel_task(cx, h);
+        });
+        assert_eq!(e.run(), "a,b,c,d");
+    }
+
+    /// Снятые таймеры без задержки: очередь не растёт, работой не считаются, живые целы.
+    #[test]
+    fn cleared_zero_timeouts_leave_queue() {
+        let mut e = timer_env();
+        let queued = |e: &mut Env| e.with(|cx, _| state(cx.pin()).queues[TaskSource::Timer as usize].len());
+        e.eval("for (let i = 0; i < 10000; i++) clear(timeout(() => note('never'), 0))");
+        assert_eq!(queued(&mut e), 0);
+        assert_eq!(e.rt.scope(next_work), None);
+        // Живой в конце: мёртвых перед ним не больше половины очереди.
+        e.eval("var ids = []; for (let i = 0; i < 1000; i++) ids.push(timeout(() => note('never'), 0)); \
+                timeout(() => note('live'), 0); ids.forEach(clear)");
+        assert!(queued(&mut e) <= 2, "{}", queued(&mut e));
+        assert!(matches!(e.rt.scope(idle_reason), IdleReason::Busy { tasks: 1, loads: 0 }));
+        assert_eq!(e.run(), "live");
+        // Одна мёртвая среди живых: ни задачи, ни работы от неё нет.
+        e.eval("var a = timeout(() => note('a'), 0), b = timeout(() => note('b'), 0), c = timeout(() => note('c'), 0); clear(b)");
+        assert!(matches!(e.rt.scope(idle_reason), IdleReason::Busy { tasks: 2, loads: 0 }));
+        assert!(e.rt.scope(run_one) && e.rt.scope(run_one));
+        assert!(!e.rt.scope(has_pending));
+        assert_eq!(e.run(), "a,c");
+        // Живую забрали, мёртвая осталась одна: срока работы от неё нет.
+        e.eval("timeout(() => note('d'), 0); clear(timeout(() => note('never'), 0))");
+        assert!(e.rt.scope(run_one));
+        e.with(|cx, _| assert_eq!(known_work(cx), None));
+        assert_eq!(e.run(), "d");
+        // Снятие из колбэка и снятие контекста.
+        e.eval("timeout(() => { note('x'); clear(y) }, 0); var y = timeout(() => note('y'), 0)");
+        assert_eq!(e.run(), "x");
+        e.eval("var p = timeout(() => note('p'), 0); timeout(() => note('q'), 0); timeout(() => note('r'), 0); clear(p)");
+        e.with(|cx, _| {
+            let s = cx.pin();
+            let ctx = s.get_current_context();
+            detach_context(s, ctx);
+        });
+        assert_eq!(queued(&mut e), 0);
+        assert!(!e.rt.scope(has_pending));
+        assert_eq!(e.run(), "");
+    }
+
+    /// Доставка слова с другого потока; возвращается, когда она в ящике.
+    fn deliver(r: Remote<&'static str>, v: &'static str) {
+        std::thread::spawn(move || r.deliver(v)).join().unwrap();
+    }
+
+    fn remote_word(cx: &mut Scope<'_, '_>, log: &Log, source: TaskSource) -> Remote<&'static str> {
+        let log = log.clone();
+        remote(cx, source, move |_, v: Option<&'static str>| {
+            log.borrow_mut().push(v.unwrap_or("нет"));
+            Ok(())
+        })
+    }
+
+    /// Доставка с другого потока занимает место по приходу: и среди других источников, и среди
+    /// задач и таймеров своего, поставленных после неё в той же задаче.
+    #[test]
+    fn delivery_is_numbered_on_arrival() {
+        let mut e = Env::new();
+        e.with(|cx, log| {
+            let r = [(); 4].map(|()| remote_word(cx, log, TaskSource::Networking));
+            let [r1, r2, r3, r4] = r;
+            deliver(r1, "net1");
+            post_source(cx, log, TaskSource::DomManipulation, "msg1");
+            post_source(cx, log, TaskSource::Networking, "own1");
+            deliver(r2, "net2");
+            deliver(r3, "net3");
+            post_source(cx, log, TaskSource::Networking, "own2");
+            post_delayed_task(cx, TaskSource::Timer, Duration::ZERO, write(log, "timer"));
+            deliver(r4, "net4");
+        });
+        assert_eq!(e.run(), "net1,msg1,own1,net2,net3,own2,timer,net4");
+    }
+
+    /// Сообщение канала, отправленное внутри задачи, — между местными, поставленными до и после него.
+    #[test]
+    fn channel_messages_keep_place_among_local_tasks() {
+        let mut e = Env::new();
+        e.with(|cx, log| {
+            let l = log.clone();
+            let tx = channel(cx, TaskSource::DomManipulation, move |_, v: &'static str| {
+                l.borrow_mut().push(v);
+                Ok(())
+            });
+            let log = log.clone();
+            post_task(cx, TaskSource::DomManipulation, move |cx| {
+                post_source(cx, &log, TaskSource::DomManipulation, "a");
+                tx.send("b");
+                post_source(cx, &log, TaskSource::Networking, "c");
+                tx.send("d");
+                post_source(cx, &log, TaskSource::DomManipulation, "e");
+                Ok(())
+            });
+        });
+        assert_eq!(e.run(), "a,b,c,d,e");
+    }
+
+    /// Номера выдаются под замком: при отправке со многих потоков ящик упорядочен по номерам,
+    /// и они не повторяются.
+    #[test]
+    fn inbox_order_matches_numbers_across_threads() {
+        let shared = Shared::new();
+        std::thread::scope(|s| {
+            for _ in 0..8 {
+                s.spawn(|| {
+                    for _ in 0..2_000 {
+                        shared.post(Delivery::ChannelClosed(0));
+                        shared.next_seq();
+                    }
+                });
+            }
+        });
+        let seqs: Vec<u64> = shared.lock().items.iter().map(|i| i.seq).collect();
+        assert_eq!(seqs.len(), 16_000);
+        assert!(seqs.windows(2).all(|w| w[0] < w[1]));
+        assert_eq!(shared.last_seq(), 32_000);
+    }
+
     #[test]
     fn shared_priority_moves_queued_and_delayed_tasks() {
         let mut e = Env::new();
@@ -3125,6 +3658,65 @@ mod tests {
             post(cx, log, UV, false, 0, "ready");
             assert_eq!(known_work(cx), Some(Duration::ZERO));
         });
+    }
+
+    /// Условие точного ожидания (по исходнику Chromium 157, `NextWakeUpNeedsHighRes`): что
+    /// ждёт цикл — `t<мс>` (таймер окна), `d<мс>` (отложенная задача), `f` (кадр 16 мс).
+    #[test]
+    fn precise_wait_follows_nearest_wake_up() {
+        let needs = |work: &[(char, u64)]| {
+            let mut e = Env::new();
+            e.with(|cx, _| {
+                let timers = Gc::new(cx, Timers::new());
+                for &(kind, ms) in work {
+                    match kind {
+                        't' => {
+                            set_timer_source(cx, timers, "", ms as i32, false);
+                        }
+                        'd' => post_delayed_task(cx, TaskSource::Networking, Duration::from_millis(ms), |_| Ok(())),
+                        _ => {
+                            glue::set_frame_period(cx.pin(), Some(Duration::from_millis(ms)));
+                            let ctx = cx.pin().get_current_context();
+                            glue::set_frame_hook(cx.pin(), ctx, |_, _| ());
+                            state(cx.pin()).frames.requested = true;
+                            state(cx.pin()).schedule_frame();
+                        }
+                    }
+                }
+                state(cx.pin()).needs_precise_wait()
+            })
+        };
+        assert!(!needs(&[]));
+        assert!(needs(&[('t', 1)]));
+        assert!(needs(&[('t', 31)]));
+        assert!(!needs(&[('t', 32)]));
+        assert!(!needs(&[('d', 5)]));
+        // Гибкий срок впереди: точный позже него меньше чем на 16 мс — ожидание точное.
+        assert!(needs(&[('d', 5), ('t', 20)]));
+        assert!(!needs(&[('d', 5), ('t', 21)]));
+        assert!(needs(&[('t', 5), ('d', 1)]));
+        assert!(needs(&[('f', 16)]));
+        assert!(!needs(&[('f', 40)]));
+    }
+
+    /// Отменённый точный таймер точности не держит; повтор короткого — держит.
+    #[test]
+    fn precise_wait_ignores_cancelled_timer_and_keeps_interval() {
+        let mut e = Env::new();
+        let owner = e.with(|cx, _| {
+            let timers = Gc::new(cx, Timers::new());
+            let id = set_timer_source(cx, timers, "", 10, false);
+            set_timer_source(cx, timers, "", 100, false);
+            assert!(state(cx.pin()).needs_precise_wait());
+            clear_timer(cx, timers, id);
+            assert!(!state(cx.pin()).needs_precise_wait());
+            set_timer_source(cx, timers, "", 10, true);
+            crate::Root::new(timers)
+        });
+        e.clock.advance(Duration::from_millis(10));
+        assert!(e.rt.scope(run_one));
+        e.with(|cx, _| assert!(state(cx.pin()).needs_precise_wait()));
+        drop(owner);
     }
 
     #[test]

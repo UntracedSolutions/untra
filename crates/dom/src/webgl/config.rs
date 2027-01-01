@@ -1,81 +1,85 @@
 //! Профиль → описание GPU для `untra-webgl` (ADR 072) и загрузка ANGLE (ADR 071).
 //!
-//! Классы `profile.gpu` (ADR 072): нет снимка WebGL (`webgl`/`webgl2` = `null`, nogpu) — `null`;
-//! SwiftShader — честный рендер ANGLE + SwiftShader; «железный» GPU — `null` без загрузки ANGLE
-//! (ADR 119: его растр движок не воспроизводит). Окончательная сверка профиля с рендерером —
-//! в `Backend::create_context` (`ProfileMismatch` — тоже `null`).
+//! Контекст выбирает `untra_webgl::context_class` по классу карты и строке рендерера: `nogpu` и профиль
+//! без снимка WebGL — `null`; SwiftShader — ANGLE + SwiftShader с описанием из профиля; настоящая карта —
+//! пока `null` без загрузки ANGLE ([`available`]; контекст включит ADR 159).
 
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
-use untra_profile::types::{Gpu, Precision as ProfilePrecision, StagePrecisions, WebglContext};
-use untra_webgl::consts as c;
-use untra_webgl::{ApiConfig, Backend, GpuConfig, Precision, Value};
+use untra_profile::Profile;
+use untra_profile::types::{CanvasBackend, Gpu, GpuClass, Precision as ProfilePrecision, StagePrecisions, WebglContext};
+pub use untra_webgl::Reduced as WebglReduced;
+use untra_webgl::{ApiConfig, Backend, ContextClass, GpuConfig, Precision, Version, context_class, declare, device_limit};
 
-/// Имя устройства SwiftShader в `UNMASKED_RENDERER_WEBGL` (`ANGLE (Google, Vulkan 1.3.0
-/// (SwiftShader Device (…) (0x0000C0DE)), SwiftShader driver)`): класс GPU, который бэкенд рисует.
-const SWIFTSHADER_DEVICE: &str = "SwiftShader Device (";
-
-/// Вид значения параметра-описания устройства.
-#[derive(Clone, Copy)]
-enum Kind {
-    Int,
-    Float,
-    Ints,
-    Floats,
-}
-
-/// Параметры-описания устройства (ADR 072: пределы и диапазоны), которые крейт сверяет с ANGLE при
-/// создании контекста; остальное в снимке профиля — состояние, его вычисляет рендерер.
-const DEVICE_PARAMS: [(&str, u32, Kind); 16] = [
-    ("MAX_TEXTURE_SIZE", c::MAX_TEXTURE_SIZE, Kind::Int),
-    ("MAX_CUBE_MAP_TEXTURE_SIZE", c::MAX_CUBE_MAP_TEXTURE_SIZE, Kind::Int),
-    ("MAX_RENDERBUFFER_SIZE", c::MAX_RENDERBUFFER_SIZE, Kind::Int),
-    ("MAX_VERTEX_ATTRIBS", c::MAX_VERTEX_ATTRIBS, Kind::Int),
-    ("MAX_VERTEX_UNIFORM_VECTORS", c::MAX_VERTEX_UNIFORM_VECTORS, Kind::Int),
-    ("MAX_FRAGMENT_UNIFORM_VECTORS", c::MAX_FRAGMENT_UNIFORM_VECTORS, Kind::Int),
-    ("MAX_VARYING_VECTORS", c::MAX_VARYING_VECTORS, Kind::Int),
-    ("MAX_COMBINED_TEXTURE_IMAGE_UNITS", c::MAX_COMBINED_TEXTURE_IMAGE_UNITS, Kind::Int),
-    ("MAX_VERTEX_TEXTURE_IMAGE_UNITS", c::MAX_VERTEX_TEXTURE_IMAGE_UNITS, Kind::Int),
-    ("MAX_TEXTURE_IMAGE_UNITS", c::MAX_TEXTURE_IMAGE_UNITS, Kind::Int),
-    ("ALIASED_LINE_WIDTH_RANGE", c::ALIASED_LINE_WIDTH_RANGE, Kind::Floats),
-    ("ALIASED_POINT_SIZE_RANGE", c::ALIASED_POINT_SIZE_RANGE, Kind::Floats),
-    ("MAX_VIEWPORT_DIMS", c::MAX_VIEWPORT_DIMS, Kind::Ints),
-    ("MAX_TEXTURE_MAX_ANISOTROPY_EXT", c::MAX_TEXTURE_MAX_ANISOTROPY_EXT, Kind::Float),
-    ("MAX_SAMPLES", c::MAX_SAMPLES, Kind::Int),
-    ("MAX_3D_TEXTURE_SIZE", c::MAX_3D_TEXTURE_SIZE, Kind::Int),
-];
-
-/// Описание GPU профиля, если его класс — SwiftShader и снимки WebGL1/WebGL2 полные; иначе `None`
-/// (странице — `null`).
-pub(crate) fn gpu_config(gpu: &Gpu) -> Option<GpuConfig> {
-    let renderer = gpu.unmasked_renderer.as_deref()?;
-    if !renderer.contains(SWIFTSHADER_DEVICE) {
-        return None;
-    }
-    Some(GpuConfig {
+/// Контекст WebGL профиля и описание его GPU по полным снимкам WebGL1 и WebGL2; `None` — контекста нет.
+fn describe(gpu: &Gpu, class: Option<&GpuClass>) -> Option<(ContextClass, GpuConfig)> {
+    let kind = context_class(class.map(|c| (c.name.as_str(), c.backend == CanvasBackend::Graphite)), gpu.unmasked_renderer.as_deref())?;
+    let config = GpuConfig {
         unmasked_vendor: gpu.unmasked_vendor.clone()?,
-        unmasked_renderer: renderer.to_string(),
-        webgl1: api_config(gpu.webgl.as_ref()?)?,
-        webgl2: api_config(gpu.webgl2.as_ref()?)?,
-    })
+        unmasked_renderer: gpu.unmasked_renderer.clone()?,
+        webgl1: api_config(gpu.webgl.as_ref()?, Version::WebGl1)?,
+        webgl2: api_config(gpu.webgl2.as_ref()?, Version::WebGl2)?,
+    };
+    Some((kind, config))
 }
 
-fn api_config(snap: &WebglContext) -> Option<ApiConfig> {
-    let s = |name: &str| snap.params.get(name).and_then(|v| v.as_str()).map(String::from);
-    let mut params = Vec::new();
-    for (name, pname, kind) in DEVICE_PARAMS {
-        let Some(v) = snap.params.get(name).filter(|v| !v.is_null()) else { continue };
-        let list = v.as_array().map(|a| a.iter().map(|x| x.as_f64()).collect::<Option<Vec<f64>>>());
-        let value = match kind {
-            Kind::Int => Value::Int(v.as_i64()?),
-            Kind::Float => Value::Float(v.as_f64()?),
-            Kind::Ints => Value::Ints(list??.into_iter().map(|x| x as i32).collect()),
-            Kind::Floats => Value::Floats(list??.into_iter().map(|x| x as f32).collect()),
-        };
-        params.push((pname, value));
+/// Отдаёт ли движок странице контекст `version`. WebGL2 — `null`, пока готовы не все его методы
+/// (ADR 159 п. 8): сайт откатывается на WebGL1, а не падает на незаконченном методе.
+fn available(kind: ContextClass, version: Version) -> bool {
+    #[cfg(feature = "testing")]
+    let webgl2 = WEBGL2.get();
+    #[cfg(not(feature = "testing"))]
+    let webgl2 = false;
+    kind == ContextClass::SwiftShader && (version == Version::WebGl1 || webgl2)
+}
+
+#[cfg(feature = "testing")]
+thread_local! {
+    static WEBGL2: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Только для тестов (признак `testing`): страницы этого потока получают контекст `webgl2`.
+#[cfg(feature = "testing")]
+pub fn allow_webgl2_for_testing(on: bool) {
+    WEBGL2.set(on);
+}
+
+/// Описание GPU для контекста `version`; `None` — странице `null`.
+pub(crate) fn gpu_config(profile: &Profile, version: Version) -> Option<(ContextClass, GpuConfig)> {
+    describe(&profile.gpu, profile.gpu_class.as_ref()).filter(|(kind, _)| available(*kind, version))
+}
+
+/// Что из описания WebGL профиля работает не так, как объявлено (для `profile show`); `None` — контекста
+/// WebGL у профиля нет.
+pub fn webgl_reduced(gpu: &Gpu, class: Option<&GpuClass>) -> Option<Vec<WebglReduced>> {
+    let (kind, config) = describe(gpu, class)?;
+    let mut list = declare(&config).reduced;
+    let mut any = false;
+    for (version, api, snap) in [(Version::WebGl1, "webgl", &gpu.webgl), (Version::WebGl2, "webgl2", &gpu.webgl2)] {
+        if !available(kind, version) {
+            list.retain(|r| r.api != api);
+            list.push(WebglReduced { api, name: "getContext".into(), profile: "available".into(), works: None });
+            continue;
+        }
+        any = true;
+        // Пределы, которых движок не знает. `MAX_CLIENT_WAIT_TIMEOUT_WEBGL` — постоянная Blink.
+        let Some(snap) = snap else { continue };
+        for (name, v) in &snap.params {
+            let limit = (name.starts_with("MAX_") || name.starts_with("MIN_")) && name != "MAX_CLIENT_WAIT_TIMEOUT_WEBGL";
+            if limit && limit_of(snap, version, name).is_none() && !list.iter().any(|r| r.api == api && r.name == *name) {
+                list.push(WebglReduced { api, name: name.clone(), profile: v.to_string(), works: None });
+            }
+        }
     }
+    any.then_some(list)
+}
+
+/// Пределы устройства — все, что записаны в снимке; остальное в нём — состояние, его ведёт рендерер.
+fn api_config(snap: &WebglContext, version: Version) -> Option<ApiConfig> {
+    let s = |name: &str| snap.params.get(name).and_then(|v| v.as_str()).map(String::from);
+    let params = snap.params.keys().filter_map(|name| limit_of(snap, version, name)).collect();
     Some(ApiConfig {
         vendor: s("VENDOR")?,
         renderer: s("RENDERER")?,
@@ -85,6 +89,15 @@ fn api_config(snap: &WebglContext) -> Option<ApiConfig> {
         extensions: snap.extensions.clone(),
         precisions: [stage(&snap.shader_precisions.vertex), stage(&snap.shader_precisions.fragment)],
     })
+}
+
+fn limit_of(snap: &WebglContext, version: Version, name: &str) -> Option<(u32, untra_webgl::Value)> {
+    let v = snap.params.get(name)?;
+    let numbers: Vec<f64> = match v.as_array() {
+        Some(list) => list.iter().map(|x| x.as_f64()).collect::<Option<_>>()?,
+        None => vec![v.as_f64()?],
+    };
+    device_limit(version, name, &numbers)
 }
 
 fn stage(s: &StagePrecisions) -> [Precision; 6] {

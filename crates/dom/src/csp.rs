@@ -1085,9 +1085,10 @@ impl Policy {
     }
 }
 
-/// Политики документа (Blink `ContentSecurityPolicy::policies_`).
+/// Политики документа (Blink `ContentSecurityPolicy::policies_`), консоль и отправитель событий
+/// нарушений окна (у списка из [`policies`]).
 #[derive(Clone, Debug, Default)]
-pub struct CspList(Vec<Arc<Policy>>, Console);
+pub struct CspList(Vec<Arc<Policy>>, Console, Option<crate::csp_violation::Reporter>);
 
 impl CspList {
     pub fn is_empty(&self) -> bool {
@@ -1098,7 +1099,7 @@ impl CspList {
     /// `-Report-Only`) с self-источником `base`; ошибки разбора — в консоль.
     pub fn from_header(value: &str, enforce: bool, base: &Url, console: &Console) -> Self {
         let (p, errors) = parse_policies(value, !enforce, false, base);
-        let list = CspList(p.into_iter().map(Arc::new).collect(), console.clone());
+        let list = CspList(p.into_iter().map(Arc::new).collect(), console.clone(), None);
         for e in errors {
             console.log("error", e);
         }
@@ -1197,10 +1198,14 @@ fn console_of() -> Console {
 
 impl CspList {
     /// Нарушения в консоль страницы (Blink `ReportViolation`): уровень `error`, у report-only —
-    /// `info`.
-    pub fn report(&self, violations: &[Violation]) {
+    /// `info`; у списка окна — и событие `securitypolicyviolation` задачей окна
+    /// (`csp_violation`) с местом исполняемого сейчас скрипта.
+    pub fn report(&self, cx: &mut Scope<'_, '_>, violations: &[Violation]) {
         for v in violations {
             self.1.log(if v.report_only { "info" } else { "error" }, v.message.clone());
+        }
+        if let Some(r) = &self.2 {
+            r.send(cx, violations);
         }
     }
 }
@@ -1263,33 +1268,44 @@ pub fn take_link_attrs() -> LinkAttrs {
     LINK.take().unwrap_or_default()
 }
 
-/// Политики документа окна `w`.
+/// Политики документа окна `w`; [`CspList::report`] такого списка шлёт и события нарушений.
 pub fn policies<'s>(cx: &mut Scope<'s, '_>, w: Gc<'s, Window>) -> CspList {
+    let mut list = policies_of(cx, w);
+    if !list.is_empty() {
+        list.2 = crate::csp_violation::Reporter::new(cx, w);
+    }
+    list
+}
+
+/// Политики документа окна `w` без отправителя событий.
+fn policies_of<'s>(cx: &mut Scope<'s, '_>, w: Gc<'s, Window>) -> CspList {
     let Some(f) = w.frames_state(cx) else { return CspList::default() };
     let policies = f.csp.borrow().clone();
-    CspList(policies, console_of())
+    CspList(policies, console_of(), None)
 }
 
 /// Запрос подресурса окна `w`, который `dom` исполняет сам (`data:`), разрешён его политиками:
 /// Blink проверяет CSP (`BaseFetchContext::CheckCSPForRequest`, `base_fetch_context.cc:280`)
 /// раньше короткого пути `data:` (`:322`), а `data:` совпадает только с явной схемой `data:` в
 /// списке источников (`*` её не покрывает, `csp_source_list.cc`). `hint` — `rel=prefetch`
-/// (`AllowResourceHintRequestForPolicy`). Нарушения — в консоль страницы.
+/// (`AllowResourceHintRequestForPolicy`). Нарушения — в консоль страницы и события окна
+/// (задачи ставятся сразу, раньше задач исхода запроса).
 pub(crate) fn allow_request<'s>(cx: &mut Scope<'s, '_>, w: Gc<'s, Window>, c: &Check<'_>, hint: bool) -> bool {
-    let list = policies(cx, w);
+    let list = policies_of(cx, w);
     if list.is_empty() {
         return true;
     }
     let mut violations = Vec::new();
     let allowed = if hint { list.allow_resource_hint(c, &mut violations) } else { list.allow(c, &mut violations) };
-    list.report(&violations);
+    list.report(cx, &violations);
+    crate::csp_violation::queue(cx, w, &violations);
     allowed
 }
 
 /// Ответ [`allow_data`] для изображения без следа: нарушения никуда не попадают (кадр зрителя,
 /// [`crate::screenshot::capture_frame`]).
 pub(crate) fn data_image_allowed<'s>(cx: &mut Scope<'s, '_>, w: Gc<'s, Window>, url: &Url) -> bool {
-    policies(cx, w).allow(&Check::url(Directive::ImgSrc, url), &mut Vec::new())
+    policies_of(cx, w).allow(&Check::url(Directive::ImgSrc, url), &mut Vec::new())
 }
 
 /// Директива подресурса вида `kind` (как назначение запроса у `page`); `rel=prefetch` — `None`
@@ -1395,7 +1411,7 @@ pub(crate) fn process_meta<'s>(cx: &mut Scope<'s, '_>, meta: Gc<'s, Node>) {
     for e in errors {
         console.log("error", e);
     }
-    add(cx, w, CspList(p.into_iter().map(Arc::new).collect(), console));
+    add(cx, w, CspList(p.into_iter().map(Arc::new).collect(), console, None));
 }
 
 // ---------- содержимое `<style>` (Blink `AllowInline`, `kStyle`) ----------
@@ -1505,7 +1521,7 @@ mod tests {
 
     fn list(policy: &str, doc: &str) -> CspList {
         let (p, _) = parse_policies(policy, false, false, &Url::parse(doc).unwrap());
-        CspList(p.into_iter().map(Arc::new).collect(), Console::default())
+        CspList(p.into_iter().map(Arc::new).collect(), Console::default(), None)
     }
 
     fn allows(policy: &str, d: Directive, url: &str) -> bool {
@@ -1636,7 +1652,7 @@ mod tests {
         for s in inputs {
             for meta in [false, true] {
                 let (p, _) = parse_policies(s, false, meta, &base);
-                let l = CspList(p.into_iter().map(Arc::new).collect(), Console::default());
+                let l = CspList(p.into_iter().map(Arc::new).collect(), Console::default(), None);
                 let u = Url::parse("https://a.test/%C3%A9?x").unwrap();
                 l.allow(&Check::url(Directive::ImgSrc, &u), &mut Vec::new());
             }

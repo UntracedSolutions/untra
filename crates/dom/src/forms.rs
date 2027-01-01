@@ -479,15 +479,25 @@ fn sel_dir<'s>(cx: &mut Scope<'s, '_>, el: Gc<'s, Node>) -> u8 {
     if d != 0 {
         return d;
     }
+    no_direction_as(cx, el)
+}
+
+/// Чем читается направление `none` поля (см. [`sel_dir`]): `forward` (1) или `none` (0).
+fn no_direction_as<'s>(cx: &mut Scope<'s, '_>, el: Gc<'s, Node>) -> u8 {
     let window = Node::owner_document(el, cx).and_then(|doc| crate::node::window_of(cx, doc));
     u8::from(window.is_some_and(|w| w.profile().is_some()))
 }
 
-pub(crate) fn sel_write<'s>(cx: &mut Scope<'s, '_>, el: Gc<'s, Node>, start: u32, end: u32, dir: u8, len: u32) {
+/// Blink `TextControlElement::SetSelectionRange` (внутренний путь, без `select`): зажим по
+/// длине, `none` на платформе с направленным выделением — `forward`; `true` — выделение
+/// изменилось (`CacheSelection`: начало, конец или направление).
+pub(crate) fn sel_write<'s>(cx: &mut Scope<'s, '_>, el: Gc<'s, Node>, start: u32, end: u32, dir: u8, len: u32) -> bool {
     let end = end.min(len);
     let start = start.min(end);
+    let none_as = no_direction_as(cx, el);
+    let eff = |d: u8| if d == 0 { none_as } else { d };
     let changed = update(cx, el, |s| {
-        let changed = (s.sel_start, s.sel_end, s.sel_dir) != (start, end, dir);
+        let changed = (s.sel_start, s.sel_end, eff(s.sel_dir)) != (start, end, eff(dir));
         s.sel_start = start;
         s.sel_end = end;
         s.sel_dir = dir;
@@ -497,6 +507,16 @@ pub(crate) fn sel_write<'s>(cx: &mut Scope<'s, '_>, el: Gc<'s, Node>, start: u32
     // `FrameSelection::DidSetSelectionDeprecated` с якорем в элементе.
     if changed {
         schedule_selectionchange(cx, el);
+    }
+    changed
+}
+
+/// Blink `TextControlElement::setSelectionRangeForBinding` (путь привязок: `select()`,
+/// `selectionStart`/`End`/`Direction`, `setSelectionRange`, `setRangeText`): как
+/// [`sel_write`], при изменении — `select` в следующем кадре (`ScheduleSelectEvent`).
+fn sel_write_binding<'s>(cx: &mut Scope<'s, '_>, el: Gc<'s, Node>, start: u32, end: u32, dir: u8, len: u32) {
+    if sel_write(cx, el, start, end, dir, len) {
+        crate::rendering::enqueue_select_event(cx, el);
     }
 }
 
@@ -532,7 +552,76 @@ fn set_sel_part<'s>(
     create_shadow(cx, el);
     let cur = sel_read(cx, el, len);
     let (a, b, d) = f(cur);
-    sel_write(cx, el, a, b, d, len);
+    sel_write_binding(cx, el, a, b, d, len);
+}
+
+/// Blink `TextControlElement::setRangeText` (`text_control_element.cc:459-536`): `range` —
+/// `(start, end, mode)`, без него — текущее выделение и `preserve`. Значение записывается как
+/// `SetValue(kDispatchNoEvent, kDoNotSet)` (грязный флаг, выделение не трогается), затем
+/// выделение по режиму — путём привязок (`select` при изменении). Длины — в UTF-16.
+fn set_range_text<'s>(
+    cx: &mut Scope<'s, '_>,
+    el: Gc<'s, Node>,
+    replacement: &str,
+    range: Option<(u32, u32, untra_bindings::SelectionMode)>,
+) -> Fallible<()> {
+    use untra_bindings::SelectionMode;
+    let textarea = el.is_html_element("textarea");
+    let original = crate::text_edit::editor_text(cx, el);
+    let units: Vec<u16> = original.encode_utf16().collect();
+    let text_len = u32::try_from(units.len()).unwrap_or(u32::MAX);
+    let (sel_start, sel_end, _) = sel_read(cx, el, text_len);
+    let (start, end, mode) = range.unwrap_or((sel_start, sel_end, SelectionMode::Preserve));
+    if start > end {
+        return Err(dom_err(
+            "IndexSizeError",
+            format!("The provided start value ({start}) is larger than the provided end value ({end})."),
+        ));
+    }
+    create_shadow(cx, el);
+    let start = start.min(text_len);
+    let end = end.min(text_len);
+    let mut text = units[..start as usize].to_vec();
+    text.extend(replacement.encode_utf16());
+    text.extend_from_slice(&units[end as usize..]);
+    let text = String::from_utf16_lossy(&text);
+    // `HTMLTextAreaElement::SetValue` — переводы строк к LF; `HTMLInputElement::SetValue` —
+    // санитизация по типу.
+    let value = if textarea {
+        normalize_newlines(&text)
+    } else {
+        let ty = input_type(cx, el);
+        sanitize(cx, el, ty, text)
+    };
+    let new_len = u16len(&value);
+    update(cx, el, |s| {
+        s.dirty_value = true;
+        s.value = value;
+    });
+    let repl_len = i64::from(u16len(replacement));
+    let (start64, end64) = (i64::from(start), i64::from(end));
+    let (mut new_start, mut new_end) = (i64::from(sel_start), i64::from(sel_end));
+    match mode {
+        SelectionMode::Select => (new_start, new_end) = (start64, start64 + repl_len),
+        SelectionMode::Start => (new_start, new_end) = (start64, start64),
+        SelectionMode::End => (new_start, new_end) = (start64 + repl_len, start64 + repl_len),
+        SelectionMode::Preserve => {
+            let delta = repl_len - (end64 - start64);
+            if new_start > end64 {
+                new_start += delta;
+            } else if new_start > start64 {
+                new_start = start64;
+            }
+            if new_end > end64 {
+                new_end += delta;
+            } else if new_end > start64 {
+                new_end = start64 + repl_len;
+            }
+        }
+    }
+    let clamp = |v: i64| u32::try_from(v.max(0)).unwrap_or(u32::MAX);
+    sel_write_binding(cx, el, clamp(new_start), clamp(new_end), 0, new_len);
+    Ok(())
 }
 
 
@@ -994,7 +1083,7 @@ impl untra_bindings::HTMLInputElementMethods<Dom> for Node {
         if selectable(ty) {
             create_shadow(cx, this);
             let len = u16len(&input_value(cx, this));
-            sel_write(cx, this, 0, len, 0, len);
+            sel_write_binding(cx, this, 0, len, 0, len);
         }
     }
 
@@ -1071,8 +1160,32 @@ impl untra_bindings::HTMLInputElementMethods<Dom> for Node {
         }
         create_shadow(cx, this);
         let len = u16len(&input_value(cx, this));
-        sel_write(cx, this, start, end, dir_of(direction.as_deref().unwrap_or("")), len);
+        sel_write_binding(cx, this, start, end, dir_of(direction.as_deref().unwrap_or("")), len);
         Ok(())
+    }
+
+    /// Blink `HTMLInputElement::setRangeText`: тип без API выделения — `InvalidStateError`.
+    fn set_range_text<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, replacement: String) -> Fallible<()> {
+        let ty = input_type(cx, this);
+        if !selectable(ty) {
+            return Err(no_selection(ty));
+        }
+        set_range_text(cx, this, &replacement, None)
+    }
+
+    fn set_range_text_2<'s>(
+        this: Gc<'s, Self>,
+        cx: &mut Scope<'s, '_>,
+        replacement: String,
+        start: u32,
+        end: u32,
+        selection_mode: untra_bindings::SelectionMode,
+    ) -> Fallible<()> {
+        let ty = input_type(cx, this);
+        if !selectable(ty) {
+            return Err(no_selection(ty));
+        }
+        set_range_text(cx, this, &replacement, Some((start, end, selection_mode)))
     }
 }
 
@@ -1472,7 +1585,7 @@ impl untra_bindings::HTMLTextAreaElementMethods<Dom> for Node {
 
     fn select<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>) {
         let len = u16len(&textarea_value(cx, this));
-        sel_write(cx, this, 0, len, 0, len);
+        sel_write_binding(cx, this, 0, len, 0, len);
     }
 
     fn selection_start<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>) -> u32 {
@@ -1513,7 +1626,22 @@ impl untra_bindings::HTMLTextAreaElementMethods<Dom> for Node {
         direction: Option<String>,
     ) {
         let len = u16len(&textarea_value(cx, this));
-        sel_write(cx, this, start, end, dir_of(direction.as_deref().unwrap_or("")), len);
+        sel_write_binding(cx, this, start, end, dir_of(direction.as_deref().unwrap_or("")), len);
+    }
+
+    fn set_range_text<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, replacement: String) -> Fallible<()> {
+        set_range_text(cx, this, &replacement, None)
+    }
+
+    fn set_range_text_2<'s>(
+        this: Gc<'s, Self>,
+        cx: &mut Scope<'s, '_>,
+        replacement: String,
+        start: u32,
+        end: u32,
+        selection_mode: untra_bindings::SelectionMode,
+    ) -> Fallible<()> {
+        set_range_text(cx, this, &replacement, Some((start, end, selection_mode)))
     }
 }
 

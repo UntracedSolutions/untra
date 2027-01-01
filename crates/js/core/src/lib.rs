@@ -49,6 +49,7 @@ mod wrap;
 
 pub use callback::{Error, Fallible};
 pub use compile::{SourceOrigin, compile_function};
+pub use console_sink::{StackFrame, current_script_frame};
 pub use data::{Attachment, BufferKind, JsBuffer, Serialized, attach_to_clone, clone_attachment};
 pub use gc::{
     AnyGc, Gc, GcCell, Member, MemberVec, Root, Trace, TracedPromise, TracedRef, Visitor, WeakMember,

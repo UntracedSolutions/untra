@@ -1,6 +1,7 @@
 //! Сборка прослоек C++ `src/console_delegate.cc` (делегат консоли V8, ADR 057) и
 //! `src/access_check.cc` (проверка доступа другого происхождения, ADR 058),
 //! `src/wasm_limits.cc` (предел синхронной компиляции WebAssembly окна),
+//! `src/platform.cc` (платформа V8 с часами процесса),
 //! `src/v8_api.cc` и `src/cppgc_testing.cc` (экспорты V8 без привязки крейта `v8`,
 //! ADR 057) против заголовков и с флагами той же сборки V8, что в готовой библиотеке
 //! крейта `v8` (`librusty_v8_ptrcomp_release_<цель>.a`).
@@ -14,6 +15,7 @@ fn main() {
     println!("cargo:rerun-if-changed=src/console_delegate.cc");
     println!("cargo:rerun-if-changed=src/access_check.cc");
     println!("cargo:rerun-if-changed=src/wasm_limits.cc");
+    println!("cargo:rerun-if-changed=src/platform.cc");
     println!("cargo:rerun-if-changed=src/v8_api.cc");
     println!("cargo:rerun-if-changed=src/cppgc_testing.cc");
     println!("cargo:rerun-if-env-changed=UNTRA_V8_SRC");
@@ -34,6 +36,7 @@ fn main() {
         .file("src/console_delegate.cc")
         .file("src/access_check.cc")
         .file("src/wasm_limits.cc")
+        .file("src/platform.cc")
         .file("src/v8_api.cc");
     // Обёртка cppgc для `testing.rs` — только при признаке `testing`.
     if std::env::var_os("CARGO_FEATURE_TESTING").is_some() {

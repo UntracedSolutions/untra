@@ -107,13 +107,13 @@ impl Mcp {
         }
     }
 
-    /// Успешный вызов инструмента: `(текст, structuredContent)`.
+    /// Успешный вызов инструмента: `(текст, _meta.untra)`.
     pub(super) fn ok(&mut self, name: &str, args: Value) -> (String, Value) {
         let r = self.request("tools/call", json!({"name": name, "arguments": args}));
         let res = &r["result"];
         let text = res["content"][0]["text"].as_str().unwrap_or("").to_string();
         assert!(res.is_object() && res["isError"] != true, "{name}: {r}");
-        (text, res["structuredContent"].clone())
+        (text, res["_meta"]["untra"].clone())
     }
 
     pub(super) fn eval(&mut self, expr: &str) -> String {

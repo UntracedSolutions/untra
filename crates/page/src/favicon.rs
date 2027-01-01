@@ -139,7 +139,7 @@ fn current(cx: &mut Scope<'_, '_>, h: &Rc<RefCell<Handler>>) {
     // загрузки (статус 0), раньше смешанного содержимого (`CanRequestInternal`). `data:` выше
     // разбирается без загрузки (`ImagesFromDataUrl`) и CSP не видит.
     let csp = untra_dom::csp_policies(cx, w);
-    if !crate::csp::allow(&csp, Destination::Favicon, &url, &crate::csp::Initiator::NONE) {
+    if !crate::csp::allow(cx, &csp, Destination::Favicon, &url, &crate::csp::Initiator::NONE) {
         Load::refused(cx, w, url, "other", false);
         return downloaded(cx, h, 0, Vec::new());
     }
@@ -166,7 +166,7 @@ fn current(cx: &mut Scope<'_, '_>, h: &Rc<RefCell<Handler>>) {
     let abandon = CancelOnDrop(cancel.clone());
     let reply = Reply::to_loop(event_loop::remote(cx, TaskSource::Networking, move |cx, r: Option<LoadResult>| {
         let _abandon = abandon;
-        let r = crate::csp::checked(&csp, Destination::Favicon, r, &crate::csp::Initiator::NONE);
+        let r = crate::csp::checked(cx, &csp, Destination::Favicon, r, &crate::csp::Initiator::NONE);
         load.settle(cx, r.as_ref());
         if me.borrow().run != run {
             return Ok(());

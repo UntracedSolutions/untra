@@ -284,8 +284,9 @@ pending = ["decode"]
 
 [HTMLInputElement]
 reflect = true
-members = ["type", "value", "checked", "indeterminate", "form", "select", "selectionStart", "selectionEnd", "selectionDirection", "setSelectionRange", "willValidate", "validity", "validationMessage", "checkValidity", "reportValidity", "setCustomValidity", "autocomplete", "formAction", "width", "height", "labels", "list", "files"]
+members = ["type", "value", "checked", "indeterminate", "form", "select", "selectionStart", "selectionEnd", "selectionDirection", "setSelectionRange", "setRangeText", "willValidate", "validity", "validationMessage", "checkValidity", "reportValidity", "setCustomValidity", "autocomplete", "formAction", "width", "height", "labels", "list", "files"]
 null_ret = ["labels"]
+overloads = ["setRangeText"]
 
 [HTMLInputElement.reflect_as]
 maxLength = { limit = "non-negative", not_below = "minlength" }
@@ -533,7 +534,8 @@ members = ["content"]
 
 [HTMLTextAreaElement]
 reflect = true
-members = ["type", "defaultValue", "value", "textLength", "form", "select", "selectionStart", "selectionEnd", "selectionDirection", "setSelectionRange", "willValidate", "validity", "validationMessage", "checkValidity", "reportValidity", "setCustomValidity", "autocomplete", "labels"]
+members = ["type", "defaultValue", "value", "textLength", "form", "select", "selectionStart", "selectionEnd", "selectionDirection", "setSelectionRange", "setRangeText", "willValidate", "validity", "validationMessage", "checkValidity", "reportValidity", "setCustomValidity", "autocomplete", "labels"]
+overloads = ["setRangeText"]
 
 [HTMLTextAreaElement.reflect_as]
 maxLength = { limit = "non-negative", not_below = "minlength" }
@@ -1765,6 +1767,13 @@ members = [
 
 [CloseEvent]
 members = ["constructor", "wasClean", "code", "reason"]
+
+[SecurityPolicyViolationEvent]
+overloads = ["constructor"]
+members = [
+    "constructor", "documentURI", "referrer", "blockedURI", "violatedDirective", "effectiveDirective",
+    "originalPolicy", "disposition", "sourceFile", "statusCode", "lineNumber", "columnNumber", "sample",
+]
 
 [XMLHttpRequest]
 event_handlers = true

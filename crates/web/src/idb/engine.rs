@@ -460,16 +460,23 @@ impl IdbHost {
     /// ожидающие открытия и удаления снимаются.
     pub fn disconnect_client(&self, client: ClientId) {
         self.with(|s| {
-            let txs: Vec<TxId> = s.txs.iter().filter(|(_, t)| t.client == client).map(|(&id, _)| id).collect();
-            for tx in txs {
-                s.abort(tx, None);
-            }
-            let conns: Vec<ConnId> = s.conns.iter().filter(|(_, c)| c.client == client).map(|(&id, _)| id).collect();
+            s.clients.remove(&client);
+            // Соединение за соединением: сперва его транзакции по возрастанию номера, затем оно само
+            // (Chrome `Connection::AbortTransactionsAndClose`). Порядок самих соединений Chrome не
+            // обещает (`HeapObserverList`), здесь — порядок открытия.
+            let mut conns: Vec<ConnId> = s.conns.iter().filter(|(_, c)| c.client == client).map(|(&id, _)| id).collect();
+            conns.sort_unstable();
             for c in conns {
+                let mut txs: Vec<TxId> = s.txs.iter().filter(|(_, t)| t.conn == c).map(|(&id, _)| id).collect();
+                txs.sort_unstable();
+                for tx in txs {
+                    s.abort(tx, None);
+                }
                 s.close(c);
             }
-            let keys: Vec<(String, String)> =
+            let mut keys: Vec<(String, String)> =
                 s.origins.iter().flat_map(|(o, m)| m.keys().map(move |n| (o.clone(), n.clone()))).collect();
+            keys.sort_unstable();
             for (o, n) in keys {
                 if let Some(db) = s.origins.get_mut(&o).and_then(|m| m.get_mut(&n)) {
                     // Голову очереди (уже в работе) не снимаем: её доведёт до конца брокер.
@@ -481,7 +488,6 @@ impl IdbHost {
                 }
                 s.pump(&o, &n);
             }
-            s.clients.remove(&client);
         });
     }
 
@@ -727,7 +733,9 @@ impl Inner {
         self.origins.get_mut(origin).expect("загружен").entry(name.to_owned()).or_insert_with(|| Db::new(name))
     }
 
-    /// Очередь открытия и удаления базы (§5.1, §5.3): голова идёт, пока не ждёт.
+    /// Очередь открытия и удаления базы (§5.1, §5.3): голова идёт, пока не ждёт. Длину очереди задаёт
+    /// страница, поэтому отсюда нельзя звать то, что само зовёт `pump` (`close`, `abort`, `after`):
+    /// очередь двигает только этот цикл (Chrome `Database::RunTasks`).
     fn pump(&mut self, origin: &str, name: &str) {
         loop {
             let Some(db) = self.origins.get_mut(origin).and_then(|m| m.get_mut(name)) else { return };
@@ -751,6 +759,9 @@ impl Inner {
                         let meta = db.meta();
                         let conn = self.new_conn(client, origin, name);
                         self.send(client, Message::Opened { req, conn, meta });
+                        if !self.clients.contains_key(&client) {
+                            self.detach(conn);
+                        }
                         continue;
                     }
                     Some(ver)
@@ -785,7 +796,15 @@ impl Inner {
                     let meta = db.meta();
                     self.txs.insert(tx, t);
                     self.send(client, Message::UpgradeNeeded { req, conn, tx, old: cur, new: ver, meta });
-                    return;
+                    // Открывший ушёл: Chrome рвёт соединение апгрейда (`UpgradeTransactionStarted`), база
+                    // остаётся прежней, очередь идёт дальше.
+                    if self.clients.contains_key(&client) {
+                        return;
+                    }
+                    if let Some(t) = self.revert(tx, None) {
+                        self.settle(&t, true);
+                    }
+                    self.detach(conn);
                 }
                 None => {
                     if db.persisted {
@@ -846,11 +865,19 @@ impl Inner {
     }
 
     fn close(&mut self, conn: ConnId) {
-        let Some(c) = self.conns.get_mut(&conn) else { return };
+        if let Some((o, n)) = self.detach(conn) {
+            self.pump(&o, &n);
+        }
+    }
+
+    /// Закрыть соединение, не двигая очередь; с незавершёнными транзакциями оно лишь помечается.
+    /// Снятое — его источник и база.
+    fn detach(&mut self, conn: ConnId) -> Option<(String, String)> {
+        let c = self.conns.get_mut(&conn)?;
         c.close_pending = true;
         let (o, n) = (c.origin.clone(), c.db.clone());
         if self.txs.values().any(|t| t.conn == conn) {
-            return;
+            return None;
         }
         self.conns.remove(&conn);
         if let Some(db) = self.origins.get_mut(&o).and_then(|m| m.get_mut(&n)) {
@@ -859,11 +886,12 @@ impl Inner {
                 list.retain(|&c| c != conn);
             }
         }
-        self.pump(&o, &n);
+        Some((o, n))
     }
 
     /// §2.7.2: транзакция стартует, когда нет более ранних незавершённых с пересекающейся
-    /// областью (обе только для чтения — не мешают).
+    /// областью (обе только для чтения — не мешают). Завершённые здесь же ведёт этот цикл, не
+    /// `after`: число ждущих транзакций задаёт страница.
     fn schedule(&mut self, origin: &str, name: &str) {
         while let Some(id) = self.startable(origin, name) {
             let t = self.txs.get_mut(&id).expect("есть");
@@ -873,7 +901,8 @@ impl Inner {
                 self.run(id, req, op);
             }
             if self.txs.get(&id).is_some_and(|t| t.commit_requested) {
-                self.finish_commit(id);
+                let (t, aborted) = self.complete(id);
+                self.release(&t, aborted);
             }
         }
     }
@@ -903,23 +932,36 @@ impl Inner {
     }
 
     fn finish_commit(&mut self, tx: TxId) {
+        let (t, aborted) = self.complete(tx);
+        self.after(t, aborted);
+    }
+
+    /// Зафиксировать (бэкенд отказал — откатить): снятая транзакция и прервана ли она.
+    fn complete(&mut self, tx: TxId) -> (Tx, bool) {
         let t = &self.txs[&tx];
         if !t.changes.is_empty() {
             let strict = t.durability == Durability::Strict;
             if self.backend.commit(&t.origin, &t.db, &t.changes, strict).is_err() {
-                self.abort(tx, Some(DomError::new("UnknownError", "Internal error committing transaction.")));
-                return;
+                let error = DomError::new("UnknownError", "Internal error committing transaction.");
+                return (self.revert(tx, Some(error)).expect("есть"), true);
             }
             let (o, n) = (t.origin.clone(), t.db.clone());
             self.db_entry(&o, &n).persisted = true;
         }
         let t = self.end(tx);
         self.send(t.client, Message::Complete { tx });
-        self.after(t, false);
+        (t, false)
     }
 
     fn abort(&mut self, tx: TxId, error: Option<DomError>) {
-        let Some(t) = self.txs.get_mut(&tx) else { return };
+        if let Some(t) = self.revert(tx, error) {
+            self.after(t, true);
+        }
+    }
+
+    /// Откатить и снять транзакцию.
+    fn revert(&mut self, tx: TxId, error: Option<DomError>) -> Option<Tx> {
+        let t = self.txs.get_mut(&tx)?;
         let undo = std::mem::take(&mut t.undo);
         let (o, n) = (t.origin.clone(), t.db.clone());
         if let Some(db) = self.origins.get_mut(&o).and_then(|m| m.get_mut(&n)) {
@@ -929,7 +971,7 @@ impl Inner {
         }
         let t = self.end(tx);
         self.send(t.client, Message::Abort { tx, error });
-        self.after(t, true);
+        Some(t)
     }
 
     /// Снять транзакцию: из базы, курсоры.
@@ -946,9 +988,23 @@ impl Inner {
 
     /// После завершения: исход открытия (`versionchange`), закрытие соединения, планирование.
     fn after(&mut self, t: Tx, aborted: bool) {
-        let (o, n) = (t.origin.clone(), t.db.clone());
+        self.release(&t, aborted);
+        self.schedule(&t.origin, &t.db);
+        self.pump(&t.origin, &t.db);
+    }
+
+    /// Исход открытия и закрытие соединения, ждавшего своих транзакций.
+    fn release(&mut self, t: &Tx, aborted: bool) {
+        self.settle(t, aborted);
+        if self.conns.get(&t.conn).is_some_and(|c| c.close_pending) {
+            self.close(t.conn);
+        }
+    }
+
+    /// Исход открытия по его транзакции `versionchange`; соединение прерванного помечается к закрытию.
+    fn settle(&mut self, t: &Tx, aborted: bool) {
         if t.mode == Mode::VersionChange
-            && let Some(db) = self.origins.get_mut(&o).and_then(|m| m.get_mut(&n))
+            && let Some(db) = self.origins.get_mut(&t.origin).and_then(|m| m.get_mut(&t.db))
             && let Some(up) = db.upgrade.take()
         {
             let closing = self.conns.get(&up.conn).is_none_or(|c| c.close_pending);
@@ -959,20 +1015,15 @@ impl Inner {
                 }
                 let error = DomError::new("AbortError", "Version change transaction was aborted in upgradeneeded event handler.");
                 self.send(t.client, Message::OpenFailed { req: up.req, error });
-                self.close(up.conn);
+                if let Some(c) = self.conns.get_mut(&up.conn) {
+                    c.close_pending = true;
+                }
             } else if closing {
                 self.send(t.client, Message::OpenFailed { req: up.req, error: DomError::new("AbortError", "The connection was closed.") });
             } else {
                 let meta = db.meta();
                 self.send(t.client, Message::Opened { req: up.req, conn: up.conn, meta });
             }
-        }
-        if self.conns.get(&t.conn).is_some_and(|c| c.close_pending) {
-            self.close(t.conn);
-        }
-        if self.origins.get(&o).is_some_and(|m| m.contains_key(&n)) {
-            self.schedule(&o, &n);
-            self.pump(&o, &n);
         }
     }
 }

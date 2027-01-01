@@ -107,13 +107,13 @@ impl Mcp {
         self.send("tools/call", json!({"name": name, "arguments": args}))
     }
 
-    /// `(isError, весь текст, structuredContent)`.
+    /// `(isError, весь текст, _meta.untra)`.
     fn call_end(&mut self, id: u64) -> (bool, String, Value) {
         let r = self.recv(id);
         let res = &r["result"];
         assert!(res.is_object(), "{r}");
         let text = res["content"].as_array().unwrap().iter().filter_map(|c| c["text"].as_str()).collect::<Vec<_>>().join("\n");
-        (res["isError"] == true, text, res["structuredContent"].clone())
+        (res["isError"] == true, text, res["_meta"]["untra"].clone())
     }
 
     fn call(&mut self, name: &str, args: Value) -> (bool, String, Value) {

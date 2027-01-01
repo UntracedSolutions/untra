@@ -2,7 +2,7 @@
 //! WebAssembly, очистка `FinalizationRegistry`, шаги сборщика. В Chrome их
 //! исполняет планировщик Blink на потоке изолята (`V8PerIsolateData`, очередь
 //! задач V8) вперемешку с задачами страницы. Здесь платформа процесса —
-//! `v8::new_custom_platform`: каждую поставленную задачу она отдаёт сюда, задача
+//! прослойка `platform.cc` (ADR 057): каждую поставленную задачу она отдаёт сюда, задача
 //! ложится в очередь своего изолята и будит его цикл событий; цикл исполняет её
 //! в общем порядке задач (`event_loop`). Фоновые задачи (пул потоков) остаются
 //! у платформы V8.
@@ -15,7 +15,7 @@ use crate::event_loop::Shared;
 use std::collections::{HashMap, VecDeque};
 use std::ffi::c_void;
 use std::sync::{Arc, LazyLock, Mutex, MutexGuard, PoisonError};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 /// Платформа процесса: задачи переднего плана — в очередь изолята.
 pub(crate) struct Platform;
@@ -42,6 +42,32 @@ impl v8::PlatformImpl for Platform {
         // Платформа без задач простоя (`IdleTasksEnabled` — нет): V8 их не ставит.
         drop(task);
     }
+}
+
+unsafe extern "C" {
+    fn untra_platform_new(context: *mut c_void) -> *mut v8::Platform;
+}
+
+/// Новая платформа процесса (`platform.cc`).
+pub(crate) fn new_platform() -> v8::SharedRef<v8::Platform> {
+    // Двойной ящик — вид контекста, который ждут экспорты `PlatformImpl` крейта `v8`.
+    let imp: Box<dyn v8::PlatformImpl> = Box::new(Platform);
+    let context = Box::into_raw(Box::new(imp)).cast::<c_void>();
+    // SAFETY: контекст переходит платформе и освобождается её деструктором;
+    // прослойка отдаёт во владение новый объект `v8::Platform` (не null).
+    let platform = unsafe { v8::UniquePtr::from_raw(untra_platform_new(context)) };
+    platform.unwrap().make_shared()
+}
+
+/// Настенное время V8 (`Date.now()`), мс от эпохи с долями до микросекунды, как
+/// `base::Time` Chromium. Часы — те же, что у `performance.timeOrigin` (`SystemTime`).
+#[unsafe(no_mangle)]
+extern "C" fn untra_platform_wall_millis() -> f64 {
+    let micros = match SystemTime::now().duration_since(SystemTime::UNIX_EPOCH) {
+        Ok(d) => d.as_micros() as f64,
+        Err(e) => -(e.duration().as_micros() as f64),
+    };
+    micros / 1000.0
 }
 
 /// Очередь задач V8 одного изолята; живёт, пока жив цикл событий изолята.

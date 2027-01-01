@@ -107,7 +107,7 @@ fn mcp_lists_tools_and_fetches() {
     assert!(names.contains(&"fetch"), "{names:?}");
     assert!(names.len() == 1 || names.contains(&"navigate"), "{names:?}");
     let call = &r[2]["result"];
-    assert_eq!(call["structuredContent"]["status"], 200, "{call}");
+    assert_eq!(call["_meta"]["untra"]["status"], 200, "{call}");
     assert!(
         call["content"][0]["text"]
             .as_str()
@@ -168,8 +168,8 @@ fn mcp_fetch_of_deep_markup_keeps_the_server() {
     for (id, path) in [(2, "/deep"), (3, "/deep"), (4, "/deep"), (5, "/next")] {
         let a = r.iter().find(|a| a["id"] == id).unwrap_or_else(|| panic!("нет ответа {id}"));
         let head: String = a.to_string().chars().take(600).collect();
-        assert_eq!(a["result"]["structuredContent"]["status"], 200, "{head}");
-        assert_eq!(a["result"]["structuredContent"]["title"], format!("Page {path}"), "{head}");
+        assert_eq!(a["result"]["_meta"]["untra"]["status"], 200, "{head}");
+        assert_eq!(a["result"]["_meta"]["untra"]["title"], format!("Page {path}"), "{head}");
         if id != 4 {
             assert!(a["result"]["content"][0]["text"].as_str().unwrap().contains(&format!("bottom of {path}")), "{id}: {head}");
         }

@@ -73,7 +73,7 @@ impl untra_dom::ResourceHost for Resources {
         let guard = StreamAbandon(stop.clone());
         let mut request = request(cx, window, fetch.url, destination, fetch.cross_origin, document_policy(window));
         let csp = untra_dom::csp_policies(cx, window);
-        let allowed = crate::csp::allow(&csp, destination, &request.url, &crate::csp::Initiator::NONE);
+        let allowed = crate::csp::allow(cx, &csp, destination, &request.url, &crate::csp::Initiator::NONE);
         // Запрет CSP записи не даёт: медиа проверяет его до загрузчика ресурсов (Blink
         // `HTMLMediaElement::IsSafeToLoadURL`; замер Chrome 157).
         let record =
@@ -91,7 +91,7 @@ impl untra_dom::ResourceHost for Resources {
                     Some(None)
                 }
                 StreamMsg::Head(Ok(resp))
-                    if !crate::csp::allow_redirects(&redirects, destination, &resp, &crate::csp::Initiator::NONE) =>
+                    if !crate::csp::allow_redirects(cx, &redirects, destination, &resp, &crate::csp::Initiator::NONE) =>
                 {
                     record.finish(cx, None);
                     Some(None)
@@ -217,7 +217,7 @@ impl untra_dom::ResourceHost for Resources {
                     untra_dom::track_denied(cx, load, &e[SAME_ORIGIN_BLOCKED.len()..]);
                     return Ok(());
                 }
-                r => r.and_then(Result::ok).filter(|r| crate::csp::allow_redirects(&csp, Destination::Track, r, &initiator)),
+                r => r.and_then(Result::ok).filter(|r| crate::csp::allow_redirects(cx, &csp, Destination::Track, r, &initiator)),
             };
             done.finish(cx, r.as_ref().map(|r| (r, r.body.len() as u64)));
             untra_dom::track_done(cx, load, r.map(|r| r.body));
@@ -248,7 +248,7 @@ impl Resources {
         request.client_hints = hints(cx, window);
         let csp = untra_dom::csp_policies(cx, window);
         let Some(loader) = &self.loader else { return };
-        if !crate::csp::allow(&csp, request.destination, &request.url, initiator) {
+        if !crate::csp::allow(cx, &csp, request.destination, &request.url, initiator) {
             load.finish(cx, None);
         } else if fetchable(&request.url) || local(cx, window, &request.url) {
             loader.start(request, crate::netlog_origin::mark(cx, Some(window), "parser", None, reply));
@@ -396,7 +396,7 @@ pub(crate) fn deliver<'s>(
     let root = Root::new(window);
     reply_to(cx, window, keepalive, move |cx, r| {
         let destination = crate::csp::subresource(kind);
-        let r = r.and_then(Result::ok).filter(|r| crate::csp::allow_redirects(&csp, destination, r, &initiator));
+        let r = r.and_then(Result::ok).filter(|r| crate::csp::allow_redirects(cx, &csp, destination, r, &initiator));
         let blocked =
             r.as_ref().is_some_and(|r| r.tainting == Tainting::Opaque && !orb::allows(r.status, &r.headers, &r.body));
         // Блок ORB — ошибка сети; у назначения `empty` — ответ без тела.

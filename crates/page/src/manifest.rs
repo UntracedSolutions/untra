@@ -91,7 +91,7 @@ fn update<'s>(cx: &mut Scope<'s, '_>, w: Gc<'s, Window>, loader: &Option<Arc<dyn
     // (`content_security_policy.cc:858`); запрет — нет ни запроса, ни значка. `data:` тоже:
     // `ManifestFetcher` грузит его через `ResourceFetcher` окна (`base_fetch_context.cc:185`).
     let csp = untra_dom::csp_policies(cx, w);
-    if !crate::csp::allow(&csp, Destination::Manifest, &url, &crate::csp::Initiator::NONE) {
+    if !crate::csp::allow(cx, &csp, Destination::Manifest, &url, &crate::csp::Initiator::NONE) {
         Load::refused(cx, w, url, "link", false);
         return;
     }
@@ -120,7 +120,7 @@ fn update<'s>(cx: &mut Scope<'s, '_>, w: Gc<'s, Window>, loader: &Option<Arc<dyn
     fetch(cx, loader, request, move |cx, r| {
         // Ответ 2xx–3xx (`OnManifestFetchComplete`); сетевая ошибка и прочие коды — манифест по
         // умолчанию, значка нет. Шаги перенаправлений — по CSP постфактум (ADR 106).
-        let r = crate::csp::checked(&csp, Destination::Manifest, r, &crate::csp::Initiator::NONE);
+        let r = crate::csp::checked(cx, &csp, Destination::Manifest, r, &crate::csp::Initiator::NONE);
         load.settle(cx, r.as_ref());
         let Some(Ok(resp)) = r else { return };
         if !(200..400).contains(&resp.status) {
@@ -195,7 +195,7 @@ fn icon_request(
         return;
     }
     let w = policy.window.get(cx);
-    if !crate::csp::allow(csp, Destination::Image, &url, &crate::csp::Initiator::NONE) {
+    if !crate::csp::allow(cx, csp, Destination::Image, &url, &crate::csp::Initiator::NONE) {
         Load::refused(cx, w, url, "other", false);
         return;
     }
@@ -205,7 +205,7 @@ fn icon_request(
     // Загрузчик значка имени инициатора не задаёт — `other`.
     let load = Load::new(cx, Some(w), &request, "other", false);
     fetch(cx, loader, request, move |cx, r| {
-        let r = crate::csp::checked(&csp, Destination::Image, r, &crate::csp::Initiator::NONE);
+        let r = crate::csp::checked(cx, &csp, Destination::Image, r, &crate::csp::Initiator::NONE);
         load.settle(cx, r.as_ref());
     });
 }

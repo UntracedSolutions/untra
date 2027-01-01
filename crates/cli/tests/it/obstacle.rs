@@ -185,12 +185,12 @@ impl Mcp {
         }
     }
 
-    /// `(isError, текст, structuredContent)`.
+    /// `(isError, текст, _meta.untra)`.
     fn call(&mut self, name: &str, args: Value) -> (bool, String, Value) {
         let r = self.request("tools/call", json!({"name": name, "arguments": args}));
         let res = &r["result"];
         assert!(res.is_object(), "{r}");
-        (res["isError"] == true, res["content"][0]["text"].as_str().unwrap_or("").to_string(), res["structuredContent"].clone())
+        (res["isError"] == true, res["content"][0]["text"].as_str().unwrap_or("").to_string(), res["_meta"]["untra"].clone())
     }
 }
 

@@ -17,6 +17,8 @@ const FRAMES_SHOWN: usize = 100;
 const FRAME_CHARS: usize = 500;
 /// Символов всех сообщений консоли в одном структурном ответе.
 const CONSOLE_TOTAL: usize = 20_000;
+/// То же в тексте ответа; одному сообщению — не меньше [`LINE_CHARS`].
+const CONSOLE_TEXT: usize = 10_000;
 /// Номер сеанса в записях: у сервера он один.
 const SESSION: u64 = 1;
 
@@ -528,6 +530,7 @@ pub(crate) fn frames(r: &NetRequest, list: &[SocketFrame], max: usize) -> (Strin
         text.push_str(&format!("\n[the last {FRAMES_SHOWN} of {} kept; save_to with part=frames writes all]", list.len()));
     }
     let mut meta = Vec::new();
+    let mut shortened = false;
     let max = fair(list[skipped..].iter().map(frame_len), max);
     for f in &list[skipped..] {
         let dir = if f.sent { "sent" } else { "received" };
@@ -537,7 +540,10 @@ pub(crate) fn frames(r: &NetRequest, list: &[SocketFrame], max: usize) -> (Strin
                 (op, b) => format!("{} ({} bytes)", control(op).unwrap_or_default(), b.len()),
             },
             Body::Bytes(b) | Body::Truncated { kept: b, .. } => match body_text(b, None).filter(|_| f.opcode != 2) {
-                Some(t) => cut(&t, FRAME_CHARS),
+                Some(t) => {
+                    shortened |= t.chars().nth(FRAME_CHARS).is_some();
+                    cut(&t, FRAME_CHARS)
+                }
                 None => format!("(binary, {} bytes)", b.len()),
             },
             Body::File { path, len } => format!("({len} bytes in {})", path.display()),
@@ -547,8 +553,8 @@ pub(crate) fn frames(r: &NetRequest, list: &[SocketFrame], max: usize) -> (Strin
         // Файл здесь не читается: ошибки быть не может.
         meta.extend(frame_json(r, f, Some(max)));
     }
-    if meta.iter().any(|f| f["truncated"] == true) {
-        text.push_str("\n[some frames are cut in the structured answer: truncated, whole length in size; raise max_chars, or call part=frames with save_to]");
+    if shortened || meta.iter().any(|f| f["truncated"] == true) {
+        text.push_str("\n[some frames are cut; call part=frames with save_to to get them whole]");
     }
     (text, json!(meta))
 }
@@ -579,14 +585,17 @@ pub(crate) fn console(all: &[ConsoleItem], filter: Option<&str>, level: Option<&
         .collect();
     let from = from.min(hits.len());
     let end = (from + limit).min(hits.len());
+    let next = all.last().map_or(mark, |last| last.id);
     let mut text = format!("messages: {}", all.len());
     if needle.is_some() || level.is_some() {
         text.push_str(&format!(", matching: {}", hits.len()));
     }
+    text.push_str(&format!("; next since: {next}"));
     let mut shown = Vec::new();
-    let max = fair(hits[from..end].iter().map(|m| m.text.chars().count()), CONSOLE_TOTAL);
+    let lens = || hits[from..end].iter().map(|m| m.text.chars().count());
+    let (max, line) = (fair(lens(), CONSOLE_TOTAL), fair(lens(), CONSOLE_TEXT).max(LINE_CHARS));
     for m in &hits[from..end] {
-        text.push_str(&format!("\n#{} [{}] {}", m.id, level_name(m.level), cut(&m.text, LINE_CHARS)));
+        text.push_str(&format!("\n#{} [{}] {}", m.id, level_name(m.level), cut(&m.text, line)));
         if let Some(at) = &m.at {
             // Место без строки — адрес ресурса в сообщении браузера, а не место вызова.
             text.push_str(&if at.line == 0 { format!(" {}", place(at)) } else { format!(" ({})", place(at)) });
@@ -616,7 +625,10 @@ pub(crate) fn console(all: &[ConsoleItem], filter: Option<&str>, level: Option<&
         }
         shown.push(v);
     }
-    let mut meta = json!({"total": all.len(), "matching": hits.len(), "messages": shown, "next_since": all.last().map_or(mark, |last| last.id)});
+    let mut meta = json!({"total": all.len(), "matching": hits.len(), "messages": shown, "next_since": next});
+    if lens().any(|n| n > line) {
+        text.push_str(&format!("\n[messages longer than {line} characters are cut; a smaller limit, or filter, shows more of each]"));
+    }
     if end < hits.len() {
         text.push_str(&format!("\n[{} more; next_cursor: {end}]", hits.len() - end));
         meta["next_cursor"] = json!(end);
@@ -853,7 +865,7 @@ pub(crate) mod tests {
         let r = console(&all, None, None, 20, 0, 7);
         assert_eq!(
             text(&r),
-            "messages: 3\n#1 [log] m1 (https://a.test/a.js:1:7)\n#2 [error] m2 (https://a.test/a.js:2:7)\n    at inner (https://a.test/a.js:2:7)\n    at <anonymous> (https://a.test/a.js:9:7)\n#3 [error] m3"
+            "messages: 3; next since: 3\n#1 [log] m1 (https://a.test/a.js:1:7)\n#2 [error] m2 (https://a.test/a.js:2:7)\n    at inner (https://a.test/a.js:2:7)\n    at <anonymous> (https://a.test/a.js:9:7)\n#3 [error] m3"
         );
         let m = r.structured_content.unwrap();
         assert_eq!((&m["messages"][1]["line"], &m["messages"][1]["stack"][1]["line"], &m["messages"][2]["url"]), (&json!(2), &json!(9), &Value::Null));
@@ -867,5 +879,22 @@ pub(crate) mod tests {
             assert_eq!(m["text"].as_str().unwrap().len(), CONSOLE_TOTAL);
         }
         assert_eq!(console(&all, Some("M2"), Some("error"), 20, 0, 7).structured_content.unwrap()["matching"], 1);
+        // Отметка видна в тексте и при отборе (по всем, а не по показанным), и у пустого списка.
+        assert!(text(&console(&all, Some("M2"), None, 20, 0, 7)).starts_with("messages: 3, matching: 1; next since: 3\n#2 "));
+        assert_eq!(text(&console(&[], None, None, 20, 0, 7)), "messages: 0; next since: 7");
+    }
+
+    /// Длинное сообщение видно в тексте целиком, когда их немного; обрезанное названо и достаётся меньшим `limit`.
+    #[test]
+    fn long_console_messages_can_be_read_whole() {
+        let item = |id| ConsoleItem {
+            id, tab: 0, document: 1, kind: "console", level: "error", method: None, text: format!("{}cause{id}", "x".repeat(1900)), at: None, stack: Vec::new(), time_us: None,
+        };
+        let all: Vec<ConsoleItem> = (1..=20).map(item).collect();
+        let few = text(&console(&all[..3], None, None, 20, 0, 0));
+        assert!(few.contains("cause1") && few.contains("cause3") && !few.contains("are cut"), "{few}");
+        let many = text(&console(&all, None, None, 20, 0, 0));
+        assert!(!many.contains("cause") && many.contains("[messages longer than 500 characters are cut; a smaller limit"), "{many}");
+        assert!(text(&console(&all, None, None, 1, 19, 0)).contains("cause20"));
     }
 }

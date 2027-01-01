@@ -443,7 +443,7 @@ const LOG: &str = "<script>r = []; log = x => r.push(x);
     let n = 0; requestAnimationFrame(function f(t) { log('raf ' + t + ' ' + document.documentElement.offsetWidth); if (++n < 5) requestAnimationFrame(f) });
   });</script>";
 
-/// Отчёты CSP: события `securitypolicyviolation` у движка пока нет (долг, `dom/SPEC.md`), есть консоль.
+/// Отчёты CSP в консоли страницы.
 fn refusals(p: &Page) -> String {
     p.console_log().iter().filter(|m| m.text.contains("Content Security Policy")).map(|m| format!("{} {}", m.seq, m.text)).collect()
 }

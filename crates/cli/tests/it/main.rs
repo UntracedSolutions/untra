@@ -75,6 +75,7 @@ mod profile_default;
 mod profile_new;
 mod obstacle;
 mod profile_persist;
+mod profile_read;
 mod proxy;
 mod proxy_auth_log;
 mod raster_arch;

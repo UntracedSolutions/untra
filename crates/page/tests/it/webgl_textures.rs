@@ -6,7 +6,7 @@
 
 use super::canvas_origin_clean::check_with;
 use super::webgl_api::{ev, page};
-use super::webgl_triangle::{angle, swiftshader_profile};
+use super::webgl_triangle::{angle_webgl2, swiftshader_profile};
 
 /// `tex(gl)` — новая привязанная текстура, `rd(gl, t, w, h)` — её пиксели через буфер кадра,
 /// `errs(gl)` — накопленные ошибки, `up(gl, src, sub)` — загрузка `RGBA`/`UNSIGNED_BYTE`.
@@ -132,7 +132,7 @@ fn array_buffer_view_validation() {
 /// `width`×`height` элемента, пустой SVG и неготовая картинка — `INVALID_VALUE`, чужая — `SecurityError`.
 #[test]
 fn image_elements() {
-    angle();
+    angle_webgl2();
     let body = format!(
         "{TEX}
          const c = cnv(2, 2); c.putImageData(new ImageData(new Uint8ClampedArray([255,0,0,255, 0,255,0,255, 0,0,255,255, 255,255,255,128]), 2, 2), 0, 0);
@@ -177,7 +177,7 @@ fn image_elements() {
 /// `ImageBitmap` — премультипликация по типу альфы; `video` без кадров — «no video».
 #[test]
 fn offscreen_bitmap_and_video() {
-    angle();
+    angle_webgl2();
     let body = format!(
         "{TEX}
          const gl = document.createElement('canvas').getContext('webgl2'), t = tex(gl);
@@ -218,7 +218,7 @@ fn offscreen_bitmap_and_video() {
 /// формата; WebGL2 проверяет `PIXEL_UNPACK_BUFFER` в точке входа — до источника, исключения нет.
 #[test]
 fn source_checks_order() {
-    angle();
+    angle_webgl2();
     let body = format!(
         "{TEX}
          const gl = document.createElement('canvas').getContext('webgl2'), bad = (await dirty()).canvas;
@@ -284,7 +284,7 @@ fn source_formats() {
 /// замером Chrome 157, 29.12.2026.
 #[test]
 fn border() {
-    angle();
+    angle_webgl2();
     let body = format!(
         "{TEX}
          const im = (gl, ...a) => {{ gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, ...a); return errs(gl); }};

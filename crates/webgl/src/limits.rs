@@ -1,48 +1,52 @@
-//! Класс карты (ADR 159): что объявить странице, если профиль описывает настоящую видеокарту, а
-//! рисует ANGLE + SwiftShader. Объявляется худшее из профиля и рендерера; всё, что от профиля
-//! осталось не полностью, перечислено в [`Declared::reduced`]. Функции здесь чистые: умения
-//! рендерера — таблица, её сверяет с загруженным ANGLE `Backend::check_abilities`.
+//! Описание устройства для страницы (ADR 159): пределы и точности — из профиля, даже если рендерер
+//! (ANGLE + SwiftShader) умеет меньше; расширения — только те, что он умеет. Что работает не так, как
+//! объявлено, перечислено в [`Declared::reduced`]. Умения рендерера — таблица, её сверяет с загруженным
+//! ANGLE `Backend::check_abilities`.
 
-use crate::{ApiConfig, GpuConfig, Precision, Precisions, Value, Version, consts as c};
+use crate::ffi::{Angle, Get};
+use crate::{ApiConfig, Context, GpuConfig, Precision, Value, Version, consts as c};
+use crate::{GL_RENDERBUFFER_BINDING, GL_TEXTURE_2D, GL_TEXTURE_BINDING_2D, GL_TEXTURE_BINDING_CUBE_MAP, GL_TEXTURE_CUBE_MAP};
 
 /// Какой контекст WebGL у профиля.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ContextClass {
-    /// Профиль описывает сам рендерер: строгая сверка, [`crate::Backend::create_context`].
+    /// Профиль описывает SwiftShader: [`crate::Backend::create_context`].
     SwiftShader,
     /// Настоящая видеокарта: [`crate::Backend::create_card_context`].
     Card,
 }
 
 /// Единственное место выбора контекста; `None` — `getContext` даёт `null`. `gpu_class` профиля —
-/// имя и «растр Graphite»: `nogpu` — без контекста, растр Graphite — карта, строка рендерера тут не
-/// важна (её может задать пользователь). Остальное, в том числе без класса, — прежнее правило:
-/// SwiftShader узнаётся по строке, иначе `null`.
+/// имя и «растр Graphite»: `nogpu` — без контекста, `swiftshader` — SwiftShader, растр Graphite — карта;
+/// строка рендерера тут не важна (её может задать пользователь). Остальное, в том числе без класса, —
+/// прежнее правило: SwiftShader узнаётся по строке, иначе `null`.
 pub fn context_class(gpu_class: Option<(&str, bool)>, unmasked_renderer: Option<&str>) -> Option<ContextClass> {
     match gpu_class {
         Some(("nogpu", _)) => None,
+        Some(("swiftshader", _)) => Some(ContextClass::SwiftShader),
         Some((_, true)) => Some(ContextClass::Card),
         _ => unmasked_renderer?.contains(crate::SWIFTSHADER_DEVICE).then_some(ContextClass::SwiftShader),
     }
 }
 
-/// Значение профиля, которое странице объявлено не полностью.
+/// Объявленное профилем, которое работает не полностью.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Reduced {
     /// `webgl` или `webgl2`.
     pub api: &'static str,
-    /// Параметр, расширение, `getShaderPrecisionFormat(…)` или `getContext`.
+    /// Параметр, расширение или `getShaderPrecisionFormat(…)`.
     pub name: String,
+    /// Значение профиля: пределы и точности страница видит такими.
     pub profile: String,
-    /// `None` — не объявляется совсем.
-    pub declared: Option<String>,
+    /// Что работает на деле; `None` — не работает совсем (расширение странице не объявлено).
+    pub works: Option<String>,
 }
 
-/// Описание карты для страницы. `None` у API — контекста нет: объявленный предел ниже минимума Chrome.
+/// Описание устройства для страницы.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Declared {
-    pub webgl1: Option<ApiConfig>,
-    pub webgl2: Option<ApiConfig>,
+    pub webgl1: ApiConfig,
+    pub webgl2: ApiConfig,
     pub reduced: Vec<Reduced>,
 }
 
@@ -56,7 +60,7 @@ pub(crate) enum Read {
     Float2,
 }
 
-/// Какое значение не превышает умений обоих.
+/// Какая часть объявленного работает.
 #[derive(Clone, Copy)]
 enum Fit {
     /// Меньшее (`MAX_*`).
@@ -194,28 +198,7 @@ const fn p(range_min: i32, range_max: i32, precision: i32) -> Precision {
     Precision { range_min, range_max, precision }
 }
 
-/// Минимумы, без которых Chrome не создаёт контекст (`gpu/command_buffer/service/context_group.cc`
-/// `ContextGroup::Initialize`): перечисление, минимум, только WebGL2.
-const MINIMUMS: &[(u32, f64, bool)] = &[
-    (c::MAX_RENDERBUFFER_SIZE, 512.0, false),
-    (c::MAX_VERTEX_ATTRIBS, 8.0, false),
-    (c::MAX_COMBINED_TEXTURE_IMAGE_UNITS, 8.0, false),
-    (c::MAX_TEXTURE_SIZE, 2048.0, false),
-    (c::MAX_CUBE_MAP_TEXTURE_SIZE, 256.0, false),
-    (c::MAX_TEXTURE_IMAGE_UNITS, 8.0, false),
-    (c::MAX_FRAGMENT_UNIFORM_VECTORS, 16.0, false),
-    (c::MAX_VARYING_VECTORS, 8.0, false),
-    (c::MAX_VERTEX_UNIFORM_VECTORS, 128.0, false),
-    (c::MAX_3D_TEXTURE_SIZE, 256.0, true),
-    (0x88FF, 256.0, true), // MAX_ARRAY_TEXTURE_LAYERS
-    (0x8C8B, 4.0, true),   // MAX_TRANSFORM_FEEDBACK_SEPARATE_ATTRIBS
-    (0x8A2F, 24.0, true),  // MAX_UNIFORM_BUFFER_BINDINGS
-    (0x9122, 64.0, true),  // MAX_VERTEX_OUTPUT_COMPONENTS
-    (0x9125, 60.0, true),  // MAX_FRAGMENT_INPUT_COMPONENTS
-    (0x8905, 7.0, true),   // MAX_PROGRAM_TEXEL_OFFSET
-];
-
-/// Что объявить странице у профиля карты `gpu`.
+/// Что объявить странице у профиля `gpu`.
 pub fn declare(gpu: &GpuConfig) -> Declared {
     let mut reduced = Vec::new();
     let webgl1 = declare_api(&gpu.webgl1, Version::WebGl1, &mut reduced);
@@ -223,60 +206,158 @@ pub fn declare(gpu: &GpuConfig) -> Declared {
     Declared { webgl1, webgl2, reduced }
 }
 
-fn declare_api(profile: &ApiConfig, version: Version, reduced: &mut Vec<Reduced>) -> Option<ApiConfig> {
+fn declare_api(profile: &ApiConfig, version: Version, reduced: &mut Vec<Reduced>) -> ApiConfig {
     let api = if version == Version::WebGl2 { "webgl2" } else { "webgl" };
-    let mut note = |name: String, profile: String, declared: Option<String>| {
-        reduced.push(Reduced { api, name, profile, declared });
+    let mut note = |name: String, profile: String, works: Option<String>| {
+        reduced.push(Reduced { api, name, profile, works });
     };
     let limits = || LIMITS.iter().filter(|l| !l.renderer(version).is_empty());
     let mut params = Vec::new();
     for l in limits() {
         let have = l.renderer(version);
         let want = profile.params.iter().find(|(p, _)| *p == l.pname).map(|(_, v)| numbers(v)).filter(|v| v.len() == have.len());
-        let fitted = want.as_deref().map_or(have.to_vec(), |w| fit(l.fit, w, have));
-        if want.as_ref() != Some(&fitted) {
-            note(l.name.into(), want.as_deref().map_or("not set".into(), show), Some(show(&fitted)));
+        // Не задан профилем — страница получает предел рендерера.
+        let Some(want) = want else {
+            note(l.name.into(), "not set".into(), Some(show(have)));
+            continue;
+        };
+        let works = fit(l.fit, &want, have);
+        if works != want {
+            note(l.name.into(), show(&want), Some(show(&works)));
         }
-        params.push((l.pname, value(l.read, &fitted)));
+        params.push((l.pname, value(l.read, &want)));
     }
     for (pname, v) in &profile.params {
         if !limits().any(|l| l.pname == *pname) {
             note(format!("0x{pname:04X}"), show(&numbers(v)), None);
         }
     }
-    let mut extensions = Vec::new();
-    for e in &profile.extensions {
-        if renderer_extensions(version).contains(&e.as_str()) {
-            extensions.push(e.clone());
-        } else {
-            note(e.clone(), "supported".into(), None);
-        }
+    let (extensions, missing): (Vec<_>, Vec<_>) =
+        profile.extensions.iter().cloned().partition(|e| renderer_extensions(version).contains(&e.as_str()));
+    for e in missing {
+        note(e, "supported".into(), None);
     }
-    let mut precisions: Precisions = profile.precisions;
     for (s, shader) in ["VERTEX_SHADER", "FRAGMENT_SHADER"].into_iter().enumerate() {
         for (i, name) in ["LOW_FLOAT", "MEDIUM_FLOAT", "HIGH_FLOAT", "LOW_INT", "MEDIUM_INT", "HIGH_INT"].into_iter().enumerate() {
             let (want, have) = (profile.precisions[s][i], RENDERER_PRECISION[i]);
-            let min = p(
+            let works = p(
                 want.range_min.min(have.range_min),
                 want.range_max.min(have.range_max),
                 want.precision.min(have.precision),
             );
-            if min != want {
+            if works != want {
                 let show = |p: Precision| format!("{}/{}/{}", p.range_min, p.range_max, p.precision);
-                note(format!("getShaderPrecisionFormat({shader}, {name})"), show(want), Some(show(min)));
+                note(format!("getShaderPrecisionFormat({shader}, {name})"), show(want), Some(show(works)));
             }
-            precisions[s][i] = min;
         }
     }
-    for &(pname, min, webgl2_only) in MINIMUMS {
-        let Some(l) = limits().find(|l| l.pname == pname && (version == Version::WebGl2 || !webgl2_only)) else { continue };
-        let v = params.iter().find(|(p, _)| *p == pname).map_or(0.0, |(_, v)| numbers(v)[0]);
-        if v < min {
-            note("getContext".into(), format!("{} = {v}, Chrome requires {min}", l.name), None);
-            return None;
+    ApiConfig { params, extensions, ..profile.clone() }
+}
+
+/// Предел `name` версии `version` со значением `v` из профиля — параметр для [`ApiConfig::params`];
+/// `None` — не предел устройства (состояние ведёт рендерер) или значение не той формы.
+pub fn device_limit(version: Version, name: &str, v: &[f64]) -> Option<(u32, Value)> {
+    let l = LIMITS.iter().find(|l| l.name == name && !l.renderer(version).is_empty())?;
+    let whole = matches!(l.read, Read::Float | Read::Float2) || v.iter().all(|x| x.fract() == 0.0);
+    (whole && v.len() == l.renderer(version).len()).then(|| (l.pname, value(l.read, v)))
+}
+
+/// Проверка аргументов по объявленному пределу. Рендерер может уметь меньше: значение между его пределом
+/// и объявленным — `OUT_OF_MEMORY`, как при нехватке памяти, а объект страницы остаётся прежним.
+impl Context {
+    /// Предел: (объявленный странице, настоящий); у двухкомпонентного — по первому числу.
+    pub(crate) fn limit(&self, pname: u32) -> (i64, i64) {
+        let row = LIMITS.iter().find(|l| l.pname == pname && !l.renderer(self.version).is_empty());
+        let real = row.map_or(0, |l| l.renderer(self.version)[0] as i64);
+        let declared = self.api.params.iter().find(|(p, _)| *p == pname).map(|(_, v)| numbers(v)[0] as i64);
+        (declared.unwrap_or(real), real)
+    }
+
+    /// `value` за пределом: выше объявленного — `INVALID_VALUE`, выше настоящего — `OUT_OF_MEMORY`.
+    /// `None` — допустимо; объявленный равен настоящему — тоже: ответит сам ANGLE.
+    pub(crate) fn over(&self, pname: u32, value: i64) -> Option<u32> {
+        let (declared, real) = self.limit(pname);
+        match () {
+            () if declared == real => None,
+            () if value > declared => Some(c::INVALID_VALUE),
+            () if value > real => Some(c::OUT_OF_MEMORY),
+            () => None,
         }
     }
-    Some(ApiConfig { params, extensions, precisions, ..profile.clone() })
+
+    /// Номер атрибута вершины за пределом — ошибка декодера; `true` — вызов дальше не идёт.
+    pub(crate) fn attrib_over(&mut self, index: u32) -> bool {
+        let over = self.over(c::MAX_VERTEX_ATTRIBS, i64::from(index) + 1);
+        over.is_some_and(|err| self.decoder_error(err))
+    }
+
+    /// `TEXTURE_MAX_ANISOTROPY_EXT` за пределом — ошибка декодера; `true` — вызов дальше не идёт.
+    pub(crate) fn anisotropy_over(&mut self, pname: u32, v: f32) -> bool {
+        const TEXTURE_MAX_ANISOTROPY_EXT: u32 = 0x84FE;
+        pname == TEXTURE_MAX_ANISOTROPY_EXT
+            && self.extension_enabled("EXT_texture_filter_anisotropic")
+            && self.over(c::MAX_TEXTURE_MAX_ANISOTROPY_EXT, v.ceil() as i64).is_some_and(|err| self.decoder_error(err))
+    }
+
+    /// Ошибка, которую у Chrome дал бы декодер; `true` — она записана (контекст жив).
+    pub(crate) fn decoder_error(&mut self, err: u32) -> bool {
+        let Some(gl) = self.gl() else { return false };
+        self.flush_errors(&gl);
+        self.decoder_errors.insert(err);
+        true
+    }
+
+    /// Уровень `level` текстуры `w × h` за пределом (`ValidateTexFuncLevel`, `ValidateTexFuncDimensions`);
+    /// `true` — вызов дальше не идёт. Выше настоящего предела прочие ошибки `texImage2D` важнее нехватки
+    /// памяти: их даёт `probe` — тот же вызов с малыми уровнем и стороной на временной текстуре.
+    pub(crate) fn tex_image_over(&mut self, target: u32, level: i32, w: i32, h: i32, probe: impl FnOnce(&Angle, i32, i32)) -> bool {
+        let cube = target != GL_TEXTURE_2D;
+        let (declared, real) = self.limit(if cube { c::MAX_CUBE_MAP_TEXTURE_SIZE } else { c::MAX_TEXTURE_SIZE });
+        let fits = |max: i64| i64::from(level) <= i64::from(max.max(1).ilog2()) && i64::from(w.max(h)) <= max >> level;
+        // Отрицательное отвергает вызывающий или ANGLE.
+        if level < 0 || w < 0 || h < 0 || declared == real || (fits(declared) && fits(real)) {
+            return false;
+        }
+        if !fits(declared) || (cube && w != h) {
+            self.synthesize(c::INVALID_VALUE);
+            return true;
+        }
+        let Some(gl) = self.gl() else { return true };
+        self.flush_errors(&gl);
+        let (kind, binding) = if cube { (GL_TEXTURE_CUBE_MAP, GL_TEXTURE_BINDING_CUBE_MAP) } else { (GL_TEXTURE_2D, GL_TEXTURE_BINDING_2D) };
+        let bound = gl.get(Get::Int(binding))[0] as u32;
+        let temporary = gl.gen_texture();
+        gl.bind_texture(kind, temporary);
+        // У WebGL1 сторона не степень двойки и ненулевой уровень — свои проверки ANGLE.
+        let side = if w & (w - 1) == 0 && h & (h - 1) == 0 { 1 } else { 3 };
+        probe(&gl, level.min(1), side);
+        let err = gl.get_error();
+        self.decoder_errors.insert(if err == c::NO_ERROR { c::OUT_OF_MEMORY } else { err });
+        self.flush_errors(&gl);
+        gl.bind_texture(kind, bound);
+        gl.delete_texture(temporary);
+        true
+    }
+
+    /// Хранилище `w × h` за `MAX_RENDERBUFFER_SIZE`; `true` — вызов дальше не идёт. Прочие ошибки важнее,
+    /// как в [`Context::tex_image_over`].
+    pub(crate) fn renderbuffer_over(&mut self, target: u32, internal: u32, w: i32, h: i32) -> bool {
+        let Some(over) = self.over(c::MAX_RENDERBUFFER_SIZE, i64::from(w.max(h))) else { return false };
+        let Some(gl) = self.gl() else { return true };
+        self.flush_errors(&gl);
+        let bound = gl.get(Get::Int(GL_RENDERBUFFER_BINDING))[0] as u32;
+        let temporary = gl.gen_renderbuffer();
+        if bound != 0 {
+            gl.bind_renderbuffer(temporary);
+        }
+        gl.renderbuffer_storage_to(target, internal, 1, 1);
+        let err = gl.get_error();
+        self.decoder_errors.insert(if err == c::NO_ERROR { over } else { err });
+        self.flush_errors(&gl);
+        gl.bind_renderbuffer(bound);
+        gl.delete_renderbuffer(temporary);
+        true
+    }
 }
 
 fn fit(rule: Fit, want: &[f64], have: &[f64]) -> Vec<f64> {

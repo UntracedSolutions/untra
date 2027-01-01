@@ -30,6 +30,7 @@ mod cookies;
 mod custom_elements;
 mod crypto;
 mod csp;
+mod csp_violation;
 mod css_content;
 mod css_namespace;
 mod cssom;
@@ -189,7 +190,7 @@ mod xpath;
 pub use untra_gfx::{fonts_dir, set_fonts_dir, set_raster_arch};
 pub use permission_overrides::{PermissionOverride, PermissionOverrides, permission_overrides_changed, set_permission_overrides};
 pub use emulation::{Emulation, MediaOverrides, scripting_enabled, set_emulation, touch_detection};
-pub use webgl::{set_angle_dir, webgl_contexts_for_testing};
+pub use webgl::{WebglReduced, set_angle_dir, webgl_contexts_for_testing, webgl_reduced};
 pub use mutation::{MutationObserver, MutationRecord};
 pub use idle::IdleDeadline;
 pub use intersection_observer::{IntersectionObserver, IntersectionObserverEntry, intersection_count_for_testing, intersection_style_reads_for_testing};
@@ -216,7 +217,7 @@ pub use paint_images::panic_in_viewed_image_for_testing;
 #[cfg(feature = "testing")]
 pub use style::{layout_profile_for_testing, refuse_repaint_for_testing};
 #[cfg(feature = "testing")]
-pub use webgl::fail_webgl_allocation_for_testing;
+pub use webgl::{allow_webgl2_for_testing, fail_webgl_allocation_for_testing};
 pub use forms::uses_menu_list as select_uses_menu_list;
 pub use select_type::popup_selection as select_popup_selection;
 pub use size_container::size_container_check_count_for_testing;
@@ -782,6 +783,7 @@ impl DomTypes for Dom {
     type EventSource = EventSource;
     type WebSocket = WebSocket;
     type CloseEvent = Event;
+    type SecurityPolicyViolationEvent = Event;
     // untra-web
     type URL = untra_web::Url;
     type URLSearchParams = untra_web::UrlSearchParams;

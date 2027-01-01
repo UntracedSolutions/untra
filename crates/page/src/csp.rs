@@ -4,7 +4,8 @@
 //! Запрещённый запрос в загрузчик не уходит; нарушение — в консоль страницы.
 
 use crate::loader::{Destination, LoadResult, Response};
-use untra_dom::{Check, CspList, Directive};
+use untra_dom::{Check, CspList, Directive, Violation};
+use untra_js::Scope;
 use url::Url;
 
 /// Директива назначения; `None` — запрос CSP не проверяет (документ верхнего уровня).
@@ -63,10 +64,12 @@ impl Initiator {
     }
 }
 
-fn check(list: &CspList, d: Destination, url: &Url, before: &Url, redirected: bool, i: &Initiator) -> bool {
-    let Some(directive) = directive(d) else { return true };
+/// Решение политик `list` и нарушения, ещё не сообщённые.
+fn judge(list: &CspList, d: Destination, url: &Url, before: &Url, redirected: bool, i: &Initiator) -> (bool, Vec<Violation>) {
+    let mut violations = Vec::new();
+    let Some(directive) = directive(d) else { return (true, violations) };
     if (!i.nonce_known && list.uses_nonce(directive)) || (!i.integrity_known && list.uses_hashes(directive)) {
-        return true;
+        return (true, violations);
     }
     let c = Check {
         directive,
@@ -77,24 +80,58 @@ fn check(list: &CspList, d: Destination, url: &Url, before: &Url, redirected: bo
         integrity: &i.integrity,
         parser_inserted: i.parser_inserted,
     };
-    let mut violations = Vec::new();
     let allowed =
         if d == Destination::Prefetch { list.allow_resource_hint(&c, &mut violations) } else { list.allow(&c, &mut violations) };
-    list.report(&violations);
+    (allowed, violations)
+}
+
+fn check(
+    cx: &mut Scope<'_, '_>,
+    list: &CspList,
+    d: Destination,
+    url: &Url,
+    before: &Url,
+    redirected: bool,
+    i: &Initiator,
+) -> bool {
+    let (allowed, violations) = judge(list, d, url, before, redirected, i);
+    list.report(cx, &violations);
+    allowed
+}
+
+/// [`allow`] для запроса сканера предзагрузки: о запрете не сообщается (Blink
+/// `CalculateReportingDisposition`: `IsSpeculativePreload` — `kSuppressReporting`), сообщит запрос
+/// элемента, со своим местом. `rechecked` — элемент проверяет CSP и при готовой предзагрузке;
+/// иначе нарушение report-only, кроме сканера, сообщить некому (долг SPEC: место пусто).
+pub(crate) fn allow_preload(
+    cx: &mut Scope<'_, '_>,
+    list: &CspList,
+    d: Destination,
+    url: &Url,
+    i: &Initiator,
+    rechecked: bool,
+) -> bool {
+    if list.is_empty() {
+        return true;
+    }
+    let (allowed, violations) = judge(list, d, url, url, false, i);
+    if allowed && !rechecked {
+        list.report(cx, &violations);
+    }
     allowed
 }
 
 /// Запрос `url` назначения `d` разрешён политиками `list` (до отправки).
-pub(crate) fn allow(list: &CspList, d: Destination, url: &Url, i: &Initiator) -> bool {
-    list.is_empty() || check(list, d, url, url, false, i)
+pub(crate) fn allow(cx: &mut Scope<'_, '_>, list: &CspList, d: Destination, url: &Url, i: &Initiator) -> bool {
+    list.is_empty() || check(cx, list, d, url, url, false, i)
 }
 
 /// Шаги редиректов ответа `r` разрешены (`kFollowedRedirect`: путь не сверяется). Загрузчик
 /// исполняет редиректы сам, поэтому шаг проверяется по `Response.redirects` до выдачи ответа
 /// странице (ADR 106).
-pub(crate) fn allow_redirects(list: &CspList, d: Destination, r: &Response, i: &Initiator) -> bool {
+pub(crate) fn allow_redirects(cx: &mut Scope<'_, '_>, list: &CspList, d: Destination, r: &Response, i: &Initiator) -> bool {
     let Some(first) = r.redirects.first() else { return true };
-    list.is_empty() || r.redirects[1..].iter().chain([&r.url]).all(|u| check(list, d, u, first, true, i))
+    list.is_empty() || r.redirects[1..].iter().chain([&r.url]).all(|u| check(cx, list, d, u, first, true, i))
 }
 
 /// Ошибка запроса, запрещённого CSP: Blink отменяет его
@@ -123,9 +160,15 @@ pub(crate) fn blocked_frame() -> crate::loader::LoadError {
 }
 
 /// Ответ `r` после проверки шагов его редиректов: запрет — ошибка [`blocked`].
-pub(crate) fn checked(list: &CspList, d: Destination, r: Option<LoadResult>, i: &Initiator) -> Option<LoadResult> {
+pub(crate) fn checked(
+    cx: &mut Scope<'_, '_>,
+    list: &CspList,
+    d: Destination,
+    r: Option<LoadResult>,
+    i: &Initiator,
+) -> Option<LoadResult> {
     match r {
-        Some(Ok(resp)) if !allow_redirects(list, d, &resp, i) => Some(Err(blocked())),
+        Some(Ok(resp)) if !allow_redirects(cx, list, d, &resp, i) => Some(Err(blocked())),
         r => r,
     }
 }

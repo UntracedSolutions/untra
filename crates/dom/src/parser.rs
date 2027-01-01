@@ -234,6 +234,9 @@ pub(crate) struct Sink {
     /// Строка токена, который обрабатывает построитель дерева (с 1):
     /// открывающий тег выдаётся на `>`.
     line: Cell<u64>,
+    /// Строка последнего открывающего тега, чьи операции применяет [`Sink::flush`]: порция
+    /// уже разобрана, и `line` ушла вперёд. Вне `flush` — `None`.
+    applied: Cell<Option<u32>>,
     /// Разбирать декларативные теневые корни (Blink `HTMLTreeBuilder::include_shadow_roots_`).
     shadows: bool,
     /// HTML-элементы `audio`/`video` на стеке открытых, в его порядке: html5ever вызывает
@@ -270,6 +273,7 @@ impl Sink {
             adoption: Cell::new(0),
             disabler: RefCell::new(None),
             line: Cell::new(1),
+            applied: Cell::new(None),
             shadows,
             media: RefCell::new(Vec::new()),
         }
@@ -324,6 +328,8 @@ impl Sink {
     /// каждую операцию — во вложенной области: ссылки `Gc` не копятся в стеке
     /// корней на весь разбор.
     fn flush(&self, cx: &mut Scope<'_, '_>, table: &Root<ParserNodes>) {
+        // Вложенный вызов не теряет строку операции, внутри которой он случился.
+        let outer = self.applied.get();
         let mut ops = std::mem::take(&mut *self.ops.borrow_mut());
         for op in ops.drain(..) {
             untra_js::nested(cx, |cx| {
@@ -331,6 +337,7 @@ impl Sink {
                 self.apply(cx, t, op);
             });
         }
+        self.applied.set(outer);
         // Усыновление выполняется за один токен: его операции не делятся между порциями.
         debug_assert!(self.disabler.borrow().is_none());
         let released = std::mem::take(&mut self.alloc.borrow_mut().released);
@@ -367,6 +374,7 @@ impl Sink {
     fn apply_op<'s>(&self, cx: &mut Scope<'s, '_>, t: Gc<'s, ParserNodes>, d: Gc<'s, Node>, op: Op) {
         match op {
             Op::Element(slot, a, line) => {
+                self.applied.set(Some(line));
                 let name = slot.name.clone().expect("имя элемента");
                 let a = attrs(a);
                 // HTML «create an element for a token»: `is` токена и определение.
@@ -1375,6 +1383,19 @@ pub(crate) fn current_line<'s>(cx: &mut Scope<'s, '_>, doc: Gc<'s, Node>) -> Opt
     }
     let p = active(cx, doc)?;
     Some(u32::try_from(p.tok.sink.0.sink.line.get()).unwrap_or(u32::MAX))
+}
+
+/// Строка (с 1) разборщика документа с ключом `key` ([`Node::parse_key`]), если он сейчас
+/// разбирает текст (Blink `ScriptableDocumentParser::IsParsingAtLineNumber`): ждёт скрипт или
+/// исполняет его, кончен или разборщика нет — `None`.
+pub(crate) fn parsing_line(key: u64) -> Option<u32> {
+    let id = REGISTRY.with_borrow(|r| r.docs.get(&key).map(|d| d.active))?;
+    let p = parser_by_id(id)?;
+    if p.finished() || p.is_blocked() || p.nesting() > 0 {
+        return None;
+    }
+    let sink = &p.tok.sink.0.sink;
+    Some(sink.applied.get().unwrap_or_else(|| u32::try_from(sink.line.get()).unwrap_or(u32::MAX)))
 }
 
 fn active<'s>(cx: &mut Scope<'s, '_>, doc: Gc<'s, Node>) -> Option<Rc<HtmlParser>> {

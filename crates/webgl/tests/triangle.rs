@@ -16,7 +16,7 @@ use std::path::PathBuf;
 
 use sha2::{Digest, Sha256};
 use untra_webgl::consts as c;
-use untra_webgl::{ApiConfig, Backend, ContextAttributes, Error, GpuConfig, Precision, Value, Version, ViewType};
+use untra_webgl::{ApiConfig, Backend, ContextAttributes, GpuConfig, Precision, Value, Version, ViewType};
 
 const CHROME_TRIANGLE: &str = include_str!("chrome/triangle.json");
 const CHROME_PARAMS: &str = include_str!("chrome/swiftshader-params.json");
@@ -246,28 +246,24 @@ fn read_pixels_validates_like_blink() {
     assert_eq!(px, [0, 0, 0, 0, 7, 7, 7, 7, 0, 0, 0, 0], "строки с выравниванием 8");
 }
 
+/// Правленый профиль (ADR 159): контекст есть, строка, предел и точность читаются как записаны, неизвестный
+/// предел и состояние из профиля не берутся.
 #[test]
-fn profile_of_other_device_is_refused() {
+fn edited_profile_is_shown_as_written() {
     let backend = backend();
     let mut gpu = swiftshader();
     gpu.unmasked_renderer = "ANGLE (NVIDIA, NVIDIA GeForce GTX 1660 Direct3D11 vs_5_0 ps_5_0, D3D11)".into();
-    let err = backend.create_context(Version::WebGl1, ContextAttributes::default(), &gpu, 1, 1).err().unwrap();
-    assert!(matches!(err, Error::ProfileMismatch { ref what, .. } if what == "UNMASKED_RENDERER_WEBGL"), "{err}");
-    let mut gpu = swiftshader();
     gpu.webgl1.precisions[1][1] = p(127, 127, 23);
-    let err = backend.create_context(Version::WebGl1, ContextAttributes::default(), &gpu, 1, 1).err().unwrap();
-    assert!(matches!(err, Error::ProfileMismatch { .. }), "{err}");
-    let mut gpu = swiftshader();
-    gpu.webgl2.extensions.retain(|e| e != "OVR_multiview2");
-    let err = backend.create_context(Version::WebGl2, ContextAttributes::default(), &gpu, 1, 1).err().unwrap();
-    assert!(matches!(err, Error::ProfileMismatch { ref what, .. } if what == "getSupportedExtensions"), "{err}");
-    let mut gpu = swiftshader();
-    gpu.webgl1.params.push((c::VIEWPORT, Value::Ints(vec![0, 0, 1, 1])));
-    let err = backend.create_context(Version::WebGl1, ContextAttributes::default(), &gpu, 1, 1).err().unwrap();
-    assert!(matches!(err, Error::ProfileMismatch { ref what, .. } if what == "0x0BA2"), "{err}");
-    let mut gpu = swiftshader();
-    gpu.webgl1.params.retain(|(p, _)| *p != c::MAX_TEXTURE_MAX_ANISOTROPY_EXT);
-    gpu.webgl1.params.push((c::MAX_TEXTURE_MAX_ANISOTROPY_EXT, Value::Float(8.0)));
-    let err = backend.create_context(Version::WebGl1, ContextAttributes::default(), &gpu, 1, 1).err().unwrap();
-    assert!(matches!(err, Error::ProfileMismatch { ref what, .. } if what == "0x84FF"), "{err}");
+    gpu.webgl1.params.retain(|(p, _)| *p != c::MAX_TEXTURE_SIZE);
+    gpu.webgl1.params.push((c::MAX_TEXTURE_SIZE, Value::Int(16384)));
+    gpu.webgl1.params.push((c::VIEWPORT, Value::Ints(vec![0, 0, 7, 7])));
+    gpu.webgl1.extensions.retain(|e| e != "OES_texture_float");
+    let mut gl = backend.create_context(Version::WebGl1, ContextAttributes::default(), &gpu, 1, 1).unwrap();
+    assert_eq!(gl.get_extension("WEBGL_debug_renderer_info"), Ok(true));
+    assert_eq!(gl.get_parameter(c::UNMASKED_RENDERER_WEBGL), Value::Str(gpu.unmasked_renderer.clone()));
+    assert_eq!(gl.get_parameter(c::MAX_TEXTURE_SIZE), Value::Int(16384));
+    assert_eq!(gl.get_parameter(c::VIEWPORT), Value::Ints(vec![0, 0, 1, 1]));
+    assert_eq!(gl.shader_precision_format(c::FRAGMENT_SHADER, c::MEDIUM_FLOAT), Some(p(127, 127, 23)));
+    assert_eq!(gl.supported_extensions(), Some(gpu.webgl1.extensions.clone()));
+    assert_eq!(gl.get_extension("OES_texture_float"), Ok(false));
 }

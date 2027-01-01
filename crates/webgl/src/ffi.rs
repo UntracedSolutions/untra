@@ -36,12 +36,13 @@ const EGL_PLATFORM_ANGLE_DEBUG_LAYERS_ENABLED_ANGLE: isize = 0x3451;
 const EGL_ATTRIB_NONE: isize = 0x3038;
 
 macro_rules! fns {
-    ($name:ident { $( $field:ident = $sym:literal : fn($($a:ty),*) $(-> $r:ty)? ; )* }) => {
+    ($name:ident { $( $(#[$m:meta])* $field:ident = $sym:literal : fn($($a:ty),*) $(-> $r:ty)? ; )* }) => {
         #[allow(non_snake_case)]
-        struct $name { $( $field: unsafe extern "C" fn($($a),*) $(-> $r)?, )* }
+        struct $name { $( $(#[$m])* $field: unsafe extern "C" fn($($a),*) $(-> $r)?, )* }
         impl $name {
             fn load(lib: &Library) -> Result<Self, String> {
                 Ok(Self { $(
+                    $(#[$m])*
                     // SAFETY: сигнатура — из заголовков Khronos/ANGLE для этого символа; указатель
                     // хранится рядом с `Library` и не переживает её.
                     $field: unsafe {
@@ -71,6 +72,7 @@ fns!(GlFns {
     get_integerv = "glGetIntegerv": fn(u32, *mut i32);
     get_floatv = "glGetFloatv": fn(u32, *mut f32);
     get_error = "glGetError": fn() -> u32;
+    #[cfg(test)]
     get_shader_precision_format = "glGetShaderPrecisionFormat": fn(u32, u32, *mut i32, *mut i32);
     request_extension = "glRequestExtensionANGLE": fn(*const c_char);
     gen_framebuffers = "glGenFramebuffers": fn(i32, *mut u32);
@@ -393,7 +395,9 @@ impl Angle {
         unsafe { (self.gl.get_error)() }
     }
 
-    /// `(rangeMin, rangeMax, precision)`.
+    /// `(rangeMin, rangeMax, precision)` по словам ANGLE; только для сверки профилей SwiftShader: на деле
+    /// точность рендерера другая (`limits::RENDERER_PRECISION` — замер).
+    #[cfg(test)]
     pub(crate) fn shader_precision_format(&self, shader: u32, precision: u32) -> (i32, i32, i32) {
         let mut range = [0i32; 2];
         let mut p = 0;

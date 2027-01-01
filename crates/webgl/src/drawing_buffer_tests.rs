@@ -286,28 +286,31 @@ fn float_probe_keeps_bindings() {
     assert_eq!(gl_state(&mut ctx), want);
 }
 
-/// `ConvertTexInternalFormat`: в WebGL1 `OES_texture_float` включает и рисование в `RGBA`/`FLOAT`; обе
+/// `ConvertTexInternalFormat`: в WebGL1 `OES_texture_float` включает и рисование в `RGBA` и `RGB` с `FLOAT`; обе
 /// загрузки меняют формат одинаково, значения вне `[0, 1]` хранятся.
 #[test]
 fn float_texture_is_renderable_in_webgl1() {
     let mut ctx = context(&backend(), Version::WebGl1, 4, 4, true);
     assert_eq!(ctx.get_extension("OES_texture_float"), Ok(true));
-    let data: Vec<u8> = [2.5f32, -3.0, 1e20, 0.1].iter().flat_map(|v| v.to_ne_bytes()).collect();
-    for packed in [false, true] {
+    let bytes = |v: &[f32]| v.iter().flat_map(|v| v.to_ne_bytes()).collect::<Vec<u8>>();
+    for (format, packed) in [(c::RGBA, false), (c::RGBA, true), (GL_RGB, false), (GL_RGB, true)] {
+        let alpha = if format == c::RGBA { 0.1 } else { 1.0 };
+        let want = bytes(&[2.5, -3.0, 1e20, alpha]);
+        let data = if format == c::RGBA { &want[..] } else { &want[..12] };
         let t = ctx.create_texture();
         ctx.bind_texture(0x0DE1, t);
         if packed {
-            ctx.tex_image_2d_packed(None, 0x0DE1, 0, c::RGBA as i32, 1, 1, c::RGBA, c::FLOAT, &data);
+            ctx.tex_image_2d_packed(None, 0x0DE1, 0, format as i32, 1, 1, format, c::FLOAT, data);
         } else {
-            ctx.tex_image_2d(0x0DE1, 0, c::RGBA as i32, 1, 1, 0, c::RGBA, c::FLOAT, Some(&data));
+            ctx.tex_image_2d(0x0DE1, 0, format as i32, 1, 1, 0, format, c::FLOAT, Some(data));
         }
         let fb = ctx.create_framebuffer();
         ctx.bind_framebuffer(0x8D40, fb);
         ctx.framebuffer_texture_2d(0x8D40, 0x8CE0, 0x0DE1, t, 0);
-        assert_eq!(ctx.check_framebuffer_status(0x8D40), 0x8CD5, "packed: {packed}");
+        assert_eq!(ctx.check_framebuffer_status(0x8D40), 0x8CD5, "0x{format:04X} packed: {packed}");
         let mut px = vec![0; 16];
         ctx.read_pixels(0, 0, 1, 1, c::RGBA, c::FLOAT, ViewType::Float32, &mut px);
-        assert_eq!((ctx.get_error(), &px), (c::NO_ERROR, &data), "packed: {packed}");
+        assert_eq!((ctx.get_error(), &px), (c::NO_ERROR, &want), "0x{format:04X} packed: {packed}");
     }
 }
 

@@ -152,7 +152,7 @@ impl Mcp {
         }
     }
 
-    /// Вызов инструмента: `(isError, текст, structuredContent)`.
+    /// Вызов инструмента: `(isError, текст, _meta.untra)`.
     pub(super) fn call(&mut self, name: &str, args: Value) -> (bool, String, Value) {
         let r = self.request("tools/call", json!({"name": name, "arguments": args}));
         let res = &r["result"];
@@ -160,7 +160,7 @@ impl Mcp {
         (
             res["isError"] == true,
             res["content"][0]["text"].as_str().unwrap_or("").to_string(),
-            res["structuredContent"].clone(),
+            res["_meta"]["untra"].clone(),
         )
     }
 }
@@ -209,6 +209,82 @@ fn tools_list_has_page_tools_with_short_descriptions() {
         assert!(d.chars().count() <= 400, "{d}");
         assert_eq!(t["inputSchema"]["type"], "object");
     }
+}
+
+/// Что увидит модель у клиента, который при `structuredContent` не показывает `content` (так делает Claude Code).
+fn model_sees(res: &Value) -> String {
+    match res.get("structuredContent") {
+        Some(s) => s.to_string(),
+        None => res["content"].as_array().unwrap().iter().map(|c| c["text"].as_str().or(c["data"].as_str()).unwrap_or("").to_string() + "\n").collect(),
+    }
+}
+
+/// У каждого инструмента, включая ошибки, ответ доходит до клиента, читающего только `structuredContent`, и несёт всё, что
+/// нужно агенту для решения: номера элементов и запросов, статус, обрезку и курсор. Новый инструмент без строки здесь — красный тест.
+#[test]
+fn every_tool_answer_reaches_a_client_that_prefers_structured_content() {
+    let port = server();
+    let at = |p: &str| format!("http://127.0.0.1:{port}{p}");
+    let pdf = std::env::temp_dir().join(format!("untra-mcp-visible-{}.pdf", std::process::id()));
+    let mut m = Mcp::start(PROFILE, &["--allow-private"]);
+    let listed = m.request("tools/list", json!({}))["result"]["tools"].clone();
+    let listed = listed.as_array().unwrap();
+    assert!(listed.iter().all(|t| t.get("outputSchema").is_none()), "{listed:?}");
+    let mut left: std::collections::BTreeSet<String> = listed.iter().map(|t| t["name"].as_str().unwrap().to_string()).collect();
+    let mut see = |name: &str, args: Value, want: &str| {
+        left.remove(name);
+        let r = m.request("tools/call", json!({"name": name, "arguments": args}));
+        let seen = model_sees(&r["result"]);
+        assert!(seen.contains(want), "{name}: нет «{want}»: {seen}");
+        seen
+    };
+    see("snapshot", json!({}), "navigate");
+    see("fetch", json!({"url": at("/second")}), "second page");
+    see("fetch", json!({"url": at("/second")}), "status: 200");
+    see("fetch", json!({"url": at("/second"), "max_chars": 3}), "next_cursor: 3");
+    see("fetch", json!({"url": at("/none")}), "HTTP 404");
+    see("navigate", json!({"url": at("/page")}), "title: Demo");
+    see("navigate", json!({"url": at("/page")}), "status: 200");
+    see("console_messages", json!({}), "rej");
+    see("console_messages", json!({}), "next since: ");
+    see("console_messages", json!({"filter": "no such words"}), "next since: ");
+    see("network_requests", json!({}), "/app.js");
+    let id = m_id(&see("network_requests", json!({"filter": "/app.js"}), "/app.js"), "/app.js");
+    see("network_request", json!({"id": id, "part": "all"}), "rendered by script");
+    see("network_request", json!({"id": id, "part": "all"}), "200");
+    see("network_requests", json!({"limit": 1}), "next_cursor: 1");
+    see("network_requests", json!({}), "next since: ");
+    see("page_source", json!({}), "inline-ran");
+    see("page_source", json!({"max_chars": 5}), "next_cursor: 5");
+    see("evaluate", json!({"expression": "window.answer"}), "{\"a\":[1,2],\"s\":\"x\"}");
+    see("evaluate", json!({"expression": "window.answer", "max_chars": 4}), "next_cursor: 4");
+    see("wait_for", json!({"text": "no such words", "timeout_ms": 0}), "timeout");
+    see("wait_for", json!({"text": "added later"}), "found");
+    see("snapshot", json!({"find": "rendered"}), "rendered by script");
+    see("snapshot", json!({}), "rendered by script");
+    see("snapshot", json!({}), "ref=");
+    see("snapshot", json!({"max_chars": 20}), "[truncated: ");
+    see("snapshot", json!({"max_chars": 20}), "next_cursor: ");
+    let snap = see("snapshot", json!({"format": "aria"}), "Next page");
+    see("hover", json!({"ref": ref_of(&snap, "Next page"), "mode": "fast"}), "hovered");
+    see("fill", json!({"ref": ref_of(&snap, "textbox"), "text": "abc", "mode": "fast"}), "no navigation");
+    see("type", json!({"ref": ref_of(&snap, "textbox"), "text": "abc", "mode": "fast"}), "no navigation");
+    see("press_key", json!({"key": "Tab"}), "no navigation");
+    see("scroll", json!({"dy": 10, "mode": "fast"}), "scroll");
+    see("screenshot", json!({}), "iVBORw0KGgo");
+    see("pdf", json!({"path": pdf}), "saved: ");
+    let _ = std::fs::remove_file(&pdf);
+    see("cookies", json!({}), "cookies: 0");
+    see("tabs", json!({"action": "list"}), "Demo");
+    see("click", json!({"ref": ref_of(&snap, "button"), "mode": "fast"}), "navigated to");
+    see("history", json!({"action": "back"}), "title: Demo");
+    assert!(left.is_empty(), "инструменты без проверки: {left:?}");
+}
+
+/// Номер запроса из строки списка `network_requests` с `needle`.
+fn m_id(list: &str, needle: &str) -> u64 {
+    let line = list.lines().find(|l| l.contains(needle)).unwrap();
+    line.split(|c: char| !c.is_ascii_digit()).find(|s| !s.is_empty()).unwrap().parse().unwrap()
 }
 
 /// Linux получил полевой слой признаков (эталон `reference/linux-x64`, ADR 023): профиль

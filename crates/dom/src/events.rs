@@ -1306,6 +1306,8 @@ pub enum EventKind {
     NavigationCurrentEntryChange,
     /// `CloseEvent` (`WebSocket`).
     Close,
+    /// `SecurityPolicyViolationEvent` (`csp_violation`).
+    SecurityPolicyViolation,
     /// `IDBVersionChangeEvent` (`untra_dom::idb`).
     IdbVersionChange,
     /// `TouchEvent` (`touch.rs`).
@@ -1344,6 +1346,8 @@ enum Info {
     TaskPriorityChange(TaskPriority),
     /// `CloseEvent`: `wasClean`, `code`, `reason`.
     Close { was_clean: bool, code: u16, reason: String },
+    /// `SecurityPolicyViolationEvent`.
+    Csp(Box<crate::csp_violation::EventData>),
     /// `IDBVersionChangeEvent`: `oldVersion`, `newVersion`, `dataLoss` (`total`).
     IdbVersion { old: u64, new: Option<u64>, data_loss: bool },
     /// `CookieChangeEvent`: `changed`, `deleted`.
@@ -1528,6 +1532,7 @@ impl Wrappable for Event {
             EventKind::PromiseRejection => "PromiseRejectionEvent",
             EventKind::HashChange => "HashChangeEvent",
             EventKind::Close => "CloseEvent",
+            EventKind::SecurityPolicyViolation => "SecurityPolicyViolationEvent",
             EventKind::IdbVersionChange => "IDBVersionChangeEvent",
             EventKind::Touch => "TouchEvent",
             EventKind::PopState => "PopStateEvent",
@@ -2000,6 +2005,18 @@ impl Event {
         self.info.with(cx, |e| match e.as_deref() {
             Some(Info::Close { was_clean, code, reason }) => (*was_clean, *code, reason.clone()),
             _ => (false, 0, String::new()),
+        })
+    }
+
+    /// Данные `SecurityPolicyViolationEvent` (`csp_violation`).
+    pub(crate) fn set_csp(&self, cx: &mut Scope<'_, '_>, data: crate::csp_violation::EventData) {
+        self.info.set(cx, Some(Box::new(Info::Csp(Box::new(data)))));
+    }
+
+    pub(crate) fn with_csp<R>(&self, cx: &mut Scope<'_, '_>, f: impl FnOnce(&crate::csp_violation::EventData) -> R) -> R {
+        self.info.with(cx, |e| match e.as_deref() {
+            Some(Info::Csp(d)) => f(d),
+            _ => f(&crate::csp_violation::EventData::default()),
         })
     }
 

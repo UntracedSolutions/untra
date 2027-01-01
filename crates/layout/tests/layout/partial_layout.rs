@@ -20,6 +20,8 @@ use untra_style::{ComputedStyle, Origin, StyleSheet};
 
 #[path = "partial_children.rs"]
 mod children;
+#[path = "partial_items.rs"]
+mod items;
 
 /// Знак шириной 10 px, строка 20 px: от ширины бокса зависит перенос строк.
 struct Cells;
@@ -2021,7 +2023,7 @@ fn partial_layout_refusals() {
     assert_eq!(refusal(blocks, text_in("html", 0)), Some(Refusal::Root));
     assert_eq!(refusal(blocks, restyle("body", 0, "display: block")), Some(Refusal::Root));
     assert_eq!(refusal(blocks, restyle("html", 0, "display: block")), Some(Refusal::Root));
-    assert_eq!(refusal(flex, text_in("div", 0)), Some(Refusal::Items));
+    agrees(flex, text_in("div", 0));
     let table = "display: table; width: 300px";
     assert_eq!(refusal(tables, restyle("table", 0, table)), Some(Refusal::Table));
     assert_eq!(refusal(tables, text_in("td", 0)), Some(Refusal::Table));
@@ -2068,7 +2070,7 @@ fn partial_layout_refusals() {
         t
     };
     assert_eq!(refusal(clamp, text_in("div", 0)), Some(Refusal::Items));
-    // Другой `order` в flex: место среди соседей новое.
+    // Другой `order` в flex: место среди соседей новое, собирается контейнер.
     let ordered = || {
         let (mut t, body) = doc();
         let f = t.el(body, "div", "display: flex");
@@ -2077,7 +2079,7 @@ fn partial_layout_refusals() {
         }
         t
     };
-    assert_eq!(refusal(ordered, restyle("p", 0, "display: block; order: 1")), Some(Refusal::Items));
+    agrees(ordered, restyle("p", 0, "display: block; order: 1"));
     let quirks = || {
         let mut t = blocks();
         t.quirks = QuirksMode::Quirks;

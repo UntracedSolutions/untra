@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use rmcp::{
     ErrorData, ServerHandler,
     handler::server::{router::tool::ToolRouter, wrapper::Parameters},
-    model::{CallToolResult, ContentBlock, Implementation, ServerCapabilities, ServerConfig},
+    model::{CallToolResponse, CallToolResult, ContentBlock, Implementation, ServerCapabilities, ServerConfig},
     schemars, tool, tool_handler, tool_router,
 };
 use serde::{Deserialize, Serialize};
@@ -2546,6 +2546,28 @@ impl ServerHandler for Untra {
     fn get_info(&self) -> ServerConfig {
         ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
             .with_server_info(Implementation::new("untra", env!("CARGO_PKG_VERSION")))
+    }
+
+    /// Единственный выход ответов инструментов: см. [`agent_sees_text`].
+    async fn call_tool(
+        &self,
+        request: rmcp::model::CallToolRequestParams,
+        context: rmcp::service::RequestContext<rmcp::RoleServer>,
+    ) -> Result<CallToolResponse, ErrorData> {
+        let call = rmcp::handler::server::tool::ToolCallContext::new(self, request, context);
+        let mut r = self.tool_router.call(call).await?;
+        if let CallToolResponse::Complete(r) = &mut r {
+            agent_sees_text(r);
+        }
+        Ok(r)
+    }
+}
+
+/// Поля ответа — в `_meta.untra`, а не в `structuredContent`: клиент, получив его, вправе не показать модели `content`
+/// (так делает Claude Code), а текст страницы и картинка — только там.
+fn agent_sees_text(r: &mut CallToolResult) {
+    if let Some(fields) = r.structured_content.take() {
+        r.meta.get_or_insert_default().0.insert("untra".into(), fields);
     }
 }
 

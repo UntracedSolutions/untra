@@ -4,7 +4,7 @@
 //! `img-src` и `frame-src` с загрузчиком в памяти. Ожидания WPT — исход запроса (`onerror` и
 //! `Pass`); дополнительно — запрещённый запрос не доходит до загрузчика (у Chrome его нет в
 //! сети), текст консоли — `ReportViolationForCheckSource` Blink 157. Событие
-//! `securitypolicyviolation` WPT — часть 2 ADR 106.
+//! `securitypolicyviolation` — `csp_violation.rs`.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};

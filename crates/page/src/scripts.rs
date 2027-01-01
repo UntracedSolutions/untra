@@ -469,7 +469,7 @@ impl Host {
         attrs: &ClassicAttrs,
         async_or_defer: bool,
         render_blocking: bool,
-    ) -> (Slot, Request, Reply, Load) {
+    ) -> (Slot, Request, Reply) {
         crate::note_address(&url);
         let slot: Slot = Rc::new(RefCell::new(Fetch { result: None, waiter: Waiter::Unclaimed }));
         let resource = Rc::new(ClassicResource {
@@ -486,13 +486,12 @@ impl Host {
         request.async_or_defer = async_or_defer;
         request.client_hints = resources::hints(cx, window);
         let load = Load::new(cx, Some(window), &request, "script", render_blocking);
-        let record = load.clone();
         let doc_origin = doc_url.origin();
         let (me, enc) = (self.clone(), self.encoding);
         let (csp, initiator) = (untra_dom::csp_policies(cx, window), attrs.csp.clone());
         let remote = event_loop::remote(cx, TaskSource::Networking, move |cx, result: Option<LoadResult>| {
-            let result = crate::csp::checked(&csp, Destination::Script, result, &initiator);
-            record.settle(cx, result.as_ref());
+            let result = crate::csp::checked(cx, &csp, Destination::Script, result, &initiator);
+            load.settle(cx, result.as_ref());
             let keep = reusable_response(result.as_ref()) && !me.load_finished(cx);
             let text = match process(result, &url, &doc_origin, enc) {
                 Fetched::Script(t) => Some(t),
@@ -508,7 +507,7 @@ impl Host {
             }
             Ok(())
         });
-        (slot, request, Reply::to_loop(remote), load)
+        (slot, request, Reply::to_loop(remote))
     }
 
     /// Место с исходом загрузки того же адреса из кэша памяти (Blink
@@ -546,14 +545,9 @@ impl Host {
         slot
     }
 
-    /// Без загрузчика или при запрете CSP каждая загрузка — ошибка сети (событие `error` элемента).
-    /// Запрет CSP — запись загрузки `load` сразу.
-    fn send(&self, cx: &mut Scope<'_, '_>, request: Request, reply: Reply, initiator: &crate::csp::Initiator, load: &Load) {
-        let csp = untra_dom::csp_policies(cx, self.window.get(cx));
-        if !crate::csp::allow(&csp, request.destination, &request.url, initiator) {
-            load.finish(cx, None);
-            return reply.send(Err(crate::csp::blocked()));
-        }
+    /// Запрос, уже разрешённый CSP, — загрузчику; без загрузчика — ошибка сети (событие `error`
+    /// элемента).
+    fn send(&self, cx: &mut Scope<'_, '_>, request: Request, reply: Reply) {
         let window = self.window.get(cx);
         send(self.loader.as_ref(), request, crate::netlog_origin::mark(cx, Some(window), "parser", None, reply));
     }
@@ -836,7 +830,7 @@ impl Host {
         // Blink `ResourceFetcher::RequestResource`: CSP (`PrepareRequest` → `CanRequest`) — до
         // `MatchPreload` и кэша памяти; запрещённый запрос предзагрузку не забирает.
         let csp = untra_dom::csp_policies(cx, window);
-        let allowed = crate::csp::allow(&csp, Destination::Script, &url, &attrs.csp);
+        let allowed = crate::csp::allow(cx, &csp, Destination::Script, &url, &attrs.csp);
         let preloaded = allowed.then(|| {
             let mut r = self.runner.borrow_mut();
             let at = r.preloads.iter().position(|p| same_resource(&p.url, &url) && p.attrs.reusable_for(&attrs));
@@ -850,8 +844,8 @@ impl Host {
                 return self.csp_blocked(cx);
             }
             // Blink `ScriptLoader::PrepareScript`: не от разборщика — `kLazyLoad`, как `async`.
-            let (slot, request, reply, _) = self.request(cx, url, &attrs, s.is_async || s.defer || in_order, blocking);
-            send(self.loader.as_ref(), request, crate::netlog_origin::mark(cx, Some(window), "parser", None, reply));
+            let (slot, request, reply) = self.request(cx, url, &attrs, s.is_async || s.defer || in_order, blocking);
+            self.send(cx, request, reply);
             slot
         });
         let ready = slot.borrow().result.is_some();
@@ -1139,15 +1133,18 @@ pub(crate) fn start<'s>(
     let policy_of = |sub: &SubPreload, parse: fn(&str) -> Option<ReferrerPolicy>| {
         sub.referrer_policy.as_deref().and_then(parse).or_else(|| sub.document_referrer_policy.and_then(ReferrerPolicy::parse))
     };
+    // Запрещённое CSP сканер не запрашивает и не заявляет: запрос элемента сообщит о нарушении.
+    let csp = untra_dom::csp_policies(cx, window);
     for p in scan {
         let (kind, destination, sub) = match p {
             // Модуль — высокого приоритета и с `async`/`defer` ([`modules`]): с
             // блокирующими, по порядку документа.
             Preload::Script { sub, kind: Some(ScriptKind::Module), .. } => {
-                if first(&sub) {
-                    let initiator = preload_initiator(&sub);
-                    let (request, reply, load) = host.preload_module(cx, sub);
-                    now.push((request, reply, initiator, load));
+                if first(&sub)
+                    && crate::csp::allow_preload(cx, &csp, Destination::Script, &sub.url, &preload_initiator(&sub), false)
+                {
+                    let (request, reply) = host.preload_module(cx, sub);
+                    now.push((request, reply));
                 }
                 continue;
             }
@@ -1163,29 +1160,34 @@ pub(crate) fn start<'s>(
                     integrity: IntegritySet::parse(sub.integrity.as_deref()),
                     csp: preload_initiator(&sub),
                 };
-                let (slot, request, reply, load) = host.request(cx, sub.url.clone(), &attrs, lazy, sub.render_blocking);
-                let initiator = attrs.csp.clone();
+                if !crate::csp::allow_preload(cx, &csp, Destination::Script, &sub.url, &attrs.csp, true) {
+                    continue;
+                }
+                let (slot, request, reply) = host.request(cx, sub.url.clone(), &attrs, lazy, sub.render_blocking);
                 host.runner.borrow_mut().preloads.push(ClassicPreload { url: sub.url, attrs, slot });
-                if lazy { &mut later } else { &mut now }.push((request, reply, initiator, load));
+                if lazy { &mut later } else { &mut now }.push((request, reply));
                 continue;
             }
             Preload::Style(s) => (Subresource::Style, Destination::Style, s),
             Preload::Image(s) => (Subresource::Image, Destination::Image, s),
         };
-        if !resources::fetchable(&sub.url) || !untra_dom::claim_subresource(window, kind, sub.cross_origin, &sub.url) {
+        let initiator = preload_initiator(&sub);
+        if !resources::fetchable(&sub.url)
+            || !crate::csp::allow_preload(cx, &csp, destination, &sub.url, &initiator, false)
+            || !untra_dom::claim_subresource(window, kind, sub.cross_origin, &sub.url)
+        {
             continue;
         }
         let parse = if kind == Subresource::Image { ReferrerPolicy::parse_legacy } else { ReferrerPolicy::parse };
         let policy = policy_of(&sub, parse);
-        let initiator = preload_initiator(&sub);
         let mut request = resources::request(cx, window, sub.url, destination, sub.cross_origin, policy);
         request.client_hints = resources::hints(cx, window);
         let load = Load::new(cx, Some(window), &request, sub.initiator, sub.render_blocking);
-        let reply = resources::deliver(cx, window, kind, sub.cross_origin, request.url.clone(), initiator.clone(), load.clone());
-        now.push((request, reply, initiator, load));
+        let reply = resources::deliver(cx, window, kind, sub.cross_origin, request.url.clone(), initiator, load);
+        now.push((request, reply));
     }
-    for (request, reply, initiator, load) in now.into_iter().chain(later) {
-        host.send(cx, request, reply, &initiator, &load);
+    for (request, reply) in now.into_iter().chain(later) {
+        host.send(cx, request, reply);
     }
     let doc = window.document(cx);
     let h: Rc<dyn ScriptHost> = host.clone();

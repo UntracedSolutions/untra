@@ -554,6 +554,21 @@ pub(crate) fn enqueue_animation_event<'s>(cx: &mut Scope<'s, '_>, w: Gc<'s, Wind
     event_loop::request_frame(cx);
 }
 
+/// `select` текстового поля в следующем кадре (Blink `TextControlElement::ScheduleSelectEvent`
+/// → `Document::EnqueueAnimationFrameEvent`): доверенное, всплывает, не отменяется; без
+/// единственности пары (цель, тип) — каждый вызов ставит своё событие. Окно — документа узла
+/// (и у неподключённого); документа без окна — без события.
+pub(crate) fn enqueue_select_event<'s>(cx: &mut Scope<'s, '_>, target: Gc<'s, Node>) {
+    let Some(w) = Node::owner_document(target, cx).and_then(|d| crate::node::window_of(cx, d)) else { return };
+    if w.is_closed(cx) {
+        return;
+    }
+    let e = Event::for_frame(cx, Target::Node(target), "select", true);
+    let a = ensure(cx, w);
+    a.events.push(cx, e);
+    event_loop::request_frame(cx);
+}
+
 /// `resize` окна в следующем кадре (Blink `Document::EnqueueResizeEvent`): не всплывает, одно
 /// на кадр.
 pub(crate) fn enqueue_resize_event<'s>(cx: &mut Scope<'s, '_>, w: Gc<'s, Window>) {

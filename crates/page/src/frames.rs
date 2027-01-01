@@ -607,7 +607,7 @@ impl Inner {
         // `frame-src` родителя проверяет сеть: запрет — ошибка `net::ERR_BLOCKED_BY_CSP` (ADR 106).
         let csp = untra_dom::csp_policies(cx, parent);
         let (destination, none) = (request.destination, crate::csp::Initiator::NONE);
-        let allowed = crate::csp::allow(&csp, destination, &request.url, &none);
+        let allowed = crate::csp::allow(cx, &csp, destination, &request.url, &none);
         // Ответ `data:`/`blob:` — без загрузчика и до возврата: отзыв `blob:` URL после начала
         // навигации ей не мешает (Blink `FrameLoadRequest`: `BlobURLToken`).
         let local = (allowed && is_local(&request.url)).then(|| self.local_response(cx, source, &request));
@@ -616,7 +616,7 @@ impl Inner {
             let me = self.clone();
             let remote = event_loop::remote(glue::cx(scope), TaskSource::Networking, move |cx, mut r: Option<LoadResult>| {
                 if let Some(Ok(resp)) = &r
-                    && !crate::csp::allow_redirects(&csp, destination, resp, &none)
+                    && !crate::csp::allow_redirects(cx, &csp, destination, resp, &none)
                 {
                     r = Some(Err(crate::csp::blocked_frame()));
                 }

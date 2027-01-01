@@ -8,7 +8,9 @@ mod config;
 mod convert;
 mod tex;
 
-pub use config::set_angle_dir;
+pub use config::{WebglReduced, set_angle_dir, webgl_reduced};
+#[cfg(feature = "testing")]
+pub use config::allow_webgl2_for_testing;
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -370,8 +372,7 @@ impl Wrappable for GlObject {
 }
 
 /// `getContext('webgl' | 'experimental-webgl' | 'webgl2')` холста `canvas`: новый контекст или
-/// `None` (`null`) — профиль не класса SwiftShader, ANGLE нет, профиль не совпал с рендерером
-/// (ADR 072) или атрибуты не поддержаны.
+/// `None` (`null`) — профиль не класса SwiftShader, ANGLE нет или буфер рисования не выделен.
 pub(crate) fn create_context<'s>(
     cx: &mut Scope<'s, '_>,
     canvas: Gc<'s, Node>,
@@ -379,7 +380,7 @@ pub(crate) fn create_context<'s>(
     attrs: &CanvasContextCreationAttributesModule,
 ) -> Option<Gc<'s, GlObject>> {
     let profile = Node::owner_document(canvas, cx).and_then(|d| crate::node::window_of(cx, d)?.profile().cloned())?;
-    let gpu = config::gpu_config(&profile.gpu)?;
+    let (class, gpu) = config::gpu_config(&profile, version)?;
     let backend = config::backend()?;
     let (w, h) = crate::canvas::canvas_size(cx, &canvas);
     let requested = wg::ContextAttributes {
@@ -393,7 +394,11 @@ pub(crate) fn create_context<'s>(
         desynchronized: attrs.desynchronized,
         xr_compatible: attrs.xr_compatible,
     };
-    let context = match backend.create_context(version, requested, &gpu, w, h) {
+    let created = match class {
+        wg::ContextClass::SwiftShader => backend.create_context(version, requested, &gpu, w, h),
+        wg::ContextClass::Card => backend.create_card_context(version, requested, &gpu, w, h),
+    };
+    let context = match created {
         Ok(c) => c,
         Err(e) => {
             eprintln!("untra: getContext WebGL: {e}");

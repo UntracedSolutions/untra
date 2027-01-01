@@ -155,7 +155,7 @@ fn visible_change_is_never_shown_old() {
 }
 
 /// Страница видит одно и то же со зрителем и без: порядок и число колбэков кадра и наблюдателей, время,
-/// события анимаций, число раскладок, пересборок и пересчётов стилей и шагов цикла событий, среди
+/// события анимаций, число раскладок, пересборок и пересчётов стилей и задач цикла событий, среди
 /// которых каждый кадр.
 #[test]
 fn page_does_not_notice_the_viewer() {
@@ -176,16 +176,15 @@ fn page_does_not_notice_the_viewer() {
              setTimeout(() => {{ {turn}; log('c'); requestAnimationFrame(raf); setTimeout(() => log('d'), 70) }}, 50) }}, 50) }}, 1000)"
         );
         let run = |scripts: &str, watch: Option<Arc<Watch>>| {
-            let work = || [untra_dom::layout_count_for_testing(), untra_dom::style_rebuild_count_for_testing(), untra_dom::style_recalc_count_for_testing()];
+            let work = || [untra_dom::layout_count_for_testing(), untra_dom::style_rebuild_count_for_testing(), untra_dom::style_recalc_count_for_testing(), untra_js::event_loop::task_count_for_testing()];
             let start = work();
             let mut p = page(scripts, watch.clone());
-            let (mut steps, mut shown, mut refused) = (0, 0, 0);
+            let (mut shown, mut refused) = (0, 0);
             loop {
                 if let Some(w) = &watch {
                     w.request_frame(640, 480);
                 }
                 let end = p.run_until_idle(RunLimits { max_tasks: 1, max_time: Duration::from_secs(60) });
-                steps += 1;
                 if watch.is_some() {
                     p.serve_watch();
                     match ready(&mut p) {
@@ -199,10 +198,10 @@ fn page_does_not_notice_the_viewer() {
             }
             let end = work();
             let work: Vec<u64> = start.iter().zip(end).map(|(a, b)| b - a).collect();
-            (ev(&mut p, "JSON.stringify([r, performance.now()])"), steps, work, (shown, refused))
+            (ev(&mut p, "JSON.stringify([r, performance.now()])"), work, (shown, refused))
         };
-        let (plain, steps, work, _) = run(&scripts, None);
-        let (seen, steps_seen, work_seen, (shown, denied)) = run(&scripts, Some(Watch::new()));
+        let (plain, work, _) = run(&scripts, None);
+        let (seen, work_seen, (shown, denied)) = run(&scripts, Some(Watch::new()));
         assert!(plain.contains("\"d@") && plain.matches("raf@").count() >= 4 && plain.contains("ro90@"), "{what}: {plain}");
         assert!(["start0@", "iteration0.04@", "end0.08@"].iter().all(|e| plain.contains(e)), "{what}: {plain}");
         if !setup.is_empty() {
@@ -211,7 +210,7 @@ fn page_does_not_notice_the_viewer() {
             assert!(denied > behind, "{what}: отказа не было, без картинки {denied} шагов и {behind}");
         }
         assert!(shown > 0, "{what}: зритель ничего не увидел");
-        assert_eq!((seen, steps_seen, work_seen), (plain, steps, work), "{what}: раскладки, пересборки и пересчёты стилей");
+        assert_eq!((seen, work_seen), (plain, work), "{what}: раскладки, пересборки и пересчёты стилей, задачи");
     }
 }
 

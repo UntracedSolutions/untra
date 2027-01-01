@@ -12,12 +12,12 @@ use std::sync::Arc;
 use std::time::Duration;
 use untra_page::{LoadOptions, Page, RunLimits, Url};
 
-use super::webgl_triangle::{CHROME, angle, string_of, swiftshader_profile, value_of};
+use super::webgl_triangle::{CHROME, angle_webgl2, string_of, swiftshader_profile, value_of};
 
 const LIMITS: RunLimits = RunLimits { max_tasks: 10_000, max_time: Duration::from_secs(1) };
 
 fn page() -> Page {
-    angle();
+    angle_webgl2();
     let opts = LoadOptions {
         virtual_time: true,
         url: Some(Url::parse("https://a.test/").expect("URL теста")),

@@ -382,12 +382,12 @@ fn csp_media_src_blocks_track() {
     assert!(seen.is_empty(), "{seen:?}");
     let (log, console) = security(&csp_page());
     let msg = "Loading media from  'https://a.test/ok.vtt' violates the following Content Security Policy directive: \"media-src 'none'\". The action has been blocked.";
-    assert_eq!((log.as_str(), console), ("error(Event,false,false,3)\nrs=3", vec![msg.to_owned()]));
+    let want = "error(Event,false,false,3)\ncsp media-src https://a.test/ok.vtt\nrs=3";
+    assert_eq!((log.as_str(), console), (want, vec![msg.to_owned()]));
 }
 
 /// Событие `securitypolicyviolation` при отказе CSP (Chrome 157).
 #[test]
-#[ignore = "долг CSP (dom/SPEC.md): события securitypolicyviolation нет"]
 fn csp_violation_event_for_track() {
     let (log, _) = raw(&csp_page());
     assert_eq!(log, lines(&["error(Event,false,false,3)", "csp media-src https://a.test/ok.vtt", "rs=3"]));

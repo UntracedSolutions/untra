@@ -81,7 +81,7 @@ impl LoaderFetcher {
     /// редиректы — как у [`Self::start_with`].
     fn load_sync(&self, cx: &mut Scope<'_, '_>, r: NetRequest, timeout: Option<Duration>) -> Result<NetResponse, Failure> {
         let csp = untra_dom::current_csp(cx);
-        let allowed = connect_allowed(&csp, &r);
+        let allowed = connect_allowed(cx, &csp, &r);
         let source = r.source;
         let mut request = to_request(r, self.client(cx), self.origin(cx), self.policy(cx));
         request.client_hints = crate::resources::current_hints(cx, &request);
@@ -104,7 +104,7 @@ impl LoaderFetcher {
                 None
             }
         };
-        let (result, denied) = check_redirects(&csp, result);
+        let (result, denied) = check_redirects(cx, &csp, result);
         load.finish_with(cx, received(&result));
         convert_checked(result, denied)
     }
@@ -155,7 +155,7 @@ impl LoaderFetcher {
         let cancel = Cancel::default();
         let abandon = (!keepalive).then(|| CancelOnDrop(cancel.clone()));
         let csp = untra_dom::current_csp(cx);
-        let allowed = connect_allowed(&csp, &r);
+        let allowed = connect_allowed(cx, &csp, &r);
         let source = r.source;
         let mut request = to_request(r, self.client(cx), self.origin(cx), self.policy(cx));
         request.client_hints = crate::resources::current_hints(cx, &request);
@@ -163,7 +163,7 @@ impl LoaderFetcher {
         let cancelled = cancel.clone();
         let remote = event_loop::remote(cx, TaskSource::Networking, move |cx, result: Option<LoadResult>| {
             let _abandon = abandon;
-            let (result, denied) = check_redirects(&csp, result);
+            let (result, denied) = check_redirects(cx, &csp, result);
             load.finish_with(cx, received(&result).filter(|_| !cancelled.is_cancelled()));
             done(cx, convert_checked(result, denied))
         });
@@ -183,7 +183,7 @@ impl LoaderFetcher {
     fn stream_with(&self, cx: &mut Scope<'_, '_>, r: NetRequest, head: Head, keepalive: bool) -> untra_web::Cancel {
         let source = r.source;
         let csp = untra_dom::current_csp(cx);
-        let allowed = connect_allowed(&csp, &r);
+        let allowed = connect_allowed(cx, &csp, &r);
         let mut request = to_request(r, self.client(cx), self.origin(cx), self.policy(cx));
         request.client_hints = crate::resources::current_hints(cx, &request);
         let load = load(cx, &request, source, allowed);
@@ -210,7 +210,7 @@ impl LoaderFetcher {
             let s = &s.stop;
             match (std::mem::replace(&mut state, Stage::Done), m) {
                 (Stage::Head(head), StreamMsg::Head(result)) => {
-                    let (result, denied) = check_redirects(&redirects, Some(result));
+                    let (result, denied) = check_redirects(cx, &redirects, Some(result));
                     let result = match result.expect("исход передан в проверку") {
                         Ok(r) => {
                             load.head(cx, &r);
@@ -429,8 +429,8 @@ fn own_policy(p: untra_bindings::ReferrerPolicy) -> Option<ReferrerPolicy> {
 /// ещё сообщение `FetchLoaderBase::Start` → `PerformNetworkError` (`fetch_manager.cc:960-969`,
 /// `:1146`; `AddConsoleMessage`, `:1312`: источник `javascript`, уровень `error`,
 /// `kDevToolsImprovedNetworkError` выключен); у XHR и `sendBeacon` своего сообщения нет.
-fn connect_allowed(csp: &untra_dom::CspList, r: &NetRequest) -> bool {
-    let allowed = crate::csp::allow(csp, Destination::Empty, &r.url, &crate::csp::Initiator::NONE);
+fn connect_allowed(cx: &mut Scope<'_, '_>, csp: &untra_dom::CspList, r: &NetRequest) -> bool {
+    let allowed = crate::csp::allow(cx, csp, Destination::Empty, &r.url, &crate::csp::Initiator::NONE);
     if !allowed && r.source == untra_web::RequestSource::Fetch {
         let text = format!(
             "Fetch API cannot load {}. Refused to connect because it violates the document's Content Security Policy.",
@@ -511,8 +511,12 @@ fn failure(message: String) -> Failure {
 }
 
 /// Проверка шагов редиректов по `connect-src`; второе значение — исход запрещён CSP.
-fn check_redirects(csp: &untra_dom::CspList, result: Option<LoadResult>) -> (Option<LoadResult>, bool) {
-    let denied = matches!(&result, Some(Ok(r)) if !crate::csp::allow_redirects(csp, Destination::Empty, r, &crate::csp::Initiator::NONE));
+fn check_redirects(
+    cx: &mut Scope<'_, '_>,
+    csp: &untra_dom::CspList,
+    result: Option<LoadResult>,
+) -> (Option<LoadResult>, bool) {
+    let denied = matches!(&result, Some(Ok(r)) if !crate::csp::allow_redirects(cx, csp, Destination::Empty, r, &crate::csp::Initiator::NONE));
     (if denied { Some(Err(crate::csp::blocked())) } else { result }, denied)
 }
 

@@ -1,16 +1,16 @@
-//! Класс карты (ADR 159): таблица умений против снимка Chrome и загруженного ANGLE, объявленное у
-//! эталонов nvidia и amd, минимумы Chrome, выбор контекста и замер точностей шейдеров.
+//! Описание устройства (ADR 159): таблица умений против снимка Chrome и загруженного ANGLE, объявленное у
+//! эталонов nvidia и amd, выбор контекста и замер точностей шейдеров.
 
 use super::*;
 use crate::consts as c;
-use crate::limits::{LIMITS, RENDERER_PRECISION, renderer_extensions, value};
+use crate::limits::{LIMITS, RENDERER_PRECISION, renderer_extensions};
 
-const SWIFTSHADER: &str = include_str!("../tests/chrome/swiftshader-params.json");
-const NVIDIA: &str = include_str!("../../profile/examples/windows-x64-cft157-ref-nvidia-graphite.json");
-const AMD: &str = include_str!("../../profile/examples/windows-x64-cft157-ref-amd-graphite.json");
-const BOTH: [Version; 2] = [Version::WebGl1, Version::WebGl2];
+pub(crate) const SWIFTSHADER: &str = include_str!("../tests/chrome/swiftshader-params.json");
+pub(crate) const NVIDIA: &str = include_str!("../../profile/examples/windows-x64-cft157-ref-nvidia-graphite.json");
+pub(crate) const AMD: &str = include_str!("../../profile/examples/windows-x64-cft157-ref-amd-graphite.json");
+pub(crate) const BOTH: [Version; 2] = [Version::WebGl1, Version::WebGl2];
 
-fn backend() -> Backend {
+pub(crate) fn backend() -> Backend {
     let dir = std::env::var_os("UNTRA_ANGLE_DIR").map(std::path::PathBuf::from).unwrap_or_else(|| {
         let cargo = std::env::var_os("CARGO_HOME").expect("UNTRA_ANGLE_DIR или CARGO_HOME (source env.sh)");
         Path::new(&cargo).with_file_name("tools").join("angle/out/untra")
@@ -19,7 +19,7 @@ fn backend() -> Backend {
 }
 
 /// Всё после первого ключа `key` (вместе с двоеточием), без пробелов в начале.
-fn after<'a>(json: &'a str, key: &str) -> Option<&'a str> {
+pub(crate) fn after<'a>(json: &'a str, key: &str) -> Option<&'a str> {
     let k = format!("\"{key}\":");
     Some(json[json.find(&k)? + k.len()..].trim_start())
 }
@@ -41,7 +41,7 @@ fn items(json: &str) -> Vec<String> {
 }
 
 /// Число или список чисел параметра `name`; `None` — нет или `null`.
-fn param(api: &str, name: &str) -> Option<Vec<f64>> {
+pub(crate) fn param(api: &str, name: &str) -> Option<Vec<f64>> {
     let v = after(after(api, "params").unwrap(), name)?;
     if v.starts_with('[') {
         return items(v).iter().map(|x| x.parse().ok()).collect();
@@ -49,12 +49,28 @@ fn param(api: &str, name: &str) -> Option<Vec<f64>> {
     v[..v.find([',', '\n', '}']).unwrap()].trim().parse().ok().map(|x| vec![x])
 }
 
-fn p(range_min: i32, range_max: i32, precision: i32) -> Precision {
+pub(crate) fn p(range_min: i32, range_max: i32, precision: i32) -> Precision {
     Precision { range_min, range_max, precision }
 }
 
-/// Описание GPU из снимка; точности — одни на все шейдеры, как в обоих эталонах.
-fn config(json: &str, renderer: &str, precisions: [Precision; 6]) -> GpuConfig {
+/// Точность `shader`, `name` (`LOW_FLOAT`): `vertex.LOW_FLOAT` у снимка Chrome, `vertex` → `low_float` у профиля.
+fn precision(api: &str, shader: &str, name: &str) -> Precision {
+    let (at, keys) = match after(api, &format!("{shader}.{name}")) {
+        Some(at) => (at, ["rangeMin", "rangeMax", "precision"]),
+        None => {
+            let shader = after(after(api, "shader_precisions").unwrap(), shader).unwrap();
+            (after(shader, &name.to_lowercase()).unwrap(), ["range_min", "range_max", "precision"])
+        }
+    };
+    let [range_min, range_max, precision] = keys.map(|k| {
+        let v = after(at, k).unwrap();
+        v[..v.find([',', '\n', '}']).unwrap()].trim().parse().unwrap()
+    });
+    p(range_min, range_max, precision)
+}
+
+/// Описание GPU из файла профиля или снимка Chrome.
+pub(crate) fn config(json: &str) -> GpuConfig {
     let api = |version| {
         let api = api_json(json, version);
         ApiConfig {
@@ -62,18 +78,20 @@ fn config(json: &str, renderer: &str, precisions: [Precision; 6]) -> GpuConfig {
             renderer: "WebKit WebGL".into(),
             version: String::new(),
             shading_language_version: String::new(),
-            params: LIMITS
-                .iter()
-                .filter(|l| !l.renderer(version).is_empty())
-                .filter_map(|l| Some((l.pname, value(l.read, &param(api, l.name)?))))
-                .collect(),
+            params: LIMITS.iter().filter_map(|l| device_limit(version, l.name, &param(api, l.name)?)).collect(),
             extensions: items(after(api, "extensions").unwrap()),
-            precisions: [precisions; 2],
+            precisions: ["vertex", "fragment"].map(|shader| {
+                ["LOW_FLOAT", "MEDIUM_FLOAT", "HIGH_FLOAT", "LOW_INT", "MEDIUM_INT", "HIGH_INT"].map(|n| precision(api, shader, n))
+            }),
         }
     };
+    let string = |keys: [&str; 2]| {
+        let at = after(json, keys[0]).or_else(|| after(after(json, "unmasked")?, keys[1])).unwrap();
+        at.split('"').nth(1).unwrap().to_string()
+    };
     GpuConfig {
-        unmasked_vendor: "vendor".into(),
-        unmasked_renderer: renderer.into(),
+        unmasked_vendor: string(["unmasked_vendor", "vendor"]),
+        unmasked_renderer: string(["unmasked_renderer", "renderer"]),
         webgl1: api(Version::WebGl1),
         webgl2: api(Version::WebGl2),
     }
@@ -81,14 +99,13 @@ fn config(json: &str, renderer: &str, precisions: [Precision; 6]) -> GpuConfig {
 
 const FLOAT32: Precision = Precision { range_min: 127, range_max: 127, precision: 23 };
 const INT32: Precision = Precision { range_min: 31, range_max: 30, precision: 0 };
-const CARD_PRECISIONS: [Precision; 6] = [FLOAT32, FLOAT32, FLOAT32, INT32, INT32, INT32];
 
-fn nvidia() -> GpuConfig {
-    config(NVIDIA, "ANGLE (NVIDIA, NVIDIA GeForce RTX 5070 (0x00002F04) Direct3D11 vs_5_0 ps_5_0, D3D11)", CARD_PRECISIONS)
+pub(crate) fn nvidia() -> GpuConfig {
+    config(NVIDIA)
 }
 
-fn amd() -> GpuConfig {
-    config(AMD, "ANGLE (AMD, AMD Radeon RX 7600 (0x00007480) Direct3D11 vs_5_0 ps_5_0, D3D11)", CARD_PRECISIONS)
+pub(crate) fn amd() -> GpuConfig {
+    config(AMD)
 }
 
 /// Таблица — это снимок Chrome на SwiftShader, и ни один предел снимка в ней не пропущен.
@@ -109,12 +126,12 @@ fn table_is_the_chrome_snapshot() {
     }
 }
 
-/// Что урезано у обоих эталонов; точности — по замеру ниже.
+/// Что у обоих эталонов работает не так, как объявлено; точности — по замеру ниже.
 #[test]
 fn reduced_of_the_reference_cards() {
     for gpu in [nvidia(), amd()] {
         let d = declare(&gpu);
-        let line = |r: &Reduced| format!("{} {} {} {}", r.api, r.name, r.profile, r.declared.as_deref().unwrap_or("-"));
+        let line = |r: &Reduced| format!("{} {} {} {}", r.api, r.name, r.profile, r.works.as_deref().unwrap_or("-"));
         let have: Vec<String> = d.reduced.iter().map(line).collect();
         assert_eq!(
             have,
@@ -148,66 +165,71 @@ fn reduced_of_the_reference_cards() {
                 "webgl2 getShaderPrecisionFormat(FRAGMENT_SHADER, MEDIUM_FLOAT) 127/127/23 15/15/10",
             ]
         );
-        assert_eq!((d.webgl1.unwrap().extensions.len(), d.webgl2.unwrap().extensions.len()), (32, 26));
+        assert_eq!((d.webgl1.extensions.len(), d.webgl2.extensions.len()), (32, 26));
+        // Пределы и точности — как в профиле, и выше умений рендерера.
+        for (have, profile) in [(&d.webgl1, &gpu.webgl1), (&d.webgl2, &gpu.webgl2)] {
+            assert_eq!(have.params, profile.params);
+            assert_eq!(have.precisions, profile.precisions);
+            assert!(have.params.contains(&(c::MAX_TEXTURE_SIZE, Value::Int(16384))));
+            assert_eq!(have.precisions[1][1], FLOAT32);
+        }
     }
 }
 
 #[test]
 fn swiftshader_is_not_reduced() {
-    let low = [p(15, 15, 10), p(15, 15, 10), FLOAT32, p(15, 14, 0), p(15, 14, 0), INT32];
-    let gpu = config(SWIFTSHADER, "", low);
+    let gpu = config(SWIFTSHADER);
     let d = declare(&gpu);
     assert_eq!(d.reduced, []);
-    assert_eq!((d.webgl1, d.webgl2), (Some(gpu.webgl1), Some(gpu.webgl2)));
+    assert_eq!((d.webgl1, d.webgl2), (gpu.webgl1, gpu.webgl2));
 }
 
-/// Ответы профиля SwiftShader карта не меняет: пределы расширений, которых в профиле нет, и после
-/// `getExtension` — `INVALID_ENUM` и `null`; пределы `WEBGL_draw_buffers` до расширения — тоже.
+/// Ответы профиля SwiftShader прежние: пределы расширений WebGL2, которых он раньше не показывал, и после
+/// `getExtension` — `INVALID_ENUM` и `null`; пределы `WEBGL_draw_buffers` до расширения — тоже, у всех.
 #[test]
 fn swiftshader_answers_stay() {
-    let half = [p(15, 15, 10), p(15, 15, 10), FLOAT32, p(15, 14, 0), p(15, 14, 0), INT32];
-    let renderer = "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)";
-    let mut gpu = config(SWIFTSHADER, renderer, half);
-    let gated = [0x0D32, 0x82F9, 0x82FA, 0x8E5B, 0x8E5C];
-    gpu.unmasked_vendor = "Google Inc. (Google)".into();
-    // Строгая сверка (`check_profile`) принимает от профиля SwiftShader только эти пределы.
-    for api in [&mut gpu.webgl1, &mut gpu.webgl2] {
-        api.params.retain(|(pname, _)| device_param(*pname).is_some() || *pname == c::MAX_TEXTURE_MAX_ANISOTROPY_EXT);
-    }
+    let gpu = config(SWIFTSHADER);
     let backend = backend();
     let mut gl = backend.create_context(Version::WebGl2, ContextAttributes::default(), &gpu, 1, 1).unwrap();
     for name in ["WEBGL_clip_cull_distance", "OES_shader_multisample_interpolation"] {
         assert_eq!(gl.get_extension(name), Ok(true), "{name}");
     }
-    for pname in gated {
+    for pname in [0x0D32, 0x82F9, 0x82FA, 0x8E5B, 0x8E5C] {
         assert_eq!((gl.get_parameter(pname), gl.get_error()), (Value::Null, c::INVALID_ENUM), "0x{pname:04X}");
     }
     let mut gl = backend.create_context(Version::WebGl1, ContextAttributes::default(), &gpu, 1, 1).unwrap();
-    for pname in [0x8824, 0x8CDF] {
-        assert_eq!((gl.get_parameter(pname), gl.get_error()), (Value::Null, c::INVALID_ENUM), "0x{pname:04X}");
+    let mut card = backend.create_card_context(Version::WebGl1, ContextAttributes::default(), &nvidia(), 1, 1).unwrap();
+    for gl in [&mut gl, &mut card] {
+        for pname in [0x8824, 0x8CDF] {
+            assert_eq!((gl.get_parameter(pname), gl.get_error()), (Value::Null, c::INVALID_ENUM), "0x{pname:04X}");
+        }
+        assert_eq!(gl.get_extension("WEBGL_draw_buffers"), Ok(true));
+        assert_eq!((gl.get_parameter(0x8824), gl.get_error()), (Value::Int(8), c::NO_ERROR));
     }
 }
 
-/// Не заданное профилем берётся у рендерера, неизвестное не объявляется — и то и другое с записью;
-/// предел ниже минимума Chrome убирает контекст.
+/// Не заданное профилем берётся у рендерера, неизвестное не объявляется — и то и другое с записью; предел
+/// ниже минимума Chrome объявляется как есть.
 #[test]
-fn incomplete_and_too_low_profiles() {
+fn incomplete_and_low_profiles() {
     let set = |api: &mut ApiConfig, pname, v| api.params.iter_mut().find(|(p, _)| *p == pname).unwrap().1 = Value::Int(v);
     let mut gpu = nvidia();
     gpu.webgl1.params.retain(|(p, _)| *p != c::MAX_VERTEX_ATTRIBS);
     gpu.webgl1.params.push((0x1234, Value::Int(5)));
     set(&mut gpu.webgl2, 0x8A2F, 23);
+    set(&mut gpu.webgl1, c::MAX_TEXTURE_SIZE, 1024);
     let d = declare(&gpu);
-    let has = |name: &str, profile: &str, declared: Option<&str>| {
-        d.reduced.iter().any(|r| r.name == name && r.profile == profile && r.declared.as_deref() == declared)
+    let has = |name: &str, profile: &str, works: Option<&str>| {
+        d.reduced.iter().any(|r| r.name == name && r.profile == profile && r.works.as_deref() == works)
     };
     assert!(has("MAX_VERTEX_ATTRIBS", "not set", Some("16")), "{:?}", d.reduced);
     assert!(has("0x1234", "5", None), "{:?}", d.reduced);
-    assert!(has("getContext", "MAX_UNIFORM_BUFFER_BINDINGS = 23, Chrome requires 24", None), "{:?}", d.reduced);
-    assert!(d.webgl1.is_some() && d.webgl2.is_none());
-    let mut gpu = nvidia();
-    set(&mut gpu.webgl1, c::MAX_TEXTURE_SIZE, 1024);
-    assert!(declare(&gpu).webgl1.is_none());
+    assert!(!d.webgl1.params.iter().any(|(p, _)| *p == 0x1234));
+    let mut gl = backend().create_card_context(Version::WebGl1, ContextAttributes::default(), &gpu, 1, 1).unwrap();
+    assert_eq!(gl.get_parameter(c::MAX_TEXTURE_SIZE), Value::Int(1024));
+    assert_eq!(gl.get_parameter(c::MAX_VERTEX_ATTRIBS), Value::Int(16));
+    let mut gl = backend().create_card_context(Version::WebGl2, ContextAttributes::default(), &gpu, 1, 1).unwrap();
+    assert_eq!(gl.get_parameter(0x8A2F), Value::Int(23));
 }
 
 #[test]
@@ -217,6 +239,7 @@ fn context_class_follows_gpu_class_then_renderer() {
     for renderer in [None, card, Some(SW)] {
         assert_eq!(context_class(Some(("nogpu", false)), renderer), None);
         assert_eq!(context_class(Some(("nvidia-graphite", true)), renderer), Some(ContextClass::Card));
+        assert_eq!(context_class(Some(("swiftshader", false)), renderer), Some(ContextClass::SwiftShader));
     }
     for class in [None, Some(("other", false))] {
         assert_eq!(context_class(class, Some(SW)), Some(ContextClass::SwiftShader));
@@ -225,14 +248,14 @@ fn context_class_follows_gpu_class_then_renderer() {
     }
 }
 
-/// Контекст карты на загруженном ANGLE: таблица сошлась с ним, страница видит объявленное.
+/// Контекст карты на загруженном ANGLE: таблица сошлась с ним, пределы и точности — из профиля.
 #[test]
-fn card_context_declares_what_works() {
+fn card_context_shows_the_profile() {
     let backend = backend();
     for gpu in [nvidia(), amd()] {
         for version in BOTH {
             let declared = declare(&gpu);
-            let want = if version == Version::WebGl2 { declared.webgl2 } else { declared.webgl1 }.unwrap();
+            let want = if version == Version::WebGl2 { declared.webgl2 } else { declared.webgl1 };
             let mut gl = backend.create_card_context(version, ContextAttributes::default(), &gpu, 4, 4).unwrap();
             assert_eq!(gl.supported_extensions().as_ref(), Some(&want.extensions), "{version:?}");
             for name in ["WEBGL_compressed_texture_astc", "KHR_parallel_shader_compile"] {
@@ -255,8 +278,6 @@ fn card_context_declares_what_works() {
             assert!(!gl.active_texture(GL_TEXTURE0 + 32));
             assert_eq!(gl.get_error(), c::INVALID_ENUM);
         }
-        let err = backend.create_context(Version::WebGl1, ContextAttributes::default(), &gpu, 1, 1).err().unwrap();
-        assert!(matches!(err, Error::ProfileMismatch { .. }), "строгий путь карту не принимает: {err}");
     }
 }
 

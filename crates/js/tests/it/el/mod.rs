@@ -814,11 +814,11 @@ pub fn exception_in_task_reported_and_loop_continues() {
         errors(),
         [
             "Uncaught TypeError: micro",
-            // Таймер попадает в очередь, когда наступил срок: после задач,
-            // поставленных раньше этого.
+            // Таймер без задержки встаёт в очередь при постановке — раньше
+            // задач, поставленных после него.
+            "Uncaught Error: boom",
             "Uncaught 7",
             "Uncaught Error: untra internal error: сломано",
-            "Uncaught Error: boom",
         ]
     );
 }
@@ -1533,8 +1533,10 @@ pub fn remote_delivery_from_other_thread_wakes_loop() {
     });
     e.eval("setTimeout(() => note('after'), 0)");
     r.deliver(1);
+    e.eval("setTimeout(() => note('last'), 0)");
     assert_eq!(e.run(RunLimits::default()), RunOutcome::Idle);
-    assert!(notes().ends_with(",micro main,after"), "{}", notes());
+    // Номер доставки — при приходе: между таймерами, поставленными до и после неё.
+    assert!(notes().ends_with(",after,micro main,last"), "{}", notes());
 }
 
 /// Виртуальные часы стоят, пока ждётся доставка: таймер с меньшим сроком
@@ -2109,7 +2111,7 @@ pub fn v8_foreground_tasks_wasm_async_compile() {
 }
 
 /// Очистка `FinalizationRegistry` — задача переднего плана V8: колбэк приходит
-/// после сборки, за ним — контрольная точка микрозадач.
+/// после сборки, за ним — контрольная точка микрозадач. В счёт задач цикла она не входит.
 pub fn v8_foreground_tasks_finalization_registry() {
     let mut e = env();
     e.eval(
@@ -2119,8 +2121,10 @@ pub fn v8_foreground_tasks_finalization_registry() {
          (() => { reg.register({}, 'held'); bad.register({}, 0); })();",
     );
     e.rt.scope(testing::collect_garbage);
+    let tasks = event_loop::task_count_for_testing();
     assert_eq!(e.run(RunLimits::default()), RunOutcome::Idle);
     assert_eq!(e.eval("log.join()"), "held,micro");
+    assert_eq!(event_loop::task_count_for_testing(), tasks, "задачи V8 — не задачи цикла");
     // Исключение колбэка очистки — в обработчик неперехваченных ошибок.
     assert_eq!(errors(), ["Uncaught Error: fr"]);
 }

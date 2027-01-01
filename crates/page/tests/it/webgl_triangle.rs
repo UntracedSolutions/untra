@@ -112,6 +112,13 @@ pub(crate) fn swiftshader_profile() -> Profile {
     untra_profile::load(&text).expect("профиль SwiftShader")
 }
 
+/// [`angle`] и контекст `webgl2` у страниц этого потока: в поставке он `null`, пока готовы не все
+/// методы WebGL2 (ADR 159 п. 8).
+pub(crate) fn angle_webgl2() {
+    angle();
+    untra_dom::allow_webgl2_for_testing(true);
+}
+
 fn run(profile: Option<Profile>, html: &str) -> Page {
     let opts = LoadOptions {
         virtual_time: true,
@@ -130,7 +137,7 @@ fn ev(p: &mut Page, src: &str) -> String {
 
 #[test]
 fn triangle_matches_chrome() {
-    angle();
+    angle_webgl2();
     let mut p = run(Some(swiftshader_profile()), SCENE);
     assert_eq!(ev(&mut p, "document.getElementById('o').textContent"), CHROME.trim());
 }
@@ -140,7 +147,7 @@ fn triangle_matches_chrome() {
 /// 12 точностей; режим контекста и один объект расширения на имя.
 #[test]
 fn description_matches_chrome() {
-    angle();
+    angle_webgl2();
     let mut p = run(Some(swiftshader_profile()), "<!DOCTYPE html>");
     for api in ["webgl", "webgl2"] {
         let node = value_of(PARAMS, api);
@@ -188,6 +195,50 @@ fn description_matches_chrome() {
         );
         assert_eq!(ev(&mut p, &src), want, "{api}");
     }
+}
+
+/// Без переключателя тестов `webgl2` — `null` и в `profile show` записан неработающим, а холст после
+/// отказа отдаёт рабочий `webgl`. Свой поток: переключатель других тестов на нём не включён.
+#[test]
+fn webgl2_is_null_without_test_switch() {
+    angle();
+    let check = || {
+        let profile = swiftshader_profile();
+        let list = untra_dom::webgl_reduced(&profile.gpu, profile.gpu_class.as_ref()).expect("контекст есть");
+        let off: Vec<_> = list.iter().filter(|r| r.name == "getContext").map(|r| (r.api, r.works.clone())).collect();
+        assert_eq!(off, [("webgl2", None)]);
+        let mut p = run(Some(profile), "<!DOCTYPE html>");
+        let src = "(() => { const c = document.createElement('canvas'), two = c.getContext('webgl2'), gl = c.getContext('webgl');
+             gl.clearColor(0, 1, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); const px = new Uint8Array(4);
+             gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+             return [two === null, Object.prototype.toString.call(gl), px.join(' '), gl.getError()].join(); })()";
+        assert_eq!(ev(&mut p, src), "true,[object WebGLRenderingContext],0 255 0 255,0");
+    };
+    std::thread::spawn(check).join().expect("поток проверки");
+}
+
+/// `webgl_reduced`: у снимка SwiftShader расхождений нет; предел выше рендерера, неизвестный движку предел
+/// и чужое расширение — записи; у карты, пока контекст выключен, списка нет.
+#[test]
+fn webgl_reduced_lists_what_does_not_work() {
+    untra_dom::allow_webgl2_for_testing(true);
+    let list = |p: &Profile| untra_dom::webgl_reduced(&p.gpu, p.gpu_class.as_ref());
+    let mut p = swiftshader_profile();
+    assert_eq!(list(&p), Some(vec![]));
+    let gl = p.gpu.webgl.as_mut().expect("снимок webgl");
+    let size = gl.params["MAX_TEXTURE_SIZE"].to_string();
+    for (name, v) in [("MAX_TEXTURE_SIZE", "65536"), ("MAX_UNHEARD_OF", "7")] {
+        gl.params.insert(name.into(), v.parse().expect("число"));
+    }
+    gl.extensions.push("EXT_unheard_of".into());
+    let mut got: Vec<_> = list(&p).expect("контекст есть").into_iter().map(|r| (r.api, r.name, r.profile, r.works)).collect();
+    got.sort();
+    let row = |name: &str, profile: &str, works: Option<String>| ("webgl", name.to_string(), profile.to_string(), works);
+    assert_eq!(got.iter().filter(|r| r.1.starts_with("MAX_")).cloned().collect::<Vec<_>>(), [row("MAX_TEXTURE_SIZE", "65536", Some(size)), row("MAX_UNHEARD_OF", "7", None)]);
+    assert!(got.iter().any(|r| r.0 == "webgl" && r.1 == "EXT_unheard_of" && r.3.is_none()), "{got:?}");
+    assert_eq!(got.len(), 3, "{got:?}");
+    let card = untra_profile::load(include_str!("../../../profile/examples/windows-x64-chrome157.json")).expect("пример профиля");
+    assert_eq!(list(&card), None);
 }
 
 /// Классы без честного рендера (ADR 072, 119): nogpu и «железный» GPU — `null`, без профиля — тоже.

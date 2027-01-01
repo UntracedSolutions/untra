@@ -13,6 +13,7 @@
 //! ошибок, дат, функций и регулярных выражений, `Symbol.toStringTag` прочих
 //! объектов, геттеры элементов массивов; ловушки `Proxy` не вызываются.
 
+use crate::Scope;
 use crate::glue::GlobalRef;
 use std::ffi::c_void;
 use std::time::SystemTime;
@@ -438,6 +439,14 @@ fn stack(s: &mut PinScope<'_, '_>, max: i32) -> Vec<StackFrame> {
         });
     }
     out
+}
+
+/// Верхний кадр исполняемого сейчас JS (V8 inspector `captureStackTrace(false)`, верх стека
+/// Blink `CaptureSourceLocation`); JS не исполняется — `None`. Код страницы не исполняется.
+pub fn current_script_frame(cx: &mut Scope<'_, '_>) -> Option<StackFrame> {
+    let p = cx.pin();
+    v8::scope!(let s, p);
+    stack(s, 1).into_iter().next()
 }
 
 /// Кадры, которые V8 сохранил при создании ошибки (не больше `Error.stackTraceLimit`, с

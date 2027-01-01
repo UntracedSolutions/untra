@@ -100,7 +100,7 @@ fn call(m: &mut Mcp, name: &str, args: Value, t: Duration) -> Result<(Value, Str
     if r["isError"] == json!(true) {
         return Err(text.lines().next().unwrap_or("ошибка").chars().take(120).collect());
     }
-    Ok((r["structuredContent"].clone(), text))
+    Ok((crate::course::fields(&r).clone(), text))
 }
 
 pub(crate) fn human_check(text: &str) -> bool {
@@ -140,8 +140,11 @@ fn first_internal_link(aria: &str, cur: &str) -> Option<String> {
 
 fn nav(m: &mut Mcp, url: &str, step: &'static str) -> Result<(String, u64, String), Verdict> {
     let (sc, text) = call(m, "navigate", json!({"url": url, "wait_ms": 3000}), NAV_TIMEOUT).map_err(|e| Verdict::Step(step, e))?;
-    let status = sc["status"].as_u64().unwrap_or(0);
-    let fin = sc["url"].as_str().unwrap_or(url).to_string();
+    // без кода ответа отказ сайта сошёл бы за открытую страницу
+    let (Some(status), Some(fin)) = (sc["status"].as_u64(), sc["url"].as_str()) else {
+        return Err(Verdict::Step(step, format!("в ответе navigate нет status или url: {sc}")));
+    };
+    let fin = fin.to_string();
     if status >= 400 {
         let body = call(m, "snapshot", json!({"format": "text", "max_chars": 3000}), STEP_TIMEOUT).map(|r| r.1).unwrap_or_default();
         return Err(if human_check(&body) { Verdict::Human } else { Verdict::Refused(status) });

@@ -354,21 +354,20 @@ impl Host {
     /// `PreloadRequest::Start` для `ScriptType::kModule`): режим `cors`, параметры —
     /// [`options`] атрибутов и политики документа сканера; учтена в сети модулей, запрос
     /// уходит в [`Host::send`]. `fetchpriority` не применяется (долг SPEC).
-    pub(super) fn preload_module(&self, cx: &mut Scope<'_, '_>, sub: SubPreload) -> (Request, Reply, Load) {
+    pub(super) fn preload_module(&self, cx: &mut Scope<'_, '_>, sub: SubPreload) -> (Request, Reply) {
         let window = self.window.get(cx);
         let options = options(sub.cross_origin, sub.referrer_policy.as_deref(), sub.document_referrer_policy);
         let url = sub.url;
         self.modules.forget_classic(&url);
         let request = module_request(cx, window, url.clone(), Kind::Core(ModuleType::JavaScript), None, &options);
         let load = Load::new(cx, Some(window), &request, sub.initiator, sub.render_blocking);
-        let record = load.clone();
         let slot: PreloadSlot = Rc::new(RefCell::new(Preloaded::Waiting(None)));
         let sl = slot.clone();
         let integrity = IntegritySet::parse(sub.integrity.as_deref());
         let include_credentials = options.include_credentials;
         self.modules.preloads.borrow_mut().push(ModulePreload { url, include_credentials, integrity, slot });
         let remote = event_loop::remote(cx, TaskSource::Networking, move |cx, result: Option<LoadResult>| {
-            record.settle(cx, result.as_ref());
+            load.settle(cx, result.as_ref());
             let waiting = match &mut *sl.borrow_mut() {
                 Preloaded::Waiting(f) => f.take(),
                 Preloaded::Arrived(_) => None,
@@ -379,7 +378,7 @@ impl Host {
             }
             Ok(())
         });
-        (request, Reply::to_loop(remote), load)
+        (request, Reply::to_loop(remote))
     }
 
     /// `link rel=modulepreload` (Blink `ModulePreloadIfNeeded` → `FetchSingle` без потомков):
@@ -559,12 +558,12 @@ impl Net {
         self.forget_classic(&url);
         let request = module_request(cx, window, url, kind, params.referrer, params.options);
         let (csp, destination) = (untra_dom::csp_policies(cx, window), request.destination);
-        let allowed = crate::csp::allow(&csp, destination, &request.url, &initiator);
+        let allowed = crate::csp::allow(cx, &csp, destination, &request.url, &initiator);
         let load =
             if recorded { Load::any_world(cx, Some(window), &request, "script", render_blocking) } else { Load::none() };
         let record = load.clone();
         let remote = event_loop::remote(cx, TaskSource::Networking, move |cx, result: Option<LoadResult>| {
-            let result = crate::csp::checked(&csp, destination, result, &initiator);
+            let result = crate::csp::checked(cx, &csp, destination, result, &initiator);
             record.settle(cx, result.as_ref());
             then(cx, result);
             Ok(())

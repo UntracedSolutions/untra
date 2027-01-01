@@ -72,7 +72,7 @@ fn eval(m: &mut Mcp, expr: &str) -> String {
     text
 }
 
-/// Снимок: `(байты, mime)` из `structuredContent`.
+/// Снимок: `(байты, mime)` из `_meta.untra`.
 fn shot(m: &mut Mcp, args: Value) -> (u64, String) {
     let (err, text, meta) = m.call("screenshot", args);
     assert!(!err, "{text} {meta}");

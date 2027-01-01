@@ -3,8 +3,8 @@
 //! блочных контекстов с плавающими; остальные боксы отвечают запомненной раскладкой (Blink:
 //! `LayoutObject` живут между правками, `MarkContainerChainForLayout` помечает цепочку).
 //!
-//! Корень пересборки — ближайший к правке бокс элемента, блочный или атомарный, который сам
-//! раскладывает своих детей потоком; при смене стиля — сам элемент, если его место среди соседей
+//! Корень пересборки — ближайший к правке бокс элемента, блочный или атомарный, который
+//! раскладывает детей потоком, flex или grid; при смене стиля — сам элемент, если его место среди соседей
 //! прежнее. Под корнем боксы нетронутых элементов остаются прежними ([`Keep`]). Где равенство
 //! полной раскладке не доказано — [`Refusal`], дальше полный путь.
 
@@ -47,7 +47,7 @@ pub enum Refusal {
     /// Правка `html`, стиля `body` или детей `html`: `overflow` и `direction` уходят окну. Боксы
     /// верхнего слоя появились или исчезли.
     Root,
-    /// Дети flex, grid или `-webkit-box`: порядок `order` и анонимные обёртки.
+    /// Дети `-webkit-box`: он не перенесён, сборка приближённая (`SPEC.md`).
     Items,
     /// Часть таблицы, бокс внутри таблицы со схлопнутыми рамками.
     Table,
@@ -348,9 +348,37 @@ impl<T: LayoutTree> BoxTree<'_, T> {
     pub(crate) fn compare(&mut self, old: usize, new: usize) {
         let (was, counted) = numbering(&self.nodes, old);
         let (now, counts) = numbering(&self.nodes, new);
+        let renumbered =
+            (counted || counts) && (was != now || self.hides_order(old) || self.hides_order(new));
         if let Some(keep) = &mut self.keep {
-            keep.renumbered |= (counted || counts) && was != now;
+            keep.renumbered |= renumbered;
         }
+    }
+
+    /// Не виден ли под `n` порядок документа у боксов нумерации: счётчики идут по нему (CSS Lists 3
+    /// §4), а дети flex- и grid-контейнера стоят по `order`. При равном `order` порядок прежний, а
+    /// внутри взятых боксов он правкой не тронут.
+    fn hides_order(&self, n: usize) -> bool {
+        let taken = |k: &usize| self.keep.as_ref().is_some_and(|keep| keep.taken.contains(k));
+        let mut stack = vec![n];
+        while let Some(k) = stack.pop() {
+            if taken(&k) {
+                continue;
+            }
+            let node = &self.nodes[k];
+            let order = |&c: &usize| self.nodes[c].order;
+            if matches!(node.style.display, Display::Flex | Display::Grid)
+                && node.children.windows(2).any(|w| order(&w[0]) != order(&w[1]))
+            {
+                let mut orders = node.children.iter().filter(|&&c| numbers(&self.nodes, c)).map(order);
+                let first = orders.next();
+                if orders.any(|o| Some(o) != first) {
+                    return true;
+                }
+            }
+            stack.extend(&node.children);
+        }
+        false
     }
 
     /// Боксы под `r`, собранные этой правкой, и он сам.
@@ -392,6 +420,11 @@ fn numbering(nodes: &[Node], n: usize) -> (Vec<(u32, bool, Option<u32>)>, bool) 
         stack.extend(nodes[k].children.iter().rev().map(|&c| (c, inner)));
     }
     (out, counted)
+}
+
+/// Есть ли в поддереве `n` боксы, которые перечисляет [`numbering`].
+fn numbers(nodes: &[Node], n: usize) -> bool {
+    boxes::subtree(nodes, n).iter().any(|&k| ordered(&nodes[k].kind) || nodes[k].list)
 }
 
 /// Вложенные корни входят в пересборку верхнего.
@@ -632,8 +665,11 @@ impl Slots {
         self.0.get(e as usize).copied().flatten()
     }
 
-    /// Корень пересборки при правке детей элемента `e`: его бокс или ближайший выше, который
-    /// раскладывает детей потоком. `None` — `e` в `display: none`, боксов у правки нет.
+    /// Корень пересборки при правке детей элемента `e`: его бокс или ближайший нестрочный выше.
+    /// Обёртки текста и порядок `order` flex- и grid-контейнер собирает по всем детям сам
+    /// (`BoxTree::close_box`; Blink `FlexChildIterator`, `LayoutGrid::AddChild`), а его размер,
+    /// базовую линию и дорожки внешней сетки пересчитывают предки: они раскладываются заново до
+    /// окна. `None` — `e` в `display: none`, боксов у правки нет.
     fn container<T: LayoutTree>(
         &self,
         b: &Boxes<'_, T>,
@@ -654,8 +690,7 @@ impl Slots {
                     return Err(Refusal::Table);
                 }
                 if *level != Level::Inline {
-                    let flow = matches!(node.style.display, Display::Block | Display::FlowRoot);
-                    if !flow || webkit_box(cs) {
+                    if webkit_box(cs) {
                         return Err(Refusal::Items);
                     }
                     return Ok(Some(n));

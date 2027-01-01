@@ -474,7 +474,8 @@ fn hit_rect_of_point() {
 }
 
 /// Направление выделения поля (Blink `ShouldConsiderSelectionAsDirectional`): `none` не бывает —
-/// `forward` (и после щелчка и клавиш); пустое выделение `select` не шлёт.
+/// `forward` (и после щелчка и клавиш); `select` — один, от `setSelectionRange`
+/// (`setSelectionRangeForBinding`), пустое выделение щелчком и клавишей его не шлёт.
 #[test]
 fn field_selection_direction_is_forward() {
     const SRC: &str = "<input id=t value=abc><script>var sel = 0; t.addEventListener('select', () => sel++);</script>";
@@ -490,7 +491,7 @@ fn field_selection_direction_is_forward() {
     p.click(&mut a, t, Button::Left, ClickKind::Single).expect("клик");
     p.press_key(&mut a, "Home").expect("Home");
     idle(&mut p);
-    assert_eq!(ev(&mut p, "[t.selectionStart, t.selectionEnd, t.selectionDirection, sel].join()"), "0,0,forward,0");
+    assert_eq!(ev(&mut p, "[t.selectionStart, t.selectionEnd, t.selectionDirection, sel].join()"), "0,0,forward,1");
 }
 
 /// Журнал событий границ и движения (`enter`/`leave` без слушателей у узлов не шлются).

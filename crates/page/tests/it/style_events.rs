@@ -303,7 +303,8 @@ fn order() {
     assert_eq!(log(&mut p), "script micro next DCL a:load dcl:load window late:load");
     let src = "const c = new MessageChannel; c.port1.onmessage = () => { log.push('message'); c.port1.close(); };
                c.port2.postMessage(0); setTimeout(() => log.push('timer')); put('', 'x'); put('', 'y'); log.push('sync')";
-    assert_eq!(after(&mut p, src), "sync message x:load y:load timer");
+    // Таймер без задержки — такая же задача без срока, в очереди с постановки: раньше `put` после него.
+    assert_eq!(after(&mut p, src), "sync message timer x:load y:load");
 }
 
 /// Импорт держит `load` окна; правка снимает ожидание прежней таблицы, снятый элемент не ждёт.

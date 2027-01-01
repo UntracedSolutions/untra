@@ -48,7 +48,7 @@ mod websocket;
 mod worker;
 mod worlds;
 
-pub use untra_dom::{fonts_dir, set_angle_dir, set_fonts_dir, set_raster_arch};
+pub use untra_dom::{WebglReduced, fonts_dir, set_angle_dir, set_fonts_dir, set_raster_arch, webgl_reduced};
 pub use untra_dom::data_url;
 pub use untra_js_core::fpu::Mode as FpuMode;
 
