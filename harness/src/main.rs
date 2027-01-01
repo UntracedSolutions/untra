@@ -1081,6 +1081,31 @@ fn test_threads() -> Option<String> {
         .find(|v| v.parse::<usize>().is_ok_and(|n| n > 0))
 }
 
+/// Метки строк времени: ratchet печатает их и при зелёном исходе.
+const SLOW_TESTS: &str = "самые долгие тесты";
+const STEP_TIMES: &str = "время шагов (со сборкой), с";
+
+/// Самые долгие тесты из вывода nextest (`PASS [  12.3s] (1/9) пакет::файл тест`), по убыванию.
+fn slowest(text: &str, limit: usize) -> Vec<String> {
+    let mut v: Vec<(f64, &str)> = text
+        .lines()
+        .filter_map(|l| {
+            let l = l.trim_start();
+            let (state, rest) = l.split_once('[')?;
+            if !matches!(state.trim(), "PASS" | "FAIL" | "LEAK") {
+                return None;
+            }
+            let (t, name) = rest.split_once("s]")?;
+            let name = name.trim_start();
+            let name = if name.starts_with('(') { name.split_once(')')?.1.trim_start() } else { name };
+            Some((t.trim().parse().ok()?, name))
+        })
+        .collect();
+    v.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(b.1)));
+    v.dedup();
+    v.into_iter().take(limit).map(|(t, name)| format!("{t:.0} с {name}")).collect()
+}
+
 /// Тесты всех крейтов рабочего пространства: все проходят, и их не меньше порога.
 /// Три шага: `cargo nextest run` (процесс на тест, параллельно между бинарниками; без `compile_fail`),
 /// `cargo test -p untra-js --test compile_fail` (фикстура общая на все случаи) и doctests (nextest их не гоняет).
@@ -1092,7 +1117,7 @@ fn tests(out: &mut Out) -> bool {
     }
     let mut steps: Vec<(&str, Command)> = Vec::new();
     let mut nx = Command::new(&nextest);
-    nx.args(["nextest", "run", "--workspace", "--no-fail-fast", "--status-level", "fail", "--final-status-level", "fail", "-E", COMPILE_FAIL_FILTER]);
+    nx.args(["nextest", "run", "--workspace", "--no-fail-fast", "--status-level", "pass", "--final-status-level", "fail", "-E", COMPILE_FAIL_FILTER]);
     if let Some(n) = test_threads() {
         nx.args(["--test-threads", &n]);
     }
@@ -1107,7 +1132,9 @@ fn tests(out: &mut Out) -> bool {
     let mut n = 0;
     let mut bad: Vec<String> = Vec::new();
     let mut parts: Vec<String> = Vec::new();
+    let mut times: Vec<String> = Vec::new();
     for (what, mut cmd) in steps {
+        let start = std::time::Instant::now();
         let (ok, text) = match capture(&mut cmd, what) {
             Ok(r) => r,
             Err(e) => {
@@ -1116,6 +1143,11 @@ fn tests(out: &mut Out) -> bool {
             }
         };
         let k = if what == "nextest" { nextest_passed_in(&text) } else { passed_in(&text) };
+        times.push(format!("{what} {}", secs(start.elapsed())));
+        if what == "nextest" {
+            let slow = slowest(&text, 20);
+            out.lines.extend(slow.chunks(4).map(|c| format!("{SLOW_TESTS}: {}", c.join("; "))));
+        }
         n += k;
         parts.push(format!("{what} {k}"));
         if !ok {
@@ -1132,6 +1164,7 @@ fn tests(out: &mut Out) -> bool {
             bad.extend(f);
         }
     }
+    out.line(format!("{STEP_TIMES}: {}", times.join(", ")));
     if n < TESTS_MIN {
         bad.push(format!("пройдено тестов {n}, порог {TESTS_MIN}: тесты исчезли"));
     }
@@ -1175,6 +1208,12 @@ mod tests_summary {
         let f = "     Summary [   1.0s] 10 tests run: 8 passed, 2 failed, 0 skipped\n";
         assert_eq!(super::nextest_passed_in(f), 8);
         assert_eq!(super::nextest_passed_in("nothing"), 0);
+    }
+    #[test]
+    fn slowest_sorts_and_drops_repeats() {
+        let t = "        PASS [   0.1s] (1/3) a b\n        PASS [  12.3s] ( 2/3) untra-x::bin t::u\n        FAIL [ 100.0s] (3/3) c d\n\
+                 \x20       FAIL [ 100.0s] (3/3) c d\n        SLOW [> 60.000s] (───) c d\n     Summary [ 101.0s] 3 tests run\n";
+        assert_eq!(super::slowest(t, 2), ["100 с c d", "12 с untra-x::bin t::u"]);
     }
     #[test]
     fn failed_lines_pick_nextest_failures() {
@@ -1283,9 +1322,13 @@ fn ratchet(out: &mut Out) -> bool {
             },
             lap(&mut t)
         ));
+        let (time, text): (Vec<&str>, Vec<&str>) = text.lines().partition(|l| l.contains(SLOW_TESTS) || l.contains(STEP_TIMES));
+        for l in time {
+            out.line(format!("  {l}"));
+        }
         if !pass {
             ok = false;
-            for l in tail(&text, 8) {
+            for l in tail(&text.join("\n"), 8) {
                 out.line(format!("  {l}"));
             }
         }

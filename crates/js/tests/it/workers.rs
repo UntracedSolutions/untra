@@ -689,6 +689,64 @@ fn atomics_wait_window_forbidden_worker_allowed() {
     assert_eq!(got, "timed-out");
 }
 
+/// `Atomics.wait` ячейки своей памяти без будящих; `args` — срок ожидания.
+fn atomics_wait(args: &str) -> String {
+    format!(
+        "Atomics.wait(new Int32Array(new WebAssembly.Memory(
+            {{ initial: 1, maximum: 1, shared: true }}).buffer), 0, 0{args})"
+    )
+}
+
+/// Сторож в цикле воркера: бесконечная задача снята, `Atomics.wait` дольше срока — нет
+/// (Chrome ожидание воркера не прерывает).
+#[test]
+fn watchdog_spares_atomics_wait_in_worker() {
+    let (done, result) = mpsc::channel();
+    std::thread::spawn(move || {
+        let mut w = page(true);
+        w.rt.scope(|rs| event_loop::set_watchdog(rs, Some(Duration::from_millis(100))));
+        let handle = w.terminate_handle();
+        CLOSE.with(|c| *c.borrow_mut() = Some(handle));
+        w.eval(&format!(
+            "setTimeout(() => {{ note({}); Promise.resolve().then(() => note('microtask')); }}, 0);
+             setTimeout(() => {{ for (;;) {{}} }}, 0);
+             setTimeout(() => {{ note('end'); close(); }}, 0);",
+            atomics_wait(", 600")
+        ));
+        w.worker_loop(&Stop::new());
+        done.send((log(), errors())).unwrap();
+    });
+    let (log, errors) = result.recv_timeout(Duration::from_secs(60)).expect("сторож не снял бесконечную задачу");
+    assert_eq!(log, ["timed-out", "microtask", "end"]);
+    assert_eq!(errors, ["terminated by the watchdog: task ran longer than 100 ms"]);
+}
+
+/// `terminate()` прерывает и ожидание без процессора, на котором сторож молчит.
+#[test]
+fn terminate_interrupts_atomics_wait() {
+    let (tx, rx) = mpsc::channel();
+    let (htx, hrx) = mpsc::channel();
+    let (done, result) = mpsc::channel();
+    std::thread::spawn(move || {
+        let mut w = page(true);
+        SIGNAL.with(|s| *s.borrow_mut() = Some(tx));
+        w.rt.scope(|rs| event_loop::set_watchdog(rs, Some(Duration::from_millis(100))));
+        htx.send(w.terminate_handle()).unwrap();
+        w.eval(&format!("setTimeout(() => {{ signal(); note({}); }}, 0)", atomics_wait("")));
+        w.worker_loop(&Stop::new());
+        done.send((log(), errors(), w.eval("6 * 7"))).unwrap();
+    });
+    let handle = hrx.recv().unwrap();
+    rx.recv_timeout(Duration::from_secs(60)).expect("цикл воркера не начался");
+    let t = Instant::now();
+    handle.terminate();
+    let (log, errors, after) = result.recv_timeout(Duration::from_secs(60)).expect("ожидание не прервано");
+    assert!(t.elapsed() >= event_loop::FORCIBLE_TERMINATION_DELAY, "{:?}", t.elapsed());
+    assert!(log.is_empty(), "{log:?}");
+    assert!(errors.is_empty(), "{errors:?}");
+    assert_eq!(after, "42");
+}
+
 /// Предел стека JS воркера — 500 КБ ниже начала потока (Blink
 /// `kWorkerMaxStackSize`), у окна — предел V8 по умолчанию (984 КБ): наибольшая
 /// глубина вложенного массива, которую `String` (`Array.prototype.join` —

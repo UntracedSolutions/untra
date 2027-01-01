@@ -377,7 +377,8 @@ pub(crate) fn hide_shared_array_buffer<'s>(scope: &mut v8::PinScope<'s, '_>, glo
 }
 
 /// Срок сторожа по умолчанию на один вход в JS сверху (inline-скрипт, задача
-/// цикла, `evaluate`): защита процесса от зависшей страницы, реальное время.
+/// цикла, `evaluate`): защита процесса от зависшей страницы. Процессорное
+/// время потока: простой и ожидание (`Atomics.wait`, синхронный XHR) не в счёт.
 pub const SCRIPT_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// Срок ожидания ответа на навигацию в [`Page::load_url`] по умолчанию. У Chrome

@@ -5,6 +5,7 @@
 //! уровня 3 (`untra_js::event_loop`).
 
 use std::cell::{Cell, RefCell};
+use std::sync::mpsc;
 use std::time::{Duration, Instant};
 use untra_js::event_loop::{
     self, Rejection, RejectionKind, RunLimits, RunOutcome, TaskSource, Timers, Uncaught,
@@ -47,6 +48,7 @@ macro_rules! suite {
             watchdog_interrupts_task_timer_and_microtasks,
             watchdog_interrupts_nested_call_from_native,
             watchdog_after_deadline_outside_js_leaves_isolate_usable,
+            watchdog_ignores_time_off_the_processor,
             watchdog_glue_entry_and_runtime_drop,
             watchdog_nested_entry_belongs_to_outer,
             watchdog_survives_panic_inside_watched,
@@ -77,7 +79,8 @@ macro_rules! suite {
             starved_frame_runs_before_queued_tasks,
             frame_fifo_below_starvation_threshold,
             v8_foreground_tasks_wasm_async_compile,
-            v8_foreground_tasks_finalization_registry);
+            v8_foreground_tasks_finalization_registry,
+            v8_foreground_task_interrupted_by_watchdog);
     };
     (@ $stress:expr; $($t:ident),*) => {$(
         #[test]
@@ -94,6 +97,8 @@ thread_local! {
     static TIMERS: RefCell<Option<Root<Timers>>> = const { RefCell::new(None) };
     /// Таймеры второго окна (`setTimeoutB`).
     static TIMERS_B: RefCell<Option<Root<Timers>>> = const { RefCell::new(None) };
+    /// Держит [`leash`], пока идёт тест.
+    static LEASH: RefCell<Option<mpsc::Sender<()>>> = const { RefCell::new(None) };
     static ERRORS: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
     static REJECTIONS: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
     /// Журнал `note(x)` и нативных микрозадач.
@@ -1154,6 +1159,35 @@ const WATCHDOG: Duration = Duration::from_millis(300);
 
 fn watchdog(e: &mut Env, t: Option<Duration>) {
     e.rt.scope(|rs| event_loop::set_watchdog(rs, t));
+    leash(e);
+}
+
+/// Снимает JS теста, который сторож не снял за две минуты: иначе неисправный сторож вешал бы
+/// прогон. Тест после этого падает на своих проверках.
+fn leash(e: &mut Env) {
+    let isolate = e.with(|s| s.thread_safe_handle());
+    let (stop, stopped) = mpsc::channel();
+    LEASH.with(|l| *l.borrow_mut() = Some(stop));
+    std::thread::spawn(move || {
+        let (limit, repeat) = (Duration::from_secs(120), Duration::from_millis(5));
+        let mut wait = limit;
+        while stopped.recv_timeout(wait) == Err(mpsc::RecvTimeoutError::Timeout) {
+            if wait == limit {
+                eprintln!("сторож не снял JS теста за {limit:?}");
+                wait = repeat;
+            }
+            isolate.terminate_execution();
+        }
+    });
+}
+
+/// Занимает поток без JS, пока сторож не прервёт вход.
+fn burn_until_interrupted() {
+    let t = Instant::now();
+    while !testing::watchdog_fired() {
+        assert!(t.elapsed() < Duration::from_secs(60), "сторож не сработал");
+        std::hint::spin_loop();
+    }
 }
 
 pub fn watchdog_interrupts_task_timer_and_microtasks() {
@@ -1226,7 +1260,7 @@ pub fn watchdog_after_deadline_outside_js_leaves_isolate_usable() {
     e.with(|s| {
         event_loop::post_task(glue::cx(s), TaskSource::Networking, |_cx| {
             // Срок истёк в нативном коде, JS не исполнялся.
-            std::thread::sleep(Duration::from_millis(100));
+            burn_until_interrupted();
             Ok(())
         });
     });
@@ -1245,6 +1279,31 @@ pub fn watchdog_after_deadline_outside_js_leaves_isolate_usable() {
     e.eval("for (var i = 0; i < 2000; i++) setTimeout(() => log.push(1), 0);");
     assert_eq!(e.run(RunLimits::default()), RunOutcome::Idle);
     assert_eq!(e.eval("log.length"), "2001");
+    assert_eq!(errors(), ["INTERRUPTED"]);
+}
+
+/// Поток простоял внутри задачи дольше срока: колбэк и продолжение `await` идут до конца.
+/// Бесконечный цикл после простоя прерывается.
+pub fn watchdog_ignores_time_off_the_processor() {
+    fn sleep<'s>(_s: &mut PinScope<'s, '_>, _args: FunctionCallbackArguments<'s>) -> Ret<'s> {
+        std::thread::sleep(WATCHDOG * 3);
+        Ok(None)
+    }
+    let mut e = env();
+    watchdog(&mut e, Some(WATCHDOG));
+    e.with(|s| {
+        let f = glue::function(s, sleep, 0).unwrap();
+        install(s, "sleepNative", f);
+    });
+    e.eval(
+        "var log = [];
+         setTimeout(async () => { sleepNative(); log.push('callback'); await 0; log.push('awaited'); }, 0);
+         setTimeout(async () => { await 0; sleepNative(); log.push('microtask'); await 0; log.push('next'); }, 0);
+         setTimeout(() => { sleepNative(); while (true) {} }, 0);
+         setTimeout(() => log.push('end'), 0);",
+    );
+    assert_eq!(e.run(RunLimits::default()), RunOutcome::Idle);
+    assert_eq!(e.eval("log.join()"), "callback,awaited,microtask,next,end");
     assert_eq!(errors(), ["INTERRUPTED"]);
 }
 
@@ -1297,7 +1356,7 @@ pub fn watchdog_survives_panic_inside_watched() {
     let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         e.with(|s| {
             glue::watched(s, |_| {
-                std::thread::sleep(Duration::from_millis(100));
+                burn_until_interrupted();
                 panic!("паника клея");
             })
         })
@@ -2127,6 +2186,22 @@ pub fn v8_foreground_tasks_finalization_registry() {
     assert_eq!(event_loop::task_count_for_testing(), tasks, "задачи V8 — не задачи цикла");
     // Исключение колбэка очистки — в обработчик неперехваченных ошибок.
     assert_eq!(errors(), ["Uncaught Error: fr"]);
+}
+
+/// Прерванная сторожем задача V8 видна обработчику ошибок: контекст — тела кадра.
+pub fn v8_foreground_task_interrupted_by_watchdog() {
+    let mut e = env();
+    e.frames(Some(16));
+    watchdog(&mut e, Some(WATCHDOG));
+    e.eval(
+        "var log = [];
+         var reg = new FinalizationRegistry(() => { log.push('cleanup'); while (true) {} });
+         (() => { reg.register({}, 0); })();",
+    );
+    e.rt.scope(testing::collect_garbage);
+    assert_eq!(e.run(RunLimits::default()), RunOutcome::Idle);
+    assert_eq!(e.eval("log.join()"), "cleanup");
+    assert_eq!(errors(), ["INTERRUPTED"]);
 }
 
 /// Blink `ScriptPromiseResolver::Resolve` точки микрозадач не ставит (политика V8 `kScoped`):

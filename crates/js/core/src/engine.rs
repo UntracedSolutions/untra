@@ -45,7 +45,10 @@ impl v8::PlatformImpl for Platform {
 }
 
 unsafe extern "C" {
-    fn untra_platform_new(context: *mut c_void) -> *mut v8::Platform;
+    fn untra_platform_new(
+        context: *mut c_void,
+        wall_millis: extern "C" fn() -> f64,
+    ) -> *mut v8::Platform;
 }
 
 /// Новая платформа процесса (`platform.cc`).
@@ -55,14 +58,13 @@ pub(crate) fn new_platform() -> v8::SharedRef<v8::Platform> {
     let context = Box::into_raw(Box::new(imp)).cast::<c_void>();
     // SAFETY: контекст переходит платформе и освобождается её деструктором;
     // прослойка отдаёт во владение новый объект `v8::Platform` (не null).
-    let platform = unsafe { v8::UniquePtr::from_raw(untra_platform_new(context)) };
+    let platform = unsafe { v8::UniquePtr::from_raw(untra_platform_new(context, wall_millis)) };
     platform.unwrap().make_shared()
 }
 
 /// Настенное время V8 (`Date.now()`), мс от эпохи с долями до микросекунды, как
 /// `base::Time` Chromium. Часы — те же, что у `performance.timeOrigin` (`SystemTime`).
-#[unsafe(no_mangle)]
-extern "C" fn untra_platform_wall_millis() -> f64 {
+extern "C" fn wall_millis() -> f64 {
     let micros = match SystemTime::now().duration_since(SystemTime::UNIX_EPOCH) {
         Ok(d) => d.as_micros() as f64,
         Err(e) => -(e.duration().as_micros() as f64),

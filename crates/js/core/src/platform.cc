@@ -1,5 +1,5 @@
 // Платформа V8 процесса: `DefaultPlatform` с настенными часами от Rust
-// (`untra_platform_wall_millis`) и задачами переднего плана в очереди изолята
+// (`wall_millis` в `untra_platform_new`) и задачами переднего плана в очереди изолята
 // (`engine.rs`). Повторяет `CustomPlatform` крейта `v8` 152.2.0
 // (`src/binding.cc`), у которой часы не заменяются (ADR 057, раздел «Платформа
 // и часы»): в Windows `v8::base::Time::Now()` стоит на грубых
@@ -20,8 +20,9 @@
 #include "src/libplatform/default-platform.h"
 
 extern "C" {
-// Мс от эпохи Unix (`engine.rs`).
-double untra_platform_wall_millis();
+// Мс от эпохи Unix (`engine.rs`). Указателем, а не по имени: функция с
+// `no_mangle` попала бы в экспорты `untra.dll`.
+using WallMillis = double (*)();
 
 // Экспорты крейта `v8` (`src/platform.rs`): передают задачу во владение
 // `PlatformImpl`; `context` — `Box<Box<dyn PlatformImpl>>`.
@@ -93,16 +94,15 @@ class TaskRunner final : public v8::TaskRunner {
 
 class Platform final : public v8::platform::DefaultPlatform {
  public:
-  Platform(int threads, void* context)
+  Platform(int threads, void* context, WallMillis wall_millis)
       : DefaultPlatform(threads, v8::platform::IdleTaskSupport::kDisabled),
-        context_(context) {}
+        context_(context),
+        wall_millis_(wall_millis) {}
   ~Platform() override { v8__Platform__CustomPlatform__BASE__DROP(context_); }
 
   // `CurrentClockTimeMilliseconds` (`Date.now()`) и `…HighResolution` базового
   // класса берут время отсюда же.
-  double CurrentClockTimeMillis() override {
-    return untra_platform_wall_millis();
-  }
+  double CurrentClockTimeMillis() override { return wall_millis_(); }
 
   std::shared_ptr<v8::TaskRunner> GetForegroundTaskRunner(
       v8::Isolate* isolate, v8::TaskPriority priority) override {
@@ -118,6 +118,7 @@ class Platform final : public v8::platform::DefaultPlatform {
 
  private:
   void* context_;
+  WallMillis wall_millis_;
   std::mutex mutex_;
   // Слабые ссылки: исполнитель живёт, пока его держит V8.
   std::map<std::pair<v8::Isolate*, v8::TaskPriority>, std::weak_ptr<TaskRunner>>
@@ -126,9 +127,10 @@ class Platform final : public v8::platform::DefaultPlatform {
 
 }  // namespace
 
-// Новая платформа; `context` переходит к ней. Потоков пула — по числу ядер, не
+// Новая платформа; `context` переходит к ней, `wall_millis` — её часы. Потоков пула — по числу ядер, не
 // больше 16 (как `v8__Platform__NewCustomPlatform` при нуле).
-extern "C" v8::Platform* untra_platform_new(void* context) {
+extern "C" v8::Platform* untra_platform_new(void* context,
+                                            WallMillis wall_millis) {
   int threads = static_cast<int>(std::thread::hardware_concurrency());
-  return new Platform(std::clamp(threads, 1, 16), context);
+  return new Platform(std::clamp(threads, 1, 16), context, wall_millis);
 }

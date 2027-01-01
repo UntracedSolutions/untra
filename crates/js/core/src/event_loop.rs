@@ -2323,10 +2323,10 @@ pub fn set_task_observer(rs: &mut RuntimeScope<'_, '_>, observer: Option<Rc<dyn 
 }
 
 /// Поток-сторож: JS одного входа сверху (задача цикла; скрипт клея —
-/// `glue::watched`) дольше `timeout` реального времени прерывается
-/// (`TerminateExecution` V8); `None` — выключен (по умолчанию). Прерванная
-/// задача — в обработчик ошибок с `Uncaught::interrupted`, её микрозадачи
-/// отбрасываются, цикл продолжается. Действует с следующего входа.
+/// `glue::watched`), занявший поток на `timeout` процессорного времени, прерывается
+/// (`TerminateExecution` V8); ожидание срока не расходует. `None` — выключен (по
+/// умолчанию). Прерванная задача — в обработчик ошибок с `Uncaught::interrupted`, её
+/// микрозадачи отбрасываются, цикл продолжается. Действует с следующего входа.
 pub fn set_watchdog(rs: &mut RuntimeScope<'_, '_>, timeout: Option<Duration>) {
     state(rs.pin()).watchdog = timeout;
 }
@@ -2343,13 +2343,16 @@ fn finish_watchdog(scope: &mut PinScope<'_, '_>, watch: Option<crate::watchdog::
     let Some(w) = watch else {
         return;
     };
-    if !w.finish(scope) {
-        return;
+    if w.finish(scope) {
+        report_interruption(scope, "task");
     }
-    let ms = state(scope).watchdog.unwrap_or_default().as_millis();
+}
+
+/// Вход `what`, прерванный сторожем, — в обработчик ошибок.
+fn report_interruption(scope: &mut PinScope<'_, '_>, what: &str) {
     let u = Uncaught {
         exception: JsValue(v8::undefined(scope).into()),
-        message: format!("terminated by the watchdog: task ran longer than {ms} ms"),
+        message: interruption(scope, what),
         resource: String::new(),
         line: 0,
         column: 0,
@@ -2357,6 +2360,12 @@ fn finish_watchdog(scope: &mut PinScope<'_, '_>, watch: Option<crate::watchdog::
         shared_cross_origin: true,
     };
     call_error_hook(scope, u);
+}
+
+/// Сообщение о входе `what`, прерванном сторожем.
+fn interruption(isolate: &mut v8::Isolate, what: &str) -> String {
+    let ms = state(isolate).watchdog.unwrap_or_default().as_millis();
+    format!("terminated by the watchdog: {what} ran longer than {ms} ms")
 }
 
 /// Заказ кадра (HTML «update the rendering», ADR 042 п. 1), идемпотентно: срок —
@@ -2787,8 +2796,9 @@ fn run_task(p: &mut PinScope<'_, '_, ()>, task: Task) -> bool {
 /// (HTML — после каждой задачи; V8 рассчитывает на неё после очистки
 /// `FinalizationRegistry`). Контекст задача выбирает сама; исключения колбэков
 /// V8 ловит подробным `TryCatch` и сообщает слушателю ([`on_message`]).
-/// Прерывание сторожем отбрасывает микрозадачи, но сообщения о нём нет: вне
-/// контекста обработчику ошибок отдать нечего.
+/// Прерывание сторожем отбрасывает микрозадачи; контекст прерванной задачи
+/// неизвестен, поэтому обработчик ошибок зовётся в контексте тела кадра (главное
+/// окно), а без него сообщение — в stderr.
 fn run_engine_task(p: &mut PinScope<'_, '_, ()>, task: v8::Task) {
     v8::scope!(let hs, p);
     let _mark = roots::Mark::new();
@@ -2798,8 +2808,13 @@ fn run_engine_task(p: &mut PinScope<'_, '_, ()>, task: v8::Task) {
     task.run();
     drop(reset);
     checkpoint(hs);
-    if let Some(w) = watch {
-        w.finish(hs);
+    if !watch.is_some_and(|w| w.finish(hs)) {
+        return;
+    }
+    let main = state(hs).frames.hook.as_ref().map(|(_, ctx)| ctx.clone());
+    match main.and_then(|ctx| ctx.to_local(hs)) {
+        Some(ctx) => report_interruption(&mut v8::ContextScope::new(hs, ctx), "V8 task"),
+        None => eprintln!("{}", interruption(hs, "V8 task")),
     }
 }
 

@@ -41,6 +41,12 @@ pub fn timer_heap_steps() -> usize {
     crate::event_loop::timer_heap_steps()
 }
 
+/// Текущий вход потока прерван сторожем (`event_loop::set_watchdog`).
+#[cfg(feature = "testing")]
+pub fn watchdog_fired() -> bool {
+    crate::watchdog::fired()
+}
+
 /// FPCR.AH каждого потока пула платформы V8 (по задаче на поток, как при
 /// включении режима `fpu::Mode::X86Nan`); без FEAT_AFP — `false`. Паника — V8 не запущен.
 #[cfg(feature = "testing")]

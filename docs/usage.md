@@ -319,8 +319,8 @@ usage: untra run <file.html | http(s)-URL> [--url <url>] [--profile <file>] [--e
          --idle-from <event>  where the --idle-ms window starts: parsed (default), the end of parsing, or load, the
                               load event of the document (waited for up to --timeout, once for the whole run)
          --after-eval-ms      after --eval the event loop keeps running this many ms by the clock (default 0)
-         --script-timeout-ms  watchdog: an inline script, task or --eval running longer is interrupted
-                              (default 10000, 0 to disable)
+         --script-timeout-ms  watchdog: an inline script, task or --eval is interrupted after using this much
+                              processor time; waiting does not count (default 10000, 0 to disable)
          --timeout <time>     total time limit for loading the document and each subresource: 30, 30s or 500ms
                               (a bare number is seconds; default 30)
          --connect-timeout <time>  connection limit (TCP, proxy, TLS; default the same as --timeout)

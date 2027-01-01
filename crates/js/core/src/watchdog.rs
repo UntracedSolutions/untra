@@ -1,14 +1,22 @@
-//! Сторож: прерывает JS, который исполняется дольше срока (ADR 022, ADR 043 п. 2г).
+//! Сторож: прерывает JS, который занимал процессор дольше срока (ADR 022, ADR 043 п. 2г).
+//!
+//! Срок взвода — процессорное время его потока ([`cpu`]), а не прошедшее: поток, которому
+//! система не дала работать (ввод-вывод, подкачка, остановка процесса), и ожидание внутри
+//! JS (`Atomics.wait`, синхронный запрос) задачу не снимают. Расход читает сам сторож: чтение
+//! чужих или своих часов — системный вызов, на каждую задачу цикла он дорог. Поэтому за
+//! начало отсчёта берётся первый осмотр взвода, через долю срока ([`FIRST_LOOK`]) после него.
 //!
 //! У каждого потока изолята своё место ([`Post`]) со своим замком: взвод и снятие
 //! пишут только в него. Один на процесс поток обходит места и заказы воркеров
-//! ([`patrol`]) и спит до срока, объявленного в [`NEXT_LOOK`]. Взвод берёт общий замок и
-//! будит сторожа, только если его срок раньше объявленного (или срока нет), и сам
-//! объявляет свой. Снятие объявленного срока не отзывает: пока он не прошёл, взводы
-//! соседних задач цикла с тем же сроком обходятся чтением часов и свободным замком.
+//! ([`patrol`]) и спит до момента, объявленного в [`NEXT_LOOK`]. Взвод берёт общий замок и
+//! будит сторожа, только если его осмотр раньше объявленного (или момента нет), и сам
+//! объявляет свой. Снятие объявленного не отзывает: пока он не прошёл, взводы соседних
+//! задач цикла с тем же сроком обходятся чтением реального времени и свободным замком.
 //!
 //! Порядок замков: [`LEDGER`], затем [`Post::watch`]. Под ними не исполняется ни JS, ни
 //! чужой код — только запрос прерывания V8, поэтому ждать их недолго.
+
+mod cpu;
 
 use std::cell::OnceCell;
 use std::marker::PhantomData;
@@ -22,6 +30,14 @@ use std::time::{Duration, Instant};
 /// может исполнить JS ещё раз. По ADR 022 — не реже чем раз в 10 мс; половина —
 /// запас на опоздание планировщика ОС.
 const REPEAT: Duration = Duration::from_millis(5);
+
+/// Первый осмотр взвода — через такую долю срока: настолько позже срока снимается
+/// бесконечный цикл и настолько реже, чем задачи, просыпается сторож.
+const FIRST_LOOK: u32 = 16;
+
+/// Ближе следующий осмотр не назначается: у потока, которому не хватает процессора,
+/// остаток срока убывает сколь угодно малыми долями.
+const MIN_LEFT: Duration = Duration::from_millis(1);
 
 // ---------- время ----------
 
@@ -53,33 +69,70 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 
 /// Взвод одного входа.
 struct Entry {
+    /// Сколько процессорного времени отпущено входу.
+    budget: Tick,
+    /// Раньше этого момента вход не прерывается: `budget` реального времени от взвода.
     due: Tick,
+    /// Следующий осмотр.
+    look: Tick,
+    /// Часы потока при первом осмотре.
+    base: Option<Tick>,
     isolate: v8::IsolateHandle,
 }
 
+impl Entry {
+    /// Осмотр, момент которого наступил: сколько ещё ждать; 0 — срок израсходован. Без
+    /// замера расхода срок — реальное время.
+    fn left(&mut self, clock: &cpu::Clock, now: Tick) -> Tick {
+        let real = self.due.saturating_sub(now);
+        let Some(used) = clock.read() else {
+            return real;
+        };
+        let base = *self.base.get_or_insert(used);
+        real.max(self.budget.saturating_sub(used.saturating_sub(base)))
+    }
+}
+
 /// Место потока изолята. Живёт, пока жив поток; взвод на нём не больше одного.
-#[derive(Default)]
 struct Post {
+    /// Часы потока. Сторож читает их под замком `watch` при стоящем взводе: поток тогда жив.
+    clock: cpu::Clock,
     /// Текущий взвод сработал. Пишется под замком `watch`, читается без него.
     tripped: AtomicBool,
     watch: Mutex<Option<Entry>>,
 }
 
 impl Post {
+    /// Место текущего потока.
+    fn new() -> Self {
+        Self {
+            clock: cpu::Clock::current(),
+            tripped: AtomicBool::new(false),
+            watch: Mutex::new(None),
+        }
+    }
+
     fn tripped(&self) -> bool {
         self.tripped.load(Ordering::Acquire)
     }
 
-    /// Обход сторожа: срок истёк — отметка и запрос прерывания. Возвращает, когда
-    /// прийти снова. Замок держится и на время запроса: снятие взвода видит либо
-    /// завершённый запрос, либо его отсутствие.
+    /// Обход сторожа: срок израсходован — отметка и запрос прерывания, нет — осмотр
+    /// откладывается на остаток. Возвращает, когда прийти снова. Замок держится и на время
+    /// запроса: снятие взвода видит либо завершённый запрос, либо его отсутствие.
     fn inspect(&self, now: Tick) -> Tick {
-        let watch = lock(&self.watch);
-        let Some(entry) = &*watch else {
+        let mut watch = lock(&self.watch);
+        let Some(entry) = &mut *watch else {
             return NEVER;
         };
-        if now < entry.due {
-            return entry.due;
+        if now < entry.look {
+            return entry.look;
+        }
+        if !self.tripped() {
+            let left = entry.left(&self.clock, now);
+            if left != 0 {
+                entry.look = now.saturating_add(left.max(ticks(MIN_LEFT)));
+                return entry.look;
+            }
         }
         self.tripped.store(true, Ordering::Release);
         entry.isolate.terminate_execution();
@@ -267,13 +320,13 @@ pub(crate) struct Watch {
     _thread: PhantomData<*const ()>,
 }
 
-/// Взводит сторожа на вход: JS дольше `timeout` реального времени прерывается. `None` —
-/// сторож выключен или вход вложенный (действует взвод внешнего).
+/// Взводит сторожа на вход: JS, занявший поток на `timeout` процессорного времени,
+/// прерывается. `None` — сторож выключен или вход вложенный (действует взвод внешнего).
 pub(crate) fn arm(isolate: &v8::Isolate, timeout: Option<Duration>) -> Option<Watch> {
     let timeout = timeout?;
     let post = POST.with(|p| {
         p.get_or_init(|| {
-            let post = Arc::<Post>::default();
+            let post = Arc::new(Post::new());
             let mut ledger = Ledger::open();
             // Места завершённых потоков: без сроков обхода могло давно не быть.
             ledger.posts.retain(|p| p.strong_count() != 0);
@@ -282,20 +335,25 @@ pub(crate) fn arm(isolate: &v8::Isolate, timeout: Option<Duration>) -> Option<Wa
         })
         .clone()
     });
-    let due = after(timeout);
+    let now = now();
+    let look = now.saturating_add(ticks(timeout / FIRST_LOOK));
     {
         let mut watch = lock(&post.watch);
         if watch.is_some() {
             return None;
         }
+        let budget = ticks(timeout);
         *watch = Some(Entry {
-            due,
+            budget,
+            due: now.saturating_add(budget),
+            look,
+            base: None,
             isolate: isolate.thread_safe_handle(),
         });
     }
-    if due < NEXT_LOOK.load(Ordering::SeqCst) {
+    if look < NEXT_LOOK.load(Ordering::SeqCst) {
         // Под замком сравнение повторяется: обход мог уже учесть этот взвод.
-        lock(&LEDGER).summon(due);
+        lock(&LEDGER).summon(look);
     }
     Some(Watch {
         post,
@@ -387,6 +445,7 @@ mod tests {
     use std::cell::RefCell;
     use std::panic::AssertUnwindSafe;
     use std::rc::Rc;
+    use std::sync::mpsc::{self, RecvTimeoutError};
 
     const LONG: Duration = Duration::from_secs(60);
     /// Предел ожидания в тестах: больше — сторож не работает.
@@ -400,21 +459,45 @@ mod tests {
         assert!(!SABOTAGE.swap(false, Ordering::SeqCst), "sabotaged round");
     }
 
+    /// Снимает JS теста, который не снял сторож: иначе неисправный сторож вешал бы прогон.
+    /// Тест после этого падает на своих проверках.
+    struct Leash {
+        _stop: mpsc::Sender<()>,
+    }
+
+    impl Leash {
+        fn new(isolate: v8::IsolateHandle) -> Self {
+            let (_stop, stopped) = mpsc::channel();
+            thread::spawn(move || {
+                let mut wait = LIMIT * 2;
+                while stopped.recv_timeout(wait) == Err(RecvTimeoutError::Timeout) {
+                    if wait != REPEAT {
+                        eprintln!("the watchdog left the script running for {wait:?}");
+                        wait = REPEAT;
+                    }
+                    isolate.terminate_execution();
+                }
+            });
+            Self { _stop }
+        }
+    }
+
     struct Env {
         ctx: glue::GlobalRef<v8::Context>,
         rt: Runtime,
+        _leash: Leash,
     }
 
     impl Env {
         fn new() -> Self {
             crate::init(crate::InitOptions::default());
             let mut rt = Runtime::new();
-            let ctx = rt.scope(|rs| {
+            let (ctx, isolate) = rt.scope(|rs| {
                 let hs = glue::runtime_pin(rs);
                 let ctx = glue::new_context(hs, None);
-                glue::GlobalRef::new(hs, ctx)
+                (glue::GlobalRef::new(hs, ctx), hs.thread_safe_handle())
             });
-            Env { ctx, rt }
+            Env { ctx, rt, _leash: Leash::new(isolate) }
         }
 
         fn with<R>(&mut self, f: impl for<'s, 'i> FnOnce(&mut v8::PinScope<'s, 'i>) -> R) -> R {
@@ -556,6 +639,129 @@ mod tests {
             }
             assert_eq!(eval(s, "(() => 1)()").as_deref(), Some("1"));
         });
+    }
+
+    /// Простой потока срока не расходует, а цикл после него снимается.
+    #[test]
+    fn idle_time_is_not_counted() {
+        let mut e = Env::new();
+        let due = Duration::from_millis(50);
+        e.with(|s| {
+            eval(s, "(() => 1)()").unwrap();
+            let watch = arm(s, Some(due)).unwrap();
+            thread::sleep(due * 6);
+            assert!(!fired());
+            assert_eq!(eval(s, "(() => 1)()").as_deref(), Some("1"));
+            assert_eq!(eval(s, LOOP), None);
+            assert!(watch.finish(s));
+        });
+    }
+
+    /// Место со взводом на 100 мс от нуля и первым осмотром на 6-й; моменты осмотров задаёт тест.
+    fn post(clock: cpu::Clock, isolate: v8::IsolateHandle) -> Post {
+        let budget = ms(100);
+        let entry = Entry { budget, due: budget, look: ms(6), base: None, isolate };
+        Post { clock, tripped: AtomicBool::new(false), watch: Mutex::new(Some(entry)) }
+    }
+
+    fn ms(n: u64) -> Tick {
+        ticks(Duration::from_millis(n))
+    }
+
+    /// Осмотр откладывается ровно на неизрасходованный остаток, а израсходованный срок
+    /// снимает вход на ближайшем осмотре, сколько бы реального времени ни прошло.
+    #[test]
+    fn looks_follow_the_processor_time() {
+        let mut e = Env::new();
+        let post = post(cpu::Clock::current(), e.handle());
+        let read = || post.clock.read().expect("the system measures threads");
+        let burn = |until: Tick| while read() < until {};
+        assert_eq!(post.inspect(ms(5)), ms(6));
+        let before = read();
+        assert_eq!(post.inspect(ms(6)), ms(106));
+        let after = read();
+        burn(after + ms(40));
+        let used = read();
+        let late = ms(5000);
+        let left = post.inspect(late) - late;
+        assert!(left <= ms(100) - (used - after) && left >= ms(100).saturating_sub(read() - before).max(ms(1)), "{left}");
+        assert!(!post.tripped());
+        burn(after + ms(100));
+        post.inspect(late + left);
+        assert!(post.tripped());
+        assert_eq!(e.eval(LOOP), None);
+        e.with(|s| s.cancel_terminate_execution());
+    }
+
+    /// Замера нет — срок считается по реальному времени.
+    #[test]
+    fn without_a_clock_the_deadline_is_real_time() {
+        let mut e = Env::new();
+        let post = post(cpu::Clock::absent(), e.handle());
+        assert_eq!(post.inspect(ms(6)), ms(100));
+        assert!(!post.tripped());
+        post.inspect(ms(100));
+        assert!(post.tripped());
+        assert_eq!(e.eval(LOOP), None);
+        e.with(|s| s.cancel_terminate_execution());
+    }
+
+    /// Процесс остановлен внутри входа дольше срока и продолжен: вход цел, цикл после
+    /// него снимается. Останавливается дочерний процесс — этот же тест.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn stopped_process_is_not_interrupted() {
+        use std::io::{BufRead, BufReader, Write};
+        use std::process::{Command, Stdio};
+
+        const CHILD: &str = "UNTRA_WATCHDOG_STOPPED_CHILD";
+        const NAME: &str = "watchdog::tests::stopped_process_is_not_interrupted";
+        let due = Duration::from_millis(50);
+        if std::env::var_os(CHILD).is_some() {
+            Env::new().with(|s| {
+                eval(s, "(() => 1)()").unwrap();
+                let watch = arm(s, Some(due)).unwrap();
+                println!("armed");
+                // Строка приходит, пока процесс стоит.
+                std::io::stdin().read_line(&mut String::new()).unwrap();
+                // Сторож успевает осмотреть взвод.
+                thread::sleep(due * 2);
+                assert!(!fired());
+                assert_eq!(eval(s, "(() => 1)()").as_deref(), Some("1"));
+                assert_eq!(eval(s, LOOP), None);
+                assert!(watch.finish(s));
+            });
+            return;
+        }
+        let mut child = Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", NAME, "--nocapture"])
+            .env(CHILD, "1")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let pid = child.id();
+        let signal = |name: &str| {
+            let kill = format!("kill -{name} {pid}");
+            assert!(Command::new("sh").args(["-c", &kill]).status().unwrap().success());
+        };
+        let mut lines = BufReader::new(child.stdout.take().unwrap()).lines();
+        assert!(lines.any(|l| l.unwrap().ends_with("armed")));
+        signal("STOP");
+        let stat = format!("/proc/{pid}/stat");
+        let stopped = || std::fs::read_to_string(&stat).unwrap().rsplit(')').next().unwrap().starts_with(" T");
+        let t = Instant::now();
+        while !stopped() && t.elapsed() < LIMIT {
+            thread::sleep(Duration::from_millis(1));
+        }
+        let was_stopped = stopped();
+        child.stdin.as_ref().unwrap().write_all(b"\n").unwrap();
+        thread::sleep(due * 6);
+        signal("CONT");
+        // Вывод дочитывается: иначе ребёнок упрётся в закрытый канал.
+        let output: Vec<String> = lines.map(Result::unwrap).collect();
+        assert!(child.wait().unwrap().success(), "{output:?}");
+        assert!(was_stopped, "the child was not stopped");
     }
 
     /// Снятие рядом со срабатыванием: сообщённый исход совпадает со случившимся. Нечётные
