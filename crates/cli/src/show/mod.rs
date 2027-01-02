@@ -40,14 +40,26 @@ pub(crate) struct Show {
 }
 
 impl Show {
-    /// `profile` — запуска: начальный размер окна.
-    pub fn start(profile: Option<&Profile>) -> Show {
+    /// `profile` — запуска: начальный размер окна. Ошибка — дисплей не открыл окно (только Linux): вызывающий
+    /// печатает её и выходит с кодом 2.
+    pub fn start(profile: Option<&Profile>) -> Result<Show, String> {
         let dump = args::dir(args::DUMP_ENV);
         let trace = args::dir(args::TRACE_ENV).map(Trace::new);
         let life = std::env::var(EXIT_ENV).ok().and_then(|v| v.parse().ok()).map(Duration::from_millis);
         let size = first_size(profile);
         let traced = trace.is_some();
-        Show::spawn(life, trace, move || open(size, dump, traced))
+        // Здесь, а не на потоке зрителя: закрытый или молчащий дисплей — отказ команде, пока она ничего не загрузила.
+        #[cfg(target_os = "linux")]
+        let window = args::display().then(|| viewer::Window::open(size, traced)).transpose().map_err(|e| refusal(&e))?;
+        Ok(Show::spawn(life, trace, move || {
+            #[cfg(windows)]
+            let window = Some(viewer::Window::open(size, traced)?);
+            #[cfg(any(windows, target_os = "linux"))]
+            let outs = window.into_iter().map(|w| Box::new(w) as Box<dyn Output>).collect();
+            #[cfg(not(any(windows, target_os = "linux")))]
+            let outs = Vec::new();
+            open(outs, size, dump, traced)
+        }))
     }
 
     /// `outputs` исполняется на потоке зрителя: выводы и есть ли среди них окно, которое закроет пользователь.
@@ -120,11 +132,16 @@ fn first_size(profile: Option<&Profile>) -> (u32, u32) {
     profile.map(|p| &p.screen.window).map_or(NO_PROFILE, |w| (w.inner_width, w.inner_height))
 }
 
-/// `traced` — нужны отметки времени: окно сообщает о нарисованном, а без окна и каталога картинки не нужны никому.
-fn open(size: (u32, u32), dump: Option<PathBuf>, traced: bool) -> Result<(Vec<Box<dyn Output>>, bool), String> {
-    let mut outs: Vec<Box<dyn Output>> = Vec::new();
-    #[cfg(windows)]
-    outs.push(Box::new(viewer::Window::open(size, traced)?));
+/// Отказ дисплея одной строкой: причину пишет и сам сервер.
+#[cfg(target_os = "linux")]
+fn refusal(why: &str) -> String {
+    let why: Vec<&str> = why.split_whitespace().collect();
+    format!("--show: {}", why.join(" "))
+}
+
+/// `outs` — окно, если оно есть. `traced` — нужны отметки времени: окно сообщает о нарисованном, а без окна и каталога
+/// картинки не нужны никому.
+fn open(mut outs: Vec<Box<dyn Output>>, size: (u32, u32), dump: Option<PathBuf>, traced: bool) -> Result<(Vec<Box<dyn Output>>, bool), String> {
     let window = !outs.is_empty();
     if let Some(dir) = dump {
         outs.push(Box::new(viewer::Dump::new(dir, size)?));

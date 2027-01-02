@@ -197,7 +197,7 @@ const COMMON: &str = "common options:
                               Untra itself sends (of the proxy, of a login in the URL) as Basic ***.
                               In fetch not with --no-js (exit 2).
          --show               watch the page in a window: the picture and the mouse of Untra;
-                              view only. Windows only for now (elsewhere exit 2); not with --engine process,
+                              view only. Windows and Linux with a display (elsewhere exit 2); not with --engine process,
                               nor in fetch with --file, --no-js, --dump original or --headers without --dump (exit 2)";
 
 /// Для разработчиков: только в `--help-all`.

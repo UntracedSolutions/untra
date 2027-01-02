@@ -144,6 +144,12 @@ level = 1
 unsafe = "code"
 deps = ["windows-sys"]
 
+# То же окно для Linux: X11 и Wayland по сокету без системных библиотек и без unsafe; вне Linux крейт пуст.
+[crate.untra-show-linux]
+dir = "crates/show-linux"
+level = 3
+deps = ["rustix", "wayland-client", "wayland-protocols", "x11rb"]
+
 # Движок Windows (ADR 130): cdylib untra.dll; unsafe только в src/lib.rs — экспорты и чтение argv загрузчика.
 [crate.untra-engine]
 dir = "crates/engine"
@@ -156,7 +162,7 @@ dir = "crates/cli"
 level = 3
 build = true
 deps = [
-  "nix", "tokio", "untra-cdp", "untra-gfx", "untra-input", "untra-mcp", "untra-net", "untra-page", "untra-profile", "untra-show-win", "untra-storage", "untra-url", "untra-web",
+  "nix", "tokio", "untra-cdp", "untra-gfx", "untra-input", "untra-mcp", "untra-net", "untra-page", "untra-profile", "untra-show-linux", "untra-show-win", "untra-storage", "untra-url", "untra-web",
   # dev
   "brotli", "bytes", "flate2", "http-body-util", "hyper", "hyper-util", "rcgen", "serde_json",
   "tempfile", "tokio-rustls", "url", "zstd",

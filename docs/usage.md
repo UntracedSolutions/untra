@@ -106,7 +106,7 @@ What untra itself does differently depending on the system it runs on. This is n
 | Default profile | `$XDG_CONFIG_HOME/untra/profile.json` or `~/.config/untra/profile.json` | `~/Library/Application Support/untra/profile.json` | `%APPDATA%\untra\profile.json` |
 | Font cache | `$XDG_CACHE_HOME/untra/fonts` or `~/.cache/untra/fonts` | `~/Library/Caches/untra/fonts` | `%LOCALAPPDATA%\untra\fonts` |
 | `--engine process` (`mcp`, `cdp`) | yes | yes | no, exit code 2 |
-| `--show` | no, exit code 2 | no, exit code 2 | yes |
+| `--show` | yes, X11 or Wayland; exit code 2 without a display | no, exit code 2 | yes |
 | Session files (cookies, cache, localStorage) | readable by the owner only | readable by the owner only | permissions of the parent folder |
 | `file:` address with `%5C` (`cdp`, see below) | a file name with a backslash | a file name with a backslash | `net::ERR_FAILED` |
 | `file:` address with another host (`cdp`) | `net::ERR_FAILED` | `net::ERR_FAILED` | `net::ERR_FILE_NOT_FOUND`, no network access |
@@ -172,7 +172,7 @@ untra cdp --profile my.json --proxy https://host:443
 
 `--ca-file`, `--resolve host:port:addr`, `--allow-private`, `--timeout`/`--connect-timeout` (`30`, `30s`, `500ms`; `fetch` and `run`), `--max-body-bytes`, `--engine thread|process` (`mcp`, `cdp`), `--handoff` (`mcp`), `--upload-dir <dir>` (`mcp`: the only directory the `upload` tool takes files from; default — the working directory, unless it is `/` or the home), `--human-input --human-seed N` (`cdp`), `untra --help` (short), `untra <command> --help`, `untra --help-all`, `untra --version`. Exit codes: 0 — success, 1 — error (for `fetch` also HTTP status ≥ 400), 2 — invalid arguments.
 
-`--show` (`fetch`, `run`, `mcp`, `cdp`) opens a window with the page as Untra draws it and the mouse of Untra (not yours); it is view only. The page fills the window, which keeps the proportions of the viewport; the title bar shows the page title, the address and loading. Windows only for now: elsewhere, and with `--engine process`, it is an argument error (exit code 2). In `fetch` it needs a page, so not with `--file`, `--no-js`, `--dump original` or `--headers` without `--dump`.
+`--show` (`fetch`, `run`, `mcp`, `cdp`) opens a window with the page as Untra draws it and the mouse of Untra (not yours); it is view only. The page fills the window, which keeps the proportions of the viewport; the title bar shows the page title, the address and loading. It works on Windows and on Linux with a display (X11 or Wayland): elsewhere, without a display, and with `--engine process`, the exit code is 2. In `fetch` it needs a page, so not with `--file`, `--no-js`, `--dump original` or `--headers` without `--dump`.
 
 What the `./x proxyleak` trap checked (run without an external network, in a separate network namespace: there is no path outside, DNS and the sites' "front" addresses are traps): for `fetch`, `run`, `mcp`, `cdp` over the schemes `http`, `https`, `socks5h`, `socks5`, with and without a login, with a dead proxy, a connection break mid-download and 407 — 0 direct connections, 0 DNS queries for target names, 0 UDP; WebRTC yields no ICE candidates (the "only through the proxy" policy, the host address is not exposed); QUIC is not used through the proxy. The page (subresources, fetch, XHR, WebSocket, EventSource, workers, fonts, favicon, prefetch, redirects) goes only through the proxy.
 
@@ -335,7 +335,7 @@ common options:
                               Untra itself sends (of the proxy, of a login in the URL) as Basic ***.
                               In fetch not with --no-js (exit 2).
          --show               watch the page in a window: the picture and the mouse of Untra;
-                              view only. Windows only for now (elsewhere exit 2); not with --engine process,
+                              view only. Windows and Linux with a display (elsewhere exit 2); not with --engine process,
                               nor in fetch with --file, --no-js, --dump original or --headers without --dump (exit 2)
 ```
 
@@ -402,7 +402,7 @@ common options:
                               Untra itself sends (of the proxy, of a login in the URL) as Basic ***.
                               In fetch not with --no-js (exit 2).
          --show               watch the page in a window: the picture and the mouse of Untra;
-                              view only. Windows only for now (elsewhere exit 2); not with --engine process,
+                              view only. Windows and Linux with a display (elsewhere exit 2); not with --engine process,
                               nor in fetch with --file, --no-js, --dump original or --headers without --dump (exit 2)
 ```
 
@@ -452,7 +452,7 @@ common options:
                               Untra itself sends (of the proxy, of a login in the URL) as Basic ***.
                               In fetch not with --no-js (exit 2).
          --show               watch the page in a window: the picture and the mouse of Untra;
-                              view only. Windows only for now (elsewhere exit 2); not with --engine process,
+                              view only. Windows and Linux with a display (elsewhere exit 2); not with --engine process,
                               nor in fetch with --file, --no-js, --dump original or --headers without --dump (exit 2)
 ```
 
@@ -508,7 +508,7 @@ common options:
                               Untra itself sends (of the proxy, of a login in the URL) as Basic ***.
                               In fetch not with --no-js (exit 2).
          --show               watch the page in a window: the picture and the mouse of Untra;
-                              view only. Windows only for now (elsewhere exit 2); not with --engine process,
+                              view only. Windows and Linux with a display (elsewhere exit 2); not with --engine process,
                               nor in fetch with --file, --no-js, --dump original or --headers without --dump (exit 2)
 ```
 

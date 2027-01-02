@@ -69,6 +69,10 @@ pub(crate) fn start_args(profile: &str, engine: &str, extra: &[&str], envs: &[(&
         .env("UNTRA_ALLOW_ARCH_MISMATCH", "1")
         .args(["cdp", "--profile", profile, "--allow-private", "--port", "0", "--engine", engine])
         .args(extra)
+        // `--show` без окна: иначе оно открылось бы на столе того, кто гоняет тесты, и задало бы размер картинки.
+        .env_remove("WAYLAND_SOCKET")
+        .env_remove("WAYLAND_DISPLAY")
+        .env_remove("DISPLAY")
         .envs(envs.iter().copied())
         .env_remove("UNTRA_PROFILE")
         .stdin(Stdio::null())

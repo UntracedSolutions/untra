@@ -101,6 +101,10 @@ impl Mcp {
             .env("UNTRA_ALLOW_ARCH_MISMATCH", "1")
             .args(["mcp", "--profile", profile, "--engine", engine])
             .args(args)
+            // Как в `cdp::start_args`.
+            .env_remove("WAYLAND_SOCKET")
+            .env_remove("WAYLAND_DISPLAY")
+            .env_remove("DISPLAY")
             .envs(envs.iter().copied())
             .env_remove("UNTRA_PROFILE")
             // Шрифты — системные, по профилю страницы теста; каталог шрифтов Windows ворот (ratchet) профилю linux не подходит.

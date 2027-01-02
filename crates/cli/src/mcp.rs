@@ -174,7 +174,7 @@ pub fn main(args: &[String]) -> Result<ExitCode, Usage> {
     }
     Ok(
         match run(profile, ca, session, proxy, resolve, allow_private, Pages { script_timeout, process, handoff, show, uploads }) {
-            Ok(()) => ExitCode::SUCCESS,
+            Ok(code) => code,
             Err(e) => {
                 eprintln!("untra mcp: {}", scrubber.scrub(e));
                 ExitCode::FAILURE
@@ -286,7 +286,7 @@ fn run(
     resolve: Vec<ResolveOverride>,
     allow_private: bool,
     pages: Pages,
-) -> Result<(), String> {
+) -> Result<ExitCode, String> {
     let Pages { script_timeout, process, handoff, show, uploads } = pages;
     let persistent = session.is_some();
     let read = |p: &PathBuf| std::fs::read(p).map_err(|e| format!("{}: {e}", p.display()));
@@ -322,7 +322,7 @@ fn run(
         flush_on_signal(on_exit.clone());
         let r = untra_mcp::serve_stdio(untra_mcp::Untra::with_client(client));
         on_exit();
-        return r;
+        return r.map(|()| ExitCode::SUCCESS);
     };
     // Страницы ходят в сеть через тот же клиент, что и `fetch`: общие cookies и сессия,
     // тот же запрет частных адресов.
@@ -366,9 +366,15 @@ fn run(
         }
         let r = untra_mcp::serve_stdio(server);
         on_exit();
-        return r;
+        return r.map(|()| ExitCode::SUCCESS);
     }
-    let show = show.then(|| crate::show::Show::start(Some(&profile)));
+    let show = match show.then(|| crate::show::Show::start(Some(&profile))).transpose() {
+        Ok(s) => s,
+        Err(e) => {
+            eprintln!("untra mcp: {e}");
+            return Ok(ExitCode::from(2));
+        }
+    };
     let handoff_profile = profile.clone();
     let local_storage = untra_page::StorageNamespace::with_backend(storage);
     let limits = untra_page::BodyLimits { spill_dir: spill.as_ref().map(|d| d.path().to_path_buf()), ..Default::default() };
@@ -406,7 +412,7 @@ fn run(
     }
     let r = untra_mcp::serve_stdio(server);
     on_exit();
-    r
+    r.map(|()| ExitCode::SUCCESS)
 }
 
 /// `localStorage` сессии: на диске в `<session>/local_storage/` (ADR 070 п. 6), без каталога

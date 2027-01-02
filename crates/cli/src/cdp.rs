@@ -42,7 +42,7 @@ pub fn main(args: &[String]) -> Result<ExitCode, Usage> {
     };
     let human = if o.human_input { o.human_seed } else { None };
     Ok(match run(profile, o.ca, o.session, proxy.clone(), o.resolve, o.allow_private, o.script_timeout, SocketAddr::new(ip, o.port), human, o.process, o.show, serve) {
-        Ok(()) => ExitCode::SUCCESS,
+        Ok(code) => code,
         Err(e) => {
             eprintln!("untra cdp: {}", proxy.scrub(e));
             ExitCode::FAILURE
@@ -198,7 +198,7 @@ fn run(
     process: bool,
     show: bool,
     serve: crate::cdpserve::Serve,
-) -> Result<(), String> {
+) -> Result<ExitCode, String> {
     let _ready_lock = serve.claim_ready()?;
     let read = |p: &PathBuf| std::fs::read(p).map_err(|e| format!("{}: {e}", p.display()));
     let (profile, text) = profile.load()?;
@@ -249,7 +249,13 @@ fn run(
     };
     // Умолчательный контекст — на диске сессии; контексты `Target.createBrowserContext` — в памяти.
     let local_storage = untra_page::StorageNamespace::with_backend(storage);
-    let show = show.then(|| crate::show::Show::start(Some(&profile)));
+    let show = match show.then(|| crate::show::Show::start(Some(&profile))).transpose() {
+        Ok(s) => s,
+        Err(e) => {
+            eprintln!("untra cdp: {e}");
+            return Ok(ExitCode::from(2));
+        }
+    };
     let backend = CdpBackend::new(loader, local_storage.clone(), Arc::new(profile), script_timeout);
     if let Some(s) = &show {
         backend.set_show(s.hub().clone());
@@ -300,7 +306,7 @@ fn run(
         // `Browser.close`: как по сигналу — страницу с бесконечным сценарием и начатые загрузки не ждём.
         std::process::exit(0);
     }
-    served
+    served.map(|()| ExitCode::SUCCESS)
 }
 
 #[cfg(test)]

@@ -12,7 +12,7 @@ use std::{
     },
 };
 
-use super::{check_url, fetch_doc, output, setup, Args, Mode, Shared};
+use super::{check_url, fetch_doc, output, setup, Args, Mode, NoDoc, Shared};
 
 pub const DEFAULT_CONCURRENCY: usize = 4;
 
@@ -139,7 +139,9 @@ pub fn run(mut a: Args) -> ExitCode {
             check_url(&url).map_err(|e| format!("invalid URL {input}: {e}"))?;
             // A session per URL: the numbers of its requests start from 1.
             let session = capture.0.as_ref().map(|c| c.session());
-            let r = fetch_doc(&a, &setup, &url, Some(&shared), session.clone()).and_then(|d| output(&a, &d, Some((input, i))));
+            let r = fetch_doc(&a, &setup, &url, Some(&shared), session.clone())
+                .map_err(|(NoDoc::Failed(e) | NoDoc::NoWindow(e))| e)
+                .and_then(|d| output(&a, &d, Some((input, i))));
             if let Some(s) = session {
                 s.close();
             }

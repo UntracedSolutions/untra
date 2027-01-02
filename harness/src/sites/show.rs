@@ -32,9 +32,12 @@ const JOURNAL_EXIT_MS: &str = "6000";
 /// Поля наблюдения, которые сравниваются; порядок — порядок отчёта.
 const KEYS: [&str; 13] = ["loaded", "dom", "page", "view", "url", "title", "nodes", "rects", "scenario", "count", "console", "browser_log", "exit"];
 
-/// `--show` и каталог собранных картинок: работает и там, где окна нет.
+/// `--show` и каталог собранных картинок вместо окна: дисплей у untra снят, иначе окно открылось бы на столе и задало размер.
 pub(crate) fn with_show(cmd: &mut Command, dump: &Path) {
     cmd.arg("--show").env("UNTRA_SHOW_DUMP", dump).env("UNTRA_SHOW_EXIT_MS", EXIT_MS);
+    for v in ["WAYLAND_SOCKET", "WAYLAND_DISPLAY", "DISPLAY"] {
+        cmd.env_remove(v);
+    }
 }
 
 /// Своя страница без сети: запись под тестовым именем в `dir`, отдаёт её прокси воспроизведения (на частные адреса untra не ходит).

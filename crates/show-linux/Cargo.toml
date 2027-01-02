@@ -1,0 +1,16 @@
+[package]
+name = "untra-show-linux"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+# Оба клиента говорят с сокетом сами: системных библиотек не нужно ни при сборке, ни при запуске.
+[target.'cfg(target_os = "linux")'.dependencies]
+rustix = { version = "1.1.6", default-features = false, features = ["event", "fs", "net", "std", "system"] }
+wayland-client = { version = "0.31.15", default-features = false }
+wayland-protocols = { version = "0.32.13", default-features = false, features = ["client", "staging", "unstable"] }
+x11rb = { version = "0.14.0", default-features = false, features = ["randr", "render"] }

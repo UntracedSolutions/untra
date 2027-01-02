@@ -8,21 +8,27 @@ use std::{
 
 const PROFILE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../profile/examples/linux-x64-cft157-ref.json");
 
-/// `dump` — `UNTRA_SHOW_DUMP` дочернего процесса.
+/// `dump` — `UNTRA_SHOW_DUMP` дочернего процесса; дисплея у него нет.
 fn run(home: &Path, dump: Option<&str>, args: &[&str]) -> Output {
+    run_with(home, &dump.map(|d| ("UNTRA_SHOW_DUMP", d)).into_iter().collect::<Vec<_>>(), args)
+}
+
+fn run_with(home: &Path, envs: &[(&str, &str)], args: &[&str]) -> Output {
     let mut c = Command::new(env!("CARGO_BIN_EXE_untra"));
     c.current_dir(home)
         .env("UNTRA_ALLOW_ARCH_MISMATCH", if option_env!("UNTRA_GATE_PLATFORM").is_some_and(|v| !v.is_empty()) { "1" } else { "0" })
         .env_remove("UNTRA_PROFILE")
         .env_remove("UNTRA_PROXY_PASSWORD")
         .env_remove("UNTRA_SHOW_DUMP")
+        .env_remove("UNTRA_SHOW_TRACE")
+        .env_remove("WAYLAND_SOCKET")
+        .env_remove("WAYLAND_DISPLAY")
+        .env_remove("DISPLAY")
         .env("HOME", home)
         .env("XDG_CONFIG_HOME", home.join("xdg"))
         .env("APPDATA", home.join("appdata"))
+        .envs(envs.iter().copied())
         .stdin(Stdio::null());
-    if let Some(d) = dump {
-        c.env("UNTRA_SHOW_DUMP", d);
-    }
     c.args(args).output().unwrap()
 }
 
@@ -85,15 +91,70 @@ fn without_a_window_show_is_refused_before_the_profile_and_the_network() {
         &["cdp", "--show", "--port", "0"],
     ];
     for args in runs {
-        // Пустое значение переменной — как её отсутствие.
-        for dump in [None, Some("")] {
-            let err = refused(&run(d, dump, args), &format!("{args:?} {dump:?}"));
+        // Пустое значение переменной — как её отсутствие; `WAYLAND_SOCKET` окно не читает.
+        for envs in [&[][..], &[("WAYLAND_SOCKET", "3")], &[("UNTRA_SHOW_DUMP", ""), ("WAYLAND_DISPLAY", ""), ("DISPLAY", "")]] {
+            let err = refused(&run_with(d, envs, args), &format!("{args:?} {envs:?}"));
             assert_eq!(err.lines().count(), 1, "{args:?}: {err}");
-            assert!(err.contains("--show") && err.contains("Windows only"), "{args:?}: {err}");
+            let why = if cfg!(target_os = "linux") { "no display" } else { "on Windows and Linux only" };
+            assert!(err.contains("--show: ") && err.contains(why), "{args:?}: {err}");
         }
     }
     assert!(listener.accept().is_err(), "a request was sent");
     assert_eq!(std::fs::read_dir(d).unwrap().count(), 0, "the default profile was created");
+}
+
+/// Код 2 и одна строка с `why`, кроме предупреждений о профиле.
+#[cfg(target_os = "linux")]
+fn no_window(o: &Output, why: &str, what: &str) {
+    let err = refused(o, what);
+    let lines: Vec<&str> = err.lines().filter(|l| !l.starts_with("untra: warning:")).collect();
+    assert!(matches!(lines[..], [l] if l.contains("--show: ") && l.contains(why)), "{what}: {err}");
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn a_display_that_does_not_answer_is_refused_before_the_network() {
+    let dir = tempfile::tempdir().unwrap();
+    let d = dir.path();
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let url = format!("http://{}/", listener.local_addr().unwrap());
+    let absent = d.join("absent");
+    let wayland = ("WAYLAND_DISPLAY", absent.to_str().unwrap());
+    let runs: [&[&str]; 4] = [
+        &["fetch", &url, "--allow-private", "--show", "--profile", PROFILE],
+        &["run", &url, "--allow-private", "--show", "--profile", PROFILE],
+        &["mcp", "--show", "--profile", PROFILE],
+        &["cdp", "--show", "--port", "0", "--profile", PROFILE],
+    ];
+    for args in runs {
+        // Каталог картинок окна не заменяет: дисплей задан — окно нужно.
+        for (envs, why) in [
+            (&[wayland][..], "Wayland display "),
+            (&[("DISPLAY", ":59000"), ("UNTRA_SHOW_DUMP", "shots")][..], "X11 display :59000: "),
+        ] {
+            no_window(&run_with(d, envs, args), why, &format!("{args:?} {envs:?}"));
+        }
+    }
+    assert!(listener.accept().is_err(), "a request was sent");
+}
+
+/// Композитор принял соединение и молчит: отказ приходит по сроку окна.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_silent_display_does_not_hang_the_command() {
+    let dir = tempfile::tempdir().unwrap();
+    let socket = dir.path().join("wayland");
+    let _silent = std::os::unix::net::UnixListener::bind(&socket).unwrap();
+    let began = std::time::Instant::now();
+    let socket = socket.to_str().unwrap();
+    let envs = [("WAYLAND_DISPLAY", socket)];
+    no_window(
+        &run_with(dir.path(), &envs, &["cdp", "--show", "--port", "0", "--profile", PROFILE]),
+        &format!("(Wayland display {socket})"),
+        "cdp",
+    );
+    assert!(began.elapsed() < std::time::Duration::from_secs(20), "{:?}", began.elapsed());
 }
 
 #[cfg(unix)]

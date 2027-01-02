@@ -118,8 +118,6 @@ pub struct Want {
     pub cookies: bool,
     /// Wait limit counted from the start of the load.
     pub timeout: Duration,
-    /// Watch the page in a window (`--show`).
-    pub show: bool,
     /// The capture of this load: its journal and the reader of the console.
     pub capture: Option<crate::collect::Tap>,
     /// `--save-page`: the directory for the document and its resources.
@@ -219,15 +217,14 @@ impl Drop for Held {
     }
 }
 
-/// Loads `url` in the engine on a page thread and carries out `want`.
-pub fn load(loader: NetLoader, profile: Arc<Profile>, url: String, local: LocalFile, want: Want) -> Result<(Loaded, Option<Held>), String> {
+/// Loads `url` in the engine on a page thread and carries out `want`; `show` — the window to watch it in.
+pub fn load(loader: NetLoader, profile: Arc<Profile>, url: String, local: LocalFile, want: Want, show: Option<Show>) -> Result<(Loaded, Option<Held>), String> {
     const CRASHED: &str = "the page crashed (internal error)";
     let thread = std::thread::Builder::new().name("untra-fetch-page".into()).stack_size(STACK);
-    if !want.show {
+    let Some(show) = show else {
         let worker = thread.spawn(move || run(loader, profile, &url, local, want, None).map(|(l, _)| l)).map_err(|e| e.to_string())?;
         return worker.join().unwrap_or_else(|_| Err(CRASHED.into())).map(|l| (l, None));
-    }
-    let show = Show::start(Some(&profile));
+    };
     let tab = show.hub().register();
     let (tx, rx) = std::sync::mpsc::sync_channel(1);
     let page = thread

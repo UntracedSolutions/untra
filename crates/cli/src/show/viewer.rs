@@ -9,6 +9,10 @@ use std::time::{Duration, Instant};
 
 use untra_gfx::show::{Painter, RawFrame};
 use untra_page::WatchFrame;
+#[cfg(target_os = "linux")]
+use untra_show_linux as desk;
+#[cfg(windows)]
+use untra_show_win as desk;
 
 use super::hub::{Current, Hub};
 use super::trace::Trace;
@@ -117,15 +121,15 @@ impl Output for Blank {
     }
 }
 
-#[cfg(windows)]
-pub(crate) struct Window(untra_show_win::Window);
+#[cfg(any(windows, target_os = "linux"))]
+pub(crate) struct Window(desk::Window);
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 impl Window {
     /// `size` — в точках 96 DPI; не помещается на экране — окно меньше, пропорции те же. `traced` — запоминать, когда
     /// картинки нарисованы.
     pub fn open(size: (u32, u32), traced: bool) -> Result<Window, String> {
-        let window = untra_show_win::Window::open("Untra", size.0, size.1)?;
+        let window = desk::Window::open("Untra", size.0, size.1)?;
         if traced {
             window.time_paints();
         }
@@ -133,7 +137,7 @@ impl Window {
     }
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 impl Output for Window {
     fn size(&self) -> (u32, u32) {
         self.0.size()

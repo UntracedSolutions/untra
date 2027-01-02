@@ -357,25 +357,68 @@ fn with_unready_frame(owner: Owner, viewer: Viewer, cost: Duration, frame: &str,
     s
 }
 
-/// Окно получило кадр с неготовым вложенным кадром ценой 150 мс, и страница отдыхает 7,5 с. За это время таймер делает
-/// `turn` и кончается; `frame` — вид вложенного кадра. Последняя картинка доходит до окна сама.
-fn frame_after_a_partial_one(frame: &str, color: &str, turn: &str) {
-    let timer = format!(
-        "over = turn = ended = false; id = setInterval(() => {{ if (turn) {{ turn = false; {turn} }} if (over) {{ clearInterval(id); ended = true }} }}, {})",
-        PERIOD.as_millis()
-    );
-    let s = with_unready_frame(Owner::Session, Viewer::Window, Duration::from_millis(150), frame, color, &timer);
-    let began = Instant::now();
+/// Кто продолжит, когда отдых после неполного кадра кончится.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum After {
+    /// Картинка сменилась: окну сказан срок, и до него оно не просит.
+    Window,
+    /// Картинка та же: страница возвращается к просьбе сама.
+    Page,
+}
+
+/// Окно получило кадр с неготовым вложенным кадром, и страница отдыхает. За отдых её таймер делает `turn` и кончается;
+/// `frame` — вид вложенного кадра. До конца отдыха съёмов нет, конец знает `after`, и после него последняя картинка
+/// доходит до окна. Отдых задан ценой съёма дольше любого прогона: настоящий, в секунды, на занятой машине
+/// кончается раньше таймера.
+fn frame_after_a_partial_one(frame: &str, color: &str, turn: &str, after: After) {
+    let s = with_unready_frame(Owner::Session, Viewer::Window, DEAR, frame, color, "0");
     assert_eq!(s.on_page(|p| p.with_page(|p| p.frame_is_partial_for_testing())).unwrap(), Some(true), "вложенный кадр готов");
     assert!(!s.arrived());
-    s.eval("turn = true");
-    // Окно после кадра само молчит до 2 с, затем просит раз в секунду: к концу таймера просьбы об одной картинке кончились.
-    std::thread::sleep(Duration::from_millis(5500));
-    let (asked, state) = (s.asked(), s.tab.sight().watch.state(0));
+    let timer = format!(
+        "over = ended = false; ticks = 0; id = setInterval(() => {{ if (++ticks == 2) {{ {turn} }} if (over) {{ clearInterval(id); ended = true }} }}, {})",
+        PERIOD.as_millis()
+    );
+    let (sight, asked) = (s.tab.sight(), s.asked());
+    s.on_page(move |p| p.evaluate(&timer, false)).unwrap();
+    s.until("таймер стоит", |s| s.is("ticks > 2"));
+    if after == After::Window {
+        s.until("срок окну не сказан", |_| sight.watch.state(0).resting.is_some());
+    }
+    // На потоке страницы: посреди её взгляда на просьбу отказ пуст.
+    let ends = || {
+        let watch = sight.watch.clone();
+        s.aside(move |_| (watch.state(0).resting, watch.crowded().and_then(|c| c.rest)))
+    };
+    let (told, kept) = ends();
+    assert_eq!((told.is_some(), kept.is_some()), (after == After::Window, after == After::Page), "конец отдыха знает один");
+    let end = told.or(kept).unwrap();
+    assert!(end > Instant::now() + DEAR, "срок — не конец отдыха");
+    assert!(!s.arrived(), "съём в отдыхе");
     s.eval("over = true");
-    s.until("таймер жив", |s| s.is("ended"));
-    assert!(began.elapsed() < Duration::from_secs(7), "отдых кончился раньше таймера");
-    s.until(&format!("последней картинки нет; до конца таймера просьб {asked}, срок окну сказан: {}", state.resting.is_some()), Shown::arrived);
+    // Мимо зрителя: команда вернула бы страницу к просьбе и сама.
+    s.until("таймер жив", |s| matches!(s.aside(|p| p.evaluate("ended", false)).unwrap(), Evaluated::Json(v) if v == "true"));
+    if after == After::Page {
+        assert!(!s.arrived(), "съём в отдыхе");
+        assert_eq!(ends(), (None, Some(end)), "отказ забыт");
+        let (sight, second) = (sight.clone(), Duration::from_secs(1));
+        let sleeps = s.aside(move |_| [end - second, end].map(|now| sight.sleep(now, None)));
+        assert_eq!(sleeps, [Some(second), Some(Duration::ZERO)], "сон страницы до конца отдыха");
+        assert_eq!((s.asked(), s.returns()), (asked, 0), "просьбы и возвраты в отдыхе");
+    }
+    // Отдых кончился.
+    let over = move |p: &mut FullPage| {
+        p.with_page(|p| {
+            p.forget_capture_costs_for_testing();
+            if after == After::Page {
+                p.serve_watch();
+            }
+        })
+    };
+    s.aside(over).unwrap();
+    if after == After::Window {
+        s.hub.current().unwrap().ask(640, 400);
+    }
+    s.until("последней картинки нет", Shown::arrived);
 }
 
 /// Просьба нового размера застала отдых после неполного кадра на тихой странице: кадр придёт без новой просьбы.
@@ -422,12 +465,12 @@ fn a_frame_that_is_never_ready_does_not_spin_the_page() {
 
 #[test]
 fn a_change_in_the_rest_after_a_partial_frame_is_shown() {
-    frame_after_a_partial_one("", "lime", "document.documentElement.style.background = 'rgb(48,96,192)'; text.offsetWidth");
+    frame_after_a_partial_one("", "lime", "document.documentElement.style.background = 'rgb(48,96,192)'; text.offsetWidth", After::Window);
 }
 
 #[test]
 fn an_inner_frame_ready_in_the_rest_after_a_partial_frame_is_shown() {
-    frame_after_a_partial_one("position:fixed;left:0;top:0;width:100%;height:100%;border:0", "rgb(48,96,192)", "f.contentDocument.body.offsetWidth");
+    frame_after_a_partial_one("position:fixed;left:0;top:0;width:100%;height:100%;border:0", "rgb(48,96,192)", "f.contentDocument.body.offsetWidth", After::Page);
 }
 
 /// Возврат к отказанной просьбе — один на работу страницы или команду, у показываемой вкладки и дальше цены съёма.

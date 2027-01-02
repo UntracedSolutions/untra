@@ -997,7 +997,13 @@ fn run_command(mut args: Vec<String>) -> ExitCode {
     };
     let from_file = target_url.is_none();
     // Без профиля шрифтов нет: окно остаётся без подписей.
-    let show = show.then(|| show::Show::start(profile.as_deref()));
+    let show = match show.then(|| show::Show::start(profile.as_deref())).transpose() {
+        Ok(s) => s,
+        Err(e) => {
+            eprintln!("untra run: {e}");
+            return ExitCode::from(2);
+        }
+    };
     let tab = show.as_ref().map(|s| s.hub().register());
     let mut capture = collect::Guard(None);
     if wanted.any() {

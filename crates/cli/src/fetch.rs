@@ -688,9 +688,9 @@ fn request_doc(a: &Args, setup: &Setup, url: &str, shared: Option<&Shared>) -> R
     })
 }
 
-fn page_doc(a: &Args, setup: &Setup, url: &str, shared: Option<&Shared>, session: Option<crate::collect::Session>) -> Result<Doc, String> {
+fn page_doc(a: &Args, setup: &Setup, url: &str, shared: Option<&Shared>, session: Option<crate::collect::Session>) -> Result<Doc, NoDoc> {
     if let Err(e) = untra_page::check_profile(&setup.profile) {
-        return Err(format!("page mode is not available for this profile (--no-js loads without it): {e}"));
+        return Err(format!("page mode is not available for this profile (--no-js loads without it): {e}").into());
     }
     let want = fetchpage::Want {
         wait_until: a.wait_until.unwrap_or(WaitUntil::Load),
@@ -707,7 +707,6 @@ fn page_doc(a: &Args, setup: &Setup, url: &str, shared: Option<&Shared>, session
         pdf: a.pdf.clone(),
         cookies: a.dump == Some(Dump::Cookies),
         timeout: setup.timeout,
-        show: a.show,
         capture: session.as_ref().map(crate::collect::Session::tap),
         save_page: a.collect.save_page.clone(),
         output: a.output.as_deref().or(a.pdf.as_deref()).or(a.shot.as_ref().map(|s| s.path.as_path())).map(|p| p.display().to_string()),
@@ -719,7 +718,8 @@ fn page_doc(a: &Args, setup: &Setup, url: &str, shared: Option<&Shared>, session
     .map_err(|e| a.proxy.scrub(e))?;
     let max = a.max_body_bytes.unwrap_or(crate::MAX_BODY_BYTES);
     let local = a.local.as_deref().map(|p| read_local(p, max)).transpose()?;
-    let (l, held) = fetchpage::load(loader, Arc::new(setup.profile.clone()), url.to_string(), local, want).map_err(|e| a.proxy.scrub(e))?;
+    let show = a.show.then(|| crate::show::Show::start(Some(&setup.profile))).transpose().map_err(NoDoc::NoWindow)?;
+    let (l, held) = fetchpage::load(loader, Arc::new(setup.profile.clone()), url.to_string(), local, want, show).map_err(|e| a.proxy.scrub(e))?;
     Ok(Doc {
         page: true,
         status: l.status,
@@ -779,7 +779,20 @@ fn capture(a: &Args) -> Result<Option<crate::collect::Capture>, String> {
 }
 
 /// Loads `url` as the mode says.
-fn fetch_doc(a: &Args, setup: &Setup, url: &str, shared: Option<&Shared>, session: Option<crate::collect::Session>) -> Result<Doc, String> {
+/// Why there is no document.
+enum NoDoc {
+    Failed(String),
+    /// `--show` and the display did not open a window: exit code 2.
+    NoWindow(String),
+}
+
+impl From<String> for NoDoc {
+    fn from(e: String) -> NoDoc {
+        NoDoc::Failed(e)
+    }
+}
+
+fn fetch_doc(a: &Args, setup: &Setup, url: &str, shared: Option<&Shared>, session: Option<crate::collect::Session>) -> Result<Doc, NoDoc> {
     Ok(match a.mode {
         Mode::Request => request_doc(a, setup, url, shared)?,
         Mode::Page => page_doc(a, setup, url, shared, session)?,
@@ -803,7 +816,14 @@ pub(crate) fn same_file(a: &std::path::Path, b: &std::path::Path) -> bool {
 fn run(a: Args) -> Result<ExitCode, String> {
     let setup = setup(&a)?;
     let mut capture = crate::collect::Guard::new(capture(&a)?);
-    let resp = fetch_doc(&a, &setup, &a.url, None, capture.0.as_ref().map(|c| c.session()))?;
+    let resp = match fetch_doc(&a, &setup, &a.url, None, capture.0.as_ref().map(|c| c.session())) {
+        Ok(d) => d,
+        Err(NoDoc::Failed(e)) => return Err(e),
+        Err(NoDoc::NoWindow(e)) => {
+            eprintln!("untra fetch: {e}");
+            return Ok(ExitCode::from(2));
+        }
+    };
     let code = output(&a, &resp, None)?;
     if let Some(h) = resp.held {
         // The result is out before the wait: the caller may read it from a pipe.

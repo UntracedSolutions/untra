@@ -1,4 +1,5 @@
-//! Чистые функции: размер и место окна с пропорциями страницы, текст заголовка.
+//! Чистые функции: размер и место окна с пропорциями страницы, текст заголовка. Системных вызовов здесь нет: этот же
+//! файл собирает `untra-show-linux`.
 
 const MAX_TITLE: usize = 1024;
 
@@ -248,18 +249,23 @@ fn ratio(v: u32, num: u32, den: u32) -> u32 {
     u32::try_from((u64::from(v) * u64::from(num) + den / 2) / den).unwrap_or(u32::MAX).max(1)
 }
 
-/// UTF-16 с нулём в конце, не длиннее `MAX_TITLE` единиц без него: заголовок задаёт страница. Нули внутри выброшены,
-/// обрезка — по целому символу, остаток строки не просматривается.
-pub(crate) fn wide(s: &str) -> Vec<u16> {
-    let mut out = Vec::new();
+/// Заголовок не длиннее `MAX_TITLE` единиц UTF-16: его задаёт страница. Нули внутри выброшены, обрезка — по целому
+/// символу, остаток строки не просматривается.
+pub(crate) fn title(s: &str) -> String {
+    let (mut out, mut len) = (String::new(), 0);
     for c in s.chars().filter(|&c| c != '\0') {
-        if out.len() + c.len_utf16() > MAX_TITLE {
+        len += c.len_utf16();
+        if len > MAX_TITLE {
             break;
         }
-        out.extend_from_slice(c.encode_utf16(&mut [0; 2]));
+        out.push(c);
     }
-    out.push(0);
     out
+}
+
+/// [`title`] в UTF-16 с нулём в конце.
+pub(crate) fn wide(s: &str) -> Vec<u16> {
+    title(s).encode_utf16().chain([0]).collect()
 }
 
 #[cfg(test)]
