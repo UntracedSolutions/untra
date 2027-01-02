@@ -11,17 +11,22 @@
 use std::sync::Arc;
 use std::time::Duration;
 use untra_page::{LoadOptions, Page, RunLimits, Url};
+use untra_profile::Profile;
 
 use super::webgl_triangle::{angle_webgl2, swiftshader_profile};
 
 const LIMITS: RunLimits = RunLimits { max_tasks: 10_000, max_time: Duration::from_secs(1) };
 
 pub(crate) fn page() -> Page {
+    page_with(swiftshader_profile())
+}
+
+pub(crate) fn page_with(profile: Profile) -> Page {
     angle_webgl2();
     let opts = LoadOptions {
         virtual_time: true,
         url: Some(Url::parse("https://a.test/").expect("URL теста")),
-        profile: Some(Arc::new(swiftshader_profile())),
+        profile: Some(Arc::new(profile)),
         ..LoadOptions::DEFAULT
     };
     let mut p = Page::load_with(b"<!DOCTYPE html><body>", opts).expect("загрузка");

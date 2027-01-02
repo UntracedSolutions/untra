@@ -11,7 +11,7 @@ use std::sync::OnceLock;
 use untra_profile::Profile;
 use untra_profile::types::{CanvasBackend, Gpu, GpuClass, Precision as ProfilePrecision, StagePrecisions, WebglContext};
 pub use untra_webgl::Reduced as WebglReduced;
-use untra_webgl::{ApiConfig, Backend, ContextClass, GpuConfig, Precision, Version, context_class, declare, device_limit};
+use untra_webgl::{ApiConfig, Backend, ContextClass, GpuConfig, Precision, Version, context_class, declare, device_limit, sampled_format};
 
 /// Контекст WebGL профиля и описание его GPU по полным снимкам WebGL1 и WebGL2; `None` — контекста нет.
 fn describe(gpu: &Gpu, class: Option<&GpuClass>) -> Option<(ContextClass, GpuConfig)> {
@@ -88,6 +88,10 @@ fn api_config(snap: &WebglContext, version: Version) -> Option<ApiConfig> {
         params,
         extensions: snap.extensions.clone(),
         precisions: [stage(&snap.shader_precisions.vertex), stage(&snap.shader_precisions.fragment)],
+        samples: snap.internalformat_samples.as_ref().map(|all| {
+            let list = |(name, list): (&String, &Vec<u32>)| Some((sampled_format(name)?, list.iter().map(|&n| n as i32).collect()));
+            all.iter().filter_map(list).collect()
+        }),
     })
 }
 

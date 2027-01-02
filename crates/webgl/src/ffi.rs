@@ -38,9 +38,9 @@ const EGL_ATTRIB_NONE: isize = 0x3038;
 macro_rules! fns {
     ($name:ident { $( $(#[$m:meta])* $field:ident = $sym:literal : fn($($a:ty),*) $(-> $r:ty)? ; )* }) => {
         #[allow(non_snake_case)]
-        struct $name { $( $(#[$m])* $field: unsafe extern "C" fn($($a),*) $(-> $r)?, )* }
+        pub(super) struct $name { $( $(#[$m])* $field: unsafe extern "C" fn($($a),*) $(-> $r)?, )* }
         impl $name {
-            fn load(lib: &Library) -> Result<Self, String> {
+            pub(super) fn load(lib: &Library) -> Result<Self, String> {
                 Ok(Self { $(
                     $(#[$m])*
                     // SAFETY: сигнатура — из заголовков Khronos/ANGLE для этого символа; указатель
@@ -54,6 +54,12 @@ macro_rules! fns {
         }
     };
 }
+
+// Темы WebGL 2: после макроса, чтобы видеть его.
+mod buffers;
+mod draw;
+mod framebuffer;
+mod textures;
 
 fns!(EglFns {
     get_platform_display = "eglGetPlatformDisplay": fn(u32, *mut c_void, *const isize) -> EglPtr;
@@ -214,20 +220,24 @@ fns!(GlFns {
     clip_control = "glClipControlEXT": fn(u32, u32);
 });
 
-/// Вид `glUniform*` (`Uniform{N}{f,i}v`, `UniformMatrix{N}fv`).
+/// Вид `glUniform*` (`Uniform{N}{f,i,ui}v`, `UniformMatrix{N}fv`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum UniformKind {
     F(usize),
     I(usize),
+    U(usize),
     Matrix(usize),
+    /// `UniformMatrix{столбцы}x{строки}fv` (WebGL2).
+    Rect(usize, usize),
 }
 
 impl UniformKind {
     /// Число значений одного элемента.
     pub fn size(self) -> usize {
         match self {
-            UniformKind::F(n) | UniformKind::I(n) => n,
+            UniformKind::F(n) | UniformKind::I(n) | UniformKind::U(n) => n,
             UniformKind::Matrix(n) => n * n,
+            UniformKind::Rect(c, r) => c * r,
         }
     }
 }
@@ -265,6 +275,10 @@ pub(crate) enum Get {
 pub(crate) struct Angle {
     egl: EglFns,
     gl: GlFns,
+    draw: draw::DrawFns,
+    buffers: buffers::BufferFns,
+    textures: textures::TextureFns,
+    framebuffers: framebuffer::FramebufferFns,
     display: EglPtr,
     config: EglPtr,
     // Порядок важен: библиотеки удаляются после `Drop::drop` (там `eglTerminate`).
@@ -297,6 +311,10 @@ impl Angle {
         let gl_lib = unsafe { Library::new(dir.join(GLES_LIB)) }.map_err(|e| format!("{GLES_LIB}: {e}"))?;
         let egl = EglFns::load(&egl_lib)?;
         let gl = GlFns::load(&gl_lib)?;
+        let draw = draw::DrawFns::load(&gl_lib)?;
+        let buffers = buffers::BufferFns::load(&gl_lib)?;
+        let textures = textures::TextureFns::load(&gl_lib)?;
+        let framebuffers = framebuffer::FramebufferFns::load(&gl_lib)?;
         let attribs = [
             EGL_PLATFORM_ANGLE_TYPE_ANGLE,
             EGL_PLATFORM_ANGLE_TYPE_VULKAN_ANGLE,
@@ -320,7 +338,7 @@ impl Angle {
         }
         *users += 1;
         drop(users);
-        let mut angle = Angle { egl, gl, display, config: std::ptr::null_mut(), _gl_lib: gl_lib, _egl_lib: egl_lib };
+        let mut angle = Angle { egl, gl, draw, buffers, textures, framebuffers, display, config: std::ptr::null_mut(), _gl_lib: gl_lib, _egl_lib: egl_lib };
         angle.config = angle.choose_config()?;
         Ok(angle)
     }
@@ -728,6 +746,17 @@ impl Angle {
         };
     }
 
+    /// То же в привязанный `PIXEL_PACK_BUFFER`: `offset` — смещение в нём, `room` — место за ним; границы буфера
+    /// проверяет ANGLE.
+    pub(crate) fn read_pixels_to_pack_buffer(&self, [x, y, w, h]: [i32; 4], format: u32, ty: u32, offset: usize, room: i32) {
+        let (mut length, mut columns, mut rows) = (0, 0, 0);
+        // SAFETY: при привязанном буфере упаковки указатель — число, память клиента не пишется; вызывающий
+        // проверил привязку. Выходные длины — локальные переменные.
+        unsafe {
+            (self.gl.read_pixels_robust)(x, y, w, h, format, ty, room, &mut length, &mut columns, &mut rows, offset as *mut c_void)
+        };
+    }
+
     pub(crate) fn gen_texture(&self) -> u32 {
         let mut id = 0;
         // SAFETY: одно имя в локальную переменную.
@@ -1053,6 +1082,11 @@ impl Angle {
                 UniformKind::Matrix(2) => (self.gl.uniform_matrix2fv)(location, count, u8::from(transpose), p),
                 UniformKind::Matrix(3) => (self.gl.uniform_matrix3fv)(location, count, u8::from(transpose), p),
                 UniformKind::Matrix(4) => (self.gl.uniform_matrix4fv)(location, count, u8::from(transpose), p),
+                UniformKind::Rect(c, r) => {
+                    if let Some(f) = self.draw.uniform_matrix(c, r) {
+                        f(location, count, u8::from(transpose), p);
+                    }
+                }
                 _ => {}
             }
         }

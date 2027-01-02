@@ -109,6 +109,33 @@ fn programs_are_held_to_the_declared_limits() {
     }
 }
 
+/// Отдельные `vec4` и встроенные переменные у предела: что компонуется и кого называет журнал — по Chrome 157
+/// с картой, у `webgl` и `webgl2` одинаково.
+#[test]
+fn separate_varyings_and_builtins_match_chrome() {
+    let backend = backend();
+    for version in BOTH {
+        let mut gl = backend.create_card_context(version, ContextAttributes::default(), &nvidia(), 4, 4).unwrap();
+        let (out, inp) = if version == Version::WebGl2 { ("out", "in") } else { ("varying", "varying") };
+        let size = "gl_PointSize = 1.0;";
+        let coord = "o += gl_PointCoord.xyxy;";
+        for (vertex, fragment, over) in [
+            ("", "", [None, None, Some("v30"), Some("v30")]),
+            (size, "", [None, Some("gl_PointSize"), Some("v30"), Some("v30")]),
+            (size, coord, [None, Some("gl_PointCoord"), Some("v30"), Some("v30")]),
+        ] {
+            for (n, name) in (29..).zip(over) {
+                let decl = |q: &str| (0..n).map(|i| format!("{q} highp vec4 v{i};\n")).collect::<String>();
+                let write: String = (0..n).map(|i| format!("v{i} = vec4({i}.0);")).collect();
+                let read: String = (0..n).map(|i| format!("o += v{i};")).collect();
+                let (program, linked) = build(&mut gl, (&decl(out), &(write + vertex)), (&decl(inp), &(read + fragment)));
+                let log = name.map(|v| format!("Could not pack varying {v}\n")).unwrap_or_default();
+                assert_eq!((linked, gl.program_info_log(program)), (name.is_none(), log), "{version:?} {n} {vertex} {fragment}");
+            }
+        }
+    }
+}
+
 /// Номер блока в `uniform1i` текстуры — по объявленному `MAX_COMBINED_TEXTURE_IMAGE_UNITS` (32 у карты, 64 умеет
 /// рендерер); целому uniform предел не указ.
 #[test]

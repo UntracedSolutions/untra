@@ -1849,7 +1849,8 @@ const NO_LIMIT: Limit = Limit { max: usize::MAX, until: None };
 /// Забирает из событий Chrome готовые ответы, которых ещё нет в `taken`. `notes` — что в архив не попало (заполняется заново).
 /// `retry` — срок одного повтора на последнем сборе: запросы, которые к этому моменту не завершились (скрипт воркера, медиа),
 /// дочитываются повтором, а страница перед этим заменяется пустым документом; `None` — не последний сбор.
-fn harvest(ch: &mut Chrome, sid: &str, frame: &str, arch: &mut Archive, taken: &mut BTreeSet<String>, notes: &mut BTreeSet<String>, retry: Option<Duration>) -> Result<(), String> {
+/// Запросы, остановленные после замены страницы, закрывает `finish_pass` по возвращённому `Paused`.
+fn harvest(ch: &mut Chrome, sid: &str, frame: &str, arch: &mut Archive, taken: &mut BTreeSet<String>, notes: &mut BTreeSet<String>, retry: Option<Duration>) -> Result<Paused, String> {
     struct Req {
         method: String,
         url: String,
@@ -1955,7 +1956,7 @@ fn harvest(ch: &mut Chrome, sid: &str, frame: &str, arch: &mut Archive, taken: &
     }
     // дальше страница не нужна, а её незавершённые запросы занимают соединения, которых ждали бы повторы
     let held = order.iter().any(|id| !done.contains(id) && !failed.iter().any(|(f, _)| f == id));
-    let mut paused = Paused { seen: ch.events.len(), ..Paused::default() };
+    let mut paused = Paused { from: ch.events.len(), seen: ch.events.len(), ..Paused::default() };
     if retry.is_some() && held {
         // без соединений повторы могут не дойти до сервера: такой архив неполон, запись не принимается
         release_page(ch, sid, frame, &mut paused).map_err(|e| format!("архив неполон: незавершённые запросы страницы не закрыты перед повторами: {e}"))?;
@@ -2057,9 +2058,35 @@ fn harvest(ch: &mut Chrome, sid: &str, frame: &str, arch: &mut Archive, taken: &
             }
         }
     }
-    // запоздалые запросы прежней страницы: закрытие Chrome отпустило бы их на сайт
-    answer_paused(ch, sid, frame, &mut paused)?;
-    paused.explain(&ch.events, sid, frame)
+    Ok(paused)
+}
+
+/// Последние запросы сеанса — ссылки браузера — и, чем бы они ни кончились, ответ всем остановленным к этому моменту: закрытие
+/// Chrome отпустило бы их на сайт.
+fn finish_pass(ch: &mut Chrome, sid: &str, frame: &str, arch: &mut Archive, links: Vec<String>, mut paused: Paused, notes: &mut BTreeSet<String>) -> Result<(), String> {
+    let got = fetch_browser_links(ch, sid, frame, arch, links);
+    let end = Instant::now() + CANCEL_SEEN_LIMIT;
+    let mut closed = answer_paused(ch, sid, frame, &mut paused);
+    // событие об отмене может прийти позже ответа, что запроса уже нет
+    while closed.is_ok() {
+        match paused.explain(&ch.events, sid, frame) {
+            Ok(with_worker) => {
+                with_worker.iter().for_each(|n| eprintln!("{n}"));
+                notes.extend(with_worker);
+                break;
+            }
+            Err(e) if Instant::now() >= end => closed = Err(e),
+            Err(_) => {
+                ch.pump(Duration::from_millis(50));
+                closed = answer_paused(ch, sid, frame, &mut paused);
+            }
+        }
+    }
+    join_errors([got, closed].into_iter().filter_map(Result::err).collect())
+}
+
+fn join_errors(errors: Vec<String>) -> Result<(), String> {
+    if errors.is_empty() { Ok(()) } else { Err(errors.join("; ")) }
 }
 
 /// Загрузка с кадра страницы; если политика сайта (`default-src 'none'`) её запрещает — с пустой вкладки:
@@ -2088,37 +2115,87 @@ fn load_in_own_session(ch: &mut Chrome, sid: &str, frame: &str, url: &str, lim: 
     r
 }
 
+/// Сколько ждать события об отмене остановленного запроса, которого у Chrome уже нет.
+const CANCEL_SEEN_LIMIT: Duration = Duration::from_secs(5);
+
+/// Сколько один обход отвечает на запросы, которые всё прибывают: страница может повторять запрос сразу после отказа.
+const ANSWER_LIMIT: Duration = Duration::from_secs(20);
+
+/// Остановленный запрос, которого у Chrome не оказалось, когда ему отвечали впервые.
+#[derive(Debug)]
+struct Lost {
+    /// Номер в `Network`; пуст, если `Network` в сессии отправителя не включён.
+    network: String,
+    url: String,
+    /// Кадр или service worker, пославший запрос; у межсайтового iframe и у воркера это же — номер цели.
+    sender: String,
+    /// Место остановки в событиях.
+    at: usize,
+}
+
 /// Запросы, остановленные перехватом `release_page`.
-#[derive(Default)]
+#[derive(Debug, Default)]
 struct Paused {
+    /// С какого события страницу заменяют.
+    from: usize,
     /// С какого события запросы ещё без ответа.
     seen: usize,
     /// Кому ответ уже отправлен: сессия CDP и номер остановки. Второго ответа не бывает.
     answered: BTreeSet<(String, String)>,
-    /// Chrome не нашёл запрос, которому отвечали впервые: номер в `Network` и адрес.
-    lost: Vec<(String, String)>,
+    lost: Vec<Lost>,
 }
 
 impl Paused {
     /// Без ответа запрос кончается в Chrome, только если его отменил тот, кто его послал (`InterceptionJob::Shutdown`). Отмена
-    /// должна быть видна: `Network.loadingFailed` либо замена документа, который его послал; иначе судьба запроса неизвестна.
-    fn explain(&self, events: &[Value], sid: &str, frame: &str) -> Result<(), String> {
+    /// должна быть видна: `Network.loadingFailed`, замена документа, который его послал, либо — у межсайтового iframe и воркера,
+    /// чьих событий `Network` у записи нет, — исчезновение их цели после остановки; иначе судьба запроса неизвестна.
+    /// У выделенного воркера загрузчик общий с кадром, и отправителем назван кадр. Запрос, посланный после отключения
+    /// сессии воркера, событий `Network` не даёт и номера в них не имеет (`WorkerFetchContext::UpgradeResourceRequestForLoader`): след
+    /// один — среди запросов страницы его нет, а её воркеры исчезли (`workers_gone`); такие — в ответе, для заметок.
+    fn explain(&self, events: &[Value], sid: &str, frame: &str) -> Result<Vec<String>, String> {
+        let mut with_worker = Vec::new();
         let empty = events
             .iter()
             .rev()
             .find(|e| e["method"] == "Page.frameNavigated" && e["sessionId"] == sid && e["params"]["frame"]["id"] == frame)
             .and_then(|e| e["params"]["frame"]["loaderId"].as_str());
-        for (id, url) in &self.lost {
+        for Lost { network: id, url, sender, at } in &self.lost {
+            let gone = !sender.is_empty() && events[*at..].iter().any(|e| e["method"] == "Target.targetDestroyed" && e["params"]["targetId"] == sender.as_str());
             let cancelled = events.iter().filter(|e| !id.is_empty() && e["params"]["requestId"] == id.as_str()).any(|e| match e["method"].as_str() {
                 Some("Network.loadingFailed") => true,
                 Some("Network.requestWillBeSent") => empty.is_some_and(|l| e["params"]["loaderId"] != l),
                 _ => false,
             });
-            if !cancelled {
+            let of_worker = sender == frame && !events.iter().any(|e| e["method"] == "Network.requestWillBeSent" && e["params"]["requestId"] == id.as_str());
+            if gone || cancelled {
+                continue;
+            }
+            if !(of_worker && self.workers_gone(events, frame)) {
                 return Err(format!("остановленный запрос {} пропал без ответа, и отмены его не видно", bare(url)));
             }
+            with_worker.push(format!("{}: остановлен при замене страницы, отменён вместе с воркером", bare(url)));
         }
-        Ok(())
+        Ok(with_worker)
+    }
+
+    /// Были ли у кадра при замене страницы выделенные воркеры (и воркеры воркеров) и исчезли ли с её начала все.
+    fn workers_gone(&self, events: &[Value], frame: &str) -> bool {
+        let (mut alive, mut gone) = (BTreeSet::new(), false);
+        for (i, e) in events.iter().enumerate() {
+            let p = &e["params"];
+            let info = &p["targetInfo"];
+            match e["method"].as_str() {
+                Some("Target.targetCreated" | "Target.attachedToTarget") if info["type"] == "worker" => {
+                    let parent = info["parentId"].as_str().unwrap_or("");
+                    if parent == frame || info["parentFrameId"] == frame || alive.contains(parent) {
+                        alive.extend(info["targetId"].as_str());
+                    }
+                }
+                Some("Target.targetDestroyed") => gone |= p["targetId"].as_str().is_some_and(|t| alive.remove(t)) && i >= self.from,
+                _ => {}
+            }
+        }
+        gone && alive.is_empty()
     }
 }
 
@@ -2145,6 +2222,8 @@ fn release_page(ch: &mut Chrome, sid: &str, frame: &str, paused: &mut Paused) ->
 
 fn replace_page(ch: &mut Chrome, sid: &str, frame: &str, paused: &mut Paused) -> Result<(), String> {
     let from = paused.seen;
+    // исчезновение iframe и воркеров — единственный видимый след отмены их запросов
+    ch.call("Target.setDiscoverTargets", json!({"discover": true}), None, 20)?;
     // перехват страницы действует и на её выделенные воркеры: загрузчик у них общий. Перехват браузера (без сессии) — на всё,
     // что запустится после него, в том числе на общие и service-воркеры; уже работающие он не видит, их останавливает `stop_workers`
     for s in [Some(sid), None] {
@@ -2192,30 +2271,58 @@ fn worker_targets(ch: &mut Chrome) -> Result<Vec<String>, String> {
 
 /// Отвечает на запросы, остановленные перехватом `release_page`, каждому один раз и в той сессии, где он остановлен: документу
 /// страницы — пустым документом, остальным — отказом. Ответ не принят — ошибка; запрос, которого у Chrome уже нет, — в `lost`.
+/// Ошибка не прерывает обход: оставшийся без ответа запрос ушёл бы на сайт при выключении перехвата.
 fn answer_paused(ch: &mut Chrome, sid: &str, frame: &str, paused: &mut Paused) -> Result<(), String> {
+    answer_paused_until(ch, sid, frame, paused, Instant::now() + ANSWER_LIMIT)
+}
+
+/// К сроку `end` отвечают уже остановленным, а запрос, остановленный после него, — ошибка: конца им не видно.
+fn answer_paused_until(ch: &mut Chrome, sid: &str, frame: &str, paused: &mut Paused, end: Instant) -> Result<(), String> {
+    let mut errors = Vec::new();
+    let mut last = None;
     while let Some(e) = ch.events.get(paused.seen) {
+        if last.is_none() && Instant::now() >= end {
+            last = Some(ch.events.len());
+        }
+        if last.is_some_and(|n| paused.seen >= n) {
+            if ch.events[paused.seen..].iter().any(|e| e["method"] == "Fetch.requestPaused") {
+                errors.push(format!("страница шлёт запросы без остановки: за {} с отказано не всем", ANSWER_LIMIT.as_secs()));
+            }
+            break;
+        }
+        let at = paused.seen;
         paused.seen += 1;
         if e["method"] != "Fetch.requestPaused" {
             continue;
         }
         let p = e["params"].clone();
         let session = e["sessionId"].as_str().map(str::to_string);
-        let id = p["requestId"].as_str().ok_or("остановленный запрос без номера")?;
         let url = p["request"]["url"].as_str().unwrap_or("");
+        let Some(id) = p["requestId"].as_str() else {
+            errors.push(format!("остановленный запрос {} без номера", bare(url)));
+            continue;
+        };
+        // после первой ошибки запись уже не принята: важно отправить отказ, а не дождаться ответа
+        let secs = |errors: &[String]| if errors.is_empty() { 20 } else { 2 };
         if !paused.answered.insert((session.clone().unwrap_or_default(), id.to_string())) {
-            return Err(format!("запрос {} остановлен второй раз под тем же номером {id}", bare(url)));
-        }
-        if p["resourceType"] == "Document" && p["frameId"] == frame && session.as_deref() == Some(sid) {
+            errors.push(format!("запрос {} остановлен второй раз под тем же номером {id}", bare(url)));
+        } else if p["resourceType"] == "Document" && p["frameId"] == frame && session.as_deref() == Some(sid) {
             let empty = json!({"requestId": id, "responseCode": 200, "responseHeaders": [{"name": "content-type", "value": "text/html"}], "body": ""});
-            ch.call("Fetch.fulfillRequest", empty, Some(sid), 20)?;
-        } else if let Err(e) = ch.call("Fetch.failRequest", json!({"requestId": id, "errorReason": "BlockedByClient"}), session.as_deref(), 20) {
-            if !e.contains("Invalid InterceptionId") {
-                return Err(format!("отказ остановленному запросу {} не принят: {e}", bare(url)));
+            match ch.call("Fetch.fulfillRequest", empty, Some(sid), secs(&errors)) {
+                Ok(_) => continue,
+                Err(e) => errors.push(format!("пустой документ вместо {} не принят: {e}", bare(url))),
             }
-            paused.lost.push((p["networkId"].as_str().unwrap_or("").to_string(), url.to_string()));
+        }
+        if let Err(e) = ch.call("Fetch.failRequest", json!({"requestId": id, "errorReason": "BlockedByClient"}), session.as_deref(), secs(&errors)) {
+            if e.contains("Invalid InterceptionId") {
+                let text = |v: &Value| v.as_str().unwrap_or("").to_string();
+                paused.lost.push(Lost { network: text(&p["networkId"]), url: url.to_string(), sender: text(&p["frameId"]), at });
+            } else {
+                errors.push(format!("отказ остановленному запросу {} не принят: {e}", bare(url)));
+            }
         }
     }
-    Ok(())
+    join_errors(errors)
 }
 
 /// Загрузка ресурса с кадра пустой вкладки (на ней нет политики сайта); вкладка закрывается.
@@ -2320,8 +2427,8 @@ fn record_pass(site: &Site, notes: &mut BTreeSet<String>, retry: Duration) -> Re
     step("сбор, сценарий и тишина");
     check_status(&ch.events, &frame)?;
     let links = browser_links(&mut ch, &sid)?;
-    harvest(&mut ch, &sid, &frame, &mut arch, &mut taken, notes, Some(retry))?;
-    fetch_browser_links(&mut ch, &sid, &frame, &mut arch, links)?;
+    let paused = harvest(&mut ch, &sid, &frame, &mut arch, &mut taken, notes, Some(retry))?;
+    finish_pass(&mut ch, &sid, &frame, &mut arch, links, paused, notes)?;
     step("последний сбор и повторы");
     drop(ch);
     step("закрытие Chrome");
@@ -4832,22 +4939,46 @@ mod tests {
         Chrome::attach(c, "/nonexistent/ref-chrome-1-2".into(), false).unwrap()
     }
 
-    /// Страницу заменить не удалось: остановленным запросам отказано, перехват выключен, а запись кончается ошибкой, а не заметкой.
+    /// Что отправлено в `canned_chrome`, когда набралось `n` сообщений (или за 10 с).
+    fn sent_to_chrome(log: &Path, n: usize) -> Vec<Value> {
+        let end = Instant::now() + Duration::from_secs(10);
+        loop {
+            let s = std::fs::read_to_string(log).unwrap_or_default();
+            let v: Vec<Value> = s.split('\0').filter_map(|m| serde_json::from_str(m).ok()).collect();
+            if v.len() >= n || Instant::now() >= end {
+                return v;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+
+    /// Страницу заменить не удалось: отказано всем остановленным запросам, даже если Chrome не принимает ответы подряд, и только потом
+    /// выключен перехват, а запись кончается ошибкой, а не заметкой, и называет каждый сбой.
     #[test]
     fn archive_is_incomplete_if_page_was_not_released() {
         let d = tmp_dir("unreleased");
         std::fs::create_dir_all(&d).unwrap();
         let log = d.join("sent");
+        let stop = |id: &str, kind: &str| {
+            let request = json!({"url": format!("http://a.test/{id}")});
+            json!({"method": "Fetch.requestPaused", "sessionId": "S", "params": {"requestId": id, "frameId": "F", "resourceType": kind, "request": request}})
+        };
         let frames = [
             json!({"id": 1, "result": {}}),
             json!({"id": 2, "result": {}}),
             json!({"id": 3, "result": {}}),
-            json!({"id": 4, "result": {"targetInfos": []}}),
-            json!({"method": "Fetch.requestPaused", "sessionId": "S", "params": {"requestId": "B", "frameId": "F", "resourceType": "Ping"}}),
-            json!({"id": 5, "error": {"message": "нет"}}),
-            json!({"id": 6, "result": {}}),
-            json!({"id": 7, "result": {}}),
-            json!({"id": 8, "result": {}}),
+            json!({"id": 4, "result": {}}),
+            json!({"id": 5, "result": {"targetInfos": []}}),
+            stop("B", "Ping"),
+            stop("D", "Document"),
+            stop("C", "Fetch"),
+            json!({"id": 6, "error": {"message": "нет"}}),
+            json!({"id": 7, "error": {"message": "отказ не принят"}}),
+            json!({"id": 8, "error": {"message": "документ не принят"}}),
+            json!({"id": 9, "result": {}}),
+            json!({"id": 10, "result": {}}),
+            json!({"id": 11, "result": {}}),
+            json!({"id": 12, "result": {}}),
         ];
         let mut ch = canned_chrome(&frames, &log);
         ch.keep_events = true;
@@ -4855,16 +4986,11 @@ mod tests {
         let mut arch = archive(vec![], vec![]);
         let e = harvest(&mut ch, "S", "F", &mut arch, &mut BTreeSet::new(), &mut BTreeSet::new(), Some(Duration::from_secs(1))).unwrap_err();
         assert!(e.starts_with("архив неполон") && e.contains("Page.reload"), "{e}");
-        let end = Instant::now() + Duration::from_secs(10);
-        let sent = loop {
-            let s = std::fs::read_to_string(&log).unwrap_or_default();
-            if s.contains("Fetch.disable") || Instant::now() >= end {
-                break s;
-            }
-            std::thread::sleep(Duration::from_millis(20));
-        };
-        let (fail, off) = (sent.find("Fetch.failRequest"), sent.find("Fetch.disable"));
-        assert!(fail.is_some() && fail < off, "{sent}");
+        assert!(e.contains("отказ не принят") && e.contains("документ не принят"), "{e}");
+        let sent = sent_to_chrome(&log, 12);
+        let off = sent.iter().position(|v| v["method"] == "Fetch.disable").unwrap_or_else(|| panic!("{sent:?}"));
+        let failed: Vec<_> = sent[..off].iter().filter(|v| v["method"] == "Fetch.failRequest").map(|v| v["params"]["requestId"].clone()).collect();
+        assert_eq!(failed, ["B", "D", "C"], "{sent:?}");
         drop(ch);
         std::fs::remove_dir_all(&d).unwrap();
     }
@@ -4879,14 +5005,15 @@ mod tests {
             json!({"id": 1, "result": {}}),
             json!({"id": 2, "result": {}}),
             json!({"id": 3, "result": {}}),
-            json!({"id": 4, "result": {"targetInfos": [
+            json!({"id": 4, "result": {}}),
+            json!({"id": 5, "result": {"targetInfos": [
                 {"targetId": "P", "type": "page"}, {"targetId": "W1", "type": "shared_worker"}, {"targetId": "W2", "type": "service_worker"}]}}),
-            json!({"id": 5, "result": {"success": true}}),
             json!({"id": 6, "result": {"success": true}}),
+            json!({"id": 7, "result": {"success": true}}),
             json!({"method": "Fetch.requestPaused", "params": {"requestId": "B", "frameId": "W2", "resourceType": "Fetch", "request": {"url": "http://a.test/bye"}}}),
-            json!({"id": 7, "result": {}}),
-            json!({"method": "Page.frameNavigated", "sessionId": "S", "params": {"frame": {"id": "F", "loaderId": "L2"}}}),
             json!({"id": 8, "result": {}}),
+            json!({"method": "Page.frameNavigated", "sessionId": "S", "params": {"frame": {"id": "F", "loaderId": "L2"}}}),
+            json!({"id": 9, "result": {}}),
         ];
         let mut ch = canned_chrome(&frames, &log);
         ch.keep_events = true;
@@ -4894,16 +5021,8 @@ mod tests {
         release_page(&mut ch, "S", "F", &mut paused).unwrap();
         answer_paused(&mut ch, "S", "F", &mut paused).unwrap();
         paused.explain(&ch.events, "S", "F").unwrap();
+        let sent = sent_to_chrome(&log, 9);
         drop(ch);
-        let end = Instant::now() + Duration::from_secs(10);
-        let sent: Vec<Value> = loop {
-            let s = std::fs::read_to_string(&log).unwrap_or_default();
-            let v: Vec<Value> = s.split('\0').filter_map(|m| serde_json::from_str(m).ok()).collect();
-            if v.len() >= 8 || Instant::now() >= end {
-                break v;
-            }
-            std::thread::sleep(Duration::from_millis(20));
-        };
         let at = |m: &str, id: &str| sent.iter().position(|v| v["method"] == m && (id.is_empty() || v["params"]["targetId"] == id)).unwrap_or_else(|| panic!("{m} {id}: {sent:?}"));
         assert!(at("Target.closeTarget", "W1") < at("Page.reload", "") && at("Target.closeTarget", "W2") < at("Page.reload", ""), "{sent:?}");
         let answers: Vec<_> = sent.iter().filter(|v| v["method"] == "Fetch.failRequest").collect();
@@ -4918,7 +5037,7 @@ mod tests {
     fn unanswered_paused_request_is_an_error_unless_cancelled() {
         let stop = json!({"method": "Fetch.requestPaused", "sessionId": "S", "params": {"requestId": "B", "networkId": "N", "resourceType": "Fetch", "request": {"url": "http://a.test/x"}}});
         let run = |error: &str, events: &[Value]| {
-            let mut ch = canned_chrome(&[json!({"id": 1, "error": {"code": -32602, "message": error}})], Path::new("/dev/null"));
+            let mut ch = canned_chrome(&[1, 2].map(|id| json!({"id": id, "error": {"code": -32602, "message": error}})), Path::new("/dev/null"));
             ch.events = events.to_vec();
             let mut paused = Paused::default();
             answer_paused(&mut ch, "S", "F", &mut paused).and_then(|()| paused.explain(&ch.events, "S", "F"))
@@ -4933,6 +5052,74 @@ mod tests {
         run(gone, &[sent, stop.clone(), failed.clone()]).unwrap();
         assert!(run("Fetch domain is not enabled", &[stop.clone(), failed.clone()]).unwrap_err().contains("не принят"));
         assert!(run(gone, &[stop.clone(), stop, failed]).unwrap_err().contains("второй раз"));
+        // межсайтовый iframe: событий `Network` нет, отмена видна по исчезновению его цели — его, а не чужой, и после остановки
+        let stop = json!({"method": "Fetch.requestPaused", "params": {"requestId": "B", "networkId": "N", "frameId": "I", "resourceType": "Image", "request": {"url": "http://b.test/x"}}});
+        let destroyed = |id: &str| json!({"method": "Target.targetDestroyed", "params": {"targetId": id}});
+        run(gone, &[stop.clone(), destroyed("I")]).unwrap();
+        assert!(run(gone, &[stop.clone(), destroyed("J")]).unwrap_err().contains("пропал без ответа"));
+        assert!(run(gone, &[destroyed("I"), stop.clone()]).unwrap_err().contains("пропал без ответа"));
+        // выделенный воркер: отправителем назван кадр страницы, номера `Network` у запроса нет
+        let iframe = stop.clone();
+        let stop = json!({"method": "Fetch.requestPaused", "sessionId": "S", "params": {"requestId": "B", "frameId": "F", "resourceType": "Fetch", "request": {"url": "http://a.test/x"}}});
+        let worker = |id: &str, parent: &str| json!({"method": "Target.targetCreated", "params": {"targetInfo": {"targetId": id, "type": "worker", "parentId": parent}}});
+        let notes = run(gone, &[worker("D", "F"), stop.clone(), destroyed("D")]).unwrap();
+        assert!(notes.len() == 1 && notes[0].contains("http://a.test/x: ") && notes[0].contains("отменён вместе с воркером"), "{notes:?}");
+        run(gone, &[worker("D", "F"), worker("E", "D"), destroyed("E"), destroyed("D"), stop.clone()]).unwrap();
+        let mut own = stop.clone();
+        own["params"]["networkId"] = json!("N");
+        let sent = json!({"method": "Network.requestWillBeSent", "sessionId": "S", "params": {"requestId": "N", "loaderId": "L2"}});
+        let navigated = json!({"method": "Page.frameNavigated", "sessionId": "S", "params": {"frame": {"id": "F", "loaderId": "L2"}}});
+        for (why, events) in [
+            ("воркеров не было", vec![stop.clone()]),
+            ("воркер жив", vec![worker("D", "F"), stop.clone()]),
+            ("жив второй", vec![worker("D", "F"), worker("E", "F"), stop.clone(), destroyed("D")]),
+            ("воркер чужого кадра", vec![worker("D", "G"), stop.clone(), destroyed("D")]),
+            ("запрос чужого кадра", vec![worker("D", "F"), iframe, destroyed("D")]),
+            ("запрос самой страницы", vec![worker("D", "F"), sent, own, destroyed("D"), navigated]),
+        ] {
+            assert!(run(gone, &events).is_err_and(|e| e.contains("пропал без ответа")), "{why}");
+        }
+    }
+
+    /// Страница повторяет запрос на каждый отказ: обход кончается по сроку ошибкой, но всем, кто остановлен к сроку, отказано.
+    #[test]
+    fn endless_paused_requests_end_by_deadline() {
+        let d = tmp_dir("endless-paused");
+        std::fs::create_dir_all(&d).unwrap();
+        let log = d.join("sent");
+        let stop = |n: u64| json!({"method": "Fetch.requestPaused", "sessionId": "S", "params": {"requestId": format!("R{n}"), "resourceType": "Fetch", "request": {"url": "http://a.test/again"}}});
+        let frames: Vec<Value> = (1..=5).flat_map(|n| [stop(n + 2), json!({"id": n, "result": {}})]).collect();
+        let mut ch = canned_chrome(&frames, &log);
+        ch.keep_events = true;
+        ch.events = vec![stop(1), stop(2)];
+        let e = answer_paused_until(&mut ch, "S", "F", &mut Paused::default(), Instant::now()).unwrap_err();
+        assert!(e.contains("без остановки"), "{e}");
+        let sent: Vec<_> = sent_to_chrome(&log, 2).iter().map(|v| v["params"]["requestId"].clone()).collect();
+        assert_eq!(sent, ["R1", "R2"]);
+        drop(ch);
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    /// Запрос, остановленный, пока берутся ссылки браузера, получает отказ до закрытия Chrome, даже если ссылка не получена.
+    #[test]
+    fn requests_paused_during_browser_links_are_refused() {
+        let d = tmp_dir("late-paused");
+        std::fs::create_dir_all(&d).unwrap();
+        let log = d.join("sent");
+        let frames = [
+            json!({"method": "Fetch.requestPaused", "params": {"requestId": "B", "frameId": "W", "resourceType": "Fetch", "request": {"url": "http://a.test/late"}}}),
+            json!({"id": 1, "error": {"message": "ссылки нет"}}),
+            json!({"id": 2, "error": {"message": "Invalid InterceptionId."}}),
+            json!({"method": "Target.targetDestroyed", "params": {"targetId": "W"}}),
+        ];
+        let mut ch = canned_chrome(&frames, &log);
+        ch.keep_events = true;
+        let e = finish_pass(&mut ch, "S", "F", &mut archive(vec![], vec![]), vec!["http://a.test/search.xml".into()], Paused::default(), &mut BTreeSet::new()).unwrap_err();
+        assert!(e.contains("ссылки нет") && !e.contains("пропал"), "{e}");
+        let sent = sent_to_chrome(&log, 2);
+        assert_eq!((&sent[1]["method"], &sent[1]["params"]["requestId"]), (&json!("Fetch.failRequest"), &json!("B")), "{sent:?}");
+        drop(ch);
+        std::fs::remove_dir_all(&d).unwrap();
     }
 
     /// То же для воркеров: страница на прощание просит каждого послать запрос, и ни один до сервера не доходит; до замены
@@ -4967,6 +5154,33 @@ mod tests {
             assert_eq!(hits.iter().filter(|p| **p == format!("/hi-{kind}")).count(), RECORD_PASSES, "{kind}: {hits:?}");
         }
         assert!(!hits.iter().any(|p| p.starts_with("/bye")), "{hits:?}");
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    /// Межсайтовый iframe (`localhost` против `127.0.0.1`) в момент замены страницы раз за разом уходит на новый адрес, и каждый
+    /// переход отменяет прежний, уже остановленный. До сервера переходы не доходят, а запись из-за их отмены не отвергается.
+    #[test]
+    fn cancelled_navigations_of_cross_site_iframe_keep_the_record() {
+        let hits = Arc::new(Mutex::new(Vec::<String>::new()));
+        let seen = hits.clone();
+        let port = serve(move |path, _| {
+            seen.lock().unwrap().push(path.to_string());
+            match path {
+                "/" => page(
+                    "<p>t</p><iframe></iframe><script>const f=document.querySelector('iframe');f.src=`http://localhost:${location.port}/frame`;\
+                     fetch('/hang');addEventListener('beforeunload',()=>f.contentWindow.postMessage('go','*'))</script>",
+                ),
+                "/frame" => page("<p>f</p><script>let n=0;onmessage=()=>setInterval(()=>{location.href='/go'+n++},0)</script>"),
+                "/hang" => ("200 OK", "text/plain", String::new(), b"never whole".to_vec(), Some(5)),
+                _ => not_found(),
+            }
+        });
+        let site = Site { name: "local-iframe".into(), url: format!("http://127.0.0.1:{port}/"), selectors: Vec::new(), scenario: "return true;".into(), skip: None };
+        let d = tmp_dir("iframe");
+        let (_, notes) = record_with(&site, &d, Duration::from_secs(3)).unwrap();
+        let hits = hits.lock().unwrap().clone();
+        assert_eq!(hits.iter().filter(|p| *p == "/hang").count(), 2 * RECORD_PASSES, "{hits:?}; заметки: {notes:?}");
+        assert!(!hits.iter().any(|p| p.starts_with("/go")), "{hits:?}");
         std::fs::remove_dir_all(&d).unwrap();
     }
 

@@ -9,6 +9,7 @@
 
 mod extensions;
 mod ffi;
+mod gl2;
 mod limits;
 mod methods;
 mod query;
@@ -26,6 +27,7 @@ use ffi::{Angle, EGL_FALSE, EGL_TRUE, EglPtr, Get};
 use limits::Read;
 pub use query::Attached;
 pub use ffi::UniformKind;
+pub use gl2::{Volume, VolumeData, sampled_format, volume_size};
 pub use limits::{ContextClass, Declared, Reduced, context_class, declare, device_limit};
 
 /// Перечисления GL/WebGL, которые принимает или возвращает крейт.
@@ -79,6 +81,7 @@ pub mod consts {
     pub const SAMPLES: u32 = 0x80A9;
     pub const MAX_SAMPLES: u32 = 0x8D57;
     pub const MAX_3D_TEXTURE_SIZE: u32 = 0x8073;
+    pub const MAX_ARRAY_TEXTURE_LAYERS: u32 = 0x88FF;
     pub const MAX_TEXTURE_MAX_ANISOTROPY_EXT: u32 = 0x84FF;
 }
 use consts as c;
@@ -139,6 +142,7 @@ const GL_ACTIVE_UNIFORM_BLOCKS: u32 = 0x8A36;
 const GL_TRANSFORM_FEEDBACK_VARYINGS: u32 = 0x8C83;
 const GL_TRANSFORM_FEEDBACK_BUFFER_MODE: u32 = 0x8C7F;
 const GL_PIXEL_PACK_BUFFER_BINDING: u32 = 0x88ED;
+const GL_BUFFER_SIZE: u32 = 0x8764;
 const GL_MAX_SAMPLES_ANGLE: u32 = 0x8D57;
 /// `GL_CONTEXT_LOST_WEBGL`.
 const CONTEXT_LOST_WEBGL: u32 = 0x9242;
@@ -230,6 +234,8 @@ pub struct ApiConfig {
     /// `getSupportedExtensions()` в порядке Chrome.
     pub extensions: Vec<String>,
     pub precisions: Precisions,
+    /// WebGL2: `SAMPLES` форматов буфера рисования по убыванию ([`sampled_format`]); `None` — не снято.
+    pub samples: Option<Vec<(u32, Vec<i32>)>>,
 }
 
 /// Описание GPU из профиля (ADR 072).
@@ -391,6 +397,7 @@ impl Backend {
             lost: false,
             lost_mode: LostMode::Real,
             back_draw_buffer: GL_BACK,
+            default_read_buffer: GL_BACK,
             storage_format: None,
             lost_context_errors: Vec::new(),
             synthetic_errors: Vec::new(),
@@ -413,10 +420,12 @@ impl Backend {
             pixel_unpack_buffer: 0,
             vertex_array: 0,
             attribs: HashMap::new(),
+            attrib_ints: HashMap::new(),
             program_in_use: false,
             depth_stencil_conflict: false,
             renderbuffer: 0,
             renderbuffer_formats: HashMap::new(),
+            renderbuffer_samples: HashMap::new(),
         })
     }
 }
@@ -513,6 +522,8 @@ pub struct Context {
     lost_mode: LostMode,
     /// `back_draw_buffer_`: `drawBuffersWEBGL` у буфера рисования — `BACK` или `NONE`.
     back_draw_buffer: u32,
+    /// `read_buffer_of_default_framebuffer_`: `readBuffer` у буфера рисования — `BACK` или `NONE`.
+    default_read_buffer: u32,
     /// Формат `drawingBufferStorage`; `None` — по атрибуту `alpha`.
     storage_format: Option<u32>,
     /// `lost_context_errors_` и `synthetic_errors_` Blink: без повторов, по порядку.
@@ -552,6 +563,8 @@ pub struct Context {
     array_buffer: u32,
     vertex_array: u32,
     attribs: HashMap<u32, Vec<query::Attrib>>,
+    /// Атрибуты, чьё текущее значение задано целыми (WebGL2).
+    attrib_ints: HashMap<u32, gl2::AttribInt>,
     /// `bound_pixel_pack_buffer_`, `bound_pixel_unpack_buffer_` (WebGL2). После `deleteBuffer` расходятся с GL: буфер,
     /// который держит другой массив вершин, в GL остаётся привязанным.
     pixel_pack_buffer: u32,
@@ -563,6 +576,8 @@ pub struct Context {
     renderbuffer: u32,
     /// Запрошенные форматы рендербуферов по имени GL (`WebGLRenderbuffer::InternalFormat`).
     renderbuffer_formats: HashMap<u32, u32>,
+    /// Объявленное число выборок рендербуфера: рендерер хранит меньше (ADR 159, п. 3) или числа формата снято.
+    renderbuffer_samples: HashMap<u32, i64>,
 }
 
 /// Снимок буфера рисования (`PaintRenderingResultsToSnapshot` / `GetRGBAUnaccelerated…`):
@@ -973,7 +988,7 @@ impl Context {
             GL_COMPRESSED_TEXTURE_FORMATS => return Value::Uints(self.compressed_texture_formats()),
             // `kMaxClientWaitTimeout` WebGL2.
             GL_MAX_CLIENT_WAIT_TIMEOUT_WEBGL if es3 => return Value::Int(0),
-            GL_READ_BUFFER if es3 && self.read_framebuffer == 0 => return Value::Int(i64::from(GL_BACK)),
+            GL_READ_BUFFER if es3 && self.read_framebuffer == 0 => return Value::Int(i64::from(self.default_read_buffer)),
             p if (es3 || self.extension_enabled("WEBGL_draw_buffers"))
                 && default_fb
                 && (GL_DRAW_BUFFER0..GL_DRAW_BUFFER0 + 16).contains(&p)
@@ -982,6 +997,12 @@ impl Context {
                 return Value::Int(i64::from(self.back_draw_buffer));
             }
             _ => {}
+        }
+        if pname == c::SAMPLES
+            && let Some((n, _)) = self.declared_samples(GL_DRAW_FRAMEBUFFER)
+        {
+            let complete = self.with(|gl| gl.check_framebuffer_status(GL_DRAW_FRAMEBUFFER)) == GL_FRAMEBUFFER_COMPLETE;
+            return Value::Int(if complete { n } else { 0 });
         }
         let Some(kind) = allowed else {
             self.synthesize(c::INVALID_ENUM);
@@ -1407,35 +1428,71 @@ impl Context {
         if self.lost {
             return;
         }
-        let es3 = self.version == Version::WebGl2;
         if self.pixel_pack_buffer_bound() {
             self.synthesize(c::INVALID_OPERATION);
             return;
         }
+        self.read_pixels_to([x, y, w, h], format, ty, PixelDst::View(view, dst));
+    }
+
+    /// `readPixels(…, offset)` (WebGL2): чтение в привязанный `PIXEL_PACK_BUFFER`. Проверки те же, место — размер
+    /// буфера без `offset`, вида представления нет; отрицательное смещение — `INVALID_VALUE`, без привязанного
+    /// буфера — `INVALID_OPERATION`.
+    pub fn read_pixels_to_buffer(&mut self, rect: [i32; 4], format: u32, ty: u32, offset: i64) {
+        if self.lost {
+            return;
+        }
+        let Some(offset) = self.fit_int32(offset) else { return };
+        if !self.pixel_pack_buffer_bound() {
+            self.synthesize(c::INVALID_OPERATION);
+            return;
+        }
+        self.read_pixels_to(rect, format, ty, PixelDst::Buffer(offset));
+    }
+
+    fn read_pixels_to(&mut self, rect: [i32; 4], format: u32, ty: u32, mut dst: PixelDst<'_>) {
+        let es3 = self.version == Version::WebGl2;
+        let view = match &dst {
+            PixelDst::View(view, _) => Some(*view),
+            PixelDst::Buffer(_) => None,
+        };
         if self.attachments_refused() || !self.valid_read_format_and_type(format, ty, view) {
             return;
         }
         let Some(gl) = self.gl() else { return };
         let params = pack_params(&gl, es3);
-        let required = match image_size(format, ty, w, h, params) {
-            Ok(n) => n,
+        let required = match image_size(format, ty, rect[2], rect[3], params) {
+            Ok(n) => i64::try_from(n).unwrap_or(i64::MAX),
             Err(e) => {
                 self.synthesize(e);
                 return;
             }
         };
-        if (dst.len() as u64) < required {
+        let room = match &dst {
+            PixelDst::View(_, bytes) => bytes.len() as i64,
+            PixelDst::Buffer(offset) => i64::from(gl.object_param(ffi::ObjectParam::Buffer(GL_PIXEL_PACK_BUFFER, GL_BUFFER_SIZE))) - i64::from(*offset),
+        };
+        if room < required {
             self.synthesize(c::INVALID_OPERATION);
             return;
         }
         self.clear_if_composited(ClearCaller::Other, 0);
+        if self.default_read_buffer_off() {
+            self.decoder_error(c::INVALID_OPERATION);
+            return;
+        }
+        let [x, y, w, h] = rect;
+        let mut read = || match &mut dst {
+            PixelDst::View(_, bytes) => gl.read_pixels(x, y, w, h, format, ty, bytes),
+            PixelDst::Buffer(offset) => gl.read_pixels_to_pack_buffer(rect, format, ty, *offset as usize, room as i32),
+        };
         let b = &self.buffer;
         if b.resolve_fbo != 0 && self.read_framebuffer == 0 {
             resolve(&gl, b, es3, self.width, self.height);
-            gl.read_pixels(x, y, w, h, format, ty, dst);
+            read();
             self.restore_framebuffer(&gl);
         } else {
-            gl.read_pixels(x, y, w, h, format, ty, dst);
+            read();
         }
     }
 
@@ -1444,8 +1501,8 @@ impl Context {
         self.pixel_pack_buffer != 0
     }
 
-    /// `ValidateReadPixelsFormatAndType` WebGL1/WebGL2.
-    fn valid_read_format_and_type(&mut self, format: u32, ty: u32, view: ViewType) -> bool {
+    /// `ValidateReadPixelsFormatAndType` WebGL1/WebGL2; у чтения в буфер вида представления нет.
+    fn valid_read_format_and_type(&mut self, format: u32, ty: u32, view: Option<ViewType>) -> bool {
         let es3 = self.version == Version::WebGl2;
         let format_ok = if es3 {
             matches!(format, 0x1903 | 0x8D94 | 0x8227 | 0x8228 | 0x1907 | 0x8D98 | 0x1908 | 0x8D99 | 0x190A | 0x1909 | 0x1906)
@@ -1474,7 +1531,7 @@ impl Context {
                 return false;
             }
         };
-        if !want.contains(&view) {
+        if view.is_some_and(|view| !want.contains(&view)) {
             self.synthesize(c::INVALID_OPERATION);
             return false;
         }
@@ -2033,13 +2090,20 @@ impl Context {
     /// `UNPACK_ROW_LENGTH`/`SKIP_*`/`IMAGE_HEIGHT` 0 на время вызова). `sub` — `texSubImage2D`.
     #[allow(clippy::too_many_arguments)]
     pub fn tex_image_2d_packed(&mut self, sub: Option<(i32, i32)>, target: u32, level: i32, internal: i32, w: i32, h: i32, format: u32, ty: u32, data: &[u8]) {
-        let es3 = self.version == Version::WebGl2;
         let internal = self.tex_internal_format(internal, ty);
         if sub.is_none() && self.tex_image_over(target, level, w, h, |gl, level, side| gl.tex_image_2d(target, level, internal, side, side, 0, format, ty, None)) {
             return;
         }
+        self.packed_unpack(|gl| match sub {
+            None => gl.tex_image_2d(target, level, internal, w, h, 0, format, ty, Some(data)),
+            Some((x, y)) => gl.tex_sub_image_2d(target, level, x, y, w, h, format, ty, data),
+        });
+    }
+
+    /// Загрузка `f` с раскладкой плотных данных (`ScopedUnpackParametersResetRestore`).
+    fn packed_unpack(&mut self, f: impl FnOnce(&Angle)) {
         let Some(gl) = self.gl() else { return };
-        let params: &[(u32, i32)] = if es3 { &UNPACK_PARAMS } else { &UNPACK_PARAMS[..1] };
+        let params: &[(u32, i32)] = if self.version == Version::WebGl2 { &UNPACK_PARAMS } else { &UNPACK_PARAMS[..1] };
         let saved: Vec<(u32, i32)> = params
             .iter()
             .map(|&(p, d)| (p, gl.get(Get::Int(p))[0] as i32, d))
@@ -2049,10 +2113,7 @@ impl Context {
                 (p, v)
             })
             .collect();
-        match sub {
-            None => gl.tex_image_2d(target, level, internal, w, h, 0, format, ty, Some(data)),
-            Some((x, y)) => gl.tex_sub_image_2d(target, level, x, y, w, h, format, ty, data),
-        }
+        f(&gl);
         for (p, v) in saved {
             gl.pixel_store(p, v);
         }
@@ -2182,7 +2243,12 @@ impl Context {
         if self.framebuffer_binding(target) == 0 {
             return GL_FRAMEBUFFER_COMPLETE;
         }
-        self.with(|gl| gl.check_framebuffer_status(target))
+        let status = self.with(|gl| gl.check_framebuffer_status(target));
+        // Хранилища урезаны до одного числа выборок, а объявлено разное.
+        if status == GL_FRAMEBUFFER_COMPLETE && self.declared_samples(target).is_some_and(|(_, same)| !same) {
+            return GL_FRAMEBUFFER_INCOMPLETE_MULTISAMPLE;
+        }
+        status
     }
 
     /// Удаление объекта буфера кадра: каждая привязка, где он был, возвращается к буферу рисования
@@ -2229,6 +2295,7 @@ impl Context {
         }
         let Some(gl) = self.gl() else { return };
         gl.renderbuffer_storage_to(target, format, w, h);
+        self.renderbuffer_samples.remove(&self.renderbuffer);
         if self.framebuffer != 0 {
             self.apply_depth_and_stencil_test(&gl);
         }
@@ -2236,6 +2303,7 @@ impl Context {
 
     pub fn delete_renderbuffer(&mut self, rb: Renderbuffer) {
         self.renderbuffer_formats.remove(&rb.0);
+        self.renderbuffer_samples.remove(&rb.0);
         if self.renderbuffer == rb.0 {
             self.renderbuffer = 0;
         }
@@ -2354,6 +2422,13 @@ pub enum ViewType {
     Other,
 }
 
+/// Приёмник `readPixels`.
+enum PixelDst<'a> {
+    View(ViewType, &'a mut [u8]),
+    /// Смещение в `PIXEL_PACK_BUFFER`.
+    Buffer(i32),
+}
+
 /// Параметры упаковки (имя, значение по умолчанию): `PACK_ALIGNMENT`, затем WebGL2 —
 /// `PACK_ROW_LENGTH`, `PACK_SKIP_ROWS`, `PACK_SKIP_PIXELS`.
 const PACK_PARAMS: [(u32, i32); 4] = [(0x0D05, 4), (0x0D02, 0), (0x0D03, 0), (0x0D04, 0)];
@@ -2405,6 +2480,11 @@ pub fn image_size(format: u32, ty: u32, w: i32, h: i32, [alignment, row_length, 
     if w == 0 || h == 0 {
         return Ok(0);
     }
+    rows_size(format, ty, w, h as u64, [alignment, row_length, skip_pixels], skip_rows.max(0) as u64)
+}
+
+/// Общее у [`image_size`] и [`volume_size`]: `w` и `rows` больше нуля; строк у объёма бывает больше `i32::MAX`.
+fn rows_size(format: u32, ty: u32, w: i32, rows: u64, [alignment, row_length, skip_pixels]: [i32; 3], skip_rows: u64) -> Result<u64, u32> {
     let group = bytes_per_pixel(format, ty).ok_or(c::INVALID_ENUM)? as u64;
     let row_len = if row_length > 0 { row_length } else { w } as u64;
     let row = row_len * group;
@@ -2414,9 +2494,9 @@ pub fn image_size(format: u32, ty: u32, w: i32, h: i32, [alignment, row_length, 
     // Blink считает в `uint32` с проверкой переполнения; здесь — u64 (множители < 2³⁶), итог
     // сверх `u32::MAX` — та же ошибка.
     let total = padded
-        .checked_mul(h as u64 - 1)
+        .checked_mul(rows - 1)
         .and_then(|n| n.checked_add(last_row))
-        .and_then(|n| n.checked_add(padded.checked_mul(skip_rows.max(0) as u64)?))
+        .and_then(|n| n.checked_add(padded.checked_mul(skip_rows)?))
         .and_then(|n| n.checked_add(group * skip_pixels.max(0) as u64))
         .filter(|&n| n <= u64::from(u32::MAX))
         .ok_or(c::INVALID_VALUE)?;
@@ -2467,6 +2547,7 @@ const GL_IMPLEMENTATION_COLOR_READ_FORMAT: u32 = 0x8B9B;
 const GL_COMPRESSED_TEXTURE_FORMATS: u32 = 0x86A3;
 const GL_MAX_CLIENT_WAIT_TIMEOUT_WEBGL: u32 = 0x9247;
 const GL_READ_BUFFER: u32 = 0x0C02;
+const GL_FRAMEBUFFER_INCOMPLETE_MULTISAMPLE: u32 = 0x8D56;
 const GL_MAX_DRAW_BUFFERS: u32 = 0x8824;
 
 /// Состояние и пределы, которые Blink читает у GL (`getParameter` WebGL1 и дополнения WebGL2,

@@ -246,6 +246,23 @@ fn both(a: Result<Vec<String>, String>, b: Result<Vec<String>, String>) -> Resul
     }
 }
 
+/// Найденные остатки или почему их не проверить.
+type Left = Result<Vec<String>, String>;
+
+/// Остатки прогона программы Windows: она сама — по каталогу прогона `dir`, потом мосты, если запускались, — по метке.
+/// Поиски идут подряд, каждый со своим сроком; неудача первого второго не отменяет.
+fn windows_left(
+    exe: &str,
+    dir: Result<String, String>,
+    bridged: bool,
+    find: &dyn Fn(&str, &str, Duration) -> Left,
+) -> Left {
+    let wait = Duration::from_secs(10);
+    let programs = dir.and_then(|d| find(exe, &format!("{d}\\"), wait));
+    let bridges = if bridged { find("powershell.exe", &winexe::bridge_mark(), wait) } else { Ok(Vec::new()) };
+    both(programs, bridges)
+}
+
 /// Итог уборки: `false`, если процесс прогона остался, проверить это не вышло или каталог не удалён.
 fn tidy(lines: &mut Vec<String>, left: Result<Vec<String>, String>, removed: Result<(), String>) -> bool {
     let left = match left {
@@ -1247,15 +1264,7 @@ fn run(out: &mut Out, names: &[&str], chrome: bool) -> Result<bool, String> {
     // у программы Windows процессы видны только Windows: ищутся по пути каталога прогона в командной строке
     let left = if c.foreign {
         let exe = c.bin.file_name().unwrap_or_default().to_string_lossy();
-        let wait = Duration::from_secs(10);
-        let programs = native_path(&c.dir, true)
-            .and_then(|d| winexe::windows_leftovers(&exe, &format!("{d}\\"), wait));
-        let bridges = if winexe::bridged() {
-            winexe::windows_leftovers("powershell.exe", &winexe::bridge_mark(), wait)
-        } else {
-            Ok(Vec::new())
-        };
-        both(programs, bridges)
+        windows_left(&exe, native_path(&c.dir, true), winexe::bridged(), &winexe::windows_leftovers)
     } else if cdp::gone(&format!("{}/", c.dir.display()), Duration::from_secs(10)) {
         Ok(Vec::new())
     } else {
@@ -1316,6 +1325,35 @@ mod tests {
         assert_eq!(super::both(Err("нет".into()), Ok(vec![])).unwrap_err(), "нет");
         assert_eq!(super::both(Err("нет".into()), one("5")).unwrap_err(), "нет; остались: 5");
         assert_eq!(super::both(Err("а".into()), Err("б".into())).unwrap_err(), "а; б");
+    }
+
+    #[test]
+    fn programs_and_bridges_are_both_searched() {
+        let mark = crate::winexe::bridge_mark();
+        let program = ("untra.exe".to_string(), r"D:\b\w-1\".to_string());
+        let bridge = ("powershell.exe".to_string(), mark);
+        let search = |dir: Result<String, String>, bridged, broken: bool| {
+            let asked = std::cell::RefCell::new(Vec::new());
+            let left = super::windows_left("untra.exe", dir, bridged, &|name, mark, _| {
+                asked.borrow_mut().push((name.to_string(), mark.to_string()));
+                if broken && name == "untra.exe" { Err("нет ответа".into()) } else { Ok(vec![format!("{name} завершён")]) }
+            });
+            (asked.into_inner(), left)
+        };
+        let dir = || Ok(r"D:\b\w-1".to_string());
+        let (asked, left) = search(dir(), true, false);
+        assert_eq!(asked, [program.clone(), bridge.clone()]);
+        assert_eq!(left.unwrap(), ["untra.exe завершён", "powershell.exe завершён"]);
+        let (asked, left) = search(dir(), false, false);
+        assert_eq!(asked, std::slice::from_ref(&program));
+        assert_eq!(left.unwrap(), ["untra.exe завершён"]);
+        // неудача первого поиска мосты не прячет
+        let (asked, left) = search(dir(), true, true);
+        assert_eq!(asked, [program, bridge.clone()]);
+        assert_eq!(left.unwrap_err(), "нет ответа; остались: powershell.exe завершён");
+        let (asked, left) = search(Err("нет пути".into()), true, false);
+        assert_eq!(asked, [bridge]);
+        assert_eq!(left.unwrap_err(), "нет пути; остались: powershell.exe завершён");
     }
 
     #[test]

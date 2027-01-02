@@ -42,13 +42,13 @@ const UNSIGNED_NORMALIZED: i64 = 0x8C17;
 /// запись идёт до проверок ANGLE, и `getVertexAttrib` отвечает ею даже после отказа.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Attrib {
-    enabled: bool,
-    buffer: u32,
-    size: i32,
-    ty: u32,
-    normalized: bool,
-    stride: i32,
-    offset: u32,
+    pub(crate) enabled: bool,
+    pub(crate) buffer: u32,
+    pub(crate) size: i32,
+    pub(crate) ty: u32,
+    pub(crate) normalized: bool,
+    pub(crate) stride: i32,
+    pub(crate) offset: u32,
 }
 
 impl Default for Attrib {
@@ -59,7 +59,7 @@ impl Default for Attrib {
 
 impl Context {
     /// Атрибут текущего массива вершин; за настоящим пределом записи нет — ошибку даст ANGLE.
-    fn attrib(&mut self, index: u32) -> Option<&mut Attrib> {
+    pub(crate) fn attrib(&mut self, index: u32) -> Option<&mut Attrib> {
         if i64::from(index) >= self.limit(c::MAX_VERTEX_ATTRIBS).1 {
             return None;
         }
@@ -244,7 +244,11 @@ impl Context {
         match pname {
             // WIDTH, HEIGHT, RED/GREEN/BLUE/ALPHA/DEPTH/STENCIL_SIZE
             0x8D42 | 0x8D43 | 0x8D50..=0x8D55 => self.int(ObjectParam::Renderbuffer(pname)),
-            0x8CAB if self.version == Version::WebGl2 => self.int(ObjectParam::Renderbuffer(pname)), // SAMPLES
+            // SAMPLES
+            0x8CAB if self.version == Version::WebGl2 => match self.renderbuffer_samples.get(&self.renderbuffer) {
+                Some(&declared) => Value::Int(declared),
+                None => self.int(ObjectParam::Renderbuffer(pname)),
+            },
             // INTERNAL_FORMAT — запрошенный страницей (`WebGLRenderbuffer::InternalFormat`), до хранения `RGBA4`.
             0x8D44 => Value::Int(i64::from(self.renderbuffer_formats.get(&self.renderbuffer).copied().unwrap_or(0x8056))),
             _ => self.refuse(c::INVALID_ENUM),
@@ -510,7 +514,7 @@ impl Context {
             0x886A => Value::Bool(attrib.normalized),
             0x88FD if es3 => self.flag(what),           // INTEGER
             0x88FE if es3 || self.extension_enabled("ANGLE_instanced_arrays") => self.int(what), // DIVISOR
-            0x8626 => Value::Floats(self.with(|gl| gl.current_vertex_attrib(index)).to_vec()),
+            0x8626 => self.current_vertex_attrib(index),
             _ => self.refuse(c::INVALID_ENUM),
         }
     }
@@ -534,7 +538,10 @@ impl Context {
             return;
         }
         match v.get(..n) {
-            Some(v) => self.with(|gl| gl.vertex_attrib(index, v)),
+            Some(v) => {
+                self.with(|gl| gl.vertex_attrib(index, v));
+                self.attrib_ints.remove(&index);
+            }
             None => self.synthesize(c::INVALID_VALUE),
         }
     }

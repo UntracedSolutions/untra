@@ -127,14 +127,19 @@ impl Bridge {
     }
 
     /// Почему закрылось соединение, если дело в мосте: причина с его слов или неудачный код выхода.
+    /// Слова и выход ждутся вместе не дольше срока.
     pub(crate) fn why(&mut self) -> Option<String> {
-        if let Ok(why) = self.err.recv_timeout(self.limit) {
+        self.why_until(Instant::now() + self.limit)
+    }
+
+    fn why_until(&mut self, end: Instant) -> Option<String> {
+        if let Ok(why) = self.err.recv_timeout(end.saturating_duration_since(Instant::now())) {
             self.said = Some(why).filter(|w| !w.is_empty());
         }
         if self.said.is_some() {
             return self.said.clone();
         }
-        self.exited().filter(|s| !s.success()).map(|s| format!("вышел: {s}"))
+        self.exited(end).filter(|s| !s.success()).map(|s| format!("вышел: {s}"))
     }
 
     /// Что с мостом сейчас, без ожидания: для истёкшего срока.
@@ -146,9 +151,8 @@ impl Bridge {
         }
     }
 
-    /// Ждёт выхода не дольше срока.
-    fn exited(&mut self) -> Option<ExitStatus> {
-        let end = Instant::now() + self.limit;
+    /// Ждёт выхода не дольше `end`.
+    fn exited(&mut self, end: Instant) -> Option<ExitStatus> {
         loop {
             match self.kid.try_wait() {
                 Ok(None) if Instant::now() < end => std::thread::sleep(Duration::from_millis(20)),
@@ -172,7 +176,7 @@ impl Drop for Bridge {
     /// Процесс Windows, не вышедший за срок, находит и завершает уборка ворот (`bridge_mark`).
     fn drop(&mut self) {
         drop(self.input.take());
-        self.exited();
+        self.exited(Instant::now() + self.limit);
         let _ = self.kid.kill();
         let _ = self.kid.wait();
     }
@@ -411,22 +415,26 @@ mod tests {
             return;
         }
         let mark = format!("untra-leftover-{}", std::process::id());
+        // держится на stdin: паника или гибель теста закрывает его, и процесс Windows выходит сам
+        let sleep = format!("$PID; [void][Console]::OpenStandardInput().CopyToAsync([IO.Stream]::Null).Wait(240000) # {mark}");
         let sleeper = Command::new("powershell.exe")
-            .args(["-NoProfile", "-NonInteractive", "-Command", &format!("'up'; Start-Sleep 240 # {mark}")])
-            .stdin(Stdio::null())
+            .args(["-NoProfile", "-NonInteractive", "-Command", &sleep])
+            .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .spawn();
         let mut kid = sleeper.expect("WSL без powershell.exe в PATH: поиск процессов Windows не проверить");
         let mut up = String::new();
         std::io::BufReader::new(kid.stdout.take().unwrap()).read_line(&mut up).unwrap();
+        let pid: u32 = up.trim().parse().unwrap();
         let find = || windows_leftovers("powershell.exe", &mark, Duration::from_secs(1)).unwrap();
         // порча: завершение не сработало — живой остаток обязан быть назван, а не принят за вышедший
         let spared = leftovers_by("powershell.exe", &mark, Duration::from_secs(1), "$null = 1", Duration::from_secs(2)).unwrap();
         let (first, second) = (find(), find());
         let _ = kid.kill();
         let _ = kid.wait();
-        assert!(spared.iter().any(|l| l.ends_with(" не завершён")), "живой остаток не назван: {spared:?}");
-        assert!(first.iter().any(|l| l.split_once(' ').is_some_and(|(_, state)| state == "завершён")), "оставленный процесс не завершён: {first:?}");
+        assert!(spared.contains(&format!("{pid} не завершён")), "живой остаток не назван: {spared:?}");
+        assert!(first.contains(&format!("{pid} завершён")), "оставленный процесс не завершён: {first:?}");
+        assert!(!first.iter().any(|l| l.contains(" не завершён")), "потомок не завершён: {first:?}");
         assert!(second.is_empty(), "не завершён: {second:?}");
     }
 
@@ -468,6 +476,12 @@ mod tests {
         assert!(silent.why().unwrap().starts_with("вышел: "));
         let (mut quiet, _out) = sh("exit 0");
         assert_eq!(quiet.why(), None);
+        // срок один на слова и выход: ждущий дольше него дождался бы кода 3
+        let (mut stuck, _out) = sh("sleep 20; exit 3");
+        stuck.limit = Duration::from_secs(60);
+        let why = stuck.why_until(Instant::now());
+        stuck.limit = Duration::ZERO;
+        assert_eq!(why, None);
     }
 
     /// Слушатель — в WSL, мост — процесс Windows: порт ему виден через проброс localhost.

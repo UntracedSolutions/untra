@@ -2,6 +2,7 @@
 //! `getFramebufferAttachmentParameter`, `getUniform`, `getVertexAttrib`… Правила — Blink
 //! (`webgl_rendering_context_base.cc`, `webgl2_rendering_context_base.cc`); значения — `untra-webgl`.
 
+use super::gl2::buffers;
 use super::*;
 
 /// Привязка буфера атрибута `index` у массива вершин (Blink `array_buffer_list_`): блока текстур с
@@ -26,21 +27,30 @@ impl GlObject {
         self.version() == Some(wg::Version::WebGl2)
     }
 
-    /// `ValidateBufferDataTarget`: неверная цель — `INVALID_ENUM`, буфера у неё нет — `INVALID_OPERATION`.
-    pub(super) fn buffer_target_bound<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, target: u32) -> bool {
+    /// `ValidateBufferDataTarget`: неверная цель — `INVALID_ENUM`, буфера у неё нет или он стоит и в индексной
+    /// привязке transform feedback, и в другой точке — `INVALID_OPERATION`.
+    pub(super) fn bound_buffer<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, target: u32) -> Option<Gc<'s, GlObject>> {
         if this.lost() || !this.gl(|g| g.valid_buffer_target(target)) {
-            return false;
+            return None;
         }
         let holder = if target == ELEMENT_ARRAY_BUFFER { Self::vertex_array_holder(this, cx) } else { this };
-        let bound = holder.binding(cx, target).is_some();
-        if !bound {
+        let bound = holder.binding(cx, target);
+        let bound = bound.filter(|&o| !Self::feedback_conflict(this, cx, o));
+        if bound.is_none() {
             this.synthesize(wg::consts::INVALID_OPERATION);
         }
         bound
     }
 
+    /// Атрибуты смотрятся только у привязанного массива вершин.
+    fn feedback_conflict<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, o: Gc<'s, GlObject>) -> bool {
+        this.holds(cx, o, buffers::is_feedback_key)
+            && (this.holds(cx, o, |k| !is_vertex_array_key(k) && !buffers::is_feedback_key(k) && k != buffers::TRANSFORM_FEEDBACK_BUFFER)
+                || Self::vertex_array_holder(this, cx).holds(cx, o, is_vertex_array_key))
+    }
+
     pub(super) fn sub_data<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, target: u32, offset: i64, data: JsBuffer<'s>) {
-        if Self::buffer_target_bound(this, cx, target) {
+        if Self::bound_buffer(this, cx, target).is_some() {
             let bytes = data.to_vec(cx);
             this.gl(|g| g.buffer_sub_data(target, offset, &bytes));
         }
@@ -64,7 +74,7 @@ impl GlObject {
             this.synthesize(wg::consts::INVALID_VALUE);
             return;
         };
-        if Self::buffer_target_bound(this, cx, target) {
+        if Self::bound_buffer(this, cx, target).is_some() {
             this.gl(|g| g.buffer_sub_data(target, offset, &bytes[range]));
         }
     }
@@ -98,7 +108,7 @@ impl GlObject {
 
     /// `SetAttachmentForBoundFramebuffer`: вложение запоминает буфер кадра. WebGL2 раскладывает
     /// `DEPTH_STENCIL_ATTACHMENT` на глубину и трафарет, WebGL1 держит отдельно.
-    fn attach_to_framebuffer<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, target: u32, attachment: u32, o: Option<Gc<'s, GlObject>>) {
+    pub(super) fn attach_to_framebuffer<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, target: u32, attachment: u32, o: Option<Gc<'s, GlObject>>) {
         let Some(fb) = Self::bound_framebuffer(this, cx, target) else { return };
         if this.es3() && attachment == DEPTH_STENCIL_ATTACHMENT {
             fb.set_binding(cx, DEPTH_ATTACHMENT, o);
@@ -279,6 +289,11 @@ impl GlObject {
         (size, ty, normalized, stride): (i32, u32, bool, i32),
         offset: i64,
     ) {
+        Self::attrib_pointer_with(this, cx, index, offset, |g, at| g.vertex_attrib_pointer(index, size, ty, normalized, stride, at));
+    }
+
+    /// Проверки и буфер атрибута, общие с `vertexAttribIPointer`; `set` — сам вызов.
+    pub(super) fn attrib_pointer_with<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, index: u32, offset: i64, set: impl FnOnce(&mut wg::Context, u32)) {
         if this.lost() || !this.gl(|g| g.valid_attrib_index(index)) {
             return;
         }
@@ -289,7 +304,7 @@ impl GlObject {
             return;
         }
         Self::hold_buffer(this, cx, attrib_key(index), buffer);
-        this.gl(|g| g.vertex_attrib_pointer(index, size, ty, normalized, stride, at as u32));
+        this.gl(|g| set(g, at as u32));
     }
 
     pub(super) fn attrib_values(&self, index: u32, n: usize, v: &[f32]) {

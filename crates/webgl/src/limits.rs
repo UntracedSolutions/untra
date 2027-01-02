@@ -4,8 +4,8 @@
 //! ANGLE `Backend::check_abilities`.
 
 use crate::ffi::{Angle, Get};
-use crate::{ApiConfig, Context, GpuConfig, Precision, Value, Version, consts as c};
-use crate::{GL_RENDERBUFFER_BINDING, GL_TEXTURE_2D, GL_TEXTURE_BINDING_2D, GL_TEXTURE_BINDING_CUBE_MAP, GL_TEXTURE_CUBE_MAP};
+use crate::{ApiConfig, Context, GpuConfig, Precision, Value, Version, Volume, consts as c};
+use crate::{GL_RENDERBUFFER_BINDING, GL_TEXTURE_2D, GL_TEXTURE_2D_ARRAY, GL_TEXTURE_3D, GL_TEXTURE_BINDING_2D, GL_TEXTURE_BINDING_CUBE_MAP, GL_TEXTURE_CUBE_MAP};
 
 /// Какой контекст WebGL у профиля.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -119,7 +119,7 @@ pub(crate) const LIMITS: &[Limit] = {
         row("MAX_COLOR_ATTACHMENTS", 0x8CDF, Int, Low, &[], &[8.0]),
         row("MAX_DRAW_BUFFERS", 0x8824, Int, Low, &[], &[8.0]),
         row("MAX_3D_TEXTURE_SIZE", c::MAX_3D_TEXTURE_SIZE, Int, Low, &[], &[2048.0]),
-        row("MAX_ARRAY_TEXTURE_LAYERS", 0x88FF, Int, Low, &[], &[2048.0]),
+        row("MAX_ARRAY_TEXTURE_LAYERS", c::MAX_ARRAY_TEXTURE_LAYERS, Int, Low, &[], &[2048.0]),
         row("MAX_COMBINED_FRAGMENT_UNIFORM_COMPONENTS", 0x8A33, Int64, Low, &[], &[245760.0]),
         row("MAX_COMBINED_UNIFORM_BLOCKS", 0x8A2E, Int, Low, &[], &[60.0]),
         row("MAX_COMBINED_VERTEX_UNIFORM_COMPONENTS", 0x8A31, Int64, Low, &[], &[245760.0]),
@@ -332,20 +332,98 @@ impl Context {
             self.synthesize(c::INVALID_VALUE);
             return true;
         }
-        let Some(gl) = self.gl() else { return true };
-        self.flush_errors(&gl);
-        let (kind, binding) = if cube { (GL_TEXTURE_CUBE_MAP, GL_TEXTURE_BINDING_CUBE_MAP) } else { (GL_TEXTURE_2D, GL_TEXTURE_BINDING_2D) };
-        let bound = gl.get(Get::Int(binding))[0] as u32;
-        let temporary = gl.gen_texture();
-        gl.bind_texture(kind, temporary);
         // У WebGL1 сторона не степень двойки и ненулевой уровень — свои проверки ANGLE.
         let side = if w & (w - 1) == 0 && h & (h - 1) == 0 { 1 } else { 3 };
-        probe(&gl, level.min(1), side);
+        self.texture_probe(if cube { GL_TEXTURE_CUBE_MAP } else { GL_TEXTURE_2D }, |gl| probe(gl, level.min(1), side));
+        true
+    }
+
+    /// Нехватка памяти, если малый вызов `probe` не даёт другой ошибки. Он идёт на временной текстуре цели
+    /// `kind`, а без привязки или с неизменяемым хранилищем — на самой привязке: там его отвергает ANGLE.
+    fn texture_probe(&mut self, kind: u32, probe: impl FnOnce(&Angle)) {
+        const GL_TEXTURE_IMMUTABLE_FORMAT: u32 = 0x912F;
+        let binding = match kind {
+            GL_TEXTURE_2D => GL_TEXTURE_BINDING_2D,
+            GL_TEXTURE_CUBE_MAP => GL_TEXTURE_BINDING_CUBE_MAP,
+            GL_TEXTURE_3D => 0x806A, // TEXTURE_BINDING_3D
+            _ => 0x8C1D,             // TEXTURE_BINDING_2D_ARRAY
+        };
+        let Some(gl) = self.gl() else { return };
+        self.flush_errors(&gl);
+        let bound = gl.get(Get::Int(binding))[0] as u32;
+        let refused = bound == 0 || (self.version == Version::WebGl2 && gl.tex_parameter_float(kind, GL_TEXTURE_IMMUTABLE_FORMAT) != 0.0);
+        let temporary = if refused { 0 } else { gl.gen_texture() };
+        if !refused {
+            gl.bind_texture(kind, temporary);
+        }
+        probe(&gl);
         let err = gl.get_error();
         self.decoder_errors.insert(if err == c::NO_ERROR { c::OUT_OF_MEMORY } else { err });
         self.flush_errors(&gl);
-        gl.bind_texture(kind, bound);
-        gl.delete_texture(temporary);
+        if !refused {
+            gl.bind_texture(kind, bound);
+            gl.delete_texture(temporary);
+        }
+    }
+
+    /// Пределы объёма `target` (сторона, слои): у `TEXTURE_3D` глубина — такая же сторона.
+    fn volume_fits(&self, target: u32, level: i32, [w, h, d]: [i32; 3], real: bool) -> bool {
+        let limit = |pname| {
+            let (declared, renderer) = self.limit(pname);
+            if real { declared.min(renderer) } else { declared }
+        };
+        if target == GL_TEXTURE_3D {
+            level_fits(limit(c::MAX_3D_TEXTURE_SIZE), level, w.max(d), h)
+        } else {
+            level_fits(limit(c::MAX_TEXTURE_SIZE), level, w, h) && i64::from(d) <= limit(c::MAX_ARRAY_TEXTURE_LAYERS)
+        }
+    }
+
+    /// Уровень `texImage3D`/`texStorage*` за пределом рендерера, данные не понадобятся.
+    pub fn volume_beyond(&self, v: &Volume) -> bool {
+        v.at.is_none() && v.level >= 0 && v.size.iter().all(|&n| n >= 0) && !self.volume_fits(v.target, v.level, v.size, true)
+    }
+
+    /// [`Context::tex_image_over`] для объёма.
+    pub(crate) fn volume_over(&mut self, v: &Volume, probe: impl FnOnce(&Angle, &Volume)) -> bool {
+        if !self.volume_beyond(v) {
+            return false;
+        }
+        if !self.volume_fits(v.target, v.level, v.size, false) {
+            self.synthesize(c::INVALID_VALUE);
+            return true;
+        }
+        let small = Volume { level: v.level.min(1), size: [1; 3], ..*v };
+        self.texture_probe(v.target, |gl| probe(gl, &small));
+        true
+    }
+
+    /// `texStorage*` за пределом: прочие ошибки — у ANGLE, поэтому число уровней и цель сверяет он же.
+    pub(crate) fn tex_storage_over(&mut self, target: u32, levels: i32, internal: u32, size: (i32, i32, Option<i32>)) -> bool {
+        let (w, h, depth) = size;
+        let d = depth.unwrap_or(1);
+        let known = match depth {
+            None => matches!(target, GL_TEXTURE_2D | GL_TEXTURE_CUBE_MAP),
+            Some(_) => matches!(target, GL_TEXTURE_3D | GL_TEXTURE_2D_ARRAY),
+        };
+        let side = if target == GL_TEXTURE_3D { w.max(h).max(d) } else { w.max(h) };
+        if !known || w < 1 || h < 1 || d < 1 || levels < 1 || i64::from(levels) > i64::from(side.ilog2()) + 1 {
+            return false;
+        }
+        let fits = |real| match depth {
+            Some(_) => self.volume_fits(target, 0, [w, h, d], real),
+            None => {
+                let (declared, renderer) = self.texture_limit(target);
+                level_fits(if real { declared.min(renderer) } else { declared }, 0, w, h)
+            }
+        };
+        if fits(true) {
+            return false;
+        }
+        if !fits(false) {
+            return self.decoder_error(c::INVALID_VALUE);
+        }
+        self.texture_probe(target, |gl| gl.tex_storage(target, 1, internal, (1, 1, depth.map(|_| 1))));
         true
     }
 

@@ -1,6 +1,6 @@
 //! Преобразование пикселей для загрузки текстур (Blink
 //! `platform/graphics/gpu/webgl_image_conversion.cc`, `WebGLImageConversion`): данные
-//! `ArrayBufferView` ([`extract`]) и пиксели источников `TexImageSource` ([`pack_source`]).
+//! `ArrayBufferView` ([`extract`]) и пиксели источников `TexImageSource` ([`pack_source`], [`pack_into`]).
 
 const UNSIGNED_BYTE: u32 = 0x1401;
 const FLOAT: u32 = 0x1406;
@@ -175,6 +175,28 @@ pub(super) fn pack_source(px: &untra_gfx::Pixels, (x, y, w, h): (u32, u32, u32, 
     if !known(format, ty) {
         return None;
     }
+    let mut out = Vec::with_capacity(w as usize * h as usize * untra_webgl::bytes_per_pixel(format, ty)?);
+    pack_into(&mut out, px, (x, y, w, h), flip, premultiply, format, ty)?;
+    Some(out)
+}
+
+/// Объём `[ширина, высота, слои]` источника в байтах: строки и слои плотно. Больше `u32` или нет такого формата —
+/// `INVALID_VALUE` (`PackSkPixmap` считает это до выделения памяти).
+pub(super) fn volume_bytes(format: u32, ty: u32, size: [i32; 3]) -> Result<usize, u32> {
+    let bytes = if known(format, ty) { untra_webgl::volume_size(format, ty, size, [1, 0, 0, 0, 0, 0]).ok() } else { None };
+    bytes.map(|n| n as usize).ok_or(untra_webgl::consts::INVALID_VALUE)
+}
+
+/// [`pack_source`] в конец `out`: слои объёма собираются одним буфером.
+pub(super) fn pack_into(
+    out: &mut Vec<u8>,
+    px: &untra_gfx::Pixels,
+    (x, y, w, h): (u32, u32, u32, u32),
+    flip: bool,
+    premultiply: bool,
+    format: u32,
+    ty: u32,
+) -> Option<()> {
     // Каналы источника по порядку формата; упакованные типы — все четыре.
     let channels: &[usize] = match format {
         _ if matches!(ty, 0x8033 | 0x8034 | 0x8363 | 0x8368) => &[0, 1, 2, 3],
@@ -187,7 +209,6 @@ pub(super) fn pack_source(px: &untra_gfx::Pixels, (x, y, w, h): (u32, u32, u32, 
     };
     const UNIT: f32 = 1.0 / 255.0;
     let direct = format == RGBA && matches!(ty, FLOAT | HALF_FLOAT | HALF_FLOAT_OES);
-    let mut out = Vec::with_capacity(w as usize * h as usize * untra_webgl::bytes_per_pixel(format, ty)?);
     for r in 0..h {
         let sy = if flip { px.height() - y - 1 - r } else { y + r };
         for c in 0..w {
@@ -224,7 +245,7 @@ pub(super) fn pack_source(px: &untra_gfx::Pixels, (x, y, w, h): (u32, u32, u32, 
             }
         }
     }
-    Some(out)
+    Some(())
 }
 
 #[cfg(test)]
@@ -248,6 +269,17 @@ mod tests {
                 assert_eq!(half(from_half(h)), h, "{h:#x}");
             }
         }
+    }
+
+    /// Предел — `u32`: 2048×2048 RGBA по 255 слоёв ещё проходят, 256 — уже 2³² байт.
+    #[test]
+    fn volume_is_held_to_uint32() {
+        let err = Err(untra_webgl::consts::INVALID_VALUE);
+        assert_eq!(volume_bytes(RGBA, UNSIGNED_BYTE, [2048, 2048, 255]), Ok(2048 * 2048 * 4 * 255));
+        assert_eq!(volume_bytes(RGBA, UNSIGNED_BYTE, [2048, 2048, 256]), err);
+        assert_eq!(volume_bytes(RGBA, UNSIGNED_BYTE, [2048; 3]), err);
+        assert_eq!(volume_bytes(RGBA, FLOAT, [2048, 512, 256]), err);
+        assert_eq!(volume_bytes(RGBA, 0x1234, [1; 3]), err);
     }
 
     /// `ExtractTextureData`: последняя строка без выравнивания, `UNPACK_ROW_LENGTH`, оба флага.

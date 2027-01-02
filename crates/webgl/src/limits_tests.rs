@@ -69,6 +69,18 @@ fn precision(api: &str, shader: &str, name: &str) -> Precision {
     p(range_min, range_max, precision)
 }
 
+/// `internalformat_samples` снимка: имя формата и числа выборок.
+fn samples(api: &str) -> Option<Vec<(String, Vec<i32>)>> {
+    let at = after(api, "internalformat_samples")?;
+    let lists = at[1..at.find('}').unwrap()].split_inclusive(']');
+    let list = |l: &str| {
+        let (name, list) = l.split_once(':')?;
+        let numbers = items(list.trim_start()).iter().filter(|x| !x.is_empty()).map(|x| x.parse().unwrap()).collect();
+        Some((name.split('"').nth(1)?.to_string(), numbers))
+    };
+    Some(lists.filter_map(list).collect())
+}
+
 /// Описание GPU из файла профиля или снимка Chrome.
 pub(crate) fn config(json: &str) -> GpuConfig {
     let api = |version| {
@@ -83,6 +95,7 @@ pub(crate) fn config(json: &str) -> GpuConfig {
             precisions: ["vertex", "fragment"].map(|shader| {
                 ["LOW_FLOAT", "MEDIUM_FLOAT", "HIGH_FLOAT", "LOW_INT", "MEDIUM_INT", "HIGH_INT"].map(|n| precision(api, shader, n))
             }),
+            samples: samples(api).map(|l| l.into_iter().filter_map(|(n, v)| Some((sampled_format(&n)?, v))).collect()),
         }
     };
     let string = |keys: [&str; 2]| {
@@ -609,4 +622,60 @@ fn declared_precision_follows_the_threshold() {
             assert_eq!([RENDERER_PRECISION[slot], RENDERER_PRECISION[slot + 3]], [float, int], "{version:?} {q}");
         }
     }
+}
+
+/// `getInternalformatParameter` называет числа карты, а не рендерера; список форматов с мультисэмплом — как у карты.
+#[test]
+fn format_samples_are_those_of_the_card() {
+    const SAMPLES: u32 = 0x80A9;
+    let backend = backend();
+    let mut gl = backend.create_card_context(Version::WebGl2, ContextAttributes::default(), &nvidia(), 4, 4).unwrap();
+    assert!(gl.get_extension("EXT_color_buffer_float").unwrap());
+    let listed = samples(api_json(NVIDIA, Version::WebGl2)).expect("снято");
+    assert_eq!(listed.len(), 46);
+    for (name, list) in listed {
+        let Some(format) = sampled_format(&name) else {
+            assert!(list.is_empty(), "{name}");
+            continue;
+        };
+        // R16, RG16, RGBA16: `EXT_texture_norm16` рендерер не даёт.
+        let (want, err) = if matches!(format, 0x822A | 0x822C | 0x805B) { (Value::Null, c::INVALID_ENUM) } else { (Value::Ints(list), c::NO_ERROR) };
+        assert_eq!((gl.internal_format_parameter(0x8D41, format, SAMPLES), gl.get_error()), (want, err), "{name}");
+    }
+    assert_eq!(gl.get_error(), c::NO_ERROR);
+    // Не снято — отвечает рендерер, у него четыре выборки.
+    let mut gl = backend.create_card_context(Version::WebGl2, ContextAttributes::default(), &amd(), 4, 4).unwrap();
+    let Value::Ints(list) = gl.internal_format_parameter(0x8D41, sampled_format("RGBA8").unwrap(), SAMPLES) else { panic!("список") };
+    assert_eq!(list.first(), Some(&4), "{list:?}");
+}
+
+/// Хранилище получает наименьшее число выборок карты, не меньшее запрошенного (снято у NVIDIA: 1, 2, 3, 5, 8, 9);
+/// буфер кадра из хранилищ с разными числами неполон.
+#[test]
+fn multisample_storage_reports_the_samples_of_the_card() {
+    const RENDERBUFFER: u32 = 0x8D41;
+    const FRAMEBUFFER: u32 = 0x8D40;
+    const RGBA8: u32 = 0x8058;
+    let backend = backend();
+    let mut gl = backend.create_card_context(Version::WebGl2, ContextAttributes::default(), &nvidia(), 4, 4).unwrap();
+    let fb = gl.create_framebuffer();
+    gl.bind_framebuffer(FRAMEBUFFER, fb);
+    let at = |gl: &mut Context, attachment: u32, format: u32| {
+        let rb = gl.create_renderbuffer();
+        gl.bind_renderbuffer(rb);
+        gl.renderbuffer_storage_multisample(RENDERBUFFER, 1, format, 4, 4);
+        gl.framebuffer_renderbuffer(FRAMEBUFFER, attachment, RENDERBUFFER, rb);
+        rb
+    };
+    let color = at(&mut gl, 0x8CE0, RGBA8);
+    for (asked, given, err) in [(1, 1, 0), (2, 2, 0), (3, 4, 0), (5, 8, 0), (8, 8, 0), (9, 8, c::INVALID_OPERATION), (0, 0, 0), (4, 4, 0)] {
+        gl.renderbuffer_storage_multisample(RENDERBUFFER, asked, RGBA8, 4, 4);
+        assert_eq!((gl.renderbuffer_parameter(RENDERBUFFER, 0x8CAB), gl.get_error()), (Value::Int(given), err), "{asked}");
+        assert_eq!((gl.check_framebuffer_status(FRAMEBUFFER), gl.get_parameter(c::SAMPLES)), (0x8CD5, Value::Int(given)), "{asked}");
+    }
+    at(&mut gl, 0x8D00, 0x81A5);
+    assert_eq!((gl.check_framebuffer_status(FRAMEBUFFER), gl.get_parameter(c::SAMPLES)), (0x8D56, Value::Int(0)));
+    gl.bind_renderbuffer(color);
+    gl.renderbuffer_storage_multisample(RENDERBUFFER, 1, RGBA8, 4, 4);
+    assert_eq!((gl.check_framebuffer_status(FRAMEBUFFER), gl.get_parameter(c::SAMPLES), gl.get_error()), (0x8CD5, Value::Int(1), 0));
 }

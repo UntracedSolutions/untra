@@ -17,6 +17,8 @@ use untra_js::{BufferKind, Fallible, Gc, JsBuffer, Scope};
 use wg::consts::{INVALID_ENUM, INVALID_OPERATION, INVALID_VALUE};
 
 const TEXTURE_2D: u32 = 0x0DE1;
+const TEXTURE_3D: u32 = 0x806F;
+const TEXTURE_2D_ARRAY: u32 = 0x8C1A;
 const FLOAT: u32 = 0x1406;
 const HALF_FLOAT_OES: u32 = 0x8D61;
 const UNSIGNED_INT_10F_11F_11F_REV: u32 = 0x8C3B;
@@ -38,6 +40,8 @@ pub(super) struct TexCall {
     pub border: i32,
     pub format: u32,
     pub ty: u32,
+    /// `zoffset` и глубина `texImage3D`/`texSubImage3D`; `None` — двумерный вызов.
+    pub volume: Option<(i32, i32)>,
 }
 
 /// Холст-источник (`CanvasRenderingContextHost`).
@@ -94,6 +98,18 @@ fn int(this: &GlObject, pname: u32) -> i32 {
     })
 }
 
+/// `ValidateTexture3DBinding`: цель `TEXTURE_3D` или `TEXTURE_2D_ARRAY` (иначе `INVALID_ENUM`), текстура
+/// привязана (иначе `INVALID_OPERATION`).
+pub(super) fn texture_3d_bound<'s>(this: Gc<'s, GlObject>, cx: &mut Scope<'s, '_>, target: u32) -> bool {
+    let err = match target {
+        TEXTURE_3D | TEXTURE_2D_ARRAY if this.binding(cx, texture_key(this.tag.get(), target)).is_some() => return true,
+        TEXTURE_3D | TEXTURE_2D_ARRAY => INVALID_OPERATION,
+        _ => INVALID_ENUM,
+    };
+    this.synthesize(err);
+    false
+}
+
 /// `ValidateTexture2DBinding`: цель `TEXTURE_2D` или грань кубической карты (иначе `INVALID_ENUM`),
 /// текстура привязана к цели активного блока (иначе `INVALID_OPERATION`).
 pub(super) fn texture_bound<'s>(this: Gc<'s, GlObject>, cx: &mut Scope<'s, '_>, target: u32) -> bool {
@@ -112,6 +128,17 @@ impl TexCall {
     fn fail(&self, this: &GlObject, err: u32) -> bool {
         this.synthesize(err);
         false
+    }
+
+    fn bound<'s>(&self, this: Gc<'s, GlObject>, cx: &mut Scope<'s, '_>) -> bool {
+        if self.volume.is_some() { texture_3d_bound(this, cx, self.target) } else { texture_bound(this, cx, self.target) }
+    }
+
+    /// Вызов `texImage3D`/`texSubImage3D` размером `w × h`; `None` — двумерный.
+    fn to_volume(self, w: i32, h: i32, ty: u32) -> Option<wg::Volume> {
+        let (z, d) = self.volume?;
+        let TexCall { sub, target, level, internal, format, .. } = self;
+        Some(wg::Volume { target, level, internal, size: [w, h, d], border: 0, format, ty, at: sub.map(|(x, y)| [x, y, z]) })
     }
 
     /// `ValidateTexFuncFormatAndType` (`source` ложно) и `ValidateTexImageSourceFormatAndType`: наборы
@@ -164,8 +191,13 @@ impl TexCall {
     /// источников и `texSubImage2D` — ещё формат глубины WebGL1 (`ValidateSettableTexFormat`), у
     /// `texSubImage2D` — смещения.
     fn valid(&self, this: &GlObject, source: bool, (w, h): (i32, i32)) -> bool {
-        let cube = self.target != TEXTURE_2D;
-        let max = int(this, if cube { wg::consts::MAX_CUBE_MAP_TEXTURE_SIZE } else { wg::consts::MAX_TEXTURE_SIZE });
+        let cube = self.volume.is_none() && self.target != TEXTURE_2D;
+        let max = match self.target {
+            TEXTURE_3D => wg::consts::MAX_3D_TEXTURE_SIZE,
+            _ if cube => wg::consts::MAX_CUBE_MAP_TEXTURE_SIZE,
+            _ => wg::consts::MAX_TEXTURE_SIZE,
+        };
+        let max = int(this, max);
         let levels = max.max(1).ilog2() as i32 + 1;
         if self.level < 0 || self.level >= levels {
             return self.fail(this, INVALID_VALUE);
@@ -175,13 +207,15 @@ impl TexCall {
         }
         let max = max >> self.level;
         let square = !cube || self.sub.is_some() || w == h;
-        if w < 0 || h < 0 || w > max || (!cube && h > max) || !square || self.border != 0 {
+        let layers = if self.target == TEXTURE_2D_ARRAY { int(this, wg::consts::MAX_ARRAY_TEXTURE_LAYERS) } else { max };
+        let deep = self.volume.is_some_and(|(_, d)| d < 0 || d > layers);
+        if w < 0 || h < 0 || w > max || (!cube && h > max) || deep || !square || self.border != 0 {
             return self.fail(this, INVALID_VALUE);
         }
         if (source || self.sub.is_some()) && !self.settable(this) {
             return false;
         }
-        if self.sub.is_some_and(|(x, y)| x < 0 || y < 0) {
+        if self.sub.is_some_and(|(x, y)| x < 0 || y < 0 || self.volume.is_some_and(|(z, _)| z < 0)) {
             return self.fail(this, INVALID_VALUE);
         }
         true
@@ -210,36 +244,10 @@ impl TexCall {
         if !self.settable(&this) {
             return;
         }
-        let matches = match ty {
-            0x1400 => px.kind() == BufferKind::Int8,
-            0x1401 => matches!(px.kind(), BufferKind::Uint8 | BufferKind::Uint8Clamped),
-            0x1402 => px.kind() == BufferKind::Int16,
-            0x1403 | 0x8033 | 0x8034 | 0x8363 | 0x140B | HALF_FLOAT_OES => px.kind() == BufferKind::Uint16,
-            0x1404 => px.kind() == BufferKind::Int32,
-            0x1405 | 0x8368 | UNSIGNED_INT_10F_11F_11F_REV | 0x8C3E | 0x84FA => px.kind() == BufferKind::Uint32,
-            FLOAT => px.kind() == BufferKind::Float32,
-            // FLOAT_32_UNSIGNED_INT_24_8_REV — только `null`.
-            _ => false,
-        };
-        if !matches {
-            this.synthesize(INVALID_OPERATION);
-            return;
-        }
         let es3 = this.version() == Some(wg::Version::WebGl2);
         // UNPACK_ALIGNMENT, UNPACK_ROW_LENGTH, UNPACK_SKIP_ROWS, UNPACK_SKIP_PIXELS.
         let params = [0x0CF5, 0x0CF2, 0x0CF3, 0x0CF4].map(|p| if es3 || p == 0x0CF5 { int(&this, p) } else { 0 });
-        let need = match wg::image_size(format, ty, w, h, params) {
-            Ok(n) => n,
-            Err(e) => {
-                this.synthesize(e);
-                return;
-            }
-        };
-        let start = u64::try_from(offset).ok().and_then(|o| o.checked_mul(px.kind().element_size() as u64));
-        let Some(start) = start.filter(|&s| s.checked_add(need).is_some_and(|end| end <= px.byte_length(cx) as u64)) else {
-            this.synthesize(INVALID_OPERATION);
-            return;
-        };
+        let Some(start) = self.data_start(&this, cx, px, offset, wg::image_size(format, ty, w, h, params)) else { return };
         let bytes = px.to_vec(cx);
         let data = &bytes[start as usize..];
         let (flip, premultiply) = this.gl(|g| g.unpack_flags());
@@ -266,11 +274,80 @@ impl TexCall {
         }
     }
 
-    /// WebGL2 `tex(Sub)Image2D(…, offset)` из `PIXEL_UNPACK_BUFFER`: привязка текстуры, привязанный буфер
+    /// `ValidateTexFuncData`: вид представления по типу, затем нужный объём `need` от элемента `offset`; отдаёт
+    /// начало данных в байтах.
+    fn data_start<'s>(&self, this: &GlObject, cx: &mut Scope<'s, '_>, px: JsBuffer<'s>, offset: i64, need: Result<u64, u32>) -> Option<u64> {
+        let matches = match self.ty {
+            0x1400 => px.kind() == BufferKind::Int8,
+            0x1401 => matches!(px.kind(), BufferKind::Uint8 | BufferKind::Uint8Clamped),
+            0x1402 => px.kind() == BufferKind::Int16,
+            0x1403 | 0x8033 | 0x8034 | 0x8363 | 0x140B | HALF_FLOAT_OES => px.kind() == BufferKind::Uint16,
+            0x1404 => px.kind() == BufferKind::Int32,
+            0x1405 | 0x8368 | UNSIGNED_INT_10F_11F_11F_REV | 0x8C3E | 0x84FA => px.kind() == BufferKind::Uint32,
+            FLOAT => px.kind() == BufferKind::Float32,
+            // FLOAT_32_UNSIGNED_INT_24_8_REV — только `null`.
+            _ => false,
+        };
+        if !matches {
+            this.synthesize(INVALID_OPERATION);
+            return None;
+        }
+        let need = match need {
+            Ok(n) => n,
+            Err(e) => {
+                this.synthesize(e);
+                return None;
+            }
+        };
+        let start = u64::try_from(offset).ok().and_then(|o| o.checked_mul(px.kind().element_size() as u64));
+        let start = start.filter(|&s| s.checked_add(need).is_some_and(|end| end <= px.byte_length(cx) as u64));
+        if start.is_none() {
+            this.synthesize(INVALID_OPERATION);
+        }
+        start
+    }
+
+    /// Данные `ArrayBufferView` у `texImage3D`/`texSubImage3D` (`TexImageHelperDOMArrayBufferView`); `offset` —
+    /// в элементах, у перегрузки `texImage3D` без него — `None`: она одна не смотрит на `PIXEL_UNPACK_BUFFER`.
+    /// Флаги `UNPACK_*_WEBGL` с данными — `INVALID_OPERATION`.
+    pub fn volume_view<'s>(self, this: Gc<'s, GlObject>, cx: &mut Scope<'s, '_>, pixels: Option<JsBuffer<'s>>, offset: Option<i64>) {
+        if offset.is_some() && !enter(&this) {
+            return;
+        }
+        let (flip, premultiply) = this.gl(|g| g.unpack_flags());
+        if (flip || premultiply) && pixels.is_some() {
+            this.synthesize(INVALID_OPERATION);
+            return;
+        }
+        let (w, h) = self.size.unwrap_or_default();
+        if this.lost() || !self.bound(this, cx) || !self.valid(&this, false, (w, h)) {
+            return;
+        }
+        let Some(volume) = self.to_volume(w, h, self.ty) else { return };
+        // С привязанным `PIXEL_UNPACK_BUFFER` указатель для GL — смещение в нём: пустой — его начало, адрес
+        // данных — далеко за концом.
+        let unpack_buffer = this.gl(|g| g.pixel_unpack_buffer_bound());
+        let Some(px) = pixels else {
+            let data = if unpack_buffer { wg::VolumeData::Buffer(0) } else { wg::VolumeData::Empty };
+            return this.gl(|g| g.tex_image_3d(&volume, data));
+        };
+        // UNPACK_ALIGNMENT, ROW_LENGTH, SKIP_ROWS, SKIP_PIXELS, IMAGE_HEIGHT, SKIP_IMAGES.
+        let params = [0x0CF5, 0x0CF2, 0x0CF3, 0x0CF4, 0x806E, 0x806D].map(|p| int(&this, p));
+        let need = wg::volume_size(self.format, self.ty, volume.size, params);
+        let Some(start) = self.data_start(&this, cx, px, offset.unwrap_or_default(), need) else { return };
+        if unpack_buffer {
+            this.synthesize(INVALID_OPERATION);
+            return;
+        }
+        let bytes = px.to_vec(cx);
+        this.gl(|g| g.tex_image_3d(&volume, wg::VolumeData::Bytes(&bytes[start as usize..])));
+    }
+
+    /// WebGL2 `tex(Sub)Image2D(…, offset)` и `tex(Sub)Image3D(…, offset)` из `PIXEL_UNPACK_BUFFER`: привязка текстуры, привязанный буфер
     /// и флаги `UNPACK_*_WEBGL` (`INVALID_OPERATION`), формат и размеры, смещение
     /// (`ValidateValueFitNonNegInt32`).
     pub fn unpack_buffer<'s>(self, this: Gc<'s, GlObject>, cx: &mut Scope<'s, '_>, offset: i64) {
-        if this.lost() || !texture_bound(this, cx, self.target) {
+        if this.lost() || !self.bound(this, cx) {
             return;
         }
         let (w, h) = self.size.unwrap_or_default();
@@ -278,6 +355,9 @@ impl TexCall {
         if !this.gl(|g| g.pixel_unpack_buffer_bound()) || flip || premultiply {
             this.synthesize(INVALID_OPERATION);
         } else if self.valid(&this, false, (w, h)) {
+            if let Some(volume) = self.to_volume(w, h, self.ty) {
+                return this.gl(|g| g.tex_image_3d(&volume, wg::VolumeData::Buffer(offset)));
+            }
             let TexCall { sub, target, level, internal, format, ty, .. } = self;
             this.gl(|g| g.tex_image_2d_from_unpack_buffer(sub, target, level, internal, w, h, 0, format, ty, offset));
         }
@@ -289,7 +369,7 @@ impl TexCall {
             return;
         }
         let Some(px) = d.pixels(cx) else { return this.synthesize(INVALID_VALUE) };
-        if texture_bound(this, cx, self.target) && self.valid(&this, true, (px.width() as i32, px.height() as i32)) {
+        if self.bound(this, cx) && self.valid(&this, true, (px.width() as i32, px.height() as i32)) {
             self.upload(&this, &px, this.gl(|g| g.unpack_flags()));
         }
     }
@@ -315,7 +395,7 @@ impl TexCall {
         if !src.origin_clean && !src.data {
             return Err(dom_err("SecurityError", "The image element contains cross-origin data, and may not be loaded."));
         }
-        if !texture_bound(this, cx, self.target) {
+        if !self.bound(this, cx) {
             return Ok(());
         }
         let (w, h, px) = match size {
@@ -378,11 +458,11 @@ impl TexCall {
         }
         let host = (size.0.min(i32::MAX as u32) as i32, size.1.min(i32::MAX as u32) as i32);
         let call = TexCall { size: Some(self.size.unwrap_or(host)), ..self };
-        if !texture_bound(this, cx, call.target) || !call.valid(&this, true, call.size.unwrap_or(host)) || call.sub_rect(&this, host).is_none() {
+        if !call.bound(this, cx) || !call.valid(&this, true, call.size.unwrap_or(host)) || call.sub_rect(&this, host).is_none() {
             return Ok(());
         }
         // `CanUseTexImageViaGPU`: прочие форматы у Blink идут снимком (у потерянного — прозрачным).
-        if webgl.is_some_and(|c| c.lost()) && call.format != 0x8D94 && call.ty != HALF_FLOAT_OES {
+        if self.volume.is_none() && webgl.is_some_and(|c| c.lost()) && call.format != 0x8D94 && call.ty != HALF_FLOAT_OES {
             this.synthesize(INVALID_OPERATION);
             return Ok(());
         }
@@ -408,13 +488,13 @@ impl TexCall {
         }
         let size = (px.width() as i32, px.height() as i32);
         let call = TexCall { size: Some(self.size.unwrap_or(size)), ..self };
-        if texture_bound(this, cx, call.target) && call.sub_rect(&this, size).is_some() && call.valid(&this, true, call.size.unwrap_or(size)) {
+        if call.bound(this, cx) && call.sub_rect(&this, size).is_some() && call.valid(&this, true, call.size.unwrap_or(size)) {
             call.upload(&this, &px, (false, b.premultiplied()));
         }
         Ok(())
     }
 
-    /// `HTMLVideoElement` (`ValidateHTMLVideoElement`): кадры не декодируются (долг SPEC), поэтому
+    /// `HTMLVideoElement` (`ValidateHTMLVideoElement`): видео не воспроизводится, готового кадра нет, поэтому
     /// `videoWidth`/`videoHeight` — 0: `INVALID_VALUE` («no video») до проверки привязки.
     pub fn video(self, this: Gc<'_, GlObject>) {
         if enter(&this) {
@@ -425,7 +505,7 @@ impl TexCall {
     /// `VideoFrame` (`TexImageHelperVideoFrame`): кадра у объекта-заглушки нет, как у закрытого, —
     /// `INVALID_OPERATION`, но привязка проверяется раньше.
     pub fn video_frame<'s>(self, this: Gc<'s, GlObject>, cx: &mut Scope<'s, '_>) {
-        if enter(&this) && texture_bound(this, cx, self.target) {
+        if enter(&this) && self.bound(this, cx) {
             this.synthesize(INVALID_OPERATION);
         }
     }
@@ -444,7 +524,22 @@ impl TexCall {
             this.synthesize(INVALID_OPERATION);
             return None;
         }
+        // Слои `texImage3D` лежат в источнике друг под другом.
+        if let Some((_, d)) = self.volume
+            && (d < 1 || i64::from(self.image_height(this, h)) * i64::from(d - 1) + i64::from(h) + i64::from(y) > i64::from(source.1))
+        {
+            this.synthesize(INVALID_OPERATION);
+            return None;
+        }
         Some((x as u32, y as u32, w as u32, h as u32))
+    }
+
+    /// Шаг слоёв источника в строках (`UNPACK_IMAGE_HEIGHT`, 0 — высота слоя).
+    fn image_height(&self, this: &GlObject, h: i32) -> i32 {
+        match int(this, 0x806E) {
+            0 => h,
+            n => n,
+        }
     }
 
     /// `TexImageSkImage`: подпрямоугольник, упаковка ([`convert::pack_source`]; нет такого сочетания —
@@ -453,6 +548,25 @@ impl TexCall {
         let Some(rect) = self.sub_rect(this, (px.width() as i32, px.height() as i32)) else { return };
         let TexCall { sub, target, level, internal, format, .. } = *self;
         let ty = if self.ty == UNSIGNED_INT_10F_11F_11F_REV { FLOAT } else { self.ty };
+        if let Some(volume) = self.to_volume(rect.2 as i32, rect.3 as i32, ty) {
+            let (x, y, w, h) = rect;
+            let step = self.image_height(this, volume.size[1]) as u32;
+            let pack = |bytes: usize| {
+                let mut data = Vec::new();
+                if this.gl(|g| g.volume_beyond(&volume)) {
+                    return Ok(data);
+                }
+                data.try_reserve_exact(bytes).map_err(|_| wg::consts::OUT_OF_MEMORY)?;
+                for k in 0..volume.size[2] as u32 {
+                    convert::pack_into(&mut data, px, (x, y + k * step, w, h), flip, premultiply, format, ty).ok_or(INVALID_VALUE)?;
+                }
+                Ok(data)
+            };
+            return match convert::volume_bytes(format, ty, volume.size).and_then(pack) {
+                Ok(data) => this.gl(|g| g.tex_image_3d(&volume, wg::VolumeData::Packed(&data))),
+                Err(err) => this.synthesize(err),
+            };
+        }
         // За пределом хранилища будет только ошибка: источник не копируется.
         let beyond = sub.is_none() && this.gl(|g| g.tex_image_beyond(target, level, rect.2 as i32, rect.3 as i32));
         let data = if beyond && convert::packable(format, ty) { Some(Vec::new()) } else { convert::pack_source(px, rect, flip, premultiply, format, ty) };

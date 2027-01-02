@@ -38,6 +38,7 @@ fn gpu() -> GpuConfig {
             params: Vec::new(),
             extensions: list.split(',').map(|e| e.trim_matches('"').to_string()).collect(),
             precisions: [shader, shader],
+            samples: None,
         }
     };
     GpuConfig {

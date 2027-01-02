@@ -144,7 +144,7 @@ impl Context {
             self.synthesize(c::INVALID_ENUM);
             return;
         }
-        if self.attachments_refused() {
+        if !self.valid_read_buffer() {
             return;
         }
         self.reading_framebuffer(|this| {
@@ -158,7 +158,7 @@ impl Context {
     /// `copyTexSubImage2D`: `to` — смещение в текстуре.
     #[allow(clippy::too_many_arguments)]
     pub fn copy_tex_sub_image_2d(&mut self, target: u32, level: i32, to: (i32, i32), x: i32, y: i32, w: i32, h: i32) {
-        if self.lost || self.attachments_refused() {
+        if self.lost || !self.valid_read_buffer() {
             return;
         }
         self.reading_framebuffer(|this| this.with(|gl| gl.copy_tex_sub_image_2d(target, level, to, x, y, w, h)));

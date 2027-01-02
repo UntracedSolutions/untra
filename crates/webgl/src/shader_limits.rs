@@ -189,7 +189,7 @@ fn padded(src: &str, stage: usize, pads: Pads) -> String {
     let version = tokens.first().filter(|t| t.directive == Some("version"));
     let head = version.map_or(0, |t| src[t.at..].find('\n').map_or(src.len(), |n| t.at + n + 1));
     let (u, t, b, y) = (pads.uniforms[stage], pads.samplers[stage], pads.blocks[stage], pads.varyings);
-    let (mut declared, mut used) = (String::new(), String::from("highp float untra_s = 0.0;\n"));
+    let (mut declared, mut varying, mut used) = (String::new(), String::new(), String::from("highp float untra_s = 0.0;\n"));
     if u > 0 {
         declared += &format!("uniform highp vec4 untra_u{stage}[{u}];\n");
         used += &format!("untra_s += untra_u{stage}[0].x;\n");
@@ -205,12 +205,21 @@ fn padded(src: &str, stage: usize, pads: Pads) -> String {
     }
     if y > 0 {
         let qualifier = ["varying", ["out", "in"][stage]][usize::from(es3)];
-        declared += &format!("{qualifier} highp vec4 {VARYING}[{y}];\n");
+        varying = format!("{qualifier} highp vec4 {VARYING}[{y}];\n");
         used += &if stage == 0 { format!("{VARYING}[0] = vec4(untra_s);\n") } else { format!("untra_s += {VARYING}[0].x;\n") };
     }
     used += if stage == 0 { "gl_Position += vec4(untra_s);\n" } else { "if (untra_s == 0.5) discard;\n" };
-    let (head, body) = src.split_at(head);
-    format!("{head}\n#define main untra_main\n{body}\n#undef main\n{declared}void main() {{\nuntra_main();\n{used}}}\n")
+    // ANGLE раскладывает varying по порядку объявления: добавка — первой, тогда не помещается тот же varying, что в
+    // Chrome. Раньше `#extension` нельзя.
+    let start = tokens.iter().position(|t| !matches!(t.directive, Some("version" | "extension" | "pragma")));
+    let at = match start {
+        Some(i) if tokens[i..].iter().all(|t| t.directive != Some("extension")) => {
+            if tokens[i].directive.is_some() { src[..tokens[i].at].rfind('#').unwrap_or(head) } else { tokens[i].at }
+        }
+        _ => src.len(),
+    };
+    let (head, body, rest) = (&src[..head], &src[head..at], &src[at..]);
+    format!("{head}\n#define main untra_main\n{body}\n{varying}{rest}\n#undef main\n{declared}void main() {{\nuntra_main();\n{used}}}\n")
 }
 
 /// Тип uniform — текстура.

@@ -7,6 +7,8 @@
 mod config;
 mod convert;
 mod ext;
+#[macro_use]
+mod gl2;
 mod query;
 mod restore;
 mod tex;
@@ -26,7 +28,8 @@ use crate::events::{Event, EventKind, UiData};
 use crate::node::Node;
 use untra_bindings::{
     CanvasContextCreationAttributesModule, CanvasPowerPreference, Float32ArrayOrSequenceUnrestrictedFloat,
-    HTMLCanvasElementOrOffscreenCanvas, Int32ArrayOrSequenceLong, PredefinedColorSpace, WebGLContextAttributes, WebGLPowerPreference,
+    HTMLCanvasElementOrOffscreenCanvas, Int32ArrayOrSequenceLong, PredefinedColorSpace, SequenceUnsignedLongOrUint32Array, WebGLContextAttributes,
+    WebGLPowerPreference,
 };
 use untra_js::event_loop::{self, Sender, TaskSource};
 use untra_js::{BufferKind, Fallible, Gc, JsBuffer, JsObject, JsValue, Member, MemberVec, Scope, Trace, WeakMember, Wrappable, WrapperSlot};
@@ -722,6 +725,11 @@ impl GlObject {
         }
     }
 
+    /// Стоит ли объект `o` в привязке, чей ключ подходит.
+    fn holds<'s>(&self, cx: &mut Scope<'s, '_>, o: Gc<'s, GlObject>, fits: impl Fn(u32) -> bool) -> bool {
+        (0..self.bound.len(cx)).any(|i| fits(self.bound_keys.borrow()[i]) && self.bound.get(cx, i).is_some_and(|b| Gc::ptr_eq(b, o)))
+    }
+
     /// Снять объект `o` со всех привязок (удаление объекта).
     fn unbind_everywhere<'s>(&self, cx: &mut Scope<'s, '_>, o: Gc<'s, GlObject>) {
         self.unbind_where(cx, o, |_| true);
@@ -1086,7 +1094,8 @@ impl GlObject {
     }
 
     /// `readPixels(x, y, w, h, format, type, pixels)` (Blink `ReadPixelsHelper`): `null` —
-    /// `INVALID_VALUE`; остальные проверки и чтение — `untra_webgl::Context::read_pixels`.
+    /// `INVALID_VALUE`, при привязанном `PIXEL_PACK_BUFFER` — `INVALID_OPERATION`; остальные проверки и чтение —
+    /// `untra_webgl::Context::read_pixels`.
     #[allow(clippy::too_many_arguments)]
     fn read_pixels_into<'s>(
         &self,
@@ -1103,7 +1112,8 @@ impl GlObject {
             return;
         }
         let Some(px) = pixels else {
-            self.synthesize(wg::consts::INVALID_VALUE);
+            let bound = self.gl(|g| g.pixel_pack_buffer_bound());
+            self.synthesize(if bound { wg::consts::INVALID_OPERATION } else { wg::consts::INVALID_VALUE });
             return;
         };
         let view = match px.kind() {
@@ -1130,17 +1140,7 @@ impl GlObject {
             return false;
         }
         let es3 = this.version() == Some(wg::Version::WebGl2);
-        let bound = match target {
-            ELEMENT_ARRAY_BUFFER => GlObject::vertex_array_holder(this, cx).binding(cx, target),
-            0x8892 => this.binding(cx, target),
-            0x8F36 | 0x8F37 | 0x88EB | 0x88EC | 0x8C8E | 0x8A11 if es3 => this.binding(cx, target),
-            _ => {
-                this.synthesize(wg::consts::INVALID_ENUM);
-                return false;
-            }
-        };
-        if bound.is_none() {
-            this.synthesize(wg::consts::INVALID_OPERATION);
+        if GlObject::bound_buffer(this, cx, target).is_none() {
             return false;
         }
         // STREAM/STATIC/DYNAMIC_DRAW; WebGL2 — ещё *_READ и *_COPY.
@@ -1653,7 +1653,7 @@ macro_rules! context_base {
             ty: u32,
             pixels: Option<JsBuffer<'s>>,
         ) {
-            tex::TexCall { sub: None, target, level, internal, size: Some((w, h)), border, format, ty }.view(this, cx, pixels, 0);
+            tex::TexCall { sub: None, target, level, internal, size: Some((w, h)), border, format, ty, volume: None }.view(this, cx, pixels, 0);
         }
         #[allow(clippy::too_many_arguments)]
         fn tex_sub_image2_d<'s>(
@@ -1669,61 +1669,61 @@ macro_rules! context_base {
             ty: u32,
             pixels: Option<JsBuffer<'s>>,
         ) {
-            tex::TexCall { sub: Some((x, y)), target, level, internal: 0, size: Some((w, h)), border: 0, format, ty }.view(this, cx, pixels, 0);
+            tex::TexCall { sub: Some((x, y)), target, level, internal: 0, size: Some((w, h)), border: 0, format, ty, volume: None }.view(this, cx, pixels, 0);
         }
         fn tex_image2_d_2<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, target: u32, level: i32, internal: i32, format: u32, ty: u32, src: Gc<'s, crate::canvas::ImageData>) {
-            tex::TexCall { sub: None, target, level, internal, size: None, border: 0, format, ty }.image_data(this, cx, src);
+            tex::TexCall { sub: None, target, level, internal, size: None, border: 0, format, ty, volume: None }.image_data(this, cx, src);
         }
         fn tex_image2_d_3<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, target: u32, level: i32, internal: i32, format: u32, ty: u32, src: Gc<'s, Node>) -> Fallible<()> {
-            tex::TexCall { sub: None, target, level, internal, size: None, border: 0, format, ty }.image(this, cx, src)
+            tex::TexCall { sub: None, target, level, internal, size: None, border: 0, format, ty, volume: None }.image(this, cx, src)
         }
         fn tex_image2_d_4<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, target: u32, level: i32, internal: i32, format: u32, ty: u32, src: Gc<'s, Node>) -> Fallible<()> {
-            tex::TexCall { sub: None, target, level, internal, size: None, border: 0, format, ty }.canvas(this, cx, tex::CanvasSource::Element(src))
+            tex::TexCall { sub: None, target, level, internal, size: None, border: 0, format, ty, volume: None }.canvas(this, cx, tex::CanvasSource::Element(src))
         }
         fn tex_image2_d_6<'s>(this: Gc<'s, Self>, _: &mut Scope<'s, '_>, target: u32, level: i32, internal: i32, format: u32, ty: u32, _: Gc<'s, Node>) -> Fallible<()> {
-            tex::TexCall { sub: None, target, level, internal, size: None, border: 0, format, ty }.video(this);
+            tex::TexCall { sub: None, target, level, internal, size: None, border: 0, format, ty, volume: None }.video(this);
             Ok(())
         }
         fn tex_image2_d_7<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, target: u32, level: i32, internal: i32, format: u32, ty: u32, src: Gc<'s, crate::bitmap::ImageBitmap>) -> Fallible<()> {
-            tex::TexCall { sub: None, target, level, internal, size: None, border: 0, format, ty }.bitmap(this, cx, src)
+            tex::TexCall { sub: None, target, level, internal, size: None, border: 0, format, ty, volume: None }.bitmap(this, cx, src)
         }
         #[allow(clippy::too_many_arguments)]
         fn tex_sub_image2_d_2<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, target: u32, level: i32, x: i32, y: i32, format: u32, ty: u32, src: Gc<'s, crate::canvas::ImageData>) {
-            tex::TexCall { sub: Some((x, y)), target, level, internal: 0, size: None, border: 0, format, ty }.image_data(this, cx, src);
+            tex::TexCall { sub: Some((x, y)), target, level, internal: 0, size: None, border: 0, format, ty, volume: None }.image_data(this, cx, src);
         }
         #[allow(clippy::too_many_arguments)]
         fn tex_sub_image2_d_3<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, target: u32, level: i32, x: i32, y: i32, format: u32, ty: u32, src: Gc<'s, Node>) -> Fallible<()> {
-            tex::TexCall { sub: Some((x, y)), target, level, internal: 0, size: None, border: 0, format, ty }.image(this, cx, src)
+            tex::TexCall { sub: Some((x, y)), target, level, internal: 0, size: None, border: 0, format, ty, volume: None }.image(this, cx, src)
         }
         #[allow(clippy::too_many_arguments)]
         fn tex_sub_image2_d_4<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, target: u32, level: i32, x: i32, y: i32, format: u32, ty: u32, src: Gc<'s, Node>) -> Fallible<()> {
-            tex::TexCall { sub: Some((x, y)), target, level, internal: 0, size: None, border: 0, format, ty }.canvas(this, cx, tex::CanvasSource::Element(src))
+            tex::TexCall { sub: Some((x, y)), target, level, internal: 0, size: None, border: 0, format, ty, volume: None }.canvas(this, cx, tex::CanvasSource::Element(src))
         }
         #[allow(clippy::too_many_arguments)]
         fn tex_sub_image2_d_6<'s>(this: Gc<'s, Self>, _: &mut Scope<'s, '_>, target: u32, level: i32, x: i32, y: i32, format: u32, ty: u32, _: Gc<'s, Node>) -> Fallible<()> {
-            tex::TexCall { sub: Some((x, y)), target, level, internal: 0, size: None, border: 0, format, ty }.video(this);
+            tex::TexCall { sub: Some((x, y)), target, level, internal: 0, size: None, border: 0, format, ty, volume: None }.video(this);
             Ok(())
         }
         #[allow(clippy::too_many_arguments)]
         fn tex_sub_image2_d_7<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, target: u32, level: i32, x: i32, y: i32, format: u32, ty: u32, src: Gc<'s, crate::bitmap::ImageBitmap>) -> Fallible<()> {
-            tex::TexCall { sub: Some((x, y)), target, level, internal: 0, size: None, border: 0, format, ty }.bitmap(this, cx, src)
+            tex::TexCall { sub: Some((x, y)), target, level, internal: 0, size: None, border: 0, format, ty, volume: None }.bitmap(this, cx, src)
         }
         #[allow(clippy::too_many_arguments)]
         fn tex_image2_d_5<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, target: u32, level: i32, internal: i32, format: u32, ty: u32, src: Gc<'s, crate::offscreen_canvas::OffscreenCanvas>) -> Fallible<()> {
-            tex::TexCall { sub: None, target, level, internal, size: None, border: 0, format, ty }.canvas(this, cx, tex::CanvasSource::Offscreen(src))
+            tex::TexCall { sub: None, target, level, internal, size: None, border: 0, format, ty, volume: None }.canvas(this, cx, tex::CanvasSource::Offscreen(src))
         }
         #[allow(clippy::too_many_arguments)]
         fn tex_image2_d_8<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, target: u32, level: i32, internal: i32, format: u32, ty: u32, _: JsObject<'s>) -> Fallible<()> {
-            tex::TexCall { sub: None, target, level, internal, size: None, border: 0, format, ty }.video_frame(this, cx);
+            tex::TexCall { sub: None, target, level, internal, size: None, border: 0, format, ty, volume: None }.video_frame(this, cx);
             Ok(())
         }
         #[allow(clippy::too_many_arguments)]
         fn tex_sub_image2_d_5<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, target: u32, level: i32, x: i32, y: i32, format: u32, ty: u32, src: Gc<'s, crate::offscreen_canvas::OffscreenCanvas>) -> Fallible<()> {
-            tex::TexCall { sub: Some((x, y)), target, level, internal: 0, size: None, border: 0, format, ty }.canvas(this, cx, tex::CanvasSource::Offscreen(src))
+            tex::TexCall { sub: Some((x, y)), target, level, internal: 0, size: None, border: 0, format, ty, volume: None }.canvas(this, cx, tex::CanvasSource::Offscreen(src))
         }
         #[allow(clippy::too_many_arguments)]
         fn tex_sub_image2_d_8<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, target: u32, level: i32, x: i32, y: i32, format: u32, ty: u32, _: JsObject<'s>) -> Fallible<()> {
-            tex::TexCall { sub: Some((x, y)), target, level, internal: 0, size: None, border: 0, format, ty }.video_frame(this, cx);
+            tex::TexCall { sub: Some((x, y)), target, level, internal: 0, size: None, border: 0, format, ty, volume: None }.video_frame(this, cx);
             Ok(())
         }
         fn generate_mipmap<'s>(this: Gc<'s, Self>, _: &mut Scope<'s, '_>, target: u32) {
@@ -1882,6 +1882,43 @@ macro_rules! context_base {
             let v = GlObject::floats(cx, v);
             this.attrib_values(i, 4, &v);
         }
+        fn drawing_buffer_color_space<'s>(this: Gc<'s, Self>, _: &mut Scope<'s, '_>) -> PredefinedColorSpace {
+            this.spaces()[0]
+        }
+        fn set_drawing_buffer_color_space<'s>(this: Gc<'s, Self>, _: &mut Scope<'s, '_>, value: PredefinedColorSpace) -> Fallible<()> {
+            this.set_space(0, value)
+        }
+        fn unpack_color_space<'s>(this: Gc<'s, Self>, _: &mut Scope<'s, '_>) -> PredefinedColorSpace {
+            this.spaces()[1]
+        }
+        fn set_unpack_color_space<'s>(this: Gc<'s, Self>, _: &mut Scope<'s, '_>, value: PredefinedColorSpace) -> Fallible<()> {
+            this.set_space(1, value)
+        }
+        fn drawing_buffer_format<'s>(this: Gc<'s, Self>, _: &mut Scope<'s, '_>) -> u32 {
+            this.gl(|g| g.drawing_buffer_format())
+        }
+        fn drawing_buffer_storage<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, sizedformat: u32, width: i32, height: i32) {
+            let was_lost = this.lost();
+            this.gl(|g| g.drawing_buffer_storage(sizedformat, width, height));
+            if !was_lost && this.lost() {
+                GlObject::post_context_lost(this, cx);
+            }
+            GlObject::drew(this, cx);
+        }
+        #[allow(clippy::too_many_arguments)]
+        fn copy_tex_image2_d<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, target: u32, level: i32, internalformat: u32, x: i32, y: i32, width: i32, height: i32, border: i32) {
+            if !this.lost() && tex::texture_bound(this, cx, target) {
+                GlObject::note_depth_stencil(this, cx);
+                this.gl(|g| g.copy_tex_image_2d(target, level, internalformat, x, y, width, height, border));
+            }
+        }
+        #[allow(clippy::too_many_arguments)]
+        fn copy_tex_sub_image2_d<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, target: u32, level: i32, xoffset: i32, yoffset: i32, x: i32, y: i32, width: i32, height: i32) {
+            if !this.lost() && tex::texture_bound(this, cx, target) {
+                GlObject::note_depth_stencil(this, cx);
+                this.gl(|g| g.copy_tex_sub_image_2d(target, level, (xoffset, yoffset), x, y, width, height));
+            }
+        }
     };
 }
 
@@ -1919,44 +1956,21 @@ impl GlObject {
     /// WebGL2 `uniform*v(…, srcOffset, srcLength)`.
     fn uniform_fv2<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, l: Option<Gc<'s, GlObject>>, kind: wg::UniformKind, t: bool, v: Float32ArrayOrSequenceUnrestrictedFloat<'s>, (o, n): (u32, u32)) {
         let v = GlObject::floats(cx, v);
-        if let Some(v) = this.sub(v, o, n) {
-            GlObject::uniform_f(this, cx, l, kind, t, &v);
+        if let Some((l, v)) = GlObject::uniform_slice(this, cx, l, v, (o, n)) {
+            this.gl(|g| g.uniform_f(kind, l, t, &v));
         }
     }
 
     fn uniform_iv2<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, l: Option<Gc<'s, GlObject>>, kind: wg::UniformKind, v: Int32ArrayOrSequenceLong<'s>, (o, n): (u32, u32)) {
         let v = GlObject::ints(cx, v);
-        if let Some(v) = this.sub(v, o, n) {
-            GlObject::uniform_i(this, cx, l, kind, &v);
+        if let Some((l, v)) = GlObject::uniform_slice(this, cx, l, v, (o, n)) {
+            this.gl(|g| g.uniform_i(kind, l, &v));
         }
     }
 }
 
 impl untra_bindings::WebGLRenderingContextMethods<Dom> for GlObject {
     context_base!();
-    fn drawing_buffer_color_space<'s>(this: Gc<'s, Self>, _: &mut Scope<'s, '_>) -> PredefinedColorSpace {
-        this.spaces()[0]
-    }
-    fn set_drawing_buffer_color_space<'s>(this: Gc<'s, Self>, _: &mut Scope<'s, '_>, value: PredefinedColorSpace) -> Fallible<()> {
-        this.set_space(0, value)
-    }
-    fn unpack_color_space<'s>(this: Gc<'s, Self>, _: &mut Scope<'s, '_>) -> PredefinedColorSpace {
-        this.spaces()[1]
-    }
-    fn set_unpack_color_space<'s>(this: Gc<'s, Self>, _: &mut Scope<'s, '_>, value: PredefinedColorSpace) -> Fallible<()> {
-        this.set_space(1, value)
-    }
-    fn drawing_buffer_format<'s>(this: Gc<'s, Self>, _: &mut Scope<'s, '_>) -> u32 {
-        this.gl(|g| g.drawing_buffer_format())
-    }
-    fn drawing_buffer_storage<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, sizedformat: u32, width: i32, height: i32) {
-        let was_lost = this.lost();
-        this.gl(|g| g.drawing_buffer_storage(sizedformat, width, height));
-        if !was_lost && this.lost() {
-            GlObject::post_context_lost(this, cx);
-        }
-        GlObject::drew(this, cx);
-    }
     #[allow(clippy::too_many_arguments)]
     fn compressed_tex_image2_d<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, target: u32, level: i32, internalformat: u32, width: i32, height: i32, border: i32, data: JsBuffer<'s>) {
         if !this.lost() && tex::texture_bound(this, cx, target) {
@@ -1971,100 +1985,90 @@ impl untra_bindings::WebGLRenderingContextMethods<Dom> for GlObject {
             this.gl(|g| g.compressed_tex_sub_image_2d(target, level, xoffset, yoffset, width, height, format, &data));
         }
     }
-    #[allow(clippy::too_many_arguments)]
-    fn copy_tex_image2_d<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, target: u32, level: i32, internalformat: u32, x: i32, y: i32, width: i32, height: i32, border: i32) {
-        if !this.lost() && tex::texture_bound(this, cx, target) {
-            GlObject::note_depth_stencil(this, cx);
-            this.gl(|g| g.copy_tex_image_2d(target, level, internalformat, x, y, width, height, border));
-        }
-    }
-    #[allow(clippy::too_many_arguments)]
-    fn copy_tex_sub_image2_d<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, target: u32, level: i32, xoffset: i32, yoffset: i32, x: i32, y: i32, width: i32, height: i32) {
-        if !this.lost() && tex::texture_bound(this, cx, target) {
-            GlObject::note_depth_stencil(this, cx);
-            this.gl(|g| g.copy_tex_sub_image_2d(target, level, (xoffset, yoffset), x, y, width, height));
-        }
-    }
 }
 
 impl untra_bindings::WebGL2RenderingContextMethods<Dom> for GlObject {
     context_base!();
+    gl2_draw!();
+    gl2_buffers!();
+    gl2_framebuffer!();
+    gl2_textures!();
     #[allow(clippy::too_many_arguments)]
     fn tex_image2_d_13<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, target: u32, level: i32, internal: i32, w: i32, h: i32, _: i32, format: u32, ty: u32, src: Gc<'s, crate::offscreen_canvas::OffscreenCanvas>) -> Fallible<()> {
-        tex::TexCall { sub: None, target, level, internal, size: Some((w, h)), border: 0, format, ty }.canvas(this, cx, tex::CanvasSource::Offscreen(src))
+        tex::TexCall { sub: None, target, level, internal, size: Some((w, h)), border: 0, format, ty, volume: None }.canvas(this, cx, tex::CanvasSource::Offscreen(src))
     }
     #[allow(clippy::too_many_arguments)]
     fn tex_image2_d_15<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, target: u32, level: i32, internal: i32, w: i32, h: i32, _: i32, format: u32, ty: u32, _: JsObject<'s>) -> Fallible<()> {
-        tex::TexCall { sub: None, target, level, internal, size: Some((w, h)), border: 0, format, ty }.video_frame(this, cx);
+        tex::TexCall { sub: None, target, level, internal, size: Some((w, h)), border: 0, format, ty, volume: None }.video_frame(this, cx);
         Ok(())
     }
     #[allow(clippy::too_many_arguments)]
     fn tex_sub_image2_d_13<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, target: u32, level: i32, x: i32, y: i32, w: i32, h: i32, format: u32, ty: u32, src: Gc<'s, crate::offscreen_canvas::OffscreenCanvas>) -> Fallible<()> {
-        tex::TexCall { sub: Some((x, y)), target, level, internal: 0, size: Some((w, h)), border: 0, format, ty }.canvas(this, cx, tex::CanvasSource::Offscreen(src))
+        tex::TexCall { sub: Some((x, y)), target, level, internal: 0, size: Some((w, h)), border: 0, format, ty, volume: None }.canvas(this, cx, tex::CanvasSource::Offscreen(src))
     }
     #[allow(clippy::too_many_arguments)]
     fn tex_sub_image2_d_15<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, target: u32, level: i32, x: i32, y: i32, w: i32, h: i32, format: u32, ty: u32, _: JsObject<'s>) -> Fallible<()> {
-        tex::TexCall { sub: Some((x, y)), target, level, internal: 0, size: Some((w, h)), border: 0, format, ty }.video_frame(this, cx);
+        tex::TexCall { sub: Some((x, y)), target, level, internal: 0, size: Some((w, h)), border: 0, format, ty, volume: None }.video_frame(this, cx);
         Ok(())
     }
 
     #[allow(clippy::too_many_arguments)]
     fn tex_image2_d_9<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, target: u32, level: i32, internal: i32, w: i32, h: i32, border: i32, format: u32, ty: u32, offset: i64) {
-        tex::TexCall { sub: None, target, level, internal, size: Some((w, h)), border, format, ty }.unpack_buffer(this, cx, offset);
+        tex::TexCall { sub: None, target, level, internal, size: Some((w, h)), border, format, ty, volume: None }.unpack_buffer(this, cx, offset);
     }
     #[allow(clippy::too_many_arguments)]
     fn tex_image2_d_10<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, target: u32, level: i32, internal: i32, w: i32, h: i32, _: i32, format: u32, ty: u32, src: Gc<'s, crate::canvas::ImageData>) {
-        tex::TexCall { sub: None, target, level, internal, size: Some((w, h)), border: 0, format, ty }.image_data(this, cx, src);
+        tex::TexCall { sub: None, target, level, internal, size: Some((w, h)), border: 0, format, ty, volume: None }.image_data(this, cx, src);
     }
     #[allow(clippy::too_many_arguments)]
     fn tex_image2_d_11<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, target: u32, level: i32, internal: i32, w: i32, h: i32, _: i32, format: u32, ty: u32, src: Gc<'s, Node>) -> Fallible<()> {
-        tex::TexCall { sub: None, target, level, internal, size: Some((w, h)), border: 0, format, ty }.image(this, cx, src)
+        tex::TexCall { sub: None, target, level, internal, size: Some((w, h)), border: 0, format, ty, volume: None }.image(this, cx, src)
     }
     #[allow(clippy::too_many_arguments)]
     fn tex_image2_d_12<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, target: u32, level: i32, internal: i32, w: i32, h: i32, _: i32, format: u32, ty: u32, src: Gc<'s, Node>) -> Fallible<()> {
-        tex::TexCall { sub: None, target, level, internal, size: Some((w, h)), border: 0, format, ty }.canvas(this, cx, tex::CanvasSource::Element(src))
+        tex::TexCall { sub: None, target, level, internal, size: Some((w, h)), border: 0, format, ty, volume: None }.canvas(this, cx, tex::CanvasSource::Element(src))
     }
     #[allow(clippy::too_many_arguments)]
     fn tex_image2_d_14<'s>(this: Gc<'s, Self>, _: &mut Scope<'s, '_>, target: u32, level: i32, internal: i32, w: i32, h: i32, _: i32, format: u32, ty: u32, _: Gc<'s, Node>) -> Fallible<()> {
-        tex::TexCall { sub: None, target, level, internal, size: Some((w, h)), border: 0, format, ty }.video(this);
+        tex::TexCall { sub: None, target, level, internal, size: Some((w, h)), border: 0, format, ty, volume: None }.video(this);
         Ok(())
     }
     #[allow(clippy::too_many_arguments)]
     fn tex_image2_d_16<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, target: u32, level: i32, internal: i32, w: i32, h: i32, _: i32, format: u32, ty: u32, src: Gc<'s, crate::bitmap::ImageBitmap>) -> Fallible<()> {
-        tex::TexCall { sub: None, target, level, internal, size: Some((w, h)), border: 0, format, ty }.bitmap(this, cx, src)
+        tex::TexCall { sub: None, target, level, internal, size: Some((w, h)), border: 0, format, ty, volume: None }.bitmap(this, cx, src)
     }
     #[allow(clippy::too_many_arguments)]
     fn tex_image2_d_17<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, target: u32, level: i32, internal: i32, w: i32, h: i32, border: i32, format: u32, ty: u32, data: JsBuffer<'s>, offset: i64) {
-        tex::TexCall { sub: None, target, level, internal, size: Some((w, h)), border, format, ty }.view(this, cx, Some(data), offset);
+        tex::TexCall { sub: None, target, level, internal, size: Some((w, h)), border, format, ty, volume: None }.view(this, cx, Some(data), offset);
     }
     #[allow(clippy::too_many_arguments)]
     fn tex_sub_image2_d_9<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, target: u32, level: i32, x: i32, y: i32, w: i32, h: i32, format: u32, ty: u32, offset: i64) {
-        tex::TexCall { sub: Some((x, y)), target, level, internal: 0, size: Some((w, h)), border: 0, format, ty }.unpack_buffer(this, cx, offset);
+        tex::TexCall { sub: Some((x, y)), target, level, internal: 0, size: Some((w, h)), border: 0, format, ty, volume: None }.unpack_buffer(this, cx, offset);
     }
     #[allow(clippy::too_many_arguments)]
     fn tex_sub_image2_d_10<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, target: u32, level: i32, x: i32, y: i32, w: i32, h: i32, format: u32, ty: u32, src: Gc<'s, crate::canvas::ImageData>) {
-        tex::TexCall { sub: Some((x, y)), target, level, internal: 0, size: Some((w, h)), border: 0, format, ty }.image_data(this, cx, src);
+        tex::TexCall { sub: Some((x, y)), target, level, internal: 0, size: Some((w, h)), border: 0, format, ty, volume: None }.image_data(this, cx, src);
     }
     #[allow(clippy::too_many_arguments)]
     fn tex_sub_image2_d_11<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, target: u32, level: i32, x: i32, y: i32, w: i32, h: i32, format: u32, ty: u32, src: Gc<'s, Node>) -> Fallible<()> {
-        tex::TexCall { sub: Some((x, y)), target, level, internal: 0, size: Some((w, h)), border: 0, format, ty }.image(this, cx, src)
+        tex::TexCall { sub: Some((x, y)), target, level, internal: 0, size: Some((w, h)), border: 0, format, ty, volume: None }.image(this, cx, src)
     }
     #[allow(clippy::too_many_arguments)]
     fn tex_sub_image2_d_12<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, target: u32, level: i32, x: i32, y: i32, w: i32, h: i32, format: u32, ty: u32, src: Gc<'s, Node>) -> Fallible<()> {
-        tex::TexCall { sub: Some((x, y)), target, level, internal: 0, size: Some((w, h)), border: 0, format, ty }.canvas(this, cx, tex::CanvasSource::Element(src))
+        tex::TexCall { sub: Some((x, y)), target, level, internal: 0, size: Some((w, h)), border: 0, format, ty, volume: None }.canvas(this, cx, tex::CanvasSource::Element(src))
     }
     #[allow(clippy::too_many_arguments)]
     fn tex_sub_image2_d_14<'s>(this: Gc<'s, Self>, _: &mut Scope<'s, '_>, target: u32, level: i32, x: i32, y: i32, w: i32, h: i32, format: u32, ty: u32, _: Gc<'s, Node>) -> Fallible<()> {
-        tex::TexCall { sub: Some((x, y)), target, level, internal: 0, size: Some((w, h)), border: 0, format, ty }.video(this);
+        tex::TexCall { sub: Some((x, y)), target, level, internal: 0, size: Some((w, h)), border: 0, format, ty, volume: None }.video(this);
         Ok(())
     }
     #[allow(clippy::too_many_arguments)]
     fn tex_sub_image2_d_16<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, target: u32, level: i32, x: i32, y: i32, w: i32, h: i32, format: u32, ty: u32, src: Gc<'s, crate::bitmap::ImageBitmap>) -> Fallible<()> {
-        tex::TexCall { sub: Some((x, y)), target, level, internal: 0, size: Some((w, h)), border: 0, format, ty }.bitmap(this, cx, src)
+        tex::TexCall { sub: Some((x, y)), target, level, internal: 0, size: Some((w, h)), border: 0, format, ty, volume: None }.bitmap(this, cx, src)
     }
     #[allow(clippy::too_many_arguments)]
     fn tex_sub_image2_d_17<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, target: u32, level: i32, x: i32, y: i32, w: i32, h: i32, format: u32, ty: u32, data: JsBuffer<'s>, offset: i64) {
-        tex::TexCall { sub: Some((x, y)), target, level, internal: 0, size: Some((w, h)), border: 0, format, ty }.view(this, cx, Some(data), offset);
+        tex::TexCall { sub: Some((x, y)), target, level, internal: 0, size: Some((w, h)), border: 0, format, ty, volume: None }.view(this, cx, Some(data), offset);
     }
 
     fn create_vertex_array<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>) -> Option<Gc<'s, GlObject>> {
@@ -2169,27 +2173,10 @@ impl untra_bindings::WebGL2RenderingContextMethods<Dom> for GlObject {
         this.read_pixels_into(cx, x, y, width, height, format, ty, Some(view));
     }
 
-    /// `readPixels(…, offset)` в `PIXEL_PACK_BUFFER`: отрицательное смещение — `INVALID_VALUE`, больше `i32::MAX` и
-    /// без привязанного буфера — `INVALID_OPERATION` (Blink). Чтение в привязанный буфер — долг SPEC
-    /// (нужны размер буфера и проверки `ValidateReadPixelsFuncParameters` по нему).
+    /// `readPixels(…, offset)` в `PIXEL_PACK_BUFFER`.
     #[allow(clippy::too_many_arguments)]
-    fn read_pixels_3<'s>(
-        this: Gc<'s, Self>,
-        _: &mut Scope<'s, '_>,
-        _x: i32,
-        _y: i32,
-        _width: i32,
-        _height: i32,
-        _format: u32,
-        _ty: u32,
-        offset: i64,
-    ) {
-        if this.lost() {
-            return;
-        }
-        if this.gl(|g| g.fit_int32(offset)).is_some() && !this.gl(|g| g.pixel_pack_buffer_bound()) {
-            this.synthesize(wg::consts::INVALID_OPERATION);
-        }
+    fn read_pixels_3<'s>(this: Gc<'s, Self>, _: &mut Scope<'s, '_>, x: i32, y: i32, width: i32, height: i32, format: u32, ty: u32, offset: i64) {
+        this.gl(|g| g.read_pixels_to_buffer([x, y, width, height], format, ty, offset));
     }
 }
 

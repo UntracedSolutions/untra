@@ -76,6 +76,7 @@ fn swiftshader() -> GpuConfig {
             params: common,
             extensions: chrome_extensions("webgl"),
             precisions: [shader, shader],
+            samples: None,
         },
         webgl2: ApiConfig {
             vendor: "WebKit".into(),
@@ -85,6 +86,7 @@ fn swiftshader() -> GpuConfig {
             params: webgl2_params,
             extensions: chrome_extensions("webgl2"),
             precisions: [shader, shader],
+            samples: None,
         },
     }
 }

@@ -4,6 +4,7 @@
 #![forbid(unsafe_code)]
 
 use super::webgl_api::{ev, page};
+use untra_page::Page;
 
 /// `show(gl)` — цвет середины холста, залитого выборкой из привязанной текстуры, и ошибка.
 const LIB: &str = "
@@ -36,11 +37,18 @@ fn compressed_textures() {
     assert_eq!(out, "нет текстуры 1282,нет расширения 1280,длина 1281,0,255 0 0 255|0,0,0 255 0 255|0");
 }
 
+/// Общее у обеих версий: сценарий с `'webgl'` и он же с `'webgl2'` отвечают одинаково.
+fn each(p: &mut Page, script: &str, want: &str) {
+    for version in ["'webgl'", "'webgl2'"] {
+        assert_eq!(ev(p, &script.replace("'webgl'", version)), want, "{version}");
+    }
+}
+
 #[test]
 fn copies_from_the_drawing_buffer() {
     let mut p = page();
     ev(&mut p, LIB);
-    let out = ev(
+    each(
         &mut p,
         "(() => { const gl = make('webgl'), T = gl.TEXTURE_2D, r = [];
            const fill = (a, b, c) => { gl.clearColor(a, b, c, 1); gl.clear(gl.COLOR_BUFFER_BIT); };
@@ -52,14 +60,14 @@ fn copies_from_the_drawing_buffer() {
            fill(1, 1, 1); r.push(show(gl));
            gl.copyTexSubImage2D(T, 0, 2, 2, 0, 0, 3, 3); r.push('за краем ' + gl.getError());
            return r.join() })()",
+        "нет текстуры 1282,0,0 0 255 255|0,0,255 0 0 255|0,за краем 1281",
     );
-    assert_eq!(out, "нет текстуры 1282,0,0 0 255 255|0,0,255 0 0 255|0,за краем 1281");
 }
 
 #[test]
 fn drawing_buffer_storage_and_color_spaces() {
     let mut p = page();
-    let out = ev(
+    each(
         &mut p,
         "(() => { const gl = make('webgl'), r = [], size = () => [gl.drawingBufferWidth, gl.drawingBufferHeight].join('x');
            r.push(gl.drawingBufferFormat === gl.RGBA8 || gl.drawingBufferFormat === 0x8058);
@@ -68,15 +76,15 @@ fn drawing_buffer_storage_and_color_spaces() {
            gl.drawingBufferStorage(0x8058, 5, 6); r.push(gl.getError(), size(), gl.canvas.width);
            const opaque = make('webgl', {alpha: false}); opaque.drawingBufferStorage(0x8058, 8, 8); r.push('без альфы ' + opaque.getError());
            return r.join() })()",
+        "true,половинная без расширения 1280,нулевая 1281,0,5x6,8,без альфы 1282",
     );
-    assert_eq!(out, "true,половинная без расширения 1280,нулевая 1281,0,5x6,8,без альфы 1282");
-    let out = ev(
+    each(
         &mut p,
         "(() => { const gl = make('webgl'), r = [];
            for (const k of ['drawingBufferColorSpace', 'unpackColorSpace']) {
              r.push(gl[k]); gl[k] = 'display-p3'; r.push(gl[k]); gl[k] = 'bogus'; r.push(gl[k]);
              try { gl[k] = 'rec2020' } catch (e) { r.push(e.name) } r.push(gl[k]); }
            return r.join() })()",
+        &["srgb,display-p3,display-p3,TypeError,display-p3"; 2].join(","),
     );
-    assert_eq!(out, ["srgb,display-p3,display-p3,TypeError,display-p3"; 2].join(","));
 }
