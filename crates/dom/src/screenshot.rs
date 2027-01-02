@@ -10,6 +10,7 @@ use untra_gfx::{self as gfx, DisplayList, Item};
 use untra_js::{Gc, Scope};
 use untra_layout::{Color, DocumentText, PaintItem, PhysicalRect};
 
+pub use cost::capture_counts_for_testing;
 pub use untra_gfx::{MAX_JPEG_QUALITY, Rect as ClipRect, Rgba};
 use untra_gfx::show::Recorded;
 use untra_gfx::stages::{self, Stage};

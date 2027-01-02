@@ -802,7 +802,7 @@ pub(crate) fn sandbox_attr_set<'s>(cx: &mut Scope<'s, '_>, f: Gc<'s, Node>) {
 /// Флаги песочницы документа кадра `f` в окне `parent` (HTML «determine the creation sandboxing
 /// flags», Blink `ParseWebSandboxPolicy`): по атрибуту `sandbox` при создании кадра или
 /// фиксации навигации (лексемы — ASCII без учёта регистра) вместе с флагами документа родителя.
-fn sandbox_flags<'s>(cx: &mut Scope<'s, '_>, f: Gc<'s, Node>, parent: Gc<'s, Window>) -> Sandbox {
+pub(crate) fn sandbox_flags<'s>(cx: &mut Scope<'s, '_>, f: Gc<'s, Node>, parent: Gc<'s, Window>) -> Sandbox {
     let own = Sandbox::parse(f.attribute(cx, "sandbox").as_deref());
     own.union(sandbox_of(cx, parent))
 }

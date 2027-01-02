@@ -95,7 +95,26 @@ The x64 profile on a Mac needs V8 with a patch for CPUs with FEAT_AFP. That libr
 
 ## Supported hosts
 
-Linux x86-64, Windows x64 and macOS on Apple Silicon; the Windows x64 profile is used on all of them. On a Mac it needs a CPU with FEAT_AFP (verified on Apple M4) and the patched V8 archive (see [`packaging/README.md`](packaging/README.md)); otherwise loading the profile is refused unless `UNTRA_ALLOW_ARCH_MISMATCH=1`, and with the variable the architecture difference is visible to the site.
+Linux x86-64, Windows x64 and macOS on Apple Silicon; the Windows x64 profile is used on all of them. On a Mac it needs a CPU with FEAT_AFP (verified on Apple M4) and the patched V8 archive (see [`packaging/README.md`](../packaging/README.md)); otherwise loading the profile is refused unless `UNTRA_ALLOW_ARCH_MISMATCH=1`, and with the variable the architecture difference is visible to the site.
+
+## Platform differences
+
+What untra itself does differently depending on the system it runs on. This is not a comparison with Chrome.
+
+| | Linux | macOS | Windows |
+|---|---|---|---|
+| Default profile | `$XDG_CONFIG_HOME/untra/profile.json` or `~/.config/untra/profile.json` | `~/Library/Application Support/untra/profile.json` | `%APPDATA%\untra\profile.json` |
+| Font cache | `$XDG_CACHE_HOME/untra/fonts` or `~/.cache/untra/fonts` | `~/Library/Caches/untra/fonts` | `%LOCALAPPDATA%\untra\fonts` |
+| `--engine process` (`mcp`, `cdp`) | yes | yes | no, exit code 2 |
+| `--show` | no, exit code 2 | no, exit code 2 | yes |
+| Session files (cookies, cache, localStorage) | readable by the owner only | readable by the owner only | permissions of the parent folder |
+| `file:` address with `%5C` (`cdp`, see below) | a file name with a backslash | a file name with a backslash | `net::ERR_FAILED` |
+| `file:` address with another host (`cdp`) | `net::ERR_FAILED` | `net::ERR_FAILED` | `net::ERR_FILE_NOT_FOUND`, no network access |
+| The same with a drive letter after the host, `file://host/C:/a.html` | the host is dropped, the local path `/C:/a.html` is read | the host is dropped, the local path `/C:/a.html` is read | the host is dropped, the file is read from the local drive |
+
+- On Windows, keep `--session` inside your user folder. In a folder open to other accounts (by default, one created in the root of a drive) they can read the cookies; FAT and exFAT drives have no permissions at all.
+- A `--session` folder that already exists keeps its own permissions on every system; on Linux and macOS `http_cache` inside it is set to owner only (0700) even if it was there before. `-o` writes with the default permissions of the system.
+- The `file:` rows are about navigation in `untra cdp` with pages in threads (`--engine thread`). There a `file:` address of a folder gives `net::ERR_FILE_NOT_FOUND` on all three systems: there is no folder listing. With `--engine process` any `file:` address gives `net::ERR_UNKNOWN_URL_SCHEME`.
 
 ## Tests and gates
 
@@ -127,7 +146,7 @@ await page.goto('https://example.com/');
 A profile is a Chrome 157 (Windows x64) configuration: everything the site sees comes from it. A generator builds your own profile from a catalog of real machines (`crates/profile/catalog/`): randomness exists only in the seed; with the same seed and flags the profile is the same.
 
 1. Create: `untra profile new [--seed N] [--gpu nvidia|amd|intel|any] [--lang ru-RU,ru] [--timezone Europe/Berlin] [--screen 2560x1440] [--class desktop|laptop] [--geo 52.52,13.405,30] -o my.json`. Without `-o` the profile is printed to stdout. Without `--seed` the seed is chosen automatically and printed to stderr (to repeat the run). The machine class (`desktop`/`laptop`) determines cores, memory and screens; the GPU is taken from the catalog within the vendor, and the WebGL/WebGPU strings are consistent with it.
-2. Edit: `untra profile set my.json locale.timezone=Europe/Berlin navigator.hardware_concurrency=8 gpu=nvidia-rtx-4070` (any field of the expanded profile, as JSON, text or a comma-separated list; `fonts.families` also takes `+name,-name`; `gpu=<catalog model id>` replaces the card with any one of the catalog). Only a value the engine cannot use is refused: the file is not changed and the reason is printed. The TLS and HTTP/2 fingerprint and the header order cannot be edited. `machine.cpu_name` is a note for you: Chrome shows no CPU model to a site. `untra profile get my.json <path>` prints a field. `untra profile fields [--json]` lists every field: its type and values, whether a site sees it, whether the engine reads it; the same table is in [FIELDS.md](crates/profile/FIELDS.md).
+2. Edit: `untra profile set my.json locale.timezone=Europe/Berlin navigator.hardware_concurrency=8 gpu=nvidia-rtx-4070` (any field of the expanded profile, as JSON, text or a comma-separated list; `fonts.families` also takes `+name,-name`; `gpu=<catalog model id>` replaces the card with any one of the catalog). Only a value the engine cannot use is refused: the file is not changed and the reason is printed. The TLS and HTTP/2 fingerprint and the header order cannot be edited. `machine.cpu_name` is a note for you: Chrome shows no CPU model to a site. `untra profile get my.json <path>` prints a field. `untra profile fields [--json]` lists every field: its type and values, whether a site sees it, whether the engine reads it; the same table is in [FIELDS.md](../crates/profile/FIELDS.md).
 3. Check and inspect: `untra profile lint my.json` lists the values a real Chrome does not have together and forbids nothing; `untra profile check my.json [--host]` checks the format (the flag goes after the file; `--host` also checks against the host OS, `--allow-arch-mismatch` (only together with `--host`) — do not reject a foreign architecture), `untra profile show my.json` — what the site will see: UA, languages, screen, cores, GPU, number of fonts.
 4. Run: `untra mcp --profile my.json --session <dir>` (`--profile` is the same for `fetch`, `run`, `cdp`; `--session` is for `fetch`, `mcp`, `cdp`, `run` does not have it; the profile can also be set with the `UNTRA_PROFILE` variable for `mcp` and `cdp`).
 5. Another User-Agent: `--user-agent '<string>'` for one run (`fetch`, `run`, `mcp`, `cdp`) or `untra profile set my.json ua='<string>'` to keep it. The client hints follow the string: those of Chrome and Edge are taken from it, any other browser sends none. The TLS handshake stays that of Chrome 157.
@@ -226,12 +245,13 @@ help: untra <command> --help, untra help <command>, untra --help-all; untra --ve
 ### untra fetch
 
 ```text
-usage: untra fetch <url|file> | --file <list|-> [--concurrency <n>] [--profile <file> | --identity <name>] [--ca-file <pem>]
+usage: untra fetch <url|file> | --file <list|-> [--concurrency <n>] [--profile <file> | --identity <name>] [--user-agent <string>] [--dnt] [--gpc] [--ca-file <pem>]
              [--resolve host:port:addr]... [--allow-private] [--proxy <url> [--proxy-auth-file <file>] [--proxy-bypass <rules>]]
              [--session <dir>] [-o <file>] [--headers] [--json] [--dump html|text|markdown|links|original|cookies|assets]
              [--no-js] [--wait-until domcontentloaded|load|networkidle2|networkidle0] [--selector <css>] [--eval <js>]
              [--screenshot <file> [--full-page] [--format png|jpeg|webp]]
              [--timeout <time>] [--connect-timeout <time>] [--max-body-bytes <bytes>] [--show]
+             [--timezone <zone>] [--lang <list>] [--geo <lat,lon[,meters]>]
              [--net-log <file|-> [--net-bodies]] [--har <file>] [--console-log <file|->] [--save-page <dir>]
          <url|file>           a URL without a scheme is https://; an existing file of that name wins (write https://name
                               for the address); a file is loaded at its file: URL, its local subresources are not loaded
@@ -279,6 +299,16 @@ common options:
          --profile <file>     device profile (navigator, screen, window, bindings platform); network runs, fetch, mcp
                               and cdp without it (and without UNTRA_PROFILE where read) use the default profile file in
                               the user settings directory, created on first use (random seed)
+         --timezone <zone>    time zone of the pages for this run, over the profile or the identity: Europe/Berlin
+         --lang <list>        languages of the pages and Accept-Language, in order: de-DE,de,en
+         --geo <lat,lon[,meters]>  coordinates of the profile: 52.52,13.405,30; without the accuracy 150 m is used and
+                              said so. The permission is a separate field of the profile. Pages do not
+                              read the coordinates yet. The profile file is not changed; there is no auto mode yet
+         --user-agent <string>  this User-Agent over the profile, for this run (profile set <file> ua=... keeps it): in
+                              requests, frames, workers and navigator; the client hints follow it as with ua=
+         --dnt, --gpc         Do Not Track and Global Privacy Control on for this run over the profile: the DNT: 1 and
+                              Sec-GPC: 1 request headers, navigator.doNotTrack and navigator.globalPrivacyControl (off by
+                              default, as in Chrome); profile set <file> privacy.do_not_track=1 keeps it
          --fonts-dir <dir>    fonts only from the directory; otherwise UNTRA_FONTS_DIR; without both the host fonts
          --proxy              http://, https://, socks5:// and socks5h:// (the same: the proxy resolves the name)
                               (login:password in the URL); an unreachable proxy is an error, there is no direct path
@@ -306,10 +336,11 @@ common options:
 ### untra run
 
 ```text
-usage: untra run <file.html | http(s)-URL> [--url <url>] [--profile <file>] [--eval <expression>]
+usage: untra run <file.html | http(s)-URL> [--url <url>] [--profile <file>] [--user-agent <string>] [--dnt] [--gpc] [--eval <expression>]
              [--idle-ms <ms>] [--idle-from parsed|load] [--after-eval-ms <ms>] [--script-timeout-ms <ms>]
              [--allow-net] [--proxy <url> [--proxy-auth-file <file>] [--proxy-bypass <rules>]] [--ca-file <pem>] [--resolve host:port:addr]... [--allow-private]
              [--timeout <time>] [--connect-timeout <time>] [--max-body-bytes <bytes>] [--show]
+             [--timezone <zone>] [--lang <list>] [--geo <lat,lon[,meters]>]
              [--net-log <file|-> [--net-bodies]] [--har <file>] [--console-log <file|->] [--save-page <dir>]
          URL instead of a file  document and subresources over the network (untra-net)
          --allow-net          subresources of a file over the network; without it a load error
@@ -332,6 +363,16 @@ common options:
          --profile <file>     device profile (navigator, screen, window, bindings platform); network runs, fetch, mcp
                               and cdp without it (and without UNTRA_PROFILE where read) use the default profile file in
                               the user settings directory, created on first use (random seed)
+         --timezone <zone>    time zone of the pages for this run, over the profile or the identity: Europe/Berlin
+         --lang <list>        languages of the pages and Accept-Language, in order: de-DE,de,en
+         --geo <lat,lon[,meters]>  coordinates of the profile: 52.52,13.405,30; without the accuracy 150 m is used and
+                              said so. The permission is a separate field of the profile. Pages do not
+                              read the coordinates yet. The profile file is not changed; there is no auto mode yet
+         --user-agent <string>  this User-Agent over the profile, for this run (profile set <file> ua=... keeps it): in
+                              requests, frames, workers and navigator; the client hints follow it as with ua=
+         --dnt, --gpc         Do Not Track and Global Privacy Control on for this run over the profile: the DNT: 1 and
+                              Sec-GPC: 1 request headers, navigator.doNotTrack and navigator.globalPrivacyControl (off by
+                              default, as in Chrome); profile set <file> privacy.do_not_track=1 keeps it
          --fonts-dir <dir>    fonts only from the directory; otherwise UNTRA_FONTS_DIR; without both the host fonts
          --proxy              http://, https://, socks5:// and socks5h:// (the same: the proxy resolves the name)
                               (login:password in the URL); an unreachable proxy is an error, there is no direct path
@@ -359,9 +400,11 @@ common options:
 ### untra mcp
 
 ```text
-usage: untra mcp [--profile <file> | --identity <name>] [--session <dir>] [--proxy <url> [--proxy-auth-file <file>] [--proxy-bypass <rules>]] [--allow-private]
+usage: untra mcp [--profile <file> | --identity <name>] [--user-agent <string>] [--dnt] [--gpc] [--session <dir>] [--proxy <url> [--proxy-auth-file <file>] [--proxy-bypass <rules>]] [--allow-private]
              [--handoff [--handoff-port N] [--handoff-bind <ip>] [--handoff-allow-remote]]
-             [--ca-file <pem>] [--resolve host:port:addr]... [--script-timeout-ms <ms>] [--engine thread|process] [--show] [--print-config]
+             [--ca-file <pem>] [--resolve host:port:addr]... [--script-timeout-ms <ms>] [--engine thread|process] [--show] [--upload-dir <dir>] [--print-config]
+             [--timezone <zone>] [--lang <list>] [--geo <lat,lon[,meters]>]
+         --upload-dir <dir>   the only directory the upload tool takes files from (default: the working directory, unless it is / or the home)
          --print-config       print the client configuration block for these flags and exit
          --handoff            a view window for a human (captcha, login)
          --engine process     pages in a child engine process
@@ -369,6 +412,16 @@ common options:
          --profile <file>     device profile (navigator, screen, window, bindings platform); network runs, fetch, mcp
                               and cdp without it (and without UNTRA_PROFILE where read) use the default profile file in
                               the user settings directory, created on first use (random seed)
+         --timezone <zone>    time zone of the pages for this run, over the profile or the identity: Europe/Berlin
+         --lang <list>        languages of the pages and Accept-Language, in order: de-DE,de,en
+         --geo <lat,lon[,meters]>  coordinates of the profile: 52.52,13.405,30; without the accuracy 150 m is used and
+                              said so. The permission is a separate field of the profile. Pages do not
+                              read the coordinates yet. The profile file is not changed; there is no auto mode yet
+         --user-agent <string>  this User-Agent over the profile, for this run (profile set <file> ua=... keeps it): in
+                              requests, frames, workers and navigator; the client hints follow it as with ua=
+         --dnt, --gpc         Do Not Track and Global Privacy Control on for this run over the profile: the DNT: 1 and
+                              Sec-GPC: 1 request headers, navigator.doNotTrack and navigator.globalPrivacyControl (off by
+                              default, as in Chrome); profile set <file> privacy.do_not_track=1 keeps it
          --fonts-dir <dir>    fonts only from the directory; otherwise UNTRA_FONTS_DIR; without both the host fonts
          --proxy              http://, https://, socks5:// and socks5h:// (the same: the proxy resolves the name)
                               (login:password in the URL); an unreachable proxy is an error, there is no direct path
@@ -396,8 +449,9 @@ common options:
 ### untra cdp
 
 ```text
-usage: untra cdp [--profile <file> | --identity <name>] [--port <N>] [--bind <ip>] [--session <dir>] [--proxy <url> [--proxy-auth-file <file>] [--proxy-bypass <rules>]] [--allow-private]
+usage: untra cdp [--profile <file> | --identity <name>] [--user-agent <string>] [--dnt] [--gpc] [--port <N>] [--bind <ip>] [--session <dir>] [--proxy <url> [--proxy-auth-file <file>] [--proxy-bypass <rules>]] [--allow-private]
              [--ca-file <pem>] [--resolve host:port:addr]... [--script-timeout-ms <ms>] [--engine thread|process] [--show]
+             [--timezone <zone>] [--lang <list>] [--geo <lat,lon[,meters]>]
              [--human-input --human-seed <N>] [--max-connections <N>] [--ready-file <path>]
              [--token-file <path>] [--remote-allow-origins <origins>]
                             CDP server, 127.0.0.1:9222 by default; the port is open plain HTTP/WebSocket:
@@ -413,6 +467,16 @@ common options:
          --profile <file>     device profile (navigator, screen, window, bindings platform); network runs, fetch, mcp
                               and cdp without it (and without UNTRA_PROFILE where read) use the default profile file in
                               the user settings directory, created on first use (random seed)
+         --timezone <zone>    time zone of the pages for this run, over the profile or the identity: Europe/Berlin
+         --lang <list>        languages of the pages and Accept-Language, in order: de-DE,de,en
+         --geo <lat,lon[,meters]>  coordinates of the profile: 52.52,13.405,30; without the accuracy 150 m is used and
+                              said so. The permission is a separate field of the profile. Pages do not
+                              read the coordinates yet. The profile file is not changed; there is no auto mode yet
+         --user-agent <string>  this User-Agent over the profile, for this run (profile set <file> ua=... keeps it): in
+                              requests, frames, workers and navigator; the client hints follow it as with ua=
+         --dnt, --gpc         Do Not Track and Global Privacy Control on for this run over the profile: the DNT: 1 and
+                              Sec-GPC: 1 request headers, navigator.doNotTrack and navigator.globalPrivacyControl (off by
+                              default, as in Chrome); profile set <file> privacy.do_not_track=1 keeps it
          --fonts-dir <dir>    fonts only from the directory; otherwise UNTRA_FONTS_DIR; without both the host fonts
          --proxy              http://, https://, socks5:// and socks5h:// (the same: the proxy resolves the name)
                               (login:password in the URL); an unreachable proxy is an error, there is no direct path
@@ -448,12 +512,21 @@ usage: untra profile check <file> [--host] [--allow-arch-mismatch]
        untra profile set <file> key=value...
        untra profile fields [--json]
        untra profile new [--seed N] [--gpu nvidia|amd|intel|any] [--lang ru-RU,ru] [--timezone Europe/Berlin]
-                         [--screen 2560x1440] [--class desktop|laptop] [-o FILE]
+                         [--screen 2560x1440] [--class desktop|laptop] [--geo 52.52,13.405,30] [-o FILE]
   set: any field of the expanded profile, as JSON, text or a comma-separated list
             fonts.families takes a list or +name,-name; gpu=<catalog model id> replaces the card
             with any one of the catalog: WebGL, WebGPU, codecs; goes first, a gpu.<field> in the same command wins;
+            gpu.custom='{"unmasked_vendor":"...","unmasked_renderer":"..."}' is a card with strings of your own; optional:
+            "webgpu":{vendor,architecture,device,description}, "based_on":"<catalog model id>", the card that gives all other
+            values (by default the nearest one of the same vendor); not together with gpu=;
             net.tls_profile, net.http2_profile, net.trust_anchor_ids, net.server_padding and net.header_order are not configurable
             machine.cpu_name is a note: Chrome shows no CPU model to a site, only navigator.hardware_concurrency (1 to 256)
+            net.client_hints.architecture and net.client_hints.bitness are ordinary fields: they change what
+            a site is told, not the engine; so do net.user_agent, navigator.platform, navigator.app_version and
+            net.client_hints.brands, full_version_list, full_version (null: derived from the profile);
+            net.client_hints.sent=false: no Sec-CH-UA headers and an empty navigator.userAgentData
+            ua=<string> sets net.user_agent and the client hints that go with it: of Chrome and Edge they come from
+            the string, any other browser sends none (sent=false); a field given beside it wins
   fields lists every field: type, values, whether a site sees it and where, whether the engine reads it
   check and set refuse only a file the engine cannot use; lint lists the values a real Chrome does not have together
   new writes a short file (seed, GPU, machine, screen, languages, timezone, edits); expand prints every value
@@ -463,7 +536,8 @@ usage: untra profile check <file> [--host] [--allow-arch-mismatch]
 
 ```text
 usage: untra identity add <name> [--profile <file>] [--session <dir>] [--proxy <url>] [--proxy-bypass <rules>]
-                                [--timezone <IANA zone>] [--lang <ru-RU,ru>]
+                                [--timezone <IANA zone>] [--lang <ru-RU,ru>] [--geo <lat,lon[,meters]>]
+                                [--user-agent <string>]
        untra identity list [--json]
        untra identity show <name>
        untra identity remove <name> [--delete-session]
@@ -479,7 +553,7 @@ Click an element by its ref from the last snapshot ([ref=N]) with trusted input.
 
 | argument | type | required | description |
 |---|---|---|---|
-| `ref` | integer | yes | Element ref: the number in [ref=N] of the last snapshot or find. |
+| `ref` | integer (min 0) | yes | Element ref: the number in [ref=N] of the last snapshot or find. |
 
 ### console_messages
 
@@ -487,11 +561,11 @@ Console of the current page since navigation, all levels: console.* calls, uncau
 
 | argument | type | required | description |
 |---|---|---|---|
-| `cursor` | integer/null |  | Index of the first matching message to return (next_cursor of a previous call). |
+| `cursor` | integer (min 0)/null |  | Index of the first matching message to return (next_cursor of a previous call). |
 | `filter` | string/null |  | Only messages containing this text (case-insensitive). |
 | `level` | string/null |  | Only this level: log, info, warning, error (script errors too) or debug. |
-| `limit` | integer/null |  | Max messages returned (default 20, at most 200). |
-| `since` | integer/null |  | next_since of a previous answer: only messages added after it, also from earlier pages of the tab; 0 is all. |
+| `limit` | integer (min 0)/null |  | Max messages returned (default 20, at most 200). |
+| `since` | integer (min 0)/null |  | next_since of a previous answer: only messages added after it, also from earlier pages of the tab; 0 is all. |
 
 ### cookies
 
@@ -511,9 +585,9 @@ Run a JavaScript expression in the current page and return the result as JSON; v
 | argument | type | required | description |
 |---|---|---|---|
 | `await_promise` | boolean/null |  | Wait for a returned promise (default false). |
-| `cursor` | integer/null |  | Character offset: next_cursor of a previous call (re-runs the expression). |
+| `cursor` | integer (min 0)/null |  | Character offset: next_cursor of a previous call (re-runs the expression). |
 | `expression` | string | yes | JavaScript expression or script; its last value is returned. |
-| `max_chars` | integer/null |  | Max characters of the result returned (default 20000, at most 100000). |
+| `max_chars` | integer (min 0)/null |  | Max characters of the result returned (default 20000, at most 100000). |
 
 ### fetch
 
@@ -521,9 +595,9 @@ Fetch one web page over HTTP(S) with a Chrome network fingerprint, without runni
 
 | argument | type | required | description |
 |---|---|---|---|
-| `cursor` | integer/null |  | Character offset: the next_cursor of a previous call for the same URL. |
+| `cursor` | integer (min 0)/null |  | Character offset: the next_cursor of a previous call for the same URL. |
 | `format` | string/null |  | "markdown" (default), "text" or "html" (decoded source). |
-| `max_chars` | integer/null |  | Max characters returned (default 20000, at most 100000). |
+| `max_chars` | integer (min 0)/null |  | Max characters returned (default 20000, at most 100000). |
 | `url` | string | yes | Absolute http(s) URL. |
 
 ### fill
@@ -533,12 +607,16 @@ Fill form fields by ref from snapshot with trusted input: text (input, textarea)
 | argument | type | required | description |
 |---|---|---|---|
 | `checked` | boolean/null |  | Checkbox or radio: the wanted state. |
-| `fields` | array/null |  | Several fields, filled in order (instead of ref). |
+| `fields` | object[]/null |  | Several fields, filled in order (instead of ref). |
+| `fields[].checked` | boolean/null |  |  |
+| `fields[].ref` | integer (min 0) | yes | Element ref from snapshot. |
+| `fields[].text` | string/null |  |  |
+| `fields[].values` | string[]/null |  |  |
 | `mode` | string/null |  | "human" (default) or "fast". |
-| `ref` | integer/null |  | Element ref from snapshot (the number in [ref=N]); or give fields. |
-| `submit` | integer/null |  | Ref of a button to click after filling. |
+| `ref` | integer (min 0)/null |  | Element ref from snapshot (the number in [ref=N]); or give fields. |
+| `submit` | integer (min 0)/null |  | Ref of a button to click after filling. |
 | `text` | string/null |  | New value of a text field (replaces the old one). |
-| `values` | array/null |  | Select element: option values or labels (several only for a multiple select). |
+| `values` | string[]/null |  | Select element: option values or labels (several only for a multiple select). |
 
 ### history
 
@@ -547,7 +625,7 @@ action: back or forward in this tab's history like the browser buttons (without 
 | argument | type | required | description |
 |---|---|---|---|
 | `action` | string | yes | "back", "forward" or "reload". |
-| `wait_ms` | integer/null |  | Max time to wait for the page to settle after load, ms (default 1000, at most 30000). |
+| `wait_ms` | integer (min 0)/null |  | Max time to wait for the page to settle after load, ms (default 1000, at most 30000). |
 
 ### hover
 
@@ -556,7 +634,7 @@ Move the pointer over an element by its ref from snapshot, firing hover events a
 | argument | type | required | description |
 |---|---|---|---|
 | `mode` | string/null |  | "human" (default) or "fast". |
-| `ref` | integer | yes | Element ref: the number in [ref=N] of the last snapshot or find. |
+| `ref` | integer (min 0) | yes | Element ref: the number in [ref=N] of the last snapshot or find. |
 
 ### navigate
 
@@ -565,7 +643,7 @@ Open an http(s) URL in a full browser page (its JavaScript runs) and wait for lo
 | argument | type | required | description |
 |---|---|---|---|
 | `url` | string | yes | Absolute http or https URL. |
-| `wait_ms` | integer/null |  | Max time to wait for the page to settle after load, ms (default 1000, at most 30000). |
+| `wait_ms` | integer (min 0)/null |  | Max time to wait for the page to settle after load, ms (default 1000, at most 30000). |
 
 ### network_request
 
@@ -573,8 +651,8 @@ One request by its number from network_requests or wait_for: status, timing, hea
 
 | argument | type | required | description |
 |---|---|---|---|
-| `id` | integer | yes | Request number: N in #N. |
-| `max_chars` | integer/null |  | Longest body returned as text, characters (default 20000, at most 100000); a longer one goes to a file. Also the limit for the data of all frames together; a frame cut by it has truncated: true, and then framesFile names a file with every kept frame whole, one JSON line each. |
+| `id` | integer (min 0) | yes | Request number: N in #N. |
+| `max_chars` | integer (min 0)/null |  | Longest body returned as text, characters (default 20000, at most 100000); a longer one goes to a file. Also the limit for the data of all frames together; a frame cut by it has truncated: true, and then framesFile names a file with every kept frame whole, one JSON line each. |
 | `part` | string/null |  | "all" (default), "request_headers", "response_headers", "request_body", "response_body" or "frames" (WebSocket, EventSource). |
 | `save_to` | string/null |  | Write to this file path the whole body (response_body unless part=request_body) or, with part=frames, every frame as a JSON line. |
 
@@ -584,12 +662,12 @@ Requests of the current page since navigation: #number, method, status, type, si
 
 | argument | type | required | description |
 |---|---|---|---|
-| `cursor` | integer/null |  | Index of the first matching request to return (next_cursor of a previous call). |
+| `cursor` | integer (min 0)/null |  | Index of the first matching request to return (next_cursor of a previous call). |
 | `filter` | string/null |  | Only requests whose URL or method contains this text (case-insensitive). |
-| `limit` | integer/null |  | Max requests returned (default 30, at most 200). |
+| `limit` | integer (min 0)/null |  | Max requests returned (default 30, at most 200). |
 | `method` | string/null |  | Only this HTTP method. |
 | `resource_type` | string/null |  | Only this type: document, stylesheet, image, script, fetch, xhr. |
-| `since` | integer/null |  | next_since of a previous answer, not a request number: requests of the whole session that began or changed after it (one that was pending then is returned again once it has finished); 0 is all. |
+| `since` | integer (min 0)/null |  | next_since of a previous answer, not a request number: requests of the whole session that began or changed after it (one that was pending then is returned again once it has finished); 0 is all. |
 | `status` | string/null |  | Only this status: a code (404), a class (4xx), failed or pending. |
 
 ### page_source
@@ -598,8 +676,8 @@ HTML of the current page. part=original: the document body as it came from the s
 
 | argument | type | required | description |
 |---|---|---|---|
-| `cursor` | integer/null |  | Character offset: next_cursor of a previous call (rendered is read anew). |
-| `max_chars` | integer/null |  | Max characters returned (default 20000, at most 100000). |
+| `cursor` | integer (min 0)/null |  | Character offset: next_cursor of a previous call (rendered is read anew). |
+| `max_chars` | integer (min 0)/null |  | Max characters returned (default 20000, at most 100000). |
 | `part` | string/null |  | "original" (default), "rendered" or "resources". |
 | `save_to` | string/null |  | original, rendered: write the whole HTML to this file path instead of returning it. |
 
@@ -634,7 +712,7 @@ Screenshot of the current page as an image: format png (default) or jpeg (with q
 |---|---|---|---|
 | `format` | string/null |  | "png" (default) or "jpeg". |
 | `full_page` | boolean/null |  | Capture the whole document, not just the viewport. |
-| `quality` | integer/null |  | JPEG quality 1-100 (jpeg only). |
+| `quality` | integer (0..255)/null |  | JPEG quality 1-100 (jpeg only). |
 
 ### scroll
 
@@ -645,7 +723,7 @@ Scroll with the mouse wheel under the pointer: by dx/dy pixels (stops at the edg
 | `dx` | number/null |  | Horizontal wheel delta in pixels (default 0). |
 | `dy` | number/null |  | Vertical wheel delta in pixels, positive is down (default 0). |
 | `mode` | string/null |  | "human" (default) or "fast". |
-| `ref` | integer/null |  | Scroll until this element ref is visible (instead of dx/dy). |
+| `ref` | integer (min 0)/null |  | Scroll until this element ref is visible (instead of dx/dy). |
 
 ### snapshot
 
@@ -653,10 +731,10 @@ Content of the current page as compact markdown (or text), including changes mad
 
 | argument | type | required | description |
 |---|---|---|---|
-| `cursor` | integer/null |  | Character offset: next_cursor of a previous call (reads on in the same snapshot). |
+| `cursor` | integer (min 0)/null |  | Character offset: next_cursor of a previous call (reads on in the same snapshot). |
 | `find` | string/null |  | Text to search (case-insensitive): short excerpts with the ref of the nearest element. |
 | `format` | string/null |  | "markdown" (default), "text" or "aria" (accessibility tree: roles, names, states). |
-| `max_chars` | integer/null |  | Max characters returned (default 20000, at most 100000). |
+| `max_chars` | integer (min 0)/null |  | Max characters returned (default 20000, at most 100000). |
 
 ### tabs
 
@@ -665,9 +743,9 @@ action: new (url optional; becomes current), list, select (id), close (id, defau
 | argument | type | required | description |
 |---|---|---|---|
 | `action` | string | yes | "new", "list", "select" or "close". |
-| `id` | integer/null |  | select, close: tab id (close: default is the current tab). |
+| `id` | integer (min 0)/null |  | select, close: tab id (close: default is the current tab). |
 | `url` | string/null |  | new: absolute http or https URL to open (default: blank tab). |
-| `wait_ms` | integer/null |  | new: max time to wait for the page to settle after load, ms (default 1000, at most 30000). |
+| `wait_ms` | integer (min 0)/null |  | new: max time to wait for the page to settle after load, ms (default 1000, at most 30000). |
 
 ### type
 
@@ -676,9 +754,19 @@ Type text key by key into the element with this ref (or the focused element); re
 | argument | type | required | description |
 |---|---|---|---|
 | `mode` | string/null |  | "human" (default) or "fast". |
-| `ref` | integer/null |  | Element ref to focus first; without it the focused element receives the keys. |
+| `ref` | integer (min 0)/null |  | Element ref to focus first; without it the focused element receives the keys. |
 | `submit` | boolean/null |  | Press Enter after typing. |
 | `text` | string | yes | Text to type. |
+
+### upload
+
+Choose local files in a file input by its ref from snapshot, or give the ref of the button or area that opens the file chooser: it is clicked and the files go to the field it opens. Only files inside the upload directory of the server (untra mcp --upload-dir, default its working directory), no hidden files. The form is not submitted.
+
+| argument | type | required | description |
+|---|---|---|---|
+| `mode` | string/null |  | "human" (default) or "fast". |
+| `paths` | string[] | yes | Files, absolute or relative to the upload directory; several only for a field that takes several. |
+| `ref` | integer (min 0) | yes | File input, or the element that opens the file chooser: the number in [ref=N] of the last snapshot or find. |
 
 ### wait_for
 
@@ -691,10 +779,21 @@ Wait until a text appears, or (network_idle) no requests are in flight, or (dom_
 | `network_idle` | boolean/null |  | Wait until the page has no requests in flight (instead of text). |
 | `response_url` | string/null |  | URL of a request to wait for (instead of text): a substring, or with * the whole URL ("*/api/*"). An answer that has already come counts. |
 | `selector` | string/null |  | CSS selector to wait for (instead of text); see state. |
-| `since` | integer/null |  | With response_url: only requests new or changed since this mark (next_since of network_requests). |
+| `since` | integer (min 0)/null |  | With response_url: only requests new or changed since this mark (next_since of network_requests). |
 | `state` | string/null |  | With selector: "visible" (default), "hidden", "attached" or "detached". |
 | `text` | string/null |  | Text to wait for in the page content (case-sensitive substring of the snapshot text). |
-| `timeout_ms` | integer/null |  | Max wait, ms (default 5000, at most 30000). |
+| `timeout_ms` | integer (min 0)/null |  | Max wait, ms (default 5000, at most 30000). |
+
+### wait_for_human
+
+Wait while the owner passes a human check (handoff_url from a response with needs_human) in a browser window, then return the page snapshot. resolved=false: time ran out or the check is still there. Cookies are kept with --session and saved when the check is done (cookies_saved). Nothing is solved automatically.
+
+Available only when the server is started with `--handoff`.
+
+| argument | type | required | description |
+|---|---|---|---|
+| `tab` | integer (min 0)/null |  | Tab id from tabs action=list (default: the current tab). |
+| `timeout_ms` | integer (min 0)/null |  | Max time to wait, ms (default 600000, at most 3600000). |
 
 ## Profile fields
 
@@ -705,175 +804,197 @@ Wait until a text appears, or (network_idle) no requests are in flight, or (dom_
 | `audio.max_channel_count` | integer | at least 1; at most 32 | yes | AudioContext destination.maxChannelCount | no: AudioContext is missing |
 | `audio.output_latency` | number | at least 0 | yes | AudioContext outputLatency | no: AudioContext is missing |
 | `audio.sample_rate` | integer | at least 1; 3000 to 768000 Hz | yes | AudioContext sampleRate | no: AudioContext is missing |
-| `connection.downlink_raw_kbps` | integer | at least 0 | yes | navigator.connection.downlink; Downlink | reads by code, not checked on a page |
-| `connection.effective_type` | string | `slow-2g`, `2g`, `3g`, `4g` | yes | navigator.connection.effectiveType; ECT | reads by code, not checked on a page |
-| `connection.rtt_raw_ms` | integer | at least 0 | yes | navigator.connection.rtt; RTT | reads by code, not checked on a page |
-| `connection.save_data` | boolean |  | yes | navigator.connection.saveData; Save-Data | reads by code, not checked on a page |
+| `connection.downlink_raw_kbps` | integer | at least 0 | yes | navigator.connection.downlink; Downlink | yes |
+| `connection.effective_type` | string | `slow-2g`, `2g`, `3g`, `4g` | yes | navigator.connection.effectiveType; ECT | yes |
+| `connection.rtt_raw_ms` | integer | at least 0 | yes | navigator.connection.rtt; RTT | yes |
+| `connection.save_data` | boolean |  | yes | navigator.connection.saveData; Save-Data | yes |
 | `features.battery.charging` | boolean, optional |  | yes | navigator.getBattery charging | no: getBattery is missing |
 | `features.battery.charging_time` | number or null, optional | at least 0 | yes | navigator.getBattery chargingTime; null: Infinity | no: getBattery is missing |
 | `features.battery.discharging_time` | number or null, optional | at least 0 | yes | navigator.getBattery dischargingTime; null: Infinity | no: getBattery is missing |
 | `features.battery.level` | number, optional | at least 0; at most 1 | yes | navigator.getBattery level | no: getBattery is missing |
-| `features.bluetooth.availability` | boolean, optional |  | yes | navigator.bluetooth.getAvailability | reads by code, not checked on a page |
-| `features.media_queries.color_gamut` | string | `srgb`, `p3`, `rec2020` | yes | matchMedia('(color-gamut)') | reads by code, not checked on a page |
-| `features.media_queries.dynamic_range` | string | `standard`, `high` | yes | matchMedia('(dynamic-range)') | reads by code, not checked on a page |
-| `features.media_queries.forced_colors` | string | `none`, `active` | yes | matchMedia('(forced-colors)') | reads by code, not checked on a page |
-| `features.media_queries.inverted_colors` | string | `none`, `inverted`, null | yes | matchMedia('(inverted-colors)') | reads by code, not checked on a page |
-| `features.media_queries.prefers_color_scheme` | string | `light`, `dark` | yes | matchMedia('(prefers-color-scheme)') | reads by code, not checked on a page |
-| `features.media_queries.prefers_contrast` | string | `no-preference`, `more`, `less`, `custom` | yes | matchMedia('(prefers-contrast)') | reads by code, not checked on a page |
-| `features.media_queries.prefers_reduced_motion` | string | `no-preference`, `reduce` | yes | matchMedia('(prefers-reduced-motion)') | reads by code, not checked on a page |
-| `features.media_queries.prefers_reduced_transparency` | string | `no-preference`, `reduce` | yes | matchMedia('(prefers-reduced-transparency)') | reads by code, not checked on a page |
-| `features.permissions` | array | each: object, `name`, `state`; a state for every permission | yes | navigator.permissions.query | reads by code, not checked on a page |
-| `fonts.antialiasing` | string | `none`, `grayscale`, `subpixel` | indirectly | pixels of canvas text | reads by code, not checked on a page |
-| `fonts.default_sizes.fixed` | integer | at least 1 | yes | getComputedStyle().fontSize | reads by code, not checked on a page |
-| `fonts.default_sizes.standard` | integer | at least 1 | yes | getComputedStyle().fontSize | reads by code, not checked on a page |
-| `fonts.defaults.cursive` | string | not empty | indirectly | generic family: width of text | reads by code, not checked on a page |
-| `fonts.defaults.fantasy` | string | not empty | indirectly | generic family: width of text | reads by code, not checked on a page |
-| `fonts.defaults.monospace` | string | not empty | indirectly | generic family: width of text | reads by code, not checked on a page |
-| `fonts.defaults.sans_serif` | string | not empty | indirectly | generic family: width of text | reads by code, not checked on a page |
-| `fonts.defaults.serif` | string | not empty | indirectly | generic family: width of text | reads by code, not checked on a page |
-| `fonts.defaults.standard` | string | not empty | indirectly | default font: width of text; getComputedStyle().fontFamily | reads by code, not checked on a page |
-| `fonts.defaults.standard_setting` | string, optional | not empty | indirectly | default font: width of text; getComputedStyle().fontFamily | reads by code, not checked on a page |
-| `fonts.fallback` | object, optional |  | indirectly | width of text in other scripts | reads by code, not checked on a page |
-| `fonts.families` | array | items: at least 1; each: string, not empty | indirectly | width of text; document.fonts.check | reads by code, not checked on a page |
+| `features.bluetooth.availability` | boolean, optional |  | yes | navigator.bluetooth.getAvailability | yes |
+| `features.media_queries.color_gamut` | string | `srgb`, `p3`, `rec2020` | yes | matchMedia('(color-gamut)') | yes |
+| `features.media_queries.dynamic_range` | string | `standard`, `high` | yes | matchMedia('(dynamic-range)') | yes |
+| `features.media_queries.forced_colors` | string | `none`, `active` | yes | matchMedia('(forced-colors)') | yes |
+| `features.media_queries.inverted_colors` | string | `none`, `inverted`, null | no | matchMedia('(inverted-colors)') is experimental in Chrome 157 (InvertedColors) |  |
+| `features.media_queries.prefers_color_scheme` | string | `light`, `dark` | yes | matchMedia('(prefers-color-scheme)') | yes |
+| `features.media_queries.prefers_contrast` | string | `no-preference`, `more`, `less`, `custom` | yes | matchMedia('(prefers-contrast)') | yes |
+| `features.media_queries.prefers_reduced_motion` | string | `no-preference`, `reduce` | yes | matchMedia('(prefers-reduced-motion)') | yes |
+| `features.media_queries.prefers_reduced_transparency` | string | `no-preference`, `reduce` | yes | matchMedia('(prefers-reduced-transparency)') | yes |
+| `features.permissions` | array | each: object, `name`, `state`; a state for every permission | yes | navigator.permissions.query | yes |
+| `features.voices` | array, optional | each: object, `lang`, `local_service`, `name` | yes | speechSynthesis.getVoices | no: the page does not read it yet |
+| `fonts.antialiasing` | string | `none`, `grayscale`, `subpixel` | indirectly | pixels of canvas text | yes |
+| `fonts.default_sizes.fixed` | integer | at least 1 | yes | getComputedStyle().fontSize | yes |
+| `fonts.default_sizes.standard` | integer | at least 1 | yes | getComputedStyle().fontSize | yes |
+| `fonts.defaults.cursive` | string | not empty | indirectly | generic family: width of text | yes |
+| `fonts.defaults.fantasy` | string | not empty | indirectly | generic family: width of text | yes |
+| `fonts.defaults.monospace` | string | not empty | indirectly | generic family: width of text | yes |
+| `fonts.defaults.sans_serif` | string | not empty | indirectly | generic family: width of text | yes |
+| `fonts.defaults.serif` | string | not empty | indirectly | generic family: width of text | yes |
+| `fonts.defaults.standard` | string | not empty | indirectly | default font: width of text; getComputedStyle().fontFamily | yes |
+| `fonts.defaults.standard_setting` | string, optional | not empty | indirectly | default font: width of text; getComputedStyle().fontFamily | yes |
+| `fonts.fallback` | object, optional |  | indirectly | width of text in other scripts | yes |
+| `fonts.families` | array | items: at least 1; each: string, not empty | indirectly | width of text; document.fonts.check | yes |
 | `fonts.hinting` | string | `none`, `slight`, `medium`, `full` | indirectly | pixels of canvas text | reads by code, not checked on a page |
-| `fonts.subpixel_positioning` | boolean |  | indirectly | width of text; pixels of canvas text | reads by code, not checked on a page |
+| `fonts.subpixel_positioning` | boolean |  | indirectly | width of text; pixels of canvas text | yes |
+| `fonts.text_contrast` | number, optional | at least 0; at most 1 | indirectly | pixels of canvas text | partly: Windows profile only, a Linux profile does not change; not applied to rotated, skewed or mirrored text, synthetic bold or italic, canvas strokeText, blurred shadows, text above 256 px, embedded bitmap glyphs, web fonts with COLR 1, CBDT, sbix, CFF2 or avar 2; with fonts.antialiasing grayscale it changes canvas text but not page text, with none it changes nothing |
+| `fonts.text_gamma` | number, optional | at least 0; below 4 | indirectly | pixels of canvas text | partly: Windows profile only, a Linux profile does not change; not applied to rotated, skewed or mirrored text, synthetic bold or italic, canvas strokeText, blurred shadows, text above 256 px, embedded bitmap glyphs, web fonts with COLR 1, CBDT, sbix, CFF2 or avar 2; with fonts.antialiasing grayscale it changes canvas text but not page text, with none it changes nothing |
+| `geolocation.accuracy` | number, optional | at least 0 | yes | GeolocationCoordinates.accuracy, meters | no: the page does not read it yet |
+| `geolocation.altitude` | number, optional |  | yes | GeolocationCoordinates.altitude, meters | no: the page does not read it yet |
+| `geolocation.altitude_accuracy` | number, optional | at least 0 | yes | GeolocationCoordinates.altitudeAccuracy, meters | no: the page does not read it yet |
+| `geolocation.heading` | number, optional | at least 0; below 360 | yes | GeolocationCoordinates.heading, degrees clockwise from north | no: the page does not read it yet |
+| `geolocation.latitude` | number, optional | at least -90; at most 90 | yes | GeolocationCoordinates.latitude | no: the page does not read it yet |
+| `geolocation.longitude` | number, optional | at least -180; at most 180 | yes | GeolocationCoordinates.longitude | no: the page does not read it yet |
+| `geolocation.speed` | number, optional | at least 0 | yes | GeolocationCoordinates.speed, meters per second | no: the page does not read it yet |
 | `gpu.drawing_buffer_color_space` | string, optional | `srgb`, `display-p3` | yes | WebGL | no: WebGL takes the values of gpu.webgl and gpu.webgl2 |
 | `gpu.extensions` | array, optional | each: string, not empty | yes | WebGL | not what a site sees: set gpu.webgl.extensions and gpu.webgl2.extensions; no: WebGL takes the values of gpu.webgl and gpu.webgl2 |
 | `gpu.params` | object, optional | `aliased_line_width_range`, `aliased_point_size_range`, `max_combined_texture_image_units`, `max_cube_map_texture_size`, `max_fragment_uniform_vectors`, `max_renderbuffer_size`, `max_texture_image_units`, `max_texture_size`, `max_varying_vectors`, `max_vertex_attribs`, `max_vertex_texture_image_units`, `max_vertex_uniform_vectors`, `max_viewport_dims` | yes | WebGL | no: WebGL takes the values of gpu.webgl and gpu.webgl2 |
 | `gpu.renderer` | string, optional | not empty | yes | WebGL | not what a site sees: set gpu.webgl.params.RENDERER and gpu.webgl2.params.RENDERER; no: WebGL takes the values of gpu.webgl and gpu.webgl2 |
 | `gpu.shader_precisions` | object, optional | `fragment`, `vertex` | yes | WebGL | not what a site sees: set gpu.webgl.shader_precisions and gpu.webgl2.shader_precisions; no: WebGL takes the values of gpu.webgl and gpu.webgl2 |
 | `gpu.shading_language_version` | string, optional | not empty | yes | WebGL | not what a site sees: set gpu.webgl.params.SHADING_LANGUAGE_VERSION and gpu.webgl2.params.SHADING_LANGUAGE_VERSION; no: WebGL takes the values of gpu.webgl and gpu.webgl2 |
-| `gpu.unmasked_renderer` | string, optional | not empty | yes | WebGL getParameter, WEBGL_debug_renderer_info | partly: WebGL works only with the SwiftShader renderer |
-| `gpu.unmasked_vendor` | string, optional | not empty | yes | WebGL getParameter, WEBGL_debug_renderer_info | partly: WebGL works only with the SwiftShader renderer |
+| `gpu.unmasked_renderer` | string, optional | not empty | yes | WebGL getParameter, WEBGL_debug_renderer_info | partly: WebGL 1 works when the profile describes the SwiftShader renderer; with any other GPU getContext('webgl') returns null, and getContext('webgl2') returns null for now |
+| `gpu.unmasked_vendor` | string, optional | not empty | yes | WebGL getParameter, WEBGL_debug_renderer_info | partly: WebGL 1 works when the profile describes the SwiftShader renderer; with any other GPU getContext('webgl') returns null, and getContext('webgl2') returns null for now |
 | `gpu.vendor` | string, optional | not empty | yes | WebGL | not what a site sees: set gpu.webgl.params.VENDOR and gpu.webgl2.params.VENDOR; no: WebGL takes the values of gpu.webgl and gpu.webgl2 |
 | `gpu.version` | string, optional | not empty | yes | WebGL | not what a site sees: set gpu.webgl.params.VERSION and gpu.webgl2.params.VERSION; no: WebGL takes the values of gpu.webgl and gpu.webgl2 |
-| `gpu.webgl` | null or object | `context_attributes`, `extensions`, `params`, `shader_precisions` | yes | getContext('webgl'); null: no WebGL | partly: WebGL works only with the SwiftShader renderer |
+| `gpu.webgl` | null or object | `context_attributes`, `extensions`, `params`, `shader_precisions` | yes | getContext('webgl'); null: no WebGL | partly: WebGL 1 works when the profile describes the SwiftShader renderer; with any other GPU getContext('webgl') returns null, and getContext('webgl2') returns null for now |
 | `gpu.webgl.context_attributes` | object, optional | `alpha`, `antialias`, `depth`, `desynchronized`, `fail_if_major_performance_caveat`, `power_preference`, `premultiplied_alpha`, `preserve_drawing_buffer`, `stencil`, `xr_compatible` | yes | WebGL getContextAttributes | no: the attributes are those of the request |
-| `gpu.webgl.extensions` | array, optional | each: string, not empty | yes | WebGL getSupportedExtensions | partly: WebGL works only with the SwiftShader renderer |
-| `gpu.webgl.params` | object, optional |  | yes | WebGL getParameter | partly: WebGL works only with the SwiftShader renderer |
-| `gpu.webgl.shader_precisions` | object, optional | `fragment`, `vertex` | yes | WebGL getShaderPrecisionFormat | partly: WebGL works only with the SwiftShader renderer |
-| `gpu.webgl2` | null or object | `context_attributes`, `extensions`, `params`, `shader_precisions` | yes | getContext('webgl2'); null: no WebGL 2 | partly: WebGL works only with the SwiftShader renderer |
+| `gpu.webgl.extensions` | array, optional | each: string, not empty | yes | WebGL getSupportedExtensions | partly: WebGL 1 works when the profile describes the SwiftShader renderer; with any other GPU getContext('webgl') returns null, and getContext('webgl2') returns null for now |
+| `gpu.webgl.params` | object, optional |  | yes | WebGL getParameter | partly: WebGL 1 works when the profile describes the SwiftShader renderer; with any other GPU getContext('webgl') returns null, and getContext('webgl2') returns null for now |
+| `gpu.webgl.shader_precisions` | object, optional | `fragment`, `vertex` | yes | WebGL getShaderPrecisionFormat | partly: WebGL 1 works when the profile describes the SwiftShader renderer; with any other GPU getContext('webgl') returns null, and getContext('webgl2') returns null for now |
+| `gpu.webgl2` | null or object | `context_attributes`, `extensions`, `params`, `shader_precisions` | yes | getContext('webgl2'); null: no WebGL 2 | partly: getContext('webgl2') returns null for now; WebGL 1 needs this snapshot to be present |
 | `gpu.webgl2.context_attributes` | object, optional | `alpha`, `antialias`, `depth`, `desynchronized`, `fail_if_major_performance_caveat`, `power_preference`, `premultiplied_alpha`, `preserve_drawing_buffer`, `stencil`, `xr_compatible` | yes | WebGL getContextAttributes | no: the attributes are those of the request |
-| `gpu.webgl2.extensions` | array, optional | each: string, not empty | yes | WebGL getSupportedExtensions | partly: WebGL works only with the SwiftShader renderer |
-| `gpu.webgl2.params` | object, optional |  | yes | WebGL getParameter | partly: WebGL works only with the SwiftShader renderer |
-| `gpu.webgl2.shader_precisions` | object, optional | `fragment`, `vertex` | yes | WebGL getShaderPrecisionFormat | partly: WebGL works only with the SwiftShader renderer |
-| `gpu.webgpu.adapters.compatibility` | null or object, optional | `features`, `info`, `limits`; the full set of limits | yes | navigator.gpu.requestAdapter({featureLevel: 'compatibility'}); null: no adapter | reads by code, not checked on a page |
-| `gpu.webgpu.adapters.default` | null or object, optional | `features`, `info`, `limits`; the full set of limits | yes | navigator.gpu.requestAdapter(); null: no adapter | reads by code, not checked on a page |
-| `gpu.webgpu.adapters.fallback` | null or object, optional | `features`, `info`, `limits`; the full set of limits | yes | navigator.gpu.requestAdapter({forceFallbackAdapter: true}); null: no adapter | reads by code, not checked on a page |
-| `gpu.webgpu.adapters.high_performance` | null or object, optional | `features`, `info`, `limits`; the full set of limits | yes | navigator.gpu.requestAdapter({powerPreference: 'high-performance'}); null: no adapter | reads by code, not checked on a page |
-| `gpu.webgpu.adapters.low_power` | null or object, optional | `features`, `info`, `limits`; the full set of limits | yes | navigator.gpu.requestAdapter({powerPreference: 'low-power'}); null: no adapter | reads by code, not checked on a page |
-| `gpu.webgpu.preferred_canvas_format` | string, optional | `bgra8unorm`, `rgba8unorm` | yes | navigator.gpu.getPreferredCanvasFormat() | reads by code, not checked on a page |
-| `gpu.webgpu.wgsl_language_features` | array, optional | each: string, not empty | yes | navigator.gpu.wgslLanguageFeatures | reads by code, not checked on a page |
+| `gpu.webgl2.extensions` | array, optional | each: string, not empty | yes | WebGL getSupportedExtensions | partly: WebGL 1 works when the profile describes the SwiftShader renderer; with any other GPU getContext('webgl') returns null, and getContext('webgl2') returns null for now |
+| `gpu.webgl2.params` | object, optional |  | yes | WebGL getParameter | partly: WebGL 1 works when the profile describes the SwiftShader renderer; with any other GPU getContext('webgl') returns null, and getContext('webgl2') returns null for now |
+| `gpu.webgl2.shader_precisions` | object, optional | `fragment`, `vertex` | yes | WebGL getShaderPrecisionFormat | partly: WebGL 1 works when the profile describes the SwiftShader renderer; with any other GPU getContext('webgl') returns null, and getContext('webgl2') returns null for now |
+| `gpu.webgpu.adapters.compatibility` | null or object, optional | `features`, `info`, `limits`; the full set of limits | yes | navigator.gpu.requestAdapter({featureLevel: 'compatibility'}); null: no adapter | yes |
+| `gpu.webgpu.adapters.default` | null or object, optional | `features`, `info`, `limits`; the full set of limits | yes | navigator.gpu.requestAdapter(); null: no adapter | yes |
+| `gpu.webgpu.adapters.fallback` | null or object, optional | `features`, `info`, `limits`; the full set of limits | yes | navigator.gpu.requestAdapter({forceFallbackAdapter: true}); null: no adapter | yes |
+| `gpu.webgpu.adapters.high_performance` | null or object, optional | `features`, `info`, `limits`; the full set of limits | yes | navigator.gpu.requestAdapter({powerPreference: 'high-performance'}); null: no adapter | yes |
+| `gpu.webgpu.adapters.low_power` | null or object, optional | `features`, `info`, `limits`; the full set of limits | yes | navigator.gpu.requestAdapter({powerPreference: 'low-power'}); null: no adapter | yes |
+| `gpu.webgpu.preferred_canvas_format` | string, optional | `bgra8unorm`, `rgba8unorm` | yes | navigator.gpu.getPreferredCanvasFormat() | yes |
+| `gpu.webgpu.wgsl_language_features` | array, optional | each: string, not empty | yes | navigator.gpu.wgslLanguageFeatures | yes |
 | `gpu_class.backend` | string, optional | `cpu`, `graphite` | indirectly | pixels of a canvas | reads by code, not checked on a page |
 | `gpu_class.blend_input_unorm8` | boolean, optional |  | indirectly | pixels of a canvas | reads by code, not checked on a page |
 | `gpu_class.filter_fraction_8bit` | boolean, optional |  | indirectly | pixels of a canvas | reads by code, not checked on a page |
 | `gpu_class.msaa_resolve_half_down` | boolean, optional |  | indirectly | pixels of a canvas | reads by code, not checked on a page |
-| `gpu_class.name` | string, optional | `nvidia-graphite`, `amd-graphite`, `nogpu` | no | a note |  |
+| `gpu_class.name` | string, optional | `nvidia-graphite`, `amd-graphite`, `nogpu`, `swiftshader` | no | a note |  |
 | `gpu_class.readback_rcp_down_1ulp` | boolean, optional |  | indirectly | pixels of a canvas | reads by code, not checked on a page |
 | `gpu_class.unorm_write_truncate_12` | boolean, optional |  | indirectly | pixels of a canvas | reads by code, not checked on a page |
-| `input.any_hover` | string | `none`, `hover` | yes | matchMedia('(any-hover)') | reads by code, not checked on a page |
-| `input.any_pointer` | string | `none`, `coarse`, `fine` | yes | matchMedia('(any-pointer)') | reads by code, not checked on a page |
+| `input.any_hover` | string | `none`, `hover` | yes | matchMedia('(any-hover)') | yes |
+| `input.any_pointer` | string | `none`, `coarse`, `fine` | yes | matchMedia('(any-pointer)') | yes |
 | `input.double_click_interval_ms` | integer | at least 1 | indirectly | MouseEvent.detail and dblclick of the input tools of `untra mcp`; --human-input keeps the clickCount of the CDP command | reads by code, not checked on a page |
 | `input.double_click_radius_px` | integer | at least 1 | indirectly | MouseEvent.detail and dblclick of the input tools of `untra mcp`; --human-input keeps the clickCount of the CDP command | reads by code, not checked on a page |
-| `input.hover` | string | `none`, `hover` | yes | matchMedia('(hover)') | reads by code, not checked on a page |
+| `input.hover` | string | `none`, `hover` | yes | matchMedia('(hover)') | yes |
 | `input.key_repeat_delay_ms` | integer | at least 1 | indirectly | time between repeated keydown events of a held key | no: no command holds a key down |
 | `input.key_repeat_interval_ms` | integer | at least 1 | indirectly | time between repeated keydown events of a held key | no: no command holds a key down |
 | `input.keyboard_layout` | string, optional | not empty | yes | navigator.keyboard.getLayoutMap | no: getLayoutMap is missing |
-| `input.pointer` | string | `none`, `coarse`, `fine` | yes | matchMedia('(pointer)') | reads by code, not checked on a page |
+| `input.pointer` | string | `none`, `coarse`, `fine` | yes | matchMedia('(pointer)') | yes |
 | `input.pointer_device` | string | `mouse`, `trackpad` | indirectly | rate and path of pointer events of --human-input and of the input tools of `untra mcp` | reads by code, not checked on a page |
 | `input.poll_hz` | integer | at least 1 | indirectly | rate and path of pointer events of --human-input and of the input tools of `untra mcp`; below 60 works as 60, above 1000 as 1000 | reads by code, not checked on a page |
 | `input.wheel_delta_px` | integer | at least 1 | indirectly | WheelEvent.deltaY of the input tools of `untra mcp`; --human-input keeps the deltaY of the CDP command | reads by code, not checked on a page |
 | `locale.calendar` | string | not empty | yes | Intl.DateTimeFormat().resolvedOptions() | no: ICU derives it from locale.ui |
-| `locale.languages` | array | items: at least 1; each: string, not empty; BCP 47 tags | yes | navigator.language; navigator.languages; language of form validation messages (Russian or English); choice of fallback fonts; `set` of this field also derives locale.ui (the locale of Intl) and net.accept_language | reads by code, not checked on a page |
+| `locale.languages` | array | items: at least 1; each: string, not empty; BCP 47 tags | yes | navigator.language; navigator.languages; language of form validation messages (Russian or English); choice of fallback fonts; `set` of this field also derives locale.ui (the locale of Intl) and net.accept_language | yes |
 | `locale.numbering_system` | string | not empty | yes | Intl.DateTimeFormat().resolvedOptions() | no: ICU derives it from locale.ui |
-| `locale.timezone` | string | not empty; a time zone known to ICU | yes | Intl.DateTimeFormat().resolvedOptions().timeZone; Date | reads by code, not checked on a page |
-| `locale.ui` | string | not empty; a locale name | yes | resolvedOptions().locale of Intl, its formats, calendar and numbering system; choice of fallback fonts; `set` of this field alone changes Intl, not navigator.languages | reads by code, not checked on a page |
-| `media.codecs` | array | each: object, `can_play`, `type` | yes | canPlayType; MediaSource.isTypeSupported | reads by code, not checked on a page |
-| `media.devices.audio_inputs` | integer | at least 0 | yes | navigator.mediaDevices.enumerateDevices | no: enumerateDevices is missing |
-| `media.devices.audio_outputs` | integer | at least 0 | yes | navigator.mediaDevices.enumerateDevices | no: enumerateDevices is missing |
-| `media.devices.video_inputs` | integer | at least 0 | yes | navigator.mediaDevices.enumerateDevices | no: enumerateDevices is missing |
+| `locale.timezone` | string | not empty; a time zone known to ICU | yes | Intl.DateTimeFormat().resolvedOptions().timeZone; Date | yes |
+| `locale.ui` | string | not empty; a locale name | yes | resolvedOptions().locale of Intl, its formats, calendar and numbering system; choice of fallback fonts; `set` of this field alone changes Intl, not navigator.languages | yes |
+| `media.codecs` | array | each: object, `can_play`, `type` | yes | canPlayType; MediaSource.isTypeSupported | yes |
+| `media.devices.audio_inputs` | integer | at least 0 | yes | navigator.mediaDevices.enumerateDevices | yes |
+| `media.devices.audio_outputs` | integer | at least 0 | yes | navigator.mediaDevices.enumerateDevices | yes |
+| `media.devices.list` | array, optional | each: object, `device_id`, `group_id`, `kind`, `label` | yes | navigator.mediaDevices.enumerateDevices; the ids are hashed | no: enumerateDevices does not read the list |
+| `media.devices.salt` | string, optional | not empty | indirectly | navigator.mediaDevices.enumerateDevices: deviceId, groupId | no: enumerateDevices does not read the salt |
+| `media.devices.video_inputs` | integer | at least 0 | yes | navigator.mediaDevices.enumerateDevices | yes |
 | `media.drm.key_systems` | array | each: string, not empty | yes | navigator.requestMediaKeySystemAccess | no: requestMediaKeySystemAccess is missing |
 | `media.drm.widevine` | boolean |  | yes | navigator.requestMediaKeySystemAccess | no: requestMediaKeySystemAccess is missing |
+| `media.media_source_refused` | array, optional | each: string, not empty | yes | MediaSource.isTypeSupported | no: the page does not read it yet |
 | `media.media_source_types` | array | each: string, not empty | yes | MediaSource.isTypeSupported | reads by code, not checked on a page |
-| `meta.browser.brand` | string or null | not empty; characters of an HTTP header | yes | Sec-CH-UA; navigator.userAgentData.brands | reads by code, not checked on a page |
-| `meta.chrome_version` | string | the major version is that of the program | yes | Sec-CH-UA; navigator.userAgentData.brands | reads by code, not checked on a page |
+| `meta.browser.brand` | string or null | not empty; characters of an HTTP header | yes | Sec-CH-UA; Sec-CH-UA-Full-Version-List; navigator.userAgentData.brands; userAgentData.getHighEntropyValues (fullVersionList) | yes |
+| `meta.chrome_version` | string | the major version is that of the program | yes | Sec-CH-UA; Sec-CH-UA-Full-Version; Sec-CH-UA-Full-Version-List; navigator.userAgentData.brands; userAgentData.getHighEntropyValues (uaFullVersion, fullVersionList) | yes |
 | `meta.generator.gpu_model` | string, optional | not empty | no | a note of the generator |  |
 | `meta.generator.machine_class` | string, optional | `desktop`, `laptop` | no | a note of the generator |  |
 | `meta.generator.seed` | integer, optional | at least 0 | no | a note of the generator |  |
 | `meta.generator.unverified` | array, optional | each: string, not empty | no | a note of the generator |  |
+| `meta.gpu_custom.based_on` | string, optional | not empty | no | a note of gpu.custom | a note of gpu.custom: set gpu.custom |
+| `meta.gpu_custom.chosen` | string, optional | `given`, `nearest` | no | a note of gpu.custom | a note of gpu.custom: set gpu.custom |
 | `meta.id` | string | not empty | indirectly | noise of navigator.connection and of the RTT and Downlink headers; pointer path and timing of the input tools of `untra mcp` | reads by code, not checked on a page |
 | `meta.machine.cpu_name` | string or null, optional | not empty | no | a note: Chrome shows no CPU model |  |
-| `meta.os.arch` | string | `x86_64`, `aarch64` | yes | navigator.platform on Linux; pixels of a canvas | reads by code, not checked on a page |
-| `meta.os.family` | string | `linux`, `windows` | yes | navigator.platform; text rendering | reads by code, not checked on a page |
+| `meta.os.arch` | string | `x86_64`, `aarch64` | yes | navigator.platform on Linux; pixels of a canvas | yes |
+| `meta.os.family` | string | `linux`, `windows` | yes | navigator.platform; text rendering | yes |
 | `meta.os.version` | string | not empty | no | a note |  |
 | `meta.revision` | string |  | no | CDP Browser.getVersion |  |
 | `meta.source` | string | `reference`, `generator`, `draft` | no | a note |  |
 | `meta.v8_version` | string |  | no | CDP Browser.getVersion |  |
-| `navigator.cookie_enabled` | boolean |  | yes | navigator.cookieEnabled | reads by code, not checked on a page |
-| `navigator.device_memory` | number | above 0 | yes | navigator.deviceMemory; Device-Memory | reads by code, not checked on a page |
-| `navigator.do_not_track` | string or null |  | yes | navigator.doNotTrack | reads by code, not checked on a page |
-| `navigator.hardware_concurrency` | integer | at least 1; 1 to 256 | yes | navigator.hardwareConcurrency | reads by code, not checked on a page |
+| `navigator.app_version` | string or null, optional |  | yes | navigator.appVersion | yes |
+| `navigator.cookie_enabled` | boolean |  | yes | navigator.cookieEnabled | yes |
+| `navigator.device_memory` | number | above 0 | yes | navigator.deviceMemory; Device-Memory | yes |
+| `navigator.do_not_track` | string or null |  | yes | navigator.doNotTrack; DNT | yes |
+| `navigator.global_privacy_control` | boolean, optional |  | yes | navigator.globalPrivacyControl; Sec-GPC | reads by code, not checked on a page |
+| `navigator.hardware_concurrency` | integer | at least 1; 1 to 256 | yes | navigator.hardwareConcurrency | yes |
 | `navigator.js_heap_size_limit` | integer, optional | at least 1 | yes | performance.memory.jsHeapSizeLimit | no: performance.memory is missing |
-| `navigator.max_touch_points` | integer | at least 0 | yes | navigator.maxTouchPoints | reads by code, not checked on a page |
-| `navigator.mime_types` | array | each: object, `description`, `suffixes`, `type` | yes | navigator.mimeTypes | reads by code, not checked on a page |
-| `navigator.pdf_viewer_enabled` | boolean |  | yes | navigator.pdfViewerEnabled | reads by code, not checked on a page |
-| `navigator.plugins` | array | each: object, `description`, `filename`, `name` | yes | navigator.plugins | reads by code, not checked on a page |
-| `navigator.product_sub` | string | not empty | yes | navigator.productSub | reads by code, not checked on a page |
-| `navigator.vendor` | string | not empty | yes | navigator.vendor | reads by code, not checked on a page |
-| `navigator.vendor_sub` | string |  | yes | navigator.vendorSub | reads by code, not checked on a page |
-| `navigator.webdriver` | boolean |  | yes | navigator.webdriver | reads by code, not checked on a page |
-| `net.accept_language` | string | not empty; ASCII characters of an HTTP header | yes | Accept-Language | reads by code, not checked on a page |
-| `net.client_hints.architecture` | string | not empty; characters of an HTTP header | yes | Sec-CH-UA-Arch; userAgentData.getHighEntropyValues | reads by code, not checked on a page |
-| `net.client_hints.bitness` | string | `32`, `64`; characters of an HTTP header | yes | Sec-CH-UA-Bitness; userAgentData.getHighEntropyValues | reads by code, not checked on a page |
-| `net.client_hints.mobile` | boolean |  | yes | Sec-CH-UA-Mobile; userAgentData.mobile | reads by code, not checked on a page |
-| `net.client_hints.model` | string | characters of an HTTP header | yes | Sec-CH-UA-Model; userAgentData.getHighEntropyValues | reads by code, not checked on a page |
-| `net.client_hints.platform` | string | not empty; characters of an HTTP header | yes | Sec-CH-UA-Platform; userAgentData.platform | reads by code, not checked on a page |
-| `net.client_hints.platform_version` | string | characters of an HTTP header | yes | Sec-CH-UA-Platform-Version; userAgentData.getHighEntropyValues | reads by code, not checked on a page |
-| `net.client_hints.wow64` | boolean |  | yes | Sec-CH-UA-WoW64; userAgentData.getHighEntropyValues | reads by code, not checked on a page |
+| `navigator.max_touch_points` | integer | at least 0 | yes | navigator.maxTouchPoints | yes |
+| `navigator.mime_types` | array | each: object, `description`, `suffixes`, `type` | yes | navigator.mimeTypes | yes |
+| `navigator.pdf_viewer_enabled` | boolean |  | yes | navigator.pdfViewerEnabled | yes |
+| `navigator.platform` | string or null, optional |  | yes | navigator.platform | yes |
+| `navigator.plugins` | array | each: object, `description`, `filename`, `name` | yes | navigator.plugins | yes |
+| `navigator.product_sub` | string | not empty | yes | navigator.productSub | yes |
+| `navigator.vendor` | string |  | yes | navigator.vendor | yes |
+| `navigator.vendor_sub` | string |  | yes | navigator.vendorSub | yes |
+| `navigator.webdriver` | boolean |  | yes | navigator.webdriver | yes |
+| `net.accept_language` | string | not empty; ASCII characters of an HTTP header | yes | Accept-Language | yes |
+| `net.client_hints.architecture` | string | characters of an HTTP header | yes | Sec-CH-UA-Arch; userAgentData.getHighEntropyValues | yes |
+| `net.client_hints.bitness` | string | characters of an HTTP header | yes | Sec-CH-UA-Bitness; userAgentData.getHighEntropyValues | yes |
+| `net.client_hints.brands` | array or null, optional | each: object, `brand`, `version`; characters of an HTTP header | yes | Sec-CH-UA; navigator.userAgentData.brands | yes |
+| `net.client_hints.full_version` | string or null, optional | characters of an HTTP header | yes | Sec-CH-UA-Full-Version; userAgentData.getHighEntropyValues | yes |
+| `net.client_hints.full_version_list` | array or null, optional | each: object, `brand`, `version`; characters of an HTTP header | yes | Sec-CH-UA-Full-Version-List; userAgentData.getHighEntropyValues | yes |
+| `net.client_hints.mobile` | boolean |  | yes | Sec-CH-UA-Mobile; userAgentData.mobile | yes |
+| `net.client_hints.model` | string | characters of an HTTP header | yes | Sec-CH-UA-Model; userAgentData.getHighEntropyValues | yes |
+| `net.client_hints.platform` | string | characters of an HTTP header | yes | Sec-CH-UA-Platform; userAgentData.platform | yes |
+| `net.client_hints.platform_version` | string | characters of an HTTP header | yes | Sec-CH-UA-Platform-Version; userAgentData.getHighEntropyValues | yes |
+| `net.client_hints.sent` | boolean or null, optional |  | yes | Sec-CH-UA*; navigator.userAgentData | yes |
+| `net.client_hints.wow64` | boolean |  | yes | Sec-CH-UA-WoW64; userAgentData.getHighEntropyValues | yes |
 | `net.header_order` | array | items: at least 1; each: string, not empty | yes | order of HTTP headers | not configurable yet; reads by code, not checked on a page |
 | `net.http2_profile` | string | not empty; that of the Chrome version | yes | HTTP/2 SETTINGS and frames | not configurable: HTTP/2 is that of the Chrome version of the program; reads by code, not checked on a page |
 | `net.server_padding` | integer or null | at least 0; at most 65535 | yes | TLS ClientHello | not configurable: it is a part of the TLS ClientHello, which is that of the Chrome version of the program; reads by code, not checked on a page |
 | `net.tls_profile` | string | not empty; that of the Chrome version | yes | TLS ClientHello | not configurable: the TLS handshake is that of the Chrome version of the program; reads by code, not checked on a page |
 | `net.trust_anchor_ids` | array | each: string; OIDs that fit a ClientHello | yes | TLS ClientHello | not configurable: it is a part of the TLS ClientHello, which is that of the Chrome version of the program; reads by code, not checked on a page |
-| `net.user_agent` | string | not empty; ASCII characters of an HTTP header | yes | User-Agent; navigator.userAgent | reads by code, not checked on a page |
+| `net.user_agent` | string | not empty; ASCII characters of an HTTP header | yes | User-Agent; navigator.userAgent | yes |
 | `schema` | integer | 4 | no | format of the file |  |
-| `screen.avail_height` | integer | at least 1 | yes | screen.availHeight | reads by code, not checked on a page |
-| `screen.avail_left` | integer |  | yes | screen.availLeft | reads by code, not checked on a page |
-| `screen.avail_top` | integer |  | yes | screen.availTop | reads by code, not checked on a page |
-| `screen.avail_width` | integer | at least 1 | yes | screen.availWidth | reads by code, not checked on a page |
-| `screen.color_depth` | integer | at least 1 | yes | screen.colorDepth | reads by code, not checked on a page |
-| `screen.device_pixel_ratio` | number | above 0; a finite number | yes | devicePixelRatio | reads by code, not checked on a page |
-| `screen.height` | integer | at least 1 | yes | screen.height | reads by code, not checked on a page |
-| `screen.orientation.angle` | integer | 0, 90, 180, 270 | yes | screen.orientation.angle | reads by code, not checked on a page |
-| `screen.orientation.type` | string | `landscape-primary`, `landscape-secondary`, `portrait-primary`, `portrait-secondary` | yes | screen.orientation.type | reads by code, not checked on a page |
-| `screen.refresh_rate` | number or null | above 0; a finite frame period | indirectly | rate of requestAnimationFrame; null: no frames | reads by code, not checked on a page |
-| `screen.scrollbar_thickness` | integer | at least 0 | indirectly | innerWidth minus documentElement.clientWidth | reads by code, not checked on a page |
-| `screen.width` | integer | at least 1 | yes | screen.width | reads by code, not checked on a page |
-| `screen.window.inner_height` | integer | at least 1 | yes | innerHeight | reads by code, not checked on a page |
-| `screen.window.inner_width` | integer | at least 1 | yes | innerWidth | reads by code, not checked on a page |
-| `screen.window.outer_height` | integer | at least 1 | yes | outerHeight | reads by code, not checked on a page |
-| `screen.window.outer_width` | integer | at least 1 | yes | outerWidth | reads by code, not checked on a page |
-| `screen.window.screen_x` | integer |  | yes | screenX | reads by code, not checked on a page |
-| `screen.window.screen_y` | integer |  | yes | screenY | reads by code, not checked on a page |
-| `storage.quota_bytes` | integer | at least 1 | yes | navigator.storage.estimate quota | reads by code, not checked on a page |
-| `storage.usage_bytes` | integer | at least 0 | yes | navigator.storage.estimate usage | reads by code, not checked on a page |
-| `system_colors.dark.highlight` | string, optional | not empty; a CSS color | yes | getComputedStyle, color Highlight | reads by code, not checked on a page |
-| `system_colors.dark.highlight_text` | string, optional | not empty; a CSS color | yes | getComputedStyle, color HighlightText | reads by code, not checked on a page |
-| `system_colors.light.highlight` | string, optional | not empty; a CSS color | yes | getComputedStyle, color Highlight | reads by code, not checked on a page |
-| `system_colors.light.highlight_text` | string, optional | not empty; a CSS color | yes | getComputedStyle, color HighlightText | reads by code, not checked on a page |
-| `theme_colors.dark.active_text` | string, optional | not empty; a CSS color | yes | getComputedStyle, color ActiveText | reads by code, not checked on a page |
-| `theme_colors.dark.button_face` | string, optional | not empty; a CSS color | yes | getComputedStyle, color ButtonFace | reads by code, not checked on a page |
-| `theme_colors.dark.gray_text` | string, optional | not empty; a CSS color | yes | getComputedStyle, color GrayText | reads by code, not checked on a page |
-| `theme_colors.dark.link_text` | string, optional | not empty; a CSS color | yes | getComputedStyle, color LinkText | reads by code, not checked on a page |
-| `theme_colors.dark.visited_text` | string, optional | not empty; a CSS color | yes | getComputedStyle, color VisitedText | reads by code, not checked on a page |
-| `theme_colors.light.active_text` | string, optional | not empty; a CSS color | yes | getComputedStyle, color ActiveText | reads by code, not checked on a page |
-| `theme_colors.light.button_face` | string, optional | not empty; a CSS color | yes | getComputedStyle, color ButtonFace | reads by code, not checked on a page |
-| `theme_colors.light.gray_text` | string, optional | not empty; a CSS color | yes | getComputedStyle, color GrayText | reads by code, not checked on a page |
-| `theme_colors.light.link_text` | string, optional | not empty; a CSS color | yes | getComputedStyle, color LinkText | reads by code, not checked on a page |
-| `theme_colors.light.visited_text` | string, optional | not empty; a CSS color | yes | getComputedStyle, color VisitedText | reads by code, not checked on a page |
+| `screen.avail_height` | integer | at least 1 | yes | screen.availHeight | yes |
+| `screen.avail_left` | integer |  | yes | screen.availLeft | yes |
+| `screen.avail_top` | integer |  | yes | screen.availTop | yes |
+| `screen.avail_width` | integer | at least 1 | yes | screen.availWidth | yes |
+| `screen.color_depth` | integer | at least 1 | yes | screen.colorDepth | yes |
+| `screen.device_pixel_ratio` | number | above 0; a finite number | yes | devicePixelRatio | yes |
+| `screen.height` | integer | at least 1 | yes | screen.height | yes |
+| `screen.orientation.angle` | integer | 0, 90, 180, 270 | yes | screen.orientation.angle | yes |
+| `screen.orientation.type` | string | `landscape-primary`, `landscape-secondary`, `portrait-primary`, `portrait-secondary` | yes | screen.orientation.type | yes |
+| `screen.refresh_rate` | number or null | above 0; a finite frame period | indirectly | rate of requestAnimationFrame; null: no frames | yes |
+| `screen.scrollbar_thickness` | integer | at least 0 | indirectly | innerWidth minus documentElement.clientWidth | yes |
+| `screen.width` | integer | at least 1 | yes | screen.width | yes |
+| `screen.window.inner_height` | integer | at least 1 | yes | innerHeight | yes |
+| `screen.window.inner_width` | integer | at least 1 | yes | innerWidth | yes |
+| `screen.window.outer_height` | integer | at least 1 | yes | outerHeight | yes |
+| `screen.window.outer_width` | integer | at least 1 | yes | outerWidth | yes |
+| `screen.window.screen_x` | integer |  | yes | screenX | yes |
+| `screen.window.screen_y` | integer |  | yes | screenY | yes |
+| `storage.quota_bytes` | integer | at least 1 | yes | navigator.storage.estimate quota | yes |
+| `storage.usage_bytes` | integer | at least 0 | yes | navigator.storage.estimate usage | yes |
+| `system_colors.dark.highlight` | string, optional | not empty; a CSS color | yes | getComputedStyle, color Highlight | yes |
+| `system_colors.dark.highlight_text` | string, optional | not empty; a CSS color | yes | getComputedStyle, color HighlightText | yes |
+| `system_colors.light.highlight` | string, optional | not empty; a CSS color | yes | getComputedStyle, color Highlight | yes |
+| `system_colors.light.highlight_text` | string, optional | not empty; a CSS color | yes | getComputedStyle, color HighlightText | yes |
+| `theme_colors.dark.active_text` | string, optional | not empty; a CSS color | yes | getComputedStyle, color ActiveText | yes |
+| `theme_colors.dark.button_face` | string, optional | not empty; a CSS color | yes | getComputedStyle, color ButtonFace | yes |
+| `theme_colors.dark.gray_text` | string, optional | not empty; a CSS color | yes | getComputedStyle, color GrayText | yes |
+| `theme_colors.dark.link_text` | string, optional | not empty; a CSS color | yes | getComputedStyle, color LinkText | yes |
+| `theme_colors.dark.visited_text` | string, optional | not empty; a CSS color | yes | getComputedStyle, color VisitedText | yes |
+| `theme_colors.light.active_text` | string, optional | not empty; a CSS color | yes | getComputedStyle, color ActiveText | yes |
+| `theme_colors.light.button_face` | string, optional | not empty; a CSS color | yes | getComputedStyle, color ButtonFace | yes |
+| `theme_colors.light.gray_text` | string, optional | not empty; a CSS color | yes | getComputedStyle, color GrayText | yes |
+| `theme_colors.light.link_text` | string, optional | not empty; a CSS color | yes | getComputedStyle, color LinkText | yes |
+| `theme_colors.light.visited_text` | string, optional | not empty; a CSS color | yes | getComputedStyle, color VisitedText | yes |
 | `timing.date_now_resolution_ms` | integer | at least 1 | indirectly | step of Date.now | no: the engine has its own constant |
 | `timing.performance_now_isolated_resolution_us` | integer | at least 1 | indirectly | step of performance.now | no: the engine has its own constant |
 | `timing.performance_now_resolution_us` | integer | at least 1 | indirectly | step of performance.now | no: the engine has its own constant |
 
-A site can see 163 fields. `untra profile set` changes and the engine reads 115 of them, 0 checked on a page.
-
+A site can see 182 fields. `untra profile set` changes and the engine reads 124 of them, 109 checked on a page.
+`navigator.oscpu` is not configurable: Chrome has no such property.

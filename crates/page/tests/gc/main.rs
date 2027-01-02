@@ -8,6 +8,7 @@ fn serial() -> std::sync::MutexGuard<'static, ()> {
     LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
+mod abort_timeout_gc;
 mod collections_gc;
 mod dom_coll_gc;
 mod dom_shadow_gc;

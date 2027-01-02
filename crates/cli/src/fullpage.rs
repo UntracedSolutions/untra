@@ -22,7 +22,7 @@ use untra_profile::agent::AgentOverride;
 use crate::IDLE_TASKS;
 use crate::show::Sight;
 use crate::netloader::{NameRedirect, NetLoader, TabLoader};
-use crate::pageop::{BindingRec, ConsoleBatch, FileChooser, LaterEvaluation, LaterTo, Life, LogRec, SettledRec, ThrownRec, Turn};
+use crate::pageop::{BindingRec, Bytes, ConsoleBatch, DownloadRec, FileChooser, LaterEvaluation, LaterTo, Life, LogRec, SettledRec, ThrownRec, Turn};
 
 /// Цикл событий после ввода: таймеры, наблюдатели, навигация, начатая страницей.
 const INPUT_SETTLE: Duration = Duration::from_millis(300);
@@ -127,6 +127,12 @@ pub struct FullPage {
     left_document: Option<u64>,
     /// Запросы страницы на новые вкладки, ещё не отданные владельцу вкладок ([`PageBackend::take_tab_requests`]).
     popups: std::collections::VecDeque<untra_page::RequestedNavigation>,
+    /// Загрузки ушедших документов, ещё не отданные ([`FullPage::take_downloads`]).
+    downloads: Vec<untra_page::RequestedDownload>,
+    /// Отданные тела `blob:` по номерам, пока их не дочитали ([`FullPage::read_download`]); переживают смену документа.
+    bodies: BTreeMap<u64, untra_page::DownloadBody>,
+    /// Номер последнего тела.
+    last_body: u64,
     /// Следующая навигация без ответа (ошибка сети, срок) оставляет прежнюю страницу (`gate.rs`): так — у инструментов
     /// MCP; клиент CDP получает пустой документ на месте страницы ошибки Chrome.
     keep_page: bool,
@@ -606,6 +612,9 @@ impl FullPage {
             activity_base: 0,
             left_document: None,
             popups: Default::default(),
+            downloads: Vec::new(),
+            bodies: BTreeMap::new(),
+            last_body: 0,
             keep_page: false,
             dialogs: Rc::default(),
             hears_dialogs: false,
@@ -955,6 +964,51 @@ impl FullPage {
             page.run_until_idle(RunLimits { max_tasks: IDLE_TASKS, max_time: Duration::from_millis(50) });
         }
         page.take_requested_navigation()
+    }
+
+    /// Загрузки, запрошенные страницей вкладки с прошлого вызова, по порядку, вместе с загрузками ушедших документов.
+    pub fn take_downloads(&mut self) -> Vec<DownloadRec> {
+        let mut all = std::mem::take(&mut self.downloads);
+        if let Some(p) = self.page.as_mut() {
+            all.extend(p.take_requested_downloads());
+        }
+        all.into_iter()
+            .map(|d| {
+                let blob = match d.source {
+                    untra_page::DownloadSource::Blob(Some(body)) => {
+                        self.last_body += 1;
+                        let mime = body.content_type().to_string();
+                        self.bodies.insert(self.last_body, body);
+                        Some((self.last_body, mime))
+                    }
+                    _ => None,
+                };
+                DownloadRec {
+                    url: d.url,
+                    name: d.suggested_name,
+                    frame: d.frame.get(),
+                    initiator_url: d.initiator_url,
+                    referrer: d.referrer,
+                    user_activation: d.user_activation,
+                    blob,
+                }
+            })
+            .collect()
+    }
+
+    /// Следующий кусок тела `id`; `true` — последний. После него и после ошибки тела больше нет.
+    pub fn read_download(&mut self, id: u64) -> Result<(Bytes, bool), String> {
+        let body = self.bodies.get_mut(&id).ok_or("no such download body")?;
+        let mut out = Vec::new();
+        let r = body.fill(&mut out, DOWNLOAD_CHUNK);
+        if !matches!(r, Ok(false)) {
+            self.bodies.remove(&id);
+        }
+        r.map(|end| (Bytes(out), end)).map_err(|e| format!("blob read failed: {e:?}"))
+    }
+
+    pub fn drop_download(&mut self, id: u64) {
+        self.bodies.remove(&id);
     }
 
     /// `Page.createIsolatedWorld` для кадра `frame` (`FrameId::get`): номер контекста.
@@ -1402,6 +1456,9 @@ pub(crate) fn retire_page(old: Page) {
     retire_page_with(old, |_| ())
 }
 
+/// Кусок тела загрузки за одну команду странице.
+const DOWNLOAD_CHUNK: usize = 1 << 20;
+
 /// [`retire_page`]; `drain` забирает журналы после `unload`, пока страница жива.
 pub(crate) fn retire_page_with(mut old: Page, drain: impl FnOnce(&mut Page)) {
     old.dispatch_unload();
@@ -1712,11 +1769,11 @@ impl FullPage {
         }
         let on = On { context: self.main_context(), runtime: !self.runtime_sessions.is_empty(), log: !self.log_sessions.is_empty() };
         let (mut seen, taken, tap) = (self.seen, self.turns_taken, self.tap.clone());
-        let left = Rc::new(RefCell::new((0, Vec::new(), None)));
+        let left = Rc::new(RefCell::new((0, Vec::new(), None, Vec::new())));
         let gone = left.clone();
         let console = self.console_reader.clone();
         let away = move |old: Page| {
-            let mut turns = Vec::new();
+            let (mut turns, mut downloads) = (Vec::new(), Vec::new());
             let (activity, document) = (old.activity(), old.document_id());
             tap.leave(|| {
                 retire_page_with(old, |p| {
@@ -1728,6 +1785,7 @@ impl FullPage {
                     if !taken {
                         return;
                     }
+                    downloads = p.take_requested_downloads();
                     loop {
                         let cut = p.take_turn();
                         let last = cut.is_none();
@@ -1740,7 +1798,7 @@ impl FullPage {
                     }
                 })
             });
-            gone.replace((activity, turns, Some(document)));
+            gone.replace((activity, turns, Some(document), downloads));
         };
         let (opts, automation) = (self.options(), self.automation.clone());
         let passed = crate::gate::pass(self.page.take(), away, opts, url.scheme() == "about", keep, |opts| load(opts, automation));
@@ -1751,7 +1809,8 @@ impl FullPage {
                 false => format!("{}{}", untra_mcp::PAGE_KEPT, describe(&e)),
             }));
         }
-        let (activity, turns, document) = left.take();
+        let (activity, turns, document, downloads) = left.take();
+        self.downloads.extend(downloads);
         self.activity_base += activity;
         self.left_document = document.or(self.left_document);
         self.turns.iter_mut().for_each(|(_, t)| t.retired = true);
@@ -2107,6 +2166,8 @@ impl PageBackend for FullPage {
         self.actor = None;
         self.history = TabHistory::default();
         self.popups.clear();
+        self.downloads.clear();
+        self.bodies.clear();
         self.dialogs.take();
         let page = self.page.take();
         self.tap.leave(|| page.map(drop)).is_some()

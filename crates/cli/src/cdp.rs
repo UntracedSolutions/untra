@@ -255,8 +255,11 @@ fn run(
         backend.set_show(s.hub().clone());
     }
     let on_exit = crate::mcp::once({
-        let (engine, client, ready) = (engine.clone(), client, serve.ready_path());
+        let (engine, client, ready, downloads) = (engine.clone(), client, serve.ready_path(), Arc::downgrade(&backend));
         move || {
+            if let Some(b) = downloads.upgrade() {
+                b.stop_downloads();
+            }
             if let Some(p) = &ready {
                 crate::cdpserve::remove_ready_if_own(p);
             }

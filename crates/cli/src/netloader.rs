@@ -10,7 +10,7 @@ use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll, Waker};
 use std::thread::JoinHandle;
 use untra_net::{
-    Client, ClientBuilder, Credentials, DocumentScope, FetchRequest, FetchResponse, FrameDestination, Nested, NetError,
+    BodyStream, Client, ClientBuilder, Credentials, DocumentScope, FetchRequest, FetchResponse, FetchStream, FrameDestination, Nested, NetError,
     ReferrerPolicy, Subresource, cookies::PartitionNonce,
 };
 use untra_page::{
@@ -334,8 +334,18 @@ impl NetLoader {
         Arc::new(NetCookies { client: self.client.clone(), handle: self.handle.clone(), opaque_top: self.opaque_top, ancestors: Vec::new() })
     }
 
+    /// Запрос загрузки по ссылке: уходит сразу, ответ (заголовки) — в канал. Загрузчик он не держит: с остановкой сети или
+    /// отменой запроса канал закрывается.
+    pub(crate) fn request_download(&self, request: FetchRequest) -> (std::sync::mpsc::Receiver<Result<FetchStream, NetError>>, tokio::task::AbortHandle) {
+        let (tx, rx) = std::sync::mpsc::channel();
+        let client = self.client.clone();
+        let task = self.handle.spawn(async move {
+            let _ = tx.send(client.fetch_stream(request).await);
+        });
+        (rx, task.abort_handle())
+    }
+
     /// Рантайм потока сети.
-    #[cfg(unix)]
     pub(crate) fn handle(&self) -> &tokio::runtime::Handle {
         &self.handle
     }
@@ -433,30 +443,179 @@ impl Drop for NetLoader {
     }
 }
 
-/// Имя файла загрузки, как `net::GetSuggestedFilename`/`HttpContentDisposition`: `filename*` (RFC 5987, UTF-8 или
-/// ISO-8859-1) главнее `filename`; без обоих — последний сегмент пути адреса (у `data:` имени в адресе нет). Очистка — [`safe_filename`].
+/// [`link_filename`] без атрибута и типа.
 pub(crate) fn suggested_filename(disposition: Option<&str>, url: &str) -> String {
+    link_filename(disposition, None, url, None)
+}
+
+/// Имя из адреса без очистки (`GetFileNameFromURL`, `net/base/filename_util_internal.cc:119`): последний сегмент пути до `;`
+/// (`DoExtractFileName`, `url_parse.cc:722`) с раскрытыми `%XX`; у `data:` и `about:` его нет.
+fn url_filename(url: &str) -> String {
+    if url.split_once(':').is_some_and(|(s, _)| s.eq_ignore_ascii_case("data") || s.eq_ignore_ascii_case("about")) {
+        return String::new();
+    }
+    let path = url.split(['?', '#']).next().unwrap_or("");
+    let segment = path.rsplit(['/', '\\']).next().unwrap_or("").split(';').next().unwrap_or("");
+    let b = segment.as_bytes();
+    let hex = |i: usize| b.get(i).and_then(|c| char::from(*c).to_digit(16));
+    let (mut out, mut i) = (Vec::with_capacity(b.len()), 0);
+    while i < b.len() {
+        match (b[i], hex(i + 1), hex(i + 2)) {
+            (b'%', Some(h), Some(l)) => {
+                out.push((h * 16 + l) as u8);
+                i += 3;
+            }
+            (c, ..) => {
+                out.push(c);
+                i += 1;
+            }
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+/// Имя из `Content-Disposition` без очистки; пустое — не имя.
+fn disposition_filename(disposition: &str) -> Option<String> {
     let mut plain = None;
     let mut ext = None;
-    for (name, value) in disposition.map(disposition_params).unwrap_or_default() {
+    for (name, value) in disposition_params(disposition) {
         match name.as_str() {
             "filename*" if ext.is_none() => ext = decode_ext_value(&value),
             "filename" if plain.is_none() => plain = Some(value),
             _ => {}
         }
     }
-    let name = ext.or(plain).filter(|n| !n.trim().is_empty()).unwrap_or_else(|| match url.get(..5) {
-        Some(s) if s.eq_ignore_ascii_case("data:") => String::new(),
-        _ => url.split(['?', '#']).next().unwrap_or("").rsplit('/').next().unwrap_or("").to_string(),
-    });
-    safe_filename(&name)
+    ext.or(plain).filter(|n| !n.trim().is_empty())
 }
+
+/// Имя файла загрузки, как `net::GetSuggestedFilename` на Windows с умолчанием `download` (`GetSuggestedFilenameImpl`,
+/// `net/base/filename_util_internal.cc:227`): `filename*` (RFC 5987, UTF-8 или ISO-8859-1) или `filename` из
+/// `Content-Disposition`, без них атрибут `download`, затем адрес. Имени без расширения его даёт тип, имени из адреса с `?`
+/// тип расширение меняет; имя из `Content-Disposition` по типу не правится. Пустой тип — `text/plain` (съёмка 157); `None` —
+/// ответа или типа нет.
+pub(crate) fn link_filename(disposition: Option<&str>, download: Option<&str>, url: &str, mime: Option<&str>) -> String {
+    if let Some(name) = disposition.and_then(disposition_filename) {
+        return safe_filename(&name, None, false);
+    }
+    if let Some(name) = download.filter(|n| !n.is_empty()) {
+        return safe_filename(name, mime, false);
+    }
+    let query = url.split('#').next().is_some_and(|u| u.contains('?'));
+    safe_filename(&url_filename(url), mime, query)
+}
+
+/// Начало расширения — место точки (`ExtensionSeparatorPosition`, `base/files/file_path.cc:155`): `.tar.gz` — одно расширение.
+fn extension_dot(name: &str) -> Option<usize> {
+    const DOUBLE: [&str; 9] = ["bz", "bz2", "gz", "lz", "lzma", "lzo", "xz", "z", "zst"];
+    let last = name.rfind('.')?;
+    let Some(dot) = name[..last].rfind('.') else { return Some(last) };
+    let double = DOUBLE.iter().any(|e| name[last + 1..].eq_ignore_ascii_case(e)) && (1..=4).contains(&name[dot + 1..last].encode_utf16().count());
+    Some(if double || name[dot + 1..].eq_ignore_ascii_case("user.js") { dot } else { last })
+}
+
+/// Расширение `current` имени, каким его оставляет Chrome: по типу `mime` (`GetCorrectedExtensionUnsafe`,
+/// `filename_util_internal.cc:30`) — у имени без расширения или при `overwrite`; расширения, которые исполняет или скрывает
+/// оболочка Windows, — `download` (`EnsureSafeExtension`, там же, `:195`).
+fn safe_extension<'a>(current: &'a str, mime: Option<&str>, overwrite: bool) -> &'a str {
+    let mut ext = current;
+    if let Some(mime) = mime.filter(|_| current.is_empty() || overwrite) {
+        let essence = mime.split(';').next().unwrap_or("").trim().to_ascii_lowercase();
+        let essence = if essence.contains('/') { essence.as_str() } else { "text/plain" };
+        let mut all = EXTENSIONS.iter().filter(|(m, _)| *m == essence).flat_map(|(_, list)| list.split(',')).peekable();
+        if let Some(&preferred) = all.peek() {
+            let last = current.rsplit('.').next().unwrap_or("");
+            if !all.any(|e| e == current || e == last) {
+                ext = preferred;
+            }
+        }
+    }
+    let lower = ext.to_ascii_lowercase();
+    if matches!(lower.as_str(), "local" | "lnk" | "scf" | "url") || (lower.starts_with('{') && lower.ends_with('}')) { "download" } else { ext }
+}
+
+/// Расширения типов, у типа первое — предпочтительное: `kPrimaryMappings`, затем `kSecondaryMappings`
+/// (`net/base/mime_util.cc:169`, Chromium 157). `application/octet-stream` здесь нет: предпочтительного у него нет, и
+/// расширение имени не меняется. Copyright The Chromium Authors, BSD.
+const EXTENSIONS: &[(&str, &str)] = &[
+    ("video/webm", "webm"),
+    ("audio/mpeg", "mp3"),
+    ("application/wasm", "wasm"),
+    ("application/x-chrome-extension", "crx"),
+    ("application/xhtml+xml", "xhtml,xht,xhtm"),
+    ("audio/flac", "flac"),
+    ("audio/matroska", "mka"),
+    ("audio/mp3", "mp3"),
+    ("audio/ogg", "ogg,oga,opus"),
+    ("audio/wav", "wav"),
+    ("audio/webm", "webm"),
+    ("audio/x-m4a", "m4a"),
+    ("image/avif", "avif"),
+    ("image/gif", "gif"),
+    ("image/jpeg", "jpeg,jpg,jpe"),
+    ("image/jxl", "jxl"),
+    ("image/png", "png"),
+    ("image/apng", "png,apng"),
+    ("image/svg+xml", "svg,svgz"),
+    ("image/webp", "webp"),
+    ("multipart/related", "mht,mhtml"),
+    ("text/css", "css"),
+    ("text/html", "html,htm,shtml,shtm"),
+    ("text/javascript", "js,mjs"),
+    ("text/xml", "xml"),
+    ("video/matroska", "mkv"),
+    ("video/mp4", "mp4,m4v"),
+    ("video/ogg", "ogv,ogm"),
+    ("text/csv", "csv"),
+    ("image/x-icon", "ico"),
+    ("application/epub+zip", "epub"),
+    ("application/font-woff", "woff"),
+    ("application/gzip", "gz,tgz"),
+    ("application/javascript", "js"),
+    ("application/json", "json"),
+    ("application/msword", "doc,dot"),
+    ("application/pdf", "pdf"),
+    ("application/pkcs7-mime", "p7m,p7c,p7z"),
+    ("application/pkcs7-signature", "p7s"),
+    ("application/postscript", "ps,eps,ai"),
+    ("application/rdf+xml", "rdf"),
+    ("application/rss+xml", "rss"),
+    ("application/rtf", "rtf"),
+    ("application/vnd.android.package-archive", "apk"),
+    ("application/vnd.mozilla.xul+xml", "xul"),
+    ("application/vnd.ms-excel", "xls"),
+    ("application/vnd.ms-powerpoint", "ppt"),
+    ("application/vnd.openxmlformats-officedocument.presentationml.presentation", "pptx"),
+    ("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "xlsx"),
+    ("application/vnd.openxmlformats-officedocument.wordprocessingml.document", "docx"),
+    ("application/x-gzip", "gz,tgz"),
+    ("application/x-mpegurl", "m3u8"),
+    ("application/x-shockwave-flash", "swf,swl"),
+    ("application/x-tar", "tar"),
+    ("application/x-x509-ca-cert", "cer,crt"),
+    ("application/zip", "zip"),
+    ("audio/webm", "weba"),
+    ("image/bmp", "bmp"),
+    ("image/jpeg", "jfif,pjpeg,pjp"),
+    ("image/tiff", "tiff,tif"),
+    ("image/vnd.microsoft.icon", "ico"),
+    ("image/x-png", "png"),
+    ("image/x-xbitmap", "xbm"),
+    ("message/rfc822", "eml"),
+    ("text/calendar", "ics"),
+    ("text/html", "ehtml"),
+    ("text/markdown", "md"),
+    ("text/plain", "txt,text"),
+    ("text/vtt", "vtt"),
+    ("text/x-sh", "sh"),
+    ("text/xml", "xsl,xbl,xslt"),
+    ("video/mpeg", "mpeg,mpg,mpe"),
+];
 
 /// Имя файла, безопасное для каталога загрузки: `net::GenerateFileName` Chrome 157 на Windows —
 /// `SanitizeGeneratedFileName` (`filename_util_internal.cc:79`), `ReplaceIllegalCharactersInPath`
-/// (`base/i18n/file_util_icu.cc:190`) и приставка `_` у занятых имён (`IsReservedNameOnWindows`,
+/// (`base/i18n/file_util_icu.cc:190`), расширение ([`safe_extension`]) и приставка `_` у занятых имён (`IsReservedNameOnWindows`,
 /// `base/files/file_util.cc:537`). Copyright The Chromium Authors, BSD.
-fn safe_filename(name: &str) -> String {
+fn safe_filename(name: &str, mime: Option<&str>, mut overwrite: bool) -> String {
     let kept = name.trim_end_matches([' ', '.']).trim_end();
     let mut s = String::new();
     if !kept.is_empty() {
@@ -465,10 +624,11 @@ fn safe_filename(name: &str) -> String {
         s = s.trim_matches('.').replace(['/', '\\'], "_");
     }
     if s.chars().all(|c| c == '-' || c == '_') {
-        return "download".into();
+        s = "download".into();
+        overwrite = false;
     }
     let last = s.chars().count() - 1;
-    let s: String = s
+    let mut s: String = s
         .chars()
         .enumerate()
         .map(|(i, c)| {
@@ -476,6 +636,12 @@ fn safe_filename(name: &str) -> String {
             if end || illegal_in_filename(c) { '_' } else { c }
         })
         .collect();
+    let dot = extension_dot(&s).unwrap_or(s.len());
+    let current = s.get(dot + 1..).unwrap_or("");
+    let ext = safe_extension(current, mime, overwrite);
+    if ext != current {
+        s = format!("{}.{ext}", &s[..dot]);
+    }
     let lower = s.to_ascii_lowercase();
     let lower = lower.trim_end_matches([' ', '.']);
     let stem = lower.split_once('.').map_or(lower, |(stem, _)| stem);
@@ -593,6 +759,57 @@ pub(crate) fn error_message(e: &NetError) -> String {
 /// (`net::ERR_…: пояснение`): CDP берёт имя, MCP, `fetch` и `run` показывают всё. Без отката на прямое соединение.
 pub(crate) fn load_error(e: &NetError) -> LoadError {
     LoadError(crate::proxy::scrub(error_message(e), &[]))
+}
+
+/// Часть идущей загрузки — пишущему потоку.
+pub(crate) enum DownloadPiece {
+    Bytes(Vec<u8>),
+    /// Пора сообщить, сколько принято.
+    Progress,
+    /// Тело принято целиком.
+    End,
+}
+
+/// Как часто сообщается принятое.
+const DOWNLOAD_PROGRESS: std::time::Duration = std::time::Duration::from_millis(500);
+
+/// Тело загрузки по частям: следующая читается, когда прошлую забрали, срока у тела нет. Канал закрыт без
+/// [`DownloadPiece::End`] — тело оборвалось, приём отменён или сеть остановлена.
+pub(crate) fn stream_download(handle: &tokio::runtime::Handle, mut body: BodyStream) -> (tokio::sync::mpsc::Receiver<DownloadPiece>, tokio::task::AbortHandle) {
+    let (tx, rx) = tokio::sync::mpsc::channel(1);
+    let task = handle.spawn(async move {
+        // Когда сообщить принятое; `None` — нового нет.
+        let mut due: Option<tokio::time::Instant> = None;
+        loop {
+            let next = match due {
+                Some(at) => tokio::time::timeout_at(at, body.next()).await.ok(),
+                None => Some(body.next().await),
+            };
+            match next {
+                Some(Some(Ok(bytes))) => {
+                    if tx.send(DownloadPiece::Bytes(bytes)).await.is_err() {
+                        return;
+                    }
+                    let now = tokio::time::Instant::now();
+                    // Сплошной поток срока ожидания не истекает: проверка — и после части.
+                    if now < *due.get_or_insert(now + DOWNLOAD_PROGRESS) {
+                        continue;
+                    }
+                }
+                Some(Some(Err(e))) => return eprintln!("untra: download: {}", load_error(&e).0),
+                Some(None) => {
+                    let _ = tx.send(DownloadPiece::End).await;
+                    return;
+                }
+                None => {}
+            }
+            due = None;
+            if tx.send(DownloadPiece::Progress).await.is_err() {
+                return;
+            }
+        }
+    });
+    (rx, task.abort_handle())
 }
 
 /// Ответ клиента — ответ страницы.
@@ -1568,12 +1785,15 @@ pub(crate) mod tests {
 
     #[test]
     fn hostile_download_names() {
-        let f = |n: &str| safe_filename(n);
+        let f = |n: &str| safe_filename(n, None, false);
         for (name, safe) in [
             ("..", "download"), ("", "download"), ("/", "download"), ("\\", "download"), ("...", "download"),
             ("C:x.dll", "C_x.dll"), ("..\\..\\x", "_.._x"), ("/etc/passwd", "_etc_passwd"),
             ("CON", "_CON"), ("nul.tar.gz", "_nul.tar.gz"), ("com1.txt", "_com1.txt"), ("desktop.ini", "_desktop.ini"),
             ("a<b>c|d?e*f\"g\u{1}h", "a_b_c_d_e_f_g_h"), ("x.txt. .", "x.txt___"), ("~a", "_a"), (".bashrc", "bashrc"), ("com10", "com10"),
+            // `IsShellIntegratedExtension` (`filename_util_internal.cc:155`).
+            ("a.lnk", "a.download"), ("a.URL", "a.download"), ("a.scf", "a.download"), ("x.exe.local", "x.exe.download"), ("a.{0b-c}", "a.download"),
+            ("CON.lnk", "_CON.download"), ("a.lnk.txt", "a.lnk.txt"), ("lnk", "lnk"), ("a.lnk ", "a.lnk_"),
         ] {
             assert_eq!(f(name), safe, "{name:?}");
         }
@@ -1588,8 +1808,67 @@ pub(crate) mod tests {
         assert_eq!(f("attachment; filename=\"old.bin\"; filename*=UTF-8''%D0%B0%20b.bin"), "а b.bin");
         assert_eq!(f("attachment; filename*=iso-8859-1''%E9.txt"), "é.txt");
         assert_eq!(f("attachment; filename=\"../a/b.bin\""), "_a_b.bin");
+        assert_eq!(f("attachment; filename=\"x.lnk\""), "x.download");
+        assert_eq!(f("attachment; filename*=UTF-8''..%2F..%2Fx.Url"), "_.._x.download");
         assert_eq!(f("attachment"), "path.bin");
-        assert_eq!(suggested_filename(None, "http://h/dl"), "dl");
+        for (url, name) in [
+            ("http://h/dl", "dl"), ("http://h/", "download"), ("about:blank", "download"), ("http://h/a%20b.txt", "a b.txt"),
+            ("http://h/%D0%B0.txt", "а.txt"), ("http://h/a.txt;v=1", "a.txt"), ("http://h/100%.txt", "100%.txt"), ("http://h/a%2", "a%2"),
+            ("http://h/%2e%2e%2fx", "_x"), ("http://h/%2E%2E%5C%2e%2e%5cx", "_.._x"), ("http://h/a%00b", "a_b"), ("http://h/%2fetc%2fpasswd", "_etc_passwd"),
+        ] {
+            assert_eq!(suggested_filename(None, url), name, "{url}");
+        }
+    }
+
+    #[test]
+    fn link_filename_like_chrome() {
+        let blob = "blob:http://h/0a1b2c3d-0000-4000-8000-000000000000";
+        for (download, url, mime, name) in [
+            (Some("../a/b:c*?.txt"), "data:,x", Some(""), "_a_b_c__.txt"),
+            (None, "data:text/csv,x", Some("text/csv"), "download.csv"),
+            (None, blob, Some(""), "0a1b2c3d-0000-4000-8000-000000000000.txt"),
+            (Some("a"), blob, Some("Application/JSON;v=1"), "a.json"),
+            (Some("c"), blob, Some("application/x-unknown-thing"), "c"),
+            (Some("c"), blob, Some("application/octet-stream"), "c"),
+            (Some("d.txt"), blob, Some("application/json"), "d.txt"),
+            (Some("n"), blob, None, "n"),
+        ] {
+            assert_eq!(link_filename(None, download, url, mime), name);
+        }
+        // Ответ http: имя из `Content-Disposition` сильнее атрибута (съёмка 157), без имени в нём — атрибут, затем адрес.
+        let http = |disposition, download| link_filename(disposition, download, "http://h/dir/path?x=1", Some("text/plain"));
+        assert_eq!(http(Some("attachment; filename=\"header.bin\""), Some("attr.bin")), "header.bin");
+        // Имя из `Content-Disposition` расширения по типу не получает (`filename_util_internal.cc:296-302`).
+        assert_eq!(http(Some("attachment; filename=\"../h\""), Some("attr.bin")), "_h");
+        assert_eq!(http(Some("attachment"), Some("attr.bin")), "attr.bin");
+        assert_eq!(http(Some("attachment; filename=\"\""), Some("attr.bin")), "attr.bin");
+        assert_eq!(http(Some("attachment"), None), "path.txt");
+        assert_eq!(http(None, None), "path.txt");
+        assert_eq!(http(None, Some("a.php")), "a.php");
+    }
+
+    /// Адрес с `?`, в том числе пустым: расширение меняется по типу (`filename_util_internal.cc:146, 295`).
+    #[test]
+    fn query_url_takes_the_extension_of_the_type() {
+        for (file, mime, name) in [
+            ("a.php?", "application/pdf", "a.pdf"),
+            ("a.php?x=1", "text/html; charset=utf-8", "a.html"),
+            ("a.php", "application/pdf", "a.php"),
+            ("a.php#?", "application/pdf", "a.php"),
+            ("a.jpg?", "image/jpeg", "a.jpg"),
+            ("a.pjp?", "image/jpeg", "a.pjp"),
+            ("a.JPG?", "image/jpeg", "a.jpeg"),
+            ("a.tar.gz?", "application/gzip", "a.tar.gz"),
+            ("a.tar.gz?", "application/zip", "a.zip"),
+            ("a.b.php?", "application/zip", "a.b.zip"),
+            ("a.user.js?", "text/plain", "a.txt"),
+            ("a.php?", "application/octet-stream", "a.php"),
+            ("a.php?", "application/x-unknown-thing", "a.php"),
+            ("a.lnk?", "application/octet-stream", "a.download"),
+            ("?x", "application/pdf", "download.pdf"),
+        ] {
+            assert_eq!(link_filename(None, None, &format!("http://h/{file}"), Some(mime)), name, "{file} {mime}");
+        }
     }
 
     /// Текст отказа прокси содержит URL прокси с паролем: имя ошибки Chrome сохраняется, пароль — нет.
@@ -1782,6 +2061,7 @@ pub(crate) mod tests {
             ancestors: Vec::new(),
             user_activation: false,
             body_from_history: false,
+            downloads_sandboxed: false,
             cache: Default::default(),
             client_hints: None,
         };
@@ -1833,6 +2113,7 @@ pub(crate) mod tests {
                 ancestors: Vec::new(),
                 user_activation: false,
                 body_from_history: false,
+                downloads_sandboxed: false,
                 cache: Default::default(),
                 client_hints: None,
             };
@@ -1913,6 +2194,7 @@ pub(crate) mod tests {
             ancestors: vec!["http://localhost:1".into()],
             user_activation: false,
             body_from_history: false,
+            downloads_sandboxed: false,
             cache: Default::default(),
             client_hints: None,
         }

@@ -185,6 +185,10 @@ pub struct Request {
     /// `Content-Type` ставит браузер, а не рендерер, и место у него другое (`navigation_request.cc:2117-2132`). У отправки
     /// формы, `location.reload()` и `history.go(0)` — `false`.
     pub body_from_history: bool,
+    /// Навигация кадра, которой песочница запрещает загрузку по ответу (Chromium
+    /// `NavigationDownloadType::kSandbox`): ответ-вложение не скачивается, `Page.downloadWillBegin` нет.
+    /// Флаги — на начало навигации; у прочих запросов — `false`.
+    pub downloads_sandboxed: bool,
     /// Режим кэша загрузки (вид перезагрузки навигации); у подресурсов — [`CacheMode::Default`].
     pub cache: CacheMode,
     /// Клиентские подсказки по политике разрешений документа (ADR 120): у навигации кадра и
@@ -237,6 +241,7 @@ impl Request {
             ancestors: Vec::new(),
             user_activation: false,
             body_from_history: false,
+            downloads_sandboxed: false,
             cache: CacheMode::Default,
             client_hints: None,
         }

@@ -40,7 +40,7 @@ use crate::{
     document_cookie::{self, DocumentScope},
     guard::{Forbidden, Guard, GuardResolver, ResolveOverride, overrides_by_port},
     header_map,
-    headers::{self, BodyType, HintPlace, NavHeaders, OrderLayer, SubresourceHeaders, Wire},
+    headers::{self, BodyType, DownloadHeaders, HintPlace, NavHeaders, OrderLayer, SubresourceHeaders, Wire},
     hsts,
     navigation::{FrameHop, NavigationState},
     nested::NestedState,
@@ -162,6 +162,7 @@ impl ClientBuilder {
         let subresource =
             SubresourceHeaders::new(&self.profile, &nav.navigation, &nav.subresource, streams)?;
         let navigation = NavHeaders::new(&self.profile, &nav.navigation, &nav.subresource, streams)?;
+        let download = DownloadHeaders::new(&self.profile, &nav.navigation, &nav.subresource, streams)?;
         let wire = navigation.wire();
         let websocket = WsHeaders::new(&self.profile, &nav.navigation, &nav.subresource, &nav.websocket)?;
 
@@ -312,6 +313,7 @@ impl ClientBuilder {
             nav_hints: navigation.hints_available(None),
             sub_hints: subresource.hints_available(None),
             navigation,
+            download,
             subresource,
             hints,
             hsts,
@@ -373,6 +375,8 @@ pub struct Client {
     os: OsFamily,
     /// Заголовки навигации верхнего уровня и кадра.
     navigation: NavHeaders,
+    /// Заголовки загрузки по ссылке.
+    download: DownloadHeaders,
     subresource: SubresourceHeaders,
     /// Подсказки со значением в профиле: навигации и подресурса.
     nav_hints: HintSet,
@@ -659,7 +663,8 @@ impl Client {
     /// заголовки итогового ответа (после редиректов); тело — по кускам через
     /// [`BodyStream`]. Срок ([`ClientBuilder::timeout`]) действует до заголовков;
     /// тело читается без общего срока (потребитель может ждать сколько нужно).
-    /// Предел `max_body_bytes` действует на сумму кусков. Противодавление:
+    /// Предел `max_body_bytes` действует на сумму кусков. На загрузку
+    /// ([`FetchRequest::download`]) не действуют ни срок, ни предел. Противодавление:
     /// канал на [`STREAM_CHUNKS`] кусков; пока он полон, из сокета не читают.
     /// Сброс [`BodyStream`] закрывает соединение (HTTP/1.x) или сбрасывает
     /// поток (HTTP/2). Ответ пишется в HTTP-кэш по мере чтения: запись — при чистом
@@ -671,7 +676,9 @@ impl Client {
 
     /// [`Client::fetch_stream`] с наблюдателем звеньев запроса.
     pub async fn fetch_stream_observed(&self, req: FetchRequest, observer: Option<Arc<dyn Observer>>) -> Result<FetchStream, NetError> {
-        let result = match self.timeout {
+        // Файл бывает любого размера и идёт сколько угодно: у загрузки нет ни срока, ни предела.
+        let bounded = !matches!(req.kind, RequestKind::Download);
+        let result = match self.timeout.filter(|_| bounded) {
             Some(d) => tokio::time::timeout(d, self.head(req, observer))
                 .await
                 .unwrap_or(Err(NetError::Timeout)),
@@ -680,7 +687,7 @@ impl Client {
         self.save_dirty_cookies();
         let st = result?;
         let (tx, rx) = tokio::sync::mpsc::channel(STREAM_CHUNKS);
-        let limit = self.max_body_bytes;
+        let limit = self.max_body_bytes.filter(|_| bounded);
         let end = Arc::new(std::sync::atomic::AtomicU64::new(crate::NO_END));
         let encoded = st.transfer.encoded_body_size.filter(|_| st.from_cache);
         match st.body {
@@ -729,15 +736,18 @@ impl Client {
             RequestKind::Subresource(s) if subresource::worker_main_script(s) => crate::agent::worker_script(req.extra_headers, agent),
             RequestKind::Subresource(s) => crate::agent::blink(s, req.extra_headers, agent),
             RequestKind::Navigate | RequestKind::Nested(_) => crate::agent::browser(req.extra_headers, agent),
+            // Заголовки сессии загрузка не получает: `DownloadURL` зовёт только `ApplyNetworkOverridesForDownload`
+            // (`render_frame_host_impl.cc:8074`). Её `User-Agent` и `Accept-Language` команды — долг, `SPEC.md`.
+            RequestKind::Download => Vec::new(),
         };
         let agent_ua = agent.is_some_and(|a| a.user_agent().is_some());
         let session = match &req.kind {
             RequestKind::Subresource(s) => SessionHeaders::new(s, &extra),
-            RequestKind::Navigate | RequestKind::Nested(_) => None,
+            RequestKind::Navigate | RequestKind::Nested(_) | RequestKind::Download => None,
         };
         let mut sub = match &req.kind {
             RequestKind::Subresource(s) => Some((s, State::new(session.as_ref().map_or(s, |x| &x.sub))?.with_top_frame(req.top_frame.as_deref())?)),
-            RequestKind::Navigate | RequestKind::Nested(_) => None,
+            RequestKind::Navigate | RequestKind::Nested(_) | RequestKind::Download => None,
         };
         if let Some((_, st)) = &sub
             && let Some(up) = st.upgraded(&url)
@@ -746,7 +756,7 @@ impl Client {
         }
         let mut nested = match &req.kind {
             RequestKind::Nested(n) => Some(NestedState::new(n, req.user_activation)?),
-            RequestKind::Navigate | RequestKind::Subresource(_) => None,
+            RequestKind::Navigate | RequestKind::Subresource(_) | RequestKind::Download => None,
         };
         // Клиентские подсказки: выбор по виду запроса и шагу.
         // `ch_context` — верхний уровень и предки (у подресурса — документ и
@@ -755,7 +765,7 @@ impl Client {
         // Политика документа (ADR 120) — у кадра и подресурса.
         let delegation = req.client_hints.as_ref().map(client_hints::Delegation::of).transpose()?;
         let (mut scope, ch_context): (Scope, Vec<Origin>) = match &req.kind {
-            RequestKind::Navigate => (Scope::top(), Vec::new()),
+            RequestKind::Navigate | RequestKind::Download => (Scope::top(), Vec::new()),
             RequestKind::Nested(n) => {
                 let ancestors = n.ancestors.iter().map(|a| parse_origin(a)).collect::<Result<Vec<_>, _>>()?;
                 (Scope::frame(&self.hints, &ancestors, delegation), ancestors)
@@ -776,6 +786,7 @@ impl Client {
         let mut place = HintPlace::Initial;
         // Подсказки запроса после перезапуска: их получает и следующий редирект.
         let mut kept: Vec<(HeaderName, HeaderValue)> = Vec::new();
+        let download = matches!(req.kind, RequestKind::Download);
         // Навигация уже уходила редиректом к другому происхождению.
         let mut crossed = false;
         // Цепочка уже уходила с надёжного адреса на ненадёжный.
@@ -787,12 +798,12 @@ impl Client {
         // `fetch`. Навигация верхнего уровня — сайт своего URL.
         let opaque_top = match &req.kind {
             RequestKind::Subresource(_) | RequestKind::Nested(_) => req.opaque_top_level,
-            RequestKind::Navigate => None,
+            RequestKind::Navigate | RequestKind::Download => None,
         }
         .unwrap_or_default();
         // Состояние навигации верхнего уровня; у прочих видов не используется.
         let mut top = match &req.kind {
-            RequestKind::Navigate => NavigationState::new(
+            RequestKind::Navigate | RequestKind::Download => NavigationState::new(
                 req.navigation_initiator.as_deref(),
                 req.user_activation,
                 req.navigation_referrer.as_deref(),
@@ -836,6 +847,11 @@ impl Client {
                     wire.names = session_navigation(&mut h, &extra, &hop.headers, flags.disable, step);
                     let part = CookiePartitionOf::new(state.nested.ancestors.last().map(String::as_str), !hop.first_party, opaque_top)?;
                     (h, Some(wire), true, context_of(hop.same_site), part)
+                }
+                (None, None) if download => {
+                    let hop = top.hop(&url, method.as_str());
+                    let (h, wire) = self.download.build(&hop.headers)?;
+                    (h, Some(wire), true, hop.context, CookiePartitionOf::top_level(&url, opaque_top))
                 }
                 (None, None) => {
                     let hop = top.hop(&url, method.as_str());
@@ -1198,7 +1214,7 @@ impl Client {
                 if let Some(state) = &mut nested {
                     state.redirect(&url, &next, policy, method_changed);
                 }
-                if matches!(req.kind, RequestKind::Navigate) {
+                if matches!(req.kind, RequestKind::Navigate | RequestKind::Download) {
                     top.redirect(&url, &next, policy, method_changed);
                 }
                 if to_get {
@@ -1219,10 +1235,14 @@ impl Client {
                     headers: resp.lines.clone(),
                     transfer: resp.transfer.clone(),
                 });
-                crossed |= Origin::from_url(&url) != Origin::from_url(&next);
-                downgraded |= subresource::potentially_trustworthy(&url) && !subresource::potentially_trustworthy(&next);
-                url = next;
-                continue;
+                let leaves = Origin::from_url(&url) != Origin::from_url(&next);
+                // Загрузка на чужой источник не идёт (`RedirectMode::kManual`): ответ — само перенаправление.
+                if !(download && leaves) {
+                    crossed |= leaves;
+                    downgraded |= subresource::potentially_trustworthy(&url) && !subresource::potentially_trustworthy(&next);
+                    url = next;
+                    continue;
+                }
             }
             let tainting = sub.as_ref().map_or(ResponseTainting::Basic, |(_, state)| state.tainting());
             let out_headers = page_headers(&resp.lines);
@@ -1378,7 +1398,7 @@ fn partition(
 ) -> Result<Option<Partition>, NetError> {
     let here = Origin::from_url(url);
     Ok(match kind {
-        RequestKind::Navigate => {
+        RequestKind::Navigate | RequestKind::Download => {
             let cross_site_initiator = match navigation_initiator {
                 Some(i) => !same_site(&parse_origin(i)?, &here),
                 None => false,
@@ -1426,7 +1446,7 @@ impl ConnKey {
         opaque: PartitionNonce,
     ) -> Result<Self, NetError> {
         let (top, frame) = match kind {
-            RequestKind::Navigate => (None, Origin::from_url(url)),
+            RequestKind::Navigate | RequestKind::Download => (None, Origin::from_url(url)),
             RequestKind::Nested(n) => (n.ancestors.last().map(String::as_str), Origin::from_url(url)),
             RequestKind::Subresource(s) => (top_frame, parse_origin(&s.initiator)?),
         };

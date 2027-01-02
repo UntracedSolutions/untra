@@ -14,6 +14,7 @@ mod emulation;
 mod encoding;
 mod favicon;
 mod fetcher;
+mod download;
 mod filechooser;
 mod frames;
 mod history;
@@ -81,6 +82,8 @@ pub use emulation::{DeviceMetrics, Emulation};
 pub use untra_dom::agent;
 pub use untra_dom::{PermissionOverride, PermissionOverrides};
 pub use favicon::FaviconHistory;
+pub use download::{DownloadSource, RequestedDownload};
+pub use untra_web::{BlobReadError, DownloadBody};
 pub use filechooser::{FileChooserMode, FileChooserOpening, set_file_chooser_mode};
 pub use frames::{FrameEvent, FrameRecord, SubFrame};
 pub use history::HistoryTraversal;
@@ -600,6 +603,8 @@ pub struct Page {
     frames: std::rc::Rc<frames::Frames>,
     /// Хозяин окон выбора файлов ([`Page::take_file_choosers`]).
     _file_choosers: std::rc::Rc<filechooser::Choosers>,
+    /// Хозяин загрузок ([`Page::take_requested_downloads`]).
+    downloads: std::rc::Rc<download::Downloads>,
     /// Загрузки таблиц стилей и изображений элементов (хук потока держит слабо).
     _resources: std::rc::Rc<dyn untra_dom::ResourceHost>,
     /// Выделенные воркеры страницы (ADR 043): при уничтожении страницы завершаются, их
@@ -1152,7 +1157,7 @@ impl Page {
         let group = event_loop::ActivityGroup::new();
         let permission_overrides = opts.permission_overrides.clone().unwrap_or_default();
         let emulation = opts.emulation.as_ref().map(|e| e.to_dom(opts.profile.as_deref())).unwrap_or_default();
-        let (context, window, host, frames, resources, workers, file_choosers) = runtime.get().scope(|rs| {
+        let (context, window, host, frames, resources, workers, file_choosers, downloads) = runtime.get().scope(|rs| {
             event_loop::join_group(rs, group.activity());
             event_loop::set_error_hook(rs, on_error);
             event_loop::set_rejection_hook(rs, on_rejection);
@@ -1177,6 +1182,7 @@ impl Page {
             let frame_host: std::rc::Rc<dyn untra_dom::FrameHost> = frames.clone();
             untra_dom::set_frame_host(Some(&frame_host));
             let file_choosers = filechooser::install(&frames);
+            let downloads = download::install(&frames);
             let resources: std::rc::Rc<dyn untra_dom::ResourceHost> =
                 std::rc::Rc::new(resources::Resources { loader: opts.loader.clone() });
             untra_dom::set_resource_host(Some(&resources));
@@ -1285,7 +1291,7 @@ impl Page {
             // Конец задачи разбора: реакции промисов, исполненных хостом.
             glue::microtask_checkpoint(scope);
             frames.lifecycle().parse_done(std::time::Instant::now());
-            (GlobalRef::new(scope, context), Root::new(window), host, frames, resources, workers, file_choosers)
+            (GlobalRef::new(scope, context), Root::new(window), host, frames, resources, workers, file_choosers, downloads)
         });
         runtime.get().scope(|rs| event_loop::set_task_observer(rs, Some(frames.lifecycle().task_observer())));
         let document = net_log.lock().unwrap_or_else(|e| e.into_inner()).document;
@@ -1297,6 +1303,7 @@ impl Page {
             _scripts: host,
             frames,
             _file_choosers: file_choosers,
+            downloads,
             _resources: resources,
             workers,
             navigations,
@@ -1401,6 +1408,7 @@ impl Page {
             ancestors: Vec::new(),
             user_activation: nav.user_activation,
             body_from_history: nav.post_from_history,
+            downloads_sandboxed: false,
             cache: if nav.kind == NavigationKind::Reload { CacheMode::ValidateCache } else { CacheMode::Default },
         };
         Self::load_navigation(request, opts, automation)
@@ -2002,10 +2010,10 @@ impl Page {
 
     /// Отметка журналов страницы: растёт, когда в них появилось новое — событие жизненного цикла,
     /// запрос, его ответ или исход, запись консоли страницы или воркера, запрос навигации верхнего
-    /// окна. Журналы не читаются: хозяин потока страницы по ней узнаёт, что клиенту есть что
+    /// окна, запрос загрузки. Журналы не читаются: хозяин потока страницы по ней узнаёт, что клиенту есть что
     /// сообщить (CDP шлёт события по готовности, а не при следующей команде).
     pub fn activity(&self) -> u64 {
-        netlog::lock(&self.net_log).revision() + self.frames.lifecycle().pushed() + self.console_log.revision() + self.navigations.requested()
+        netlog::lock(&self.net_log).revision() + self.frames.lifecycle().pushed() + self.console_log.revision() + self.navigations.requested() + self.downloads.requested()
     }
 
     /// Скрипт под сторожем, при необходимости ожидание промиса, `render` значения.

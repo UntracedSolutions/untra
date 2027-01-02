@@ -5,6 +5,7 @@
 #[path = "../../../gfx/src/testfonts.rs"]
 mod testfonts;
 mod abort;
+mod anchor_download;
 mod unread_style;
 mod dom_internals;
 mod dom_table;

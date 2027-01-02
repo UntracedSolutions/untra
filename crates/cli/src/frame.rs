@@ -523,6 +523,7 @@ pub fn enc_request(r: &Request) -> Vec<u8> {
         .strs(&r.ancestors)
         .bool(r.user_activation)
         .bool(r.body_from_history)
+        .bool(r.downloads_sandboxed)
         .u8(cache(r.cache))
         .pairs(&r.exempt_headers);
     enc_agent(enc_hints(e, r.client_hints.as_ref()), r.agent.as_deref()).done()
@@ -576,6 +577,7 @@ pub fn dec_request(d: &mut Dec) -> Result<Request, String> {
         ancestors: d.strs()?,
         user_activation: d.bool()?,
         body_from_history: d.bool()?,
+        downloads_sandboxed: d.bool()?,
         cache: d.pick(&CACHES, cache)?,
         exempt_headers: d.pairs()?,
         client_hints: dec_hints(d)?,
@@ -1130,12 +1132,13 @@ mod tests {
         r.ancestors = vec!["https://c.test".into()];
         r.cache = CacheMode::NoStore;
         r.body_from_history = true;
+        r.downloads_sandboxed = true;
         r.exempt_headers = vec![("last-event-id".into(), "5".into())];
         let b = enc_request(&r);
         let back = dec_request(&mut Dec::new(&b)).unwrap();
         assert_eq!(format!("{r:?}"), format!("{back:?}"));
         assert!(back.client_hints.is_none());
-        assert!(back.body_from_history && !back.user_activation);
+        assert!(back.body_from_history && back.downloads_sandboxed && !back.user_activation);
         // Политика подсказок (ADR 120) переживает кадр: сохранённое происхождение, включённые
         // подсказки и списки разрешённых (`*`, происхождения, пустой).
         r.client_hints = Some(HintsPolicy {

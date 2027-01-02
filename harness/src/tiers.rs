@@ -1033,7 +1033,7 @@ fn litter_name(f: &str) -> bool {
 }
 
 /// Абсолютный путь машины разработчика: том Untra, домашний каталог, `C:\Users\…`.
-fn machine_path(line: &str) -> bool {
+pub(crate) fn machine_path(line: &str) -> bool {
     let named = |mark: &str, end: char| {
         line.match_indices(mark).any(|(i, _)| {
             let rest = line[i + mark.len()..].trim_start_matches('\\');

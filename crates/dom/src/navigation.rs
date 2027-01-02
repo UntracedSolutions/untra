@@ -130,6 +130,8 @@ pub(crate) struct Params {
     pub(crate) destination_state: Option<Serialized>,
     /// Blink `UserNavigationInvolvement::kActivation`: навигация по доверенному событию.
     pub(crate) user_initiated: bool,
+    /// Значение атрибута `download` ссылки: навигация — загрузка (`downloadRequest`).
+    pub(crate) download_request: Option<String>,
 }
 
 impl Params {
@@ -142,6 +144,7 @@ impl Params {
             destination_key: None,
             destination_state: None,
             user_initiated: false,
+            download_request: None,
         }
     }
 }
@@ -570,6 +573,7 @@ fn dispatch_in_main_world<'s>(
         f.user_initiated = p.user_initiated;
     });
     d.source_element.set(cx, source);
+    d.download_request.set(cx, p.download_request.clone());
     let info = tracker.and_then(|t| t.info.get(cx)).unwrap_or_else(|| JsValue::undefined(cx));
     d.info.set(cx, Some(info));
     d.params.set(cx, Some(p.clone()));

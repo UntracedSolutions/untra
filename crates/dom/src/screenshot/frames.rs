@@ -361,6 +361,7 @@ impl<'a> Viewing<'a> {
         self.drawn.borrow_mut().push(document);
         let content = gfx::record_frame(&list, &over, scroll, area, slot, &mut |id, slot| self.frame(cx, &inner, id, slot))?;
         self.shots.recorded.set(self.shots.recorded.get() + 1);
+        super::cost::recorded();
         let documents = self.drawn.borrow()[start..].to_vec();
         let mut unready = self.unready.borrow()[waiting..].to_vec();
         unready.sort_unstable();

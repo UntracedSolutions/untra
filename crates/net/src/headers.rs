@@ -25,7 +25,7 @@ use wreq_proto::ext::OnPreserveHeaderCallback;
 
 use crate::{
     Destination, FrameDestination, NetError, RequestSource, Subresource,
-    chrome::{Navigation, Pseudo, StreamPriorities, SubresourceKind, Subresources},
+    chrome::{BrowserRequest, Navigation, Pseudo, StreamPriorities, SubresourceKind, Subresources},
     client::latin1,
     client_hints::{self, HintSet, Noise, Values},
     header_map,
@@ -726,26 +726,28 @@ fn www_probe(
     streams: Option<&StreamPriorities>,
 ) -> Result<(HeaderMap, Wire), NetError> {
     let p = &table.www_probe;
+    let wire = browser_wire(p, nav, streams)?;
     let fixed: Vec<(&str, &str)> =
         p.fixed.iter().copied().chain([("accept-encoding", table.accept_encoding_secure)]).collect();
     let mut headers = HeaderMap::with_capacity(p.order.len());
-    let mut http2 = Vec::new();
     for slot in make_slots(profile, nav, p.order, &fixed)? {
         match slot {
             Slot::Device(n, v) => {
                 headers.append(n, v);
             }
-            Slot::Http2 => {
-                if let Some(v) = subresource::priority(p.urgency, p.incremental) {
-                    http2.push(header("priority", &v)?);
-                }
-            }
+            Slot::Http2 => {}
             _ => return Err(NetError::Profile("www probe headers: a value depends on the request".into())),
         }
     }
-    let wire = Wire {
+    Ok((headers, wire))
+}
+
+/// Порядок на проводе и приоритет запроса браузера `p`.
+fn browser_wire(p: &BrowserRequest, nav: &Navigation, streams: Option<&StreamPriorities>) -> Result<Wire, NetError> {
+    let priority = subresource::priority(p.urgency, p.incremental).map(|v| header("priority", &v)).transpose()?;
+    Ok(Wire {
         order: Arc::new(WireOrder::new(p.order.iter().copied(), nav, &[], &[])?),
-        http2_extra: Arc::new(http2),
+        http2_extra: Arc::new(priority.into_iter().collect()),
         stream: stream_priority(streams, p.urgency)?,
         priority: None,
         map: Arc::default(),
@@ -753,8 +755,59 @@ fn www_probe(
         raw: Arc::default(),
         names: Arc::default(),
         observer: None,
-    };
-    Ok((headers, wire))
+    })
+}
+
+/// Заголовки загрузки по ссылке (`FetchRequest::download`).
+pub(crate) struct DownloadHeaders {
+    slots: Vec<Slot>,
+    accept_encoding_secure: &'static str,
+    accept_encoding_plain: &'static str,
+    wire: Wire,
+}
+
+impl DownloadHeaders {
+    pub(crate) fn new(
+        profile: &Profile,
+        nav: &Navigation,
+        table: &Subresources,
+        streams: Option<&StreamPriorities>,
+    ) -> Result<DownloadHeaders, NetError> {
+        let p = &table.download;
+        Ok(DownloadHeaders {
+            slots: make_slots(profile, nav, p.order, p.fixed)?,
+            accept_encoding_secure: table.accept_encoding_secure,
+            accept_encoding_plain: table.accept_encoding_plain,
+            wire: browser_wire(p, nav, streams)?,
+        })
+    }
+
+    /// Заголовки шага `hop` (без `cookie`) и порядок на проводе. `sec-fetch-*` — только надёжному URL.
+    pub(crate) fn build(&self, hop: &FrameHop) -> Result<(HeaderMap, Wire), NetError> {
+        let mut h = HeaderMap::with_capacity(self.slots.len() + 1);
+        for slot in &self.slots {
+            let (name, value) = match slot {
+                Slot::Device(n, v) => {
+                    h.append(n.clone(), v.clone());
+                    continue;
+                }
+                Slot::FetchSite if hop.trustworthy => ("sec-fetch-site", hop.fetch_site),
+                Slot::FetchMode if hop.trustworthy => ("sec-fetch-mode", "navigate"),
+                Slot::FetchDest if hop.trustworthy => ("sec-fetch-dest", "empty"),
+                Slot::Referer => match &hop.referrer {
+                    Some(r) => ("referer", r.as_str()),
+                    None => continue,
+                },
+                Slot::AcceptEncoding if hop.secure_encoding => ("accept-encoding", self.accept_encoding_secure),
+                Slot::AcceptEncoding => ("accept-encoding", self.accept_encoding_plain),
+                Slot::FetchSite | Slot::FetchMode | Slot::FetchDest | Slot::Http2 => continue,
+                _ => return Err(NetError::Profile("download headers: unexpected header in the table".into())),
+            };
+            let (n, v) = header(name, value)?;
+            h.append(n, v);
+        }
+        Ok((h, self.wire.clone()))
+    }
 }
 
 impl SubresourceHeaders {

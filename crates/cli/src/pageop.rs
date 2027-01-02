@@ -539,6 +539,25 @@ wire_struct!(DeviceMetrics {
 #[cfg(unix)]
 wire_struct!(NetResponse { url, status, status_text, headers, body });
 
+/// Загрузка, запрошенная страницей (`untra_page::RequestedDownload`).
+pub struct DownloadRec {
+    pub url: untra_page::Url,
+    /// Имя из атрибута `download`; `None` — пустой атрибут.
+    pub name: Option<String>,
+    /// Кадр ссылки (`FrameId::get`).
+    pub frame: u64,
+    /// URL документа ссылки.
+    pub initiator_url: untra_page::Url,
+    /// Готовое значение `Referer`.
+    pub referrer: Option<String>,
+    /// У кадра ссылки была активация пользователя.
+    pub user_activation: bool,
+    /// Тело `blob:` на момент щелчка: номер для [`ReadDownload`] и тип; `None` — другая схема или адрес уже отозван.
+    pub blob: Option<(u64, String)>,
+}
+#[cfg(unix)]
+wire_struct!(DownloadRec { url, name, frame, initiator_url, referrer, user_activation, blob });
+
 /// Байты одним полем (снимок экрана), без разбора по элементу.
 pub struct Bytes(pub Vec<u8>);
 
@@ -1237,7 +1256,11 @@ ops! {
     // Новые вкладки, о которых просила страница (`PageBackend::take_tab_requests`), и загрузка такого запроса в новую вкладку.
     TakeTabRequests = 164 {} -> Vec<RequestedNavigation>, |s, f| f.take_popups();
     OpenTabRequest = 165 { nav: RequestedNavigation, wait: Duration } -> Result<Navigated, String>, |s, f| f.follow(&s.nav, s.wait);
-    TakeNavigation = 36 {} -> Option<RequestedNavigation>, |s, f| f.take_navigation();
+    // Загрузки — одной командой с навигацией и после неё: `take_navigation` исполняет готовые задачи, а сменить документ
+    // может только вызывающий, уже забрав их.
+    TakeNavigation = 36 {} -> (Option<RequestedNavigation>, Vec<DownloadRec>), |s, f| (f.take_navigation(), f.take_downloads());
+    ReadDownload = 35 { body: u64 } -> Result<(Bytes, bool), String>, |s, f| f.read_download(s.body);
+    DropDownload = 80 { body: u64 } -> (), |s, f| f.drop_download(s.body);
     NavigateCdp = 37 { url: String, settle: Duration, activation: bool, cache: CacheMode } -> Result<Navigation, String>, |s, f| {
         crate::parse_url(&s.url)
             .and_then(|u| f.navigate_cdp(&u, s.settle, s.activation, s.cache))

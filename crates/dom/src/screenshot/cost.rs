@@ -1,4 +1,4 @@
-//! Цена кадра зрителя ([`super::capture_frame`]) под `UNTRA_STAGES`, строкой в stderr:
+//! Цена кадра зрителя ([`super::capture_frame`]): счёт съёмов — всегда, время — под `UNTRA_STAGES`, строкой в stderr:
 //! `capture list=<мкс> record=<мкс>`. Список — всё до записи команд: проверка готовности и части
 //! отрисовки, список отображения, то же у вложенных кадров, хотя их просит уже запись. Запись — остальное.
 
@@ -9,6 +9,25 @@ use untra_gfx::stages;
 thread_local! {
     /// Время списков потока.
     static LISTS: Cell<Duration> = const { Cell::new(Duration::ZERO) };
+    /// Съёмов потока, начатых в них документов и новых записей вложенных кадров.
+    static COUNTS: Cell<[u64; 3]> = const { Cell::new([0; 3]) };
+}
+
+fn count(add: [u64; 3]) {
+    let [captures, documents, records] = COUNTS.get();
+    COUNTS.set([captures + add[0], documents + add[1], records + add[2]]);
+}
+
+/// Вложенный кадр записан заново, а не взят из прежней записи.
+pub(super) fn recorded() {
+    count([0, 0, 1]);
+}
+
+/// На этом потоке: начатых съёмов ([`super::capture_frame`]), начатых в них документов (взятый из
+/// прежней записи кадр — тоже) и новых записей вложенных кадров.
+#[doc(hidden)]
+pub fn capture_counts_for_testing() -> [u64; 3] {
+    COUNTS.get()
 }
 
 /// Замер списка одного документа до сброса; замеры не вкладываются.
@@ -16,6 +35,7 @@ thread_local! {
 pub(super) struct Listing(Option<Instant>);
 
 pub(super) fn listing() -> Listing {
+    count([0, 1, 0]);
     Listing(stages::enabled().then(Instant::now))
 }
 
@@ -32,6 +52,7 @@ pub(super) struct Capture(Option<(Instant, Duration)>);
 
 impl Capture {
     pub(super) fn start() -> Capture {
+        count([1, 0, 0]);
         Capture(stages::enabled().then(|| (Instant::now(), LISTS.get())))
     }
 

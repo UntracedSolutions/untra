@@ -3,7 +3,7 @@
 //! Разбор `Range` — `HttpUtil::ParseFetchSingleRange` Chrome 157 с пробелами, вычисление
 //! границ — `HttpByteRange::ComputeBounds`. Хранилище общее на процесс (воркеры видят URL окна).
 
-use crate::blob::Content;
+use crate::blob::{Content, DownloadBody};
 use crate::fetcher::{Failure, NetRequest, NetResponse, Tainting};
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -182,6 +182,17 @@ fn response(url: &url::Url, reply: Result<Reply, &'static str>) -> Result<NetRes
     })
 }
 
+/// Тело загрузки по адресу `url` для документа происхождения `origin` (Blink
+/// `PublicURLManager::ResolveAsBlobURLToken`): запись берётся сейчас, поздний отзыв адреса тела не отнимает.
+/// `None` — адреса в хранилище нет или он чужой.
+pub fn download_body(origin: &str, url: &str) -> Option<DownloadBody> {
+    let reg = registry();
+    let map = reg.0.lock().unwrap();
+    let e = map.get(key(url)).filter(|e| e.origin == origin)?;
+    let content_type = if valid_mime(&e.content_type) { e.content_type.clone() } else { String::new() };
+    Some(DownloadBody::new(e.content.clone(), content_type))
+}
+
 /// Файл не прочитался.
 const UNREAD: &str = "blob: file cannot be read";
 
@@ -248,6 +259,27 @@ mod tests {
         assert!(respond("https://a.test", &format!("{u}#x"), "GET", None).is_ok());
         revoke("https://a.test", &u);
         assert!(respond("https://a.test", &u, "GET", None).is_err());
+    }
+
+    #[test]
+    fn download_body_outlives_revoke() {
+        fn send<T: Send>(v: T) -> T {
+            v
+        }
+        let u = reg("https://a.test", b"abcde");
+        assert!(download_body("https://b.test", &u).is_none());
+        let mut b = send(download_body("https://a.test", &format!("{u}#x")).unwrap());
+        revoke("https://a.test", &u);
+        assert!(download_body("https://a.test", &u).is_none());
+        assert_eq!(b.size().unwrap(), 5);
+        assert_eq!(b.content_type(), "text/plain");
+        let mut out = Vec::new();
+        assert!(!b.fill(&mut out, 2).unwrap());
+        assert_eq!(out, b"ab");
+        while !b.fill(&mut out, 2).unwrap() {}
+        assert_eq!(out, b"abcde");
+        let u = register("https://a.test", Content::memory(vec![]), "invalid".into());
+        assert_eq!(download_body("https://a.test", &u).unwrap().content_type(), "");
     }
 
     #[test]

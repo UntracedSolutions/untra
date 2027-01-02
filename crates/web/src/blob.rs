@@ -368,6 +368,40 @@ impl Content {
     }
 }
 
+/// Тело загрузки `blob:` ([`crate::download_body`]): содержимое на момент запроса, читается кусками на любом
+/// потоке; файлы с диска открываются при чтении.
+pub struct DownloadBody {
+    reader: Reader,
+    content_type: String,
+}
+
+impl std::fmt::Debug for DownloadBody {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("DownloadBody").field("content_type", &self.content_type).finish_non_exhaustive()
+    }
+}
+
+impl DownloadBody {
+    pub(crate) fn new(content: Content, content_type: String) -> DownloadBody {
+        DownloadBody { reader: Reader::new(content.0), content_type }
+    }
+
+    /// `Content-Type` ответа `blob:`; пустая строка — типа нет.
+    pub fn content_type(&self) -> &str {
+        &self.content_type
+    }
+
+    /// Полный размер сейчас; хоть один файл не читается — ошибка.
+    pub fn size(&mut self) -> Result<u64, BlobReadError> {
+        self.reader.check()
+    }
+
+    /// Дописывает в `out` следующие байты, не больше `limit`; `true` — тело кончилось.
+    pub fn fill(&mut self, out: &mut Vec<u8>, limit: usize) -> Result<bool, BlobReadError> {
+        self.reader.fill(out, limit)
+    }
+}
+
 /// Свойства `File` (File API §4.1).
 #[derive(Clone)]
 struct FileInfo {

@@ -12,6 +12,7 @@ mod bump;
 mod capture;
 mod collect;
 mod course;
+mod docs;
 mod features;
 mod fp;
 mod fp_holdout;
@@ -111,8 +112,16 @@ fn run_untra_env(page: &Path, extra: &[&str], without_fonts: bool) -> (String, S
     if without_fonts {
         cmd.env_remove("UNTRA_FONTS_DIR");
     }
-    let out = cmd.output();
-    match out {
+    untra_output(&mut cmd)
+}
+
+/// `untra <args>` → (stdout, stderr, успех).
+fn run_untra_args(args: &[&str]) -> (String, String, bool) {
+    untra_output(Command::new(untra_bin()).args(args))
+}
+
+fn untra_output(cmd: &mut Command) -> (String, String, bool) {
+    match cmd.output() {
         Ok(o) => {
             let so = String::from_utf8_lossy(&o.stdout).to_string();
             let se = String::from_utf8_lossy(&o.stderr).to_string();
@@ -1226,7 +1235,7 @@ mod tests_summary {
 
 fn self_gate(name: &str) -> (bool, String) {
     let exe = std::env::current_exe().expect("путь к себе");
-    match Command::new(exe).arg(name).output() {
+    match Command::new(exe).args(name.split(' ')).output() {
         Ok(o) => {
             let s = String::from_utf8_lossy(&o.stdout).to_string();
             (o.status.success(), s)
@@ -1256,7 +1265,7 @@ mod secs_tests {
 
 /// Ворота-подпроцессы ratchet; не-perf часть фаз `heavy`/полной.
 const HEAVY_GATES: &[&str] = &[
-    "slice", "own", "lint", "tests", "deny", "profile", "net", "course", "integrations", "size",
+    "slice", "own", "lint", "tests", "deny", "profile", "net", "course", "integrations", "docs --check", "size",
 ];
 
 /// Фаза ratchet (`UNTRA_RATCHET_PHASE`): полный набор, `heavy` (всё, кроме perf) или `quiet` (только perf).
@@ -1456,6 +1465,7 @@ fn main() -> ExitCode {
         "agent" => agent::gate(&mut out, &std::env::args().skip(2).collect::<Vec<_>>()),
         "fpcheck" => fpcheck::gate(&mut out, &std::env::args().skip(2).collect::<Vec<_>>()),
         "integrations" => integrations::gate(&mut out),
+        "docs" => docs::gate(&mut out, &std::env::args().skip(2).collect::<Vec<_>>()),
         "shape" => shape::gate(&mut out, &std::env::args().skip(2).collect::<Vec<_>>()),
         "surface" => surface::gate(&mut out, &std::env::args().skip(2).collect::<Vec<_>>()),
         "wpt" => wpt(&mut out, &std::env::args().skip(2).collect::<Vec<_>>()),
@@ -1468,7 +1478,7 @@ fn main() -> ExitCode {
         "why" => sites_why::gate(&mut out, &std::env::args().skip(2).collect::<Vec<_>>()),
         _ => {
             out.line(
-                "ворота: slice own perf lint deny profile ratchet | collect ref bump | net course capture live agent fpcheck proxyleak integrations shape surface wpt fp geom parity input sites show-score why",
+                "ворота: slice own perf lint deny profile ratchet | collect ref bump | net course capture live agent fpcheck proxyleak integrations docs shape surface wpt fp geom parity input sites show-score why",
             );
             false
         }

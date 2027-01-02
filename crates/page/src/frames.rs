@@ -277,6 +277,8 @@ struct Pending {
     inherited: Option<String>,
     /// Кадр без песочницы: кодировка родителя — умолчание документа того же происхождения.
     unsandboxed: bool,
+    /// Загрузка по ответу запрещена песочницей; флаги — на начало навигации (Chromium `ComputeDownloadPolicy`).
+    downloads_sandboxed: bool,
     /// Начало навигации по часам цикла событий.
     started: Duration,
     /// URL навигации: его фрагмент в запрос не идёт, у документа остаётся (Fetch «main
@@ -572,6 +574,7 @@ impl Inner {
         }
         let ancestors = self.ancestors(cx, parent).iter().map(|a| a.origin().ascii_serialization()).collect();
         let unsandboxed = sandbox(cx, owner).is_none_or(|s| s.iter().any(|t| t == "allow-same-origin"));
+        let downloads_sandboxed = untra_dom::frame_downloads_sandboxed(cx, source, owner, parent);
         let mut bare = url.clone();
         bare.set_fragment(None);
         // Тело `POST` формы и его тип (Blink `FormSubmission::Create`: `SetHttpBody`,
@@ -601,6 +604,7 @@ impl Inner {
             ancestors,
             user_activation: false,
             body_from_history: false,
+            downloads_sandboxed,
             cache: CacheMode::Default,
             client_hints: Some(untra_dom::client_hints_delegate::frame_navigation(cx, parent, owner)),
         };
@@ -614,7 +618,7 @@ impl Inner {
         }
         let kind = crate::navtiming::kind(&request);
         let inherited = is_local(&request.url).then(|| source.referrer_policy().map(Into::into)).flatten();
-        let pending = Pending { creator, policy, inherited, unsandboxed, url, kind, started: event_loop::now(cx), load };
+        let pending = Pending { creator, policy, inherited, unsandboxed, downloads_sandboxed, url, kind, started: event_loop::now(cx), load };
         // `frame-src` родителя проверяет сеть: запрет — ошибка `net::ERR_BLOCKED_BY_CSP` (ADR 106).
         let csp = untra_dom::csp_policies(cx, parent);
         let (destination, none) = (request.destination, crate::csp::Initiator::NONE);
@@ -719,6 +723,9 @@ impl Inner {
         let download = !empty && encoding::is_download(&response);
         if download && !(200..300).contains(&response.status) {
             crate::log_error(&format!("{}: download failed with status {}", elided(&untra_url::without_userinfo(response.url.as_str())), response.status));
+            if p.downloads_sandboxed {
+                untra_dom::warn_sandboxed_download();
+            }
             self.commit(cx, frame, Doc::error());
             return;
         }
@@ -730,6 +737,10 @@ impl Inner {
         if empty || download {
             self.expose(cx, frame);
             untra_dom::abort_frame_navigation(cx, frame);
+            // Съёмка Chrome 157: после `Page.frameStoppedLoading`.
+            if download && p.downloads_sandboxed {
+                untra_dom::warn_sandboxed_download();
+            }
             return;
         }
         let same = p.unsandboxed && response.url.origin() == ancestors[0].origin();

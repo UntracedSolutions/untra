@@ -288,6 +288,8 @@ pub(crate) struct Sandbox {
     pub(crate) storage_access: bool,
     /// `kOrigin`: нет `allow-same-origin`.
     pub(crate) origin: bool,
+    /// `kDownloads`: нет `allow-downloads`.
+    pub(crate) downloads: bool,
 }
 
 impl Sandbox {
@@ -306,6 +308,7 @@ impl Sandbox {
             automatic_features: !has("allow-scripts"),
             storage_access: !has("allow-storage-access-by-user-activation"),
             origin: !has("allow-same-origin"),
+            downloads: !has("allow-downloads"),
         }
     }
 
@@ -322,6 +325,7 @@ impl Sandbox {
             automatic_features: self.automatic_features || o.automatic_features,
             storage_access: self.storage_access || o.storage_access,
             origin: self.origin || o.origin,
+            downloads: self.downloads || o.downloads,
         }
     }
 }

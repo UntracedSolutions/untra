@@ -58,6 +58,7 @@ mod exception;
 mod event_source;
 mod event_source_parser;
 mod data_transfer;
+mod download;
 mod file_list;
 mod file_reader;
 pub(crate) mod idb;
@@ -209,7 +210,7 @@ pub use range::Range;
 pub use rendering::update_the_rendering;
 pub use print::{PrintError, PrintParams, PrintScript, print_to_pdf};
 pub use watch::{TypingField, TypingTarget, document_loading, has_viewer_for_testing, picture_version, set_viewer, typing_target};
-pub use screenshot::{CaptureLayout, CapturedFrame, ClipRect, FrameShots, MAX_JPEG_QUALITY, Rgba, ScreenshotError, ScreenshotFormat, ScreenshotImage, ScreenshotParams, capture_frame, capture_screenshot, capture_screenshot_pixels};
+pub use screenshot::{CaptureLayout, CapturedFrame, ClipRect, FrameShots, MAX_JPEG_QUALITY, Rgba, ScreenshotError, ScreenshotFormat, ScreenshotImage, ScreenshotParams, capture_counts_for_testing, capture_frame, capture_screenshot, capture_screenshot_pixels};
 pub use selection::Selection;
 pub use css_content::{ContentOf, css_content_text};
 pub use attr_list::{ClassMatchCounts, class_match_counts_for_testing};
@@ -267,6 +268,7 @@ pub use screen::{Screen, ScreenKind};
 pub use data_transfer::{
     DataTransfer, DataTransferAccess, DataTransferEntry, DataTransferItem, DataTransferItemList, DataTransferKind,
 };
+pub use download::{DownloadHost, DownloadRequest, frame_downloads_sandboxed, set_download_host, warn_sandboxed_download};
 pub use file_list::{FileChooserHost, FileChooserReply, FileList, set_file_chooser_host, set_files_from_paths};
 pub use dialog::{DialogHost, DialogKind, DialogReply, DialogRequest, set_dialog_host};
 pub use top_navigation::{

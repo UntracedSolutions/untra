@@ -101,14 +101,14 @@ const MCP: &str = "usage: untra mcp [--profile <file> | --identity <name>] [--us
          --upload-dir <dir>   the only directory the upload tool takes files from (default: the working directory, unless it is / or the home)
          --print-config       print the client configuration block for these flags and exit
          --handoff            a view window for a human (captcha, login)
-         --engine process     pages in a child engine process (ADR 008, 070)";
+         --engine process     pages in a child engine process";
 
 const CDP: &str = "usage: untra cdp [--profile <file> | --identity <name>] [--user-agent <string>] [--dnt] [--gpc] [--port <N>] [--bind <ip>] [--session <dir>] [--proxy <url> [--proxy-auth-file <file>] [--proxy-bypass <rules>]] [--allow-private]
              [--ca-file <pem>] [--resolve host:port:addr]... [--script-timeout-ms <ms>] [--engine thread|process] [--show]
              [--timezone <zone>] [--lang <list>] [--geo <lat,lon[,meters]>]
              [--human-input --human-seed <N>] [--max-connections <N>] [--ready-file <path>]
              [--token-file <path>] [--remote-allow-origins <origins>]
-                            CDP server (ADR 055), 127.0.0.1:9222 by default; the port is open plain HTTP/WebSocket:
+                            CDP server, 127.0.0.1:9222 by default; the port is open plain HTTP/WebSocket:
                               whoever can reach it (any local process, any web page that knows the URL) controls the browser;
                               without --token-file there is no authentication, so keep it on loopback or set a token;
                             --max-connections: connection limit (default 256), over it HTTP 503;
@@ -116,7 +116,7 @@ const CDP: &str = "usage: untra cdp [--profile <file> | --identity <name>] [--us
                             --token-file: required for a non-loopback --bind; every request needs
                               Authorization: Bearer <token> or ?token=<token>, else 401;
                             --remote-allow-origins: comma-separated WebSocket Origins, case-insensitive match, * for all (needs --token-file; so does null);
-                            --human-input: human-like Input.dispatchMouseEvent (ADR 016), off by default";
+                            --human-input: human-like Input.dispatchMouseEvent, off by default";
 
 const PROFILE: &str = "usage: untra profile check <file> [--host] [--allow-arch-mismatch]
        untra profile lint <file>
@@ -200,9 +200,9 @@ const DEVELOPER: &str = "for developers:
          --unimplemented      at the end, to stderr, the members called without an implementation:
                               \"Interface.member<TAB>count\" in descending order of count
          --stress-gc          collect garbage aggressively
-       untra features [--all]  Blink feature gates (JSON on one line, ADR 023); --all for every reference platform";
+       untra features [--all]  Blink feature gates (JSON on one line); --all for every reference platform";
 
-const FEATURES: &str = "usage: untra features [--all]   Blink feature gates (JSON on one line, ADR 023); --all for every reference platform";
+const FEATURES: &str = "usage: untra features [--all]   Blink feature gates (JSON on one line); --all for every reference platform";
 
 /// Справка одной команды; `None` — такой команды нет.
 pub fn command(cmd: &str) -> Option<String> {

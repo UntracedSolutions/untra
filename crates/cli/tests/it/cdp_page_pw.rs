@@ -77,7 +77,7 @@ fn serve_logged() -> (u16, Arc<Mutex<Vec<String>>>) {
 }
 
 /// Пустой путь каталога загрузки теста.
-fn download_dir(tag: &str) -> PathBuf {
+pub(super) fn download_dir(tag: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("untra-pw-page-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     dir
@@ -101,7 +101,7 @@ fn pick(evs: &[Value], method: &str) -> Value {
     found.unwrap_or_else(|| panic!("нет {method}: {evs:?}"))["params"].clone()
 }
 
-fn open(engine: &str) -> (super::cdp::Cdp, TcpStream, String) {
+pub(super) fn open(engine: &str) -> (super::cdp::Cdp, TcpStream, String) {
     let cdp = start_args(PROFILE, engine, &[], &[]);
     let mut s = connect(&cdp);
     let (_, sid) = open_page(&mut s, 10);
@@ -302,7 +302,7 @@ fn settle(s: &mut TcpStream, id: i64, sid: &str) -> Vec<Value> {
 }
 
 /// Ещё одна сессия цели с включённым `Page`.
-fn attach(s: &mut TcpStream, id: i64, target: &str) -> String {
+pub(super) fn attach(s: &mut TcpStream, id: i64, target: &str) -> String {
     let (_, r) = call(s, id, None, "Target.attachToTarget", json!({"targetId": target, "flatten": true}));
     let sid = r["result"]["sessionId"].as_str().unwrap().to_string();
     call(s, id + 1, Some(&sid), "Page.enable", json!({}));

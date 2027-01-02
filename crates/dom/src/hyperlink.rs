@@ -23,7 +23,8 @@ fn url_of<'s>(cx: &mut Scope<'s, '_>, el: Gc<'s, Node>) -> Option<Url> {
 /// HTML «follow the hyperlink» (Blink `HTMLAnchorElementBase::HandleClick` →
 /// `NavigateToHyperlink`): «cannot navigate» — ничего; URL — «encoding-parsing» `href` (ошибка —
 /// ничего); `policy` — по событию щелчка ([`crate::top_navigation::policy_from_event`]).
-/// Загрузка (`download` без Alt-щелчка, Alt-щелчок) не поддержана — строка в stderr. Цель —
+/// Атрибут `download` (кроме Alt-щелчка) у читаемого документом адреса — загрузка
+/// ([`crate::download`]) раньше разбора цели и модификаторов. Alt-щелчок не поддержан — строка в stderr. Цель —
 /// атрибут `target`, иначе `target` первого `base` документа (Blink `CleanNavigationTarget`);
 /// `rel`: `noreferrer` — без реферера и без `opener`, `noopener` и `_blank` без `opener` — без
 /// `opener` (`HandleRelAttribute`). Щелчок с модификатором (новая вкладка или окно) — поверх
@@ -36,8 +37,16 @@ pub(crate) fn follow<'s>(cx: &mut Scope<'s, '_>, el: Gc<'s, Node>, policy: Polic
     }
     let Some(w) = crate::node::doc_of(cx, el).and_then(|d| crate::node::window_of(cx, d)) else { return };
     let Some(url) = url_of(cx, el) else { return };
-    if policy == Policy::Download || (el.is_html_element("a") && el.attribute(cx, "download").is_some()) {
+    if policy == Policy::Download {
         eprintln!("untra: downloads are not supported: {}", untra_url::without_userinfo(url.as_str()));
+        return;
+    }
+    let rel = Rel::parse(el.attribute(cx, "rel").as_deref());
+    let referrer_policy = own_policy(cx, el, &rel);
+    if let Some(name) = el.attribute(cx, "download")
+        && crate::download::can_read_content(cx, w, &url)
+    {
+        crate::download::start(cx, w, el, url, name, referrer_policy, trusted);
         return;
     }
     let target = match el.attribute(cx, "target") {
@@ -45,8 +54,6 @@ pub(crate) fn follow<'s>(cx: &mut Scope<'s, '_>, el: Gc<'s, Node>, policy: Polic
         None => base_target(cx, el).unwrap_or_default(),
     };
     let target = crate::submission::clean_target(target);
-    let rel = Rel::parse(el.attribute(cx, "rel").as_deref());
-    let referrer_policy = own_policy(cx, el, &rel);
     let blank = target.eq_ignore_ascii_case("_blank");
     let opener = !(rel.noreferrer || rel.noopener || (blank && !rel.opener));
     let policy = match policy {

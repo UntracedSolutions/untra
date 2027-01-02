@@ -17,6 +17,7 @@ mod conn_retries;
 mod conn_timings;
 mod cookies;
 mod dest_extra;
+mod download;
 mod fetch;
 mod flush;
 mod h1_parsing;

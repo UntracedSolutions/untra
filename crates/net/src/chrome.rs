@@ -164,12 +164,12 @@ pub(crate) struct Subresources {
     /// Написание имён в HTTP/1.1 сверх навигационных.
     pub http1_case: &'static [&'static str],
     pub preflight: Preflight,
-    pub www_probe: WwwProbe,
+    pub www_probe: BrowserRequest,
+    pub download: BrowserRequest,
 }
 
-/// Проба соседнего имени `www` (`CommonNameMismatchHandler::CheckSuggestedUrl`):
-/// запрос браузера, порядок и значения — съёмка Chrome 157.
-pub(crate) struct WwwProbe {
+/// Запрос, который браузерный процесс строит без своих заголовков: всё ставит сеть.
+pub(crate) struct BrowserRequest {
     pub order: &'static [&'static str],
     pub fixed: &'static [(&'static str, &'static str)],
     pub urgency: u8,
@@ -760,8 +760,9 @@ static CHROME157: NetworkProfile = NetworkProfile {
             default_max_age: 5,
             max_max_age: 7200,
         },
-        // HTTP/1.1 не снят: тот же порядок после `http1_leading`.
-        www_probe: WwwProbe {
+        // Проба соседнего имени `www` (`CommonNameMismatchHandler::CheckSuggestedUrl`): порядок и значения — съёмка
+        // Chrome 157. HTTP/1.1 не снят: тот же порядок после `http1_leading`.
+        www_probe: BrowserRequest {
             order: &[
                 "sec-fetch-site",
                 "sec-fetch-mode",
@@ -772,6 +773,26 @@ static CHROME157: NetworkProfile = NetworkProfile {
                 "priority",
             ],
             fixed: &[("sec-fetch-site", "none"), ("sec-fetch-mode", "no-cors"), ("sec-fetch-dest", "empty")],
+            urgency: 4,
+            incremental: true,
+        },
+        // Загрузка по ссылке (`RenderFrameHostImpl::DownloadURL`): `sec-fetch-*` и `referer` и отсутствие `accept`,
+        // `upgrade-insecure-requests`, `origin`, `sec-fetch-user` — съёмка Chrome 157. Порядок — исходник: `sec-fetch-*`
+        // (`SetFetchMetadataHeaders`), затем url_request_http_job.cc:479-486, 743-758. Не сняты: подсказки (их ставят
+        // навигация и Blink, здесь нет ни той, ни другого) и приоритет — умолчание `ResourceRequest`
+        // (`net::IDLE`, resource_request.h:225-226), как у пробы `www`.
+        download: BrowserRequest {
+            order: &[
+                "sec-fetch-site",
+                "sec-fetch-mode",
+                "sec-fetch-dest",
+                "referer",
+                "user-agent",
+                "accept-encoding",
+                "accept-language",
+                "priority",
+            ],
+            fixed: &[],
             urgency: 4,
             incremental: true,
         },

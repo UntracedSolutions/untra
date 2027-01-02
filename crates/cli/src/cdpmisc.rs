@@ -13,17 +13,18 @@
 use std::collections::{BTreeSet, HashMap};
 use std::io::Write;
 use std::path::{Component, Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, Weak};
 use std::time::Duration;
 
 use serde_json::{Map, Value, json};
 use untra_cdp::{CdpError, PageReply};
-use untra_page::PermissionOverride;
+use untra_net::{BodyStream, FetchRequest, FetchStream, NetError};
+use untra_page::{FrameId, NavigationDisposition, NavigationKind, NavigationReason, PermissionOverride, RequestedNavigation};
 use untra_profile::types::PermissionState;
 use untra_url::{Origin, Url};
 
-use super::{CdpBackend, de_error, default_context_id, op, unsupported};
-use crate::netloader::NetLoader;
+use super::{CdpBackend, EVAL_WAIT, de_error, default_context_id, op, unsupported};
+use crate::netloader::{DownloadPiece, NetLoader};
 
 /// Имена `Browser.PermissionType` (`browser_protocol.pdl`): те же, что у `FromProtocolPermissionType`. `midiSysex` раньше
 /// `midi`, как в `blink::PermissionType`: `grantPermissions` перебирает виды в этом порядке, и отказ в `midi` гасит sysex.
@@ -65,6 +66,10 @@ struct Inner {
     permissions: HashMap<String, Permissions>,
     /// `Browser.setDownloadBehavior`: контекст ("" — умолчательный) → (поведение, каталог).
     downloads: HashMap<String, DownloadBehavior>,
+    /// Идущие загрузки `http(s)`.
+    running: Vec<Arc<Running>>,
+    /// Сервер закрывается: новые загрузки не начинаются.
+    closed: bool,
 }
 
 #[derive(Default)]
@@ -331,34 +336,285 @@ impl CdpBackend {
     /// `<каталог>/<guid>`, `allow` — под предлагаемым именем (занятое — `имя (N).ext`), `deny` — отмена. Без заданного
     /// поведения — только `downloadWillBegin`.
     pub(super) fn save_download(&self, target: &str, guid: &str, body: Option<&[u8]>, name: &str) {
-        let ctx = self.download_context(target);
-        let Some((behavior, dir)) = self.misc.lock().downloads.get(&ctx).map(|d| (d.behavior.clone(), d.dir.clone())) else { return };
-        let file = match behavior.as_str() {
-            "allow" => Some(name),
-            "allowAndName" => Some(guid),
-            "deny" => None,
-            _ => return,
-        };
+        let Some(place) = self.download_place(&self.download_context(target), guid, name) else { return };
         let total = body.map_or(0, <[u8]>::len);
-        let progress = |received: usize, state: &str, path: Option<String>| {
-            let params = json!({"guid": guid, "totalBytes": total, "receivedBytes": received, "state": state});
-            self.emit_download(target, "downloadProgress", params, path);
+        let (Some(file), Some(body)) = (place.file, body) else { return self.emit_progress(target, guid, (0, total), "canceled", None) };
+        self.emit_progress(target, guid, (0, total), "inProgress", None);
+        self.write_download(target, guid, total, (&place.dir, &file), body);
+    }
+
+    /// Куда поведение контекста `ctx` кладёт загрузку; `None` — поведение не задано.
+    fn download_place(&self, ctx: &str, guid: &str, name: &str) -> Option<DownloadPlace> {
+        let misc = self.misc.lock();
+        let b = misc.downloads.get(ctx)?;
+        let file = match b.behavior.as_str() {
+            "allow" => Some(name.to_string()),
+            "allowAndName" => Some(guid.to_string()),
+            "deny" => None,
+            _ => return None,
         };
-        let (Some(file), Some(body)) = (file, body) else { return progress(0, "canceled", None) };
-        progress(0, "inProgress", None);
-        match write_new(Path::new(&dir), file, body) {
-            Ok(path) => progress(total, "completed", Some(path.to_string_lossy().into_owned())),
+        Some(DownloadPlace { dir: b.dir.clone(), file })
+    }
+
+    /// `downloadProgress`; `bytes` — принято и всего (0 — неизвестно).
+    fn emit_progress(&self, target: &str, guid: &str, bytes: (usize, usize), state: &str, path: Option<String>) {
+        let params = json!({"guid": guid, "totalBytes": bytes.1, "receivedBytes": bytes.0, "state": state});
+        self.emit_download(target, "downloadProgress", params, path);
+    }
+
+    /// Пишет тело в файл `to` (каталог, имя) и сообщает конец загрузки; `total` — ожидавшаяся длина.
+    fn write_download(&self, target: &str, guid: &str, total: usize, to: (&str, &str), body: &[u8]) {
+        match write_new(Path::new(to.0), to.1, body) {
+            Ok(path) => self.emit_progress(target, guid, (body.len(), body.len()), "completed", Some(path.to_string_lossy().into_owned())),
             Err(e) => {
-                eprintln!("untra: download {file}: {e}");
-                progress(0, "canceled", None);
+                eprintln!("untra: download {}: {e}", to.1);
+                self.emit_progress(target, guid, (0, total), "canceled", None);
             }
         }
     }
 
-    /// Контекст удалён (`Target.disposeBrowserContext`): его права уходят вместе с ним.
+    /// Объявляет загрузку кадра `frame`; её `guid`.
+    fn begin_download(&self, target: &str, frame: u64, url: &str, name: &str) -> Option<String> {
+        let guid = untra_cdp::random_browser_id().inspect_err(|e| eprintln!("untra: download: {e}")).ok()?;
+        let params = json!({"frameId": Self::frame_name(target, frame), "guid": guid, "url": url, "suggestedFilename": name});
+        self.emit_download(target, "downloadWillBegin", params, None);
+        Some(guid)
+    }
+
+    /// Загрузка по ссылке с `download`: `data:`, `blob:`, `http(s)` ([`Self::fetch_download`]). Отозванный до щелчка `blob:` и тело, которое не прочиталось, —
+    /// `canceled` сразу после начала (съёмка 157). Тело читается, только если его сохраняют.
+    pub(super) fn start_download(&self, target: &str, d: op::DownloadRec) {
+        let url = d.url.as_str();
+        let (mime, data) = match (d.url.scheme(), &d.blob) {
+            ("data", _) => untra_page::data_url(&d.url).map_or((None, None), |(mime, body)| (Some(mime), Some(body))),
+            ("blob", blob) => (blob.as_ref().map(|b| b.1.clone()), None),
+            ("http" | "https", _) => return self.fetch_download(target, d),
+            _ => return eprintln!("untra: downloads are not supported: {}", untra_url::without_userinfo(url)),
+        };
+        let name = crate::netloader::link_filename(None, d.name.as_deref(), url, mime.as_deref());
+        let Some(guid) = self.begin_download(target, d.frame, url, &name) else { return };
+        let ctx = self.download_context(target);
+        let saves = self.misc.lock().downloads.get(&ctx).is_some_and(|b| matches!(b.behavior.as_str(), "allow" | "allowAndName"));
+        let body = match d.blob {
+            Some((id, _)) if saves => self.read_download(target, id),
+            Some((id, _)) => {
+                self.post(target, op::DropDownload { body: id });
+                None
+            }
+            None => data,
+        };
+        self.save_download(target, &guid, body.as_deref(), &name);
+    }
+
+    /// Загрузка `http(s)` (`RenderFrameHostImpl::DownloadURL`): запрос уходит сразу, ответ ждёт и файл пишет свой поток —
+    /// вкладка ими не занята, её закрытие загрузку не кончает, удаление контекста — кончает. Запрос начал браузер: в
+    /// событиях `Network` страницы его нет (съёмка 157).
+    fn fetch_download(&self, target: &str, d: op::DownloadRec) {
+        let Ok(loader) = self.jar_of(target) else { return };
+        let Some(document) = self.lock().pages.get(target).map(|e| e.loaders) else { return };
+        let mut request = FetchRequest::download(d.url.as_str());
+        // Загрузкой бывает только ссылка на источник своего документа (`CanReadContent`, untra-dom `download.rs`), прочие —
+        // переход. URL документа источника не даёт: у `about:blank` и `srcdoc` он унаследован.
+        request.navigation_initiator = Some(d.url.origin().ascii_serialization());
+        request.navigation_referrer = d.referrer.clone();
+        let (response, task) = loader.request_download(request);
+        let handle = loader.handle().clone();
+        let running = Arc::new(Running { ctx: self.download_context(target), slot: Mutex::new(Slot { task, partial: None, stopped: false }) });
+        // В учёте с запроса: сервер может молчать, а отмена ждать его не должна.
+        if !self.enter_download(&running) {
+            return running.stop();
+        }
+        let (me, target, entered) = (self.me.clone(), target.to_string(), running.clone());
+        let spawned = std::thread::Builder::new().name("untra-download".into()).spawn(move || {
+            // Канал закрыт без ответа: загрузка отменена или сеть контекста остановлена.
+            let begun = response.recv().ok().and_then(|r| me.upgrade()?.download_response(&target, &running.ctx, document, d, r));
+            if let Some((saving, body)) = begun {
+                let (pieces, task) = crate::netloader::stream_download(&handle, body);
+                running.receive(task);
+                Self::receive_download(&me, &target, &saving, &running, pieces);
+            }
+            if let Some(b) = me.upgrade() {
+                b.leave_download(&running);
+            }
+        });
+        if let Err(e) = spawned {
+            eprintln!("untra: download: {e}");
+            entered.stop();
+            self.leave_download(&entered);
+        }
+    }
+
+    /// Пишет тело в файл по мере прихода и сообщает ход загрузки; обрыв тела, отказ записи и отмена — `canceled`, файла нет.
+    /// Пока тело идёт, сервер цели не держим.
+    fn receive_download(me: &Weak<Self>, target: &str, saving: &Saving, running: &Arc<Running>, mut pieces: tokio::sync::mpsc::Receiver<DownloadPiece>) {
+        let report = |received: usize, total: usize, state: &str, path: Option<String>| {
+            if let Some(b) = me.upgrade() {
+                b.emit_progress(target, &saving.guid, (received, total), state, path);
+            }
+        };
+        let (mut received, mut reported) = (0, 0);
+        let mut receive = || -> std::io::Result<Option<PathBuf>> {
+            if running.slot().stopped {
+                return Ok(None);
+            }
+            running.open(Path::new(&saving.dir), &saving.file)?;
+            while let Some(piece) = pieces.blocking_recv() {
+                match piece {
+                    DownloadPiece::Bytes(bytes) => {
+                        running.write(&bytes)?;
+                        received += bytes.len();
+                    }
+                    DownloadPiece::Progress => {
+                        reported = received;
+                        report(received, saving.total, "inProgress", None);
+                    }
+                    DownloadPiece::End => return running.finish().map(Some),
+                }
+            }
+            Ok(None)
+        };
+        let path = receive().unwrap_or_else(|e| {
+            eprintln!("untra: download {}: {e}", saving.file);
+            None
+        });
+        running.stop();
+        let Some(path) = path else { return report(received, saving.total, "canceled", None) };
+        if reported != received {
+            report(received, saving.total, "inProgress", None);
+        }
+        report(received, received, "completed", Some(path.to_string_lossy().into_owned()));
+    }
+
+    /// Ставит загрузку в учёт; `false` — сервер закрывается.
+    fn enter_download(&self, running: &Arc<Running>) -> bool {
+        let mut misc = self.misc.lock();
+        if !misc.closed {
+            misc.running.push(running.clone());
+        }
+        !misc.closed
+    }
+
+    fn leave_download(&self, running: &Arc<Running>) {
+        self.misc.lock().running.retain(|r| !Arc::ptr_eq(r, running));
+    }
+
+    /// Сервер закрывается: идущие загрузки отменены, их недокачанных файлов к возврату нет
+    /// (`DownloadManagerImpl::Shutdown`, `download_manager_impl.cc:725-761`).
+    pub(crate) fn stop_downloads(&self) {
+        let running = {
+            let mut misc = self.misc.lock();
+            misc.closed = true;
+            std::mem::take(&mut misc.running)
+        };
+        running.iter().for_each(|r| r.stop());
+    }
+
+    /// Ответ на запрос загрузки: её начало и куда писать тело; `None` — тело не нужно (соединение рвётся). Имя —
+    /// `Content-Disposition`, затем атрибут; `url` события — конечный адрес; неуспешный статус — `canceled` без `inProgress`
+    /// (съёмка 157). `document` — номер документа ссылки ([`super::Entry::loaders`]).
+    fn download_response(&self, target: &str, ctx: &str, document: u64, d: op::DownloadRec, r: Result<FetchStream, NetError>) -> Option<(Saving, BodyStream)> {
+        let s = match r {
+            Ok(s) => s,
+            // Ответа нет — как у отозванного `blob:`: начало и сразу отмена (сбой сети не снят, SPEC).
+            Err(e) => {
+                eprintln!("untra: download: {}", crate::netloader::load_error(&e).0);
+                let name = crate::netloader::link_filename(None, d.name.as_deref(), d.url.as_str(), None);
+                let guid = self.begin_download(target, d.frame, d.url.as_str(), &name)?;
+                self.download_place(ctx, &guid, &name)?;
+                self.emit_progress(target, &guid, (0, 0), "canceled", None);
+                return None;
+            }
+        };
+        if let Some(to) = s.cross_origin_redirect().and_then(|u| untra_page::Url::parse(u).ok()) {
+            drop(s);
+            self.download_leaves(target, document, d, to);
+            return None;
+        }
+        let header = |n: &str| s.headers.iter().find(|(k, _)| k.eq_ignore_ascii_case(n)).map(|(_, v)| v.as_str());
+        let url = if s.redirects.is_empty() { d.url.as_str() } else { s.url.as_str() };
+        let name = crate::netloader::link_filename(header("content-disposition"), d.name.as_deref(), url, header("content-type"));
+        // Длина сжатого тела — не длина файла (`url_request_job.cc:512-527`).
+        let total = header("content-length").filter(|_| !s.transfer.decoded).and_then(|v| v.trim().parse().ok()).unwrap_or(0);
+        let guid = self.begin_download(target, d.frame, url, &name)?;
+        let DownloadPlace { dir, file } = self.download_place(ctx, &guid, &name)?;
+        // Прочие успешные (204, 205 — тела нет) — не загрузка; снят только 404, остальное — долг съёмки (SPEC).
+        let Some(file) = file.filter(|_| matches!(s.status, 200..=203 | 206)) else {
+            self.emit_progress(target, &guid, (0, total), "canceled", None);
+            return None;
+        };
+        self.emit_progress(target, &guid, (0, total), "inProgress", None);
+        Some((Saving { guid, dir, file, total }, s.body))
+    }
+
+    /// Загрузку перенаправили на чужой источник: её нет, вкладка уходит на `to` обычным переходом от имени документа ссылки
+    /// (`DownloadManagerImpl::InterceptDownload`, `download_manager_impl.cc:763-808`), если он ещё на месте. Просила не
+    /// страница: `Page.frameRequestedNavigation` нет (съёмка 157).
+    fn download_leaves(&self, target: &str, document: u64, d: op::DownloadRec, to: untra_page::Url) {
+        if !matches!(to.scheme(), "http" | "https") {
+            return;
+        }
+        if d.frame != FrameId::MAIN.get() {
+            // Chrome ведёт кадр ссылки; увести кадр отсюда нечем (долг, SPEC), увести вместо него вкладку — неверно.
+            return eprintln!("untra: download redirected to another origin in a frame is not supported: {}", untra_url::without_userinfo(to.as_str()));
+        }
+        let Some((gate, link)) = self.lock().pages.get(target).map(|e| (e.gate.clone(), e.link.clone())) else { return };
+        let g = gate.lock().unwrap_or_else(|e| e.into_inner());
+        self.wait_owed(target);
+        if self.lock().pages.get(target).is_some_and(|e| e.loaders == document) {
+            let req = RequestedNavigation {
+                url: to,
+                kind: NavigationKind::Push,
+                reason: NavigationReason::AnchorClick,
+                initiator_url: d.initiator_url,
+                post: None,
+                no_referrer: d.referrer.is_none(),
+                disposition: NavigationDisposition::CurrentTab,
+                window_name: String::new(),
+                opener: false,
+                user_activation: d.user_activation,
+                post_from_history: false,
+                skipped: 0,
+            };
+            if self.replace_document(target, req) {
+                self.follow_navigation(target);
+            }
+        }
+        drop(g);
+        link.released();
+    }
+
+    /// Тело `blob:` целиком; `None` — не прочиталось.
+    fn read_download(&self, target: &str, id: u64) -> Option<Vec<u8>> {
+        let mut out = Vec::new();
+        loop {
+            match self.call(target, EVAL_WAIT, op::ReadDownload { body: id }) {
+                Ok(Ok((chunk, end))) => {
+                    out.extend(chunk.0);
+                    if end {
+                        return Some(out);
+                    }
+                }
+                Ok(Err(e)) => {
+                    eprintln!("untra: download: {e}");
+                    return None;
+                }
+                Err(e) => {
+                    eprintln!("untra: download: {}", e.message);
+                    return None;
+                }
+            }
+        }
+    }
+
+    /// Контекст удалён (`Target.disposeBrowserContext`): его права уходят вместе с ним, идущие загрузки отменены.
     pub(super) fn misc_forget_context(&self, id: &str) {
-        self.misc.lock().downloads.remove(id);
-        self.misc.lock().permissions.remove(id);
+        let running: Vec<_> = {
+            let mut misc = self.misc.lock();
+            misc.downloads.remove(id);
+            misc.permissions.remove(id);
+            misc.running.extract_if(.., |r| r.ctx == id).collect()
+        };
+        running.iter().for_each(|r| r.stop());
     }
 
     pub(super) fn misc_session_closed(&self, session: &str) {
@@ -541,8 +797,135 @@ impl Drop for DownloadBehavior {
     }
 }
 
-/// Новый файл `dir/name`: имя — один компонент пути, существующий файл не затирается (`имя (1).ext`, как у Chrome).
+/// Куда поведение загрузок кладёт файл.
+struct DownloadPlace {
+    dir: String,
+    /// Имя файла; `None` — `deny`.
+    file: Option<String>,
+}
+
+/// Загрузка `http(s)`, тело которой сохраняется.
+struct Saving {
+    guid: String,
+    dir: String,
+    file: String,
+    /// `Content-Length` ответа; 0 — неизвестна.
+    total: usize,
+}
+
+/// Идущая загрузка `http(s)`, с запроса до конца тела.
+struct Running {
+    /// Контекст браузера ("" — умолчательный).
+    ctx: String,
+    slot: Mutex<Slot>,
+}
+
+struct Slot {
+    /// Ожидание ответа, затем приём тела.
+    task: tokio::task::AbortHandle,
+    partial: Option<Partial>,
+    stopped: bool,
+}
+
+impl Running {
+    fn slot(&self) -> std::sync::MutexGuard<'_, Slot> {
+        self.slot.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Ответ пришёл, тело принимает `task`; отменённой раньше загрузке оно не нужно.
+    fn receive(&self, task: tokio::task::AbortHandle) {
+        let mut slot = self.slot();
+        if slot.stopped {
+            task.abort();
+        }
+        slot.task = task;
+    }
+
+    fn open(&self, dir: &Path, name: &str) -> std::io::Result<()> {
+        let mut slot = self.slot();
+        if slot.stopped {
+            return Err(stopped());
+        }
+        slot.partial = Some(Partial::create(dir, name)?);
+        Ok(())
+    }
+
+    fn write(&self, bytes: &[u8]) -> std::io::Result<()> {
+        self.slot().partial.as_mut().ok_or_else(stopped)?.file.write_all(bytes)
+    }
+
+    fn finish(&self) -> std::io::Result<PathBuf> {
+        // Под замком до конца: отмена застаёт либо временный файл, либо готовый.
+        let mut slot = self.slot();
+        slot.partial.take().ok_or_else(stopped)?.finish()
+    }
+
+    /// Кончает ожидание ответа или приём; недокачанного файла к возврату нет, пишущего потока она не ждёт.
+    fn stop(&self) {
+        let mut slot = self.slot();
+        slot.stopped = true;
+        slot.partial = None;
+        slot.task.abort();
+    }
+}
+
+fn stopped() -> std::io::Error {
+    std::io::Error::other("canceled")
+}
+
+/// Недокачанный файл `<имя>.crdownload` (`devtools_download_manager_delegate.cc:186`); брошенный — удаляется.
+struct Partial {
+    file: std::fs::File,
+    temp: TempPath,
+    dir: PathBuf,
+    name: String,
+}
+
+/// Путь временного файла; `None` — файл уже под своим именем.
+struct TempPath(Option<PathBuf>);
+
+impl Drop for TempPath {
+    fn drop(&mut self) {
+        if let Some(path) = &self.0 {
+            let _ = std::fs::remove_file(path);
+        }
+    }
+}
+
+impl Partial {
+    fn create(dir: &Path, name: &str) -> std::io::Result<Partial> {
+        let (file, path) = create_unique(dir, &format!("{name}.crdownload"))?;
+        Ok(Partial { file, temp: TempPath(Some(path)), dir: dir.to_path_buf(), name: name.to_string() })
+    }
+
+    /// Файл — под своим именем: оно сперва занимается пустым файлом, поэтому чужого переименование не затирает.
+    fn finish(self) -> std::io::Result<PathBuf> {
+        let Partial { file, mut temp, dir, name } = self;
+        drop(file);
+        let (claim, path) = create_unique(&dir, &name)?;
+        drop(claim);
+        if let Some(from) = &temp.0 {
+            std::fs::rename(from, &path).inspect_err(|_| _ = std::fs::remove_file(&path))?;
+        }
+        temp.0 = None;
+        Ok(path)
+    }
+}
+
+/// Новый файл `dir/name` с телом `body` ([`create_unique`]).
 fn write_new(dir: &Path, name: &str, body: &[u8]) -> std::io::Result<PathBuf> {
+    let (mut file, path) = create_unique(dir, name)?;
+    if let Err(e) = file.write_all(body) {
+        drop(file);
+        let _ = std::fs::remove_file(&path);
+        return Err(e);
+    }
+    Ok(path)
+}
+
+/// Новый пустой файл `dir/name`: имя — один компонент пути, существующий файл или ссылка не
+/// затирается — `имя (1).ext`; Chrome при `allow` пишет поверх (`devtools_download_manager_delegate.cc`).
+fn create_unique(dir: &Path, name: &str) -> std::io::Result<(std::fs::File, PathBuf)> {
     let mut parts = Path::new(name).components();
     if !matches!((parts.next(), parts.next()), (Some(Component::Normal(n)), None) if n == name) {
         return Err(std::io::Error::other("file name is not a single path component"));
@@ -554,13 +937,7 @@ fn write_new(dir: &Path, name: &str, body: &[u8]) -> std::io::Result<PathBuf> {
     for n in 0..1000 {
         let path = dir.join(if n == 0 { name.to_string() } else { format!("{stem} ({n}){ext}") });
         match std::fs::File::create_new(&path) {
-            Ok(mut f) => {
-                if let Err(e) = f.write_all(body) {
-                    let _ = std::fs::remove_file(&path);
-                    return Err(e);
-                }
-                return Ok(path);
-            }
+            Ok(file) => return Ok((file, path)),
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
             Err(e) => return Err(e),
         }
@@ -613,6 +990,33 @@ mod tests {
         }
         untra_cdp::Backend::session_closed(&*b, "page:1", "T");
         assert_eq!(b.misc.lock().sessions.keys().collect::<Vec<_>>(), ["page:2"]);
+    }
+
+    /// Чужое перенаправление уводит вкладку, только пока документ ссылки на месте.
+    #[test]
+    fn redirected_download_leaves_only_its_own_document() {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../profile/examples/windows-x64-cft157-ref.json");
+        let profile = untra_profile::load(&std::fs::read_to_string(path).unwrap()).unwrap();
+        let loader = Arc::new(NetLoader::start(untra_net::Client::builder(profile.clone())).unwrap());
+        let storage = untra_page::StorageNamespace::with_backend(Arc::new(untra_web::MemoryBackend::new()));
+        let b = CdpBackend::new(loader, storage, Arc::new(profile), None);
+        let id = untra_cdp::Backend::create_page(&*b, "about:blank", None).unwrap().id;
+        let state = || b.lock().pages.get(&id).map(|e| (e.loaders, e.issued)).unwrap();
+        // Клиент без `allow_private`: переход начнётся, но в сеть не выйдет.
+        let to = untra_page::Url::parse("http://127.0.0.1:1/").unwrap();
+        let leave = |document| {
+            let initiator_url = untra_page::Url::parse("about:blank").unwrap();
+            let d = op::DownloadRec { url: to.clone(), name: None, frame: FrameId::MAIN.get(), initiator_url, referrer: None, user_activation: false, blob: None };
+            b.download_leaves(&id, document, d, to.clone());
+        };
+        let (document, _) = state();
+        let _ = b.load_document_as(&id, "about:blank", None, None);
+        let (next, issued) = state();
+        assert_ne!(next, document);
+        leave(document);
+        assert_eq!(state(), (next, issued), "документа ссылки уже нет");
+        leave(next);
+        assert!(state().1 > issued, "документ ссылки на месте");
     }
 
     #[test]

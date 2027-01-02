@@ -684,14 +684,19 @@ fn served_frames_are_not_noticed_on_the_real_clock() {
     assert_eq!(got, want);
 }
 
-/// Цена съёма у хозяина потока ([`Page::serve_watch`]) — сам съём и ничего сверх: наименьшее время
-/// против наименьшего времени прямого съёма той же картинки. Груз машины время только прибавляет,
-/// задержка в самом `serve` есть и в наименьшем. Замер (155 прогонов, из них 135 — по 16 сразу):
-/// 0,7–1,0 мс против 0,65–0,9 мс, отношение до 1,29; с задержкой 15 мс — от 16,7.
+/// Съём у хозяина потока ([`Page::serve_watch`]) — ровно один съём и ничего сверх: каждый документ взят
+/// по разу, как у прямого съёма той же картинки, без раскладок и пересчёта стилей, а запись
+/// вложенного кадра служит всем шагам. Задержку без работы счёт не видит, её ловит разность
+/// наименьших времён: груз машины есть не в каждом из вызовов, задержка в самом `serve` — в каждом.
+/// Не отношение: постоянная цена вызова (0,1 мс) сравнима со съёмом маленькой страницы. Видна задержка
+/// только больше запаса в 5 мс: без неё наименьшие времена — 197 мкс против 83.
 #[test]
 fn served_frames_cost_no_more_than_the_capture() {
+    let counts = || (untra_dom::capture_counts_for_testing(), work());
     let mut s = Shown::new(parent("https://other.test/one"), &[("/one", frame(RED))]);
     let (mut held, mut bare, mut taken) = (Duration::MAX, Duration::MAX, 0);
+    // Записей вложенного кадра: прямым съёмом и у хозяина потока.
+    let mut records = [0, 0];
     for i in 0..40 {
         s.ev(&format!("f.style.left = '{}px'", 20 + i % 2));
         s.idle();
@@ -701,23 +706,33 @@ fn served_frames_cost_no_more_than_the_capture() {
         s.watch.request_frame(4000, 4000);
         // Очередь меняется: второй съём идёт по прогретым кэшам.
         for serve in [i % 2 == 0, i % 2 != 0] {
+            let ([captures, documents, recorded], before) = counts();
             let begun = Instant::now();
             if serve {
                 s.p.serve_watch();
-                let spent = begun.elapsed();
-                // Отказ законен: рядом срок тишины сети, а он по настоящим часам.
-                if s.watch.take_frame().is_some() {
-                    taken += 1;
-                    held = held.min(spent);
-                }
             } else {
                 s.shoot(CaptureLayout::Ready).expect("раскладка родителя готова");
-                bare = bare.min(begun.elapsed());
             }
+            let spent = begun.elapsed();
+            let ([captures_after, documents_after, recorded_after], after) = counts();
+            let done = [captures_after - captures, documents_after - documents];
+            records[usize::from(serve)] += recorded_after - recorded;
+            assert_eq!(after, before, "шаг {i}: работа ради съёма");
+            // Отказ законен: рядом срок тишины сети, а он по настоящим часам. Тогда не снято ничего.
+            let shown = !serve || s.watch.take_frame().is_some();
+            if !serve {
+                bare = bare.min(spent);
+            } else if shown {
+                taken += 1;
+                held = held.min(spent);
+            }
+            // Документов два: родителя и вложенного кадра.
+            assert_eq!(done, if shown { [1, 2] } else { [0, 0] }, "шаг {i}, хозяин потока: {serve}");
         }
     }
     assert!(taken >= 20, "съёмов {taken}");
-    assert!(held < bare * 2, "съём у хозяина потока {held:?}, сам съём {bare:?}");
+    assert!(records[0] == 1 && records[1] <= 1, "записей кадра: {records:?}");
+    assert!(held < bare + Duration::from_millis(5), "съём у хозяина потока {held:?}, сам съём {bare:?}");
 }
 
 /// Пиксели чужого кадра — только у зрителя и снимка: странице кадр картинкой не отдаётся.

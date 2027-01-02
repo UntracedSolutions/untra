@@ -13,6 +13,7 @@ mod cdp_cache;
 mod cdp_debts;
 mod cdp_detach_debts;
 mod cdp_dom;
+mod cdp_download_links;
 mod cdp_dialog;
 mod cdp_enable_order;
 mod cdp_file;

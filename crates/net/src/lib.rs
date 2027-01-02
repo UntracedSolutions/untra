@@ -235,6 +235,13 @@ impl FetchRequest {
         }
     }
 
+    /// Загрузка файла по ссылке с атрибутом `download` (`RenderFrameHostImpl::DownloadURL`): `GET` без тела мимо кэша.
+    /// Инициатор, реферер и политика — поля `navigation_*`; `user_activation`, `extra_headers`, `client_hints` и `agent` не
+    /// используются. Перенаправление на чужой источник не исполняется: [`FetchStream::cross_origin_redirect`].
+    pub fn download(url: impl Into<String>) -> FetchRequest {
+        FetchRequest { kind: RequestKind::Download, cache: CacheMode::Disabled, user_activation: false, ..FetchRequest::navigate(url) }
+    }
+
     /// Навигация вложенного кадра, начатая документом: `GET` без тела.
     pub fn nested(url: impl Into<String>, nested: Nested) -> FetchRequest {
         FetchRequest {
@@ -303,6 +310,8 @@ pub enum RequestKind {
     Subresource(Subresource),
     /// Навигация вложенного кадра (`iframe`, `frame`), начатая документом.
     Nested(Nested),
+    /// Загрузка файла по ссылке с `download` ([`FetchRequest::download`]).
+    Download,
 }
 
 /// Навигация вложенного кадра: данные, из которых клиент выводит
@@ -683,6 +692,16 @@ pub struct FetchStream {
     /// Как у [`FetchResponse::transfer`], `received_bytes` — к моменту заголовков.
     pub transfer: Transfer,
     pub body: BodyStream,
+}
+
+impl FetchStream {
+    /// Загрузка ([`FetchRequest::download`]) остановлена на перенаправлении с чужим источником
+    /// (`RedirectMode::kManual`): его адрес. Сам ответ — это перенаправление, оно же последнее в `redirects`.
+    pub fn cross_origin_redirect(&self) -> Option<&str> {
+        let to = self.redirects.last()?.location.as_str();
+        let origin = |u: &str| untra_url::Origin::from_url(&untra_url::Url::parse(u));
+        (origin(to) != origin(&self.url)).then_some(to)
+    }
 }
 
 /// Куски тела ответа. Сброс закрывает соединение или поток HTTP/2.

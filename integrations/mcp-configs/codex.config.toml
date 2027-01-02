@@ -1,5 +1,6 @@
 # Куда: ~/.codex/config.toml (или .codex/config.toml в доверенном проекте).
-# UNTRA_PROFILE берётся из окружения, в котором запущен Codex; значения по умолчанию нет.
+# UNTRA_PROFILE берётся из окружения, в котором запущен Codex; без неё сервер берёт
+# untra/profile.json из каталога настроек пользователя, а если файла нет — создаёт его.
 [mcp_servers.untra]
 command = "untra"
 args = ["mcp"]

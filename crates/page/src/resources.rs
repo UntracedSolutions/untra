@@ -361,6 +361,7 @@ pub(crate) fn request<'s>(
         ancestors: Vec::new(),
         user_activation: false,
         body_from_history: false,
+        downloads_sandboxed: false,
         cache: CacheMode::Default,
         client_hints: None,
     }

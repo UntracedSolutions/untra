@@ -215,6 +215,7 @@ fn module_request<'s>(
         referrer_policy: policy,
         ancestors: Vec::new(),
         user_activation: false,
+        downloads_sandboxed: false,
         body_from_history: false,
         cache: CacheMode::Default,
         client_hints,

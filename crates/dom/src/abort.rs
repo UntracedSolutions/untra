@@ -9,6 +9,9 @@
 //! пока сигнал «активен» (не прерван, есть слушатели или алгоритмы). Источник
 //! держит хранителей зависимых, задача срока — хранителя сигнала (`Root`):
 //! зависимый достижим, пока достижим хоть один источник, и только активным.
+//! Источник по сроку сработает и без ссылок на него со страницы, поэтому зависимый
+//! держит его сильно, пока сам не прерван: иначе сигнал `any([timeout(ms)])`, у которого ещё нет слушателя,
+//! после сборки мусора не прервался бы никогда (Blink держит сигнал задачей срока).
 
 use crate::Dom;
 use crate::events::{self, Listeners, Removal, Target};
@@ -50,6 +53,8 @@ pub struct AbortSignal {
     algorithms: MemberVec<AbortAlgorithm>,
     /// DOM «source signals» — хранители источников (слабо).
     sources: MemberVec<Keep>,
+    /// Источники по сроку зависимого сигнала — сильно, пока он не прерван (см. модуль).
+    timers: MemberVec<AbortSignal>,
     /// DOM «dependent signals» — хранители зависимых.
     dependents: MemberVec<Keep>,
     /// Объект — `TaskSignal` ([`crate::scheduler`]): `priority` задан.
@@ -203,6 +208,7 @@ fn new_signal_with<'s>(cx: &mut Scope<'s, '_>, part: Option<Gc<'s, Priority>>) -
             keep: Member::empty(),
             algorithms: MemberVec::new(),
             sources: MemberVec::new(),
+            timers: MemberVec::new(),
             dependents: MemberVec::new(),
             task: part.is_some(),
             priority: Member::empty(),
@@ -249,6 +255,10 @@ fn default_reason<'s>(cx: &mut Scope<'s, '_>, name: &'static str, message: &str)
 fn set_aborted<'s>(cx: &mut Scope<'s, '_>, s: Gc<'s, AbortSignal>, reason: JsValue<'s>) {
     s.reason.set(cx, Some(reason));
     s.state.with(cx, |st| st.aborted = true);
+    // Прерванному источники не нужны (Blink `DependentSignalCompositionManager::Settle`).
+    while let Some(last) = s.timers.len(cx).checked_sub(1) {
+        s.timers.remove(cx, last);
+    }
 }
 
 /// DOM §3.2.1: активный зависимый сигнал или сигнал по сроку держит хранитель
@@ -463,6 +473,10 @@ fn link<'s>(cx: &mut Scope<'s, '_>, r: Gc<'s, AbortSignal>, rk: Gc<'s, Keep>, sr
     let sk = src.keep.get(cx).expect("хранитель сигнала");
     push_keep(cx, &r.sources, sk);
     push_keep(cx, &src.dependents, rk);
+    let held = (0..r.timers.len(cx)).any(|i| r.timers.get(cx, i).is_some_and(|t| Gc::ptr_eq(t, src)));
+    if src.state.get(cx).timer && !held {
+        r.timers.push(cx, src);
+    }
 }
 
 impl AbortSignalMethods<Dom> for AbortSignal {

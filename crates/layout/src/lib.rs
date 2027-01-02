@@ -679,7 +679,8 @@ pub struct Layout {
     bar_styles: HashMap<u32, paint::BarStyle>,
     /// Свои полосы, уголок и ручка боксов (`::-webkit-scrollbar-*`).
     own_bars: HashMap<u32, paint::CustomBars>,
-    window_own_bars: Option<paint::CustomBars>,
+    /// В куче: прямо в раскладке раздул бы стек, на котором её строят, а вложенные фреймы раскладываются рекурсивно.
+    window_own_bars: Option<Box<paint::CustomBars>>,
     window_bar_style: Option<paint::BarStyle>,
     /// Картинки фона, маски и содержимого (только у боксов, где они есть).
     images: HashMap<u32, background::Images>,
@@ -1000,7 +1001,7 @@ fn finish<'a, T: LayoutTree>(
         own_bars: HashMap::new(),
         window_own_bars: bars.as_ref().filter(|w| w.custom).and_then(|w| {
             let host = boxes::window_bar_source(tree, styles)?;
-            paint::CustomBars::of(tree, styles, host, Some(w), false, bar_left)
+            paint::CustomBars::of(tree, styles, host, Some(w), false, bar_left).map(Box::new)
         }),
         window_bar_style: bars.as_ref().zip(tree.document_element()).and_then(|(w, root)| {
             paint::BarStyle::window(&styles.resolve(tree, root), w, bar_left, tree.outermost_main_frame())
@@ -2159,7 +2160,7 @@ impl Layout {
     pub fn scrollbar_parts(&self) -> Vec<(u32, untra_style::ScrollbarState)> {
         let mut boxes: Vec<&paint::CustomBars> = self.own_bars.values().collect();
         boxes.sort_unstable_by_key(|b| b.host());
-        let bars = boxes.into_iter().chain(&self.window_own_bars);
+        let bars = boxes.into_iter().chain(self.window_own_bars.as_deref());
         bars.flat_map(|b| b.asked().into_iter().map(|s| (b.host(), s))).collect()
     }
 

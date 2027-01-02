@@ -490,6 +490,7 @@ fn to_request(r: NetRequest, client: Option<Url>, origin: String, policy: Referr
         ancestors: Vec::new(),
         user_activation: false,
         body_from_history: false,
+        downloads_sandboxed: false,
         cache: match r.cache {
             untra_bindings::RequestCache::NoStore => CacheMode::NoStore,
             untra_bindings::RequestCache::Reload => CacheMode::BypassCache,

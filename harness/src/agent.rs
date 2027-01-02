@@ -1473,7 +1473,6 @@ const KNOWN_GAPS: &[&str] = &[
     "нет дифф-снимка после действия (agent-ux п.1): агент перечитывает весь снимок",
     "MCP по HTTP нет, только stdio",
     "Puppeteer, browser-use, Stagehand, Crawl4AI не проверены; проверен только Playwright connectOverCDP",
-    "integrations/README.md:36 устарел: click, fill, type, press_key, scroll в server.rs есть",
     "у CDP-клиента нет markdown-снимка: размер сравнивается по innerText и ariaSnapshot",
 ];
 

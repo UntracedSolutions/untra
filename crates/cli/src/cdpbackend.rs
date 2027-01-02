@@ -1789,7 +1789,12 @@ impl CdpBackend {
     /// снова уходит по адресу) ограничена: `location.reload()` в `load` в Chrome бесконечен, здесь — `CLIENT_CHAIN` шагов.
     fn follow_navigation(&self, target: &str) {
         for _ in 0..CLIENT_CHAIN {
-            let Ok(Some(req)) = self.call(target, EVAL_WAIT, op::TakeNavigation {}) else { return };
+            let Ok((nav, downloads)) = self.call(target, EVAL_WAIT, op::TakeNavigation {}) else { return };
+            // До перехода: он сменит документ.
+            for d in downloads {
+                self.start_download(target, d);
+            }
+            let Some(req) = nav else { return };
             if !self.client_navigation(target, req) {
                 return;
             }
@@ -1808,6 +1813,12 @@ impl CdpBackend {
             self.open_popup(target, &url, &req);
             return false;
         }
+        self.replace_document(target, req)
+    }
+
+    /// Переход самой вкладки запросом `req`, без `Page.frameRequestedNavigation`; итог — как у [`Self::client_navigation`].
+    fn replace_document(&self, target: &str, req: RequestedNavigation) -> bool {
+        let url = req.url.to_string();
         let reload = req.kind == NavigationKind::Reload;
         let replace = reload || req.kind == NavigationKind::Replace;
         let current = self.lock().pages.get(target).map(|e| e.current);
