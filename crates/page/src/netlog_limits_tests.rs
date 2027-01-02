@@ -705,3 +705,20 @@ fn console_stacks_need_a_reader() {
     assert_eq!(depth(Some(silent.clone())), (1, 0));
     assert_eq!(depth(Some(silent.with_console().clone())), (usize::try_from(crate::console::JOURNAL_STACK).unwrap(), 23));
 }
+
+/// Поток погиб в загрузчике, до сети: `Reply` сброшен раскруткой стека, и запись закрыта — исхода никто не ждёт.
+#[test]
+fn a_dead_thread_closes_its_request() {
+    struct Dies;
+    impl ResourceLoader for Dies {
+        fn start(&self, _: Request, _reply: Reply) {
+            panic!("поток погиб");
+        }
+    }
+    let log = crate::netlog::NetLog::new(false, None);
+    let loader = crate::netlog::wrap(Arc::new(Dies), &log);
+    let request = Request::navigation(Url::parse("http://a.test/").unwrap());
+    assert!(std::thread::spawn(move || loader.start(request, Reply::channel().0)).join().is_err());
+    let entries = crate::NetWatch::of(&log).changes_since(0).1;
+    assert_eq!(entries.iter().map(|e| (e.failed.is_some(), e.duration_ms.is_some())).collect::<Vec<_>>(), [(true, true)]);
+}

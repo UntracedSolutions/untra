@@ -30,6 +30,9 @@ mod net;
 mod netnorm;
 mod netscen;
 mod netsub;
+#[path = "../../crates/cli/func_names.rs"]
+mod func_names;
+mod order;
 mod own;
 mod parity;
 mod perfchrome;
@@ -45,6 +48,7 @@ mod sites_why;
 mod surface;
 mod tiers;
 mod trap;
+mod winexe;
 
 /// Вывод ворот с пределом строк.
 #[derive(Default)]
@@ -1263,9 +1267,13 @@ mod secs_tests {
     }
 }
 
+/// Метка строки зелёных ворот, которую ratchet показывает.
+const WARNING: &str = "ПРЕДУПРЕЖДЕНИЕ";
+
 /// Ворота-подпроцессы ratchet; не-perf часть фаз `heavy`/полной.
 const HEAVY_GATES: &[&str] = &[
     "slice", "own", "lint", "tests", "deny", "profile", "net", "course", "integrations", "docs --check", "size",
+    "order",
 ];
 
 /// Фаза ratchet (`UNTRA_RATCHET_PHASE`): полный набор, `heavy` (всё, кроме perf) или `quiet` (только perf).
@@ -1338,6 +1346,10 @@ fn ratchet(out: &mut Out) -> bool {
         if !pass {
             ok = false;
             for l in tail(&text.join("\n"), 8) {
+                out.line(format!("  {l}"));
+            }
+        } else {
+            for l in text.iter().filter(|l| l.contains(WARNING)) {
                 out.line(format!("  {l}"));
             }
         }
@@ -1450,6 +1462,7 @@ fn main() -> ExitCode {
         "tests" => tests(&mut out),
         "deny" => deny(&mut out),
         "size" => size::gate(&mut out, &std::env::args().skip(2).collect::<Vec<_>>()),
+        "order" => order::gate(&mut out),
         "ratchet" => ratchet(&mut out),
         "profile" => profile(&mut out, &std::env::args().skip(2).collect::<Vec<_>>()),
         "collect" => collect::collect(&mut out, &std::env::args().skip(2).collect::<Vec<_>>()),

@@ -308,8 +308,10 @@ fn request_headers(scope: &NetScope, e: &NetEntry, facts: Option<&Facts>) -> Vec
     for (n, v) in &agent.privacy {
         add(n, v);
     }
-    for (n, v) in agent.hints_for(&e.url) {
-        add(n, v);
+    if !facts.is_some_and(|f| f.no_hints) {
+        for (n, v) in agent.hints_for(&e.url) {
+            add(n, v);
+        }
     }
     if let Some(o) = facts.and_then(|f| f.origin.as_deref()) {
         add("Origin", o);
@@ -358,6 +360,11 @@ fn will_be_sent(scope: &NetScope, e: &NetEntry, id: &str, facts: Option<&Facts>)
         None => (e.url.as_str(), None),
     };
     let mut request = json!({"url": url, "method": e.method, "headers": headers_object(&request_headers(scope, e, facts))});
+    // Документ — всегда `net::HIGHEST` (`network_handler.cc:3220`), и у отказа навигации, о запросе которой сведений нет.
+    let priority = if e.resource_type == "document" { Some("VeryHigh") } else { facts.map(|f| f.priority) };
+    if let Some(p) = priority.filter(|p| !p.is_empty()) {
+        request["initialPriority"] = json!(p);
+    }
     if let Some(f) = fragment {
         request["urlFragment"] = json!(format!("#{f}"));
     }
@@ -976,12 +983,12 @@ pub(crate) fn base64(b: &[u8]) -> String {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use std::sync::Arc;
     use untra_page::NetResponse;
 
-    fn entry(seq: u64, ty: &'static str, url: &str, done: bool) -> NetEntry {
+    pub(crate) fn entry(seq: u64, ty: &'static str, url: &str, done: bool) -> NetEntry {
         NetEntry {
             seq,
             request_headers: vec![],
@@ -1000,6 +1007,7 @@ mod tests {
             url: url.to_string(),
             status: done.then_some(200),
             resource_type: ty,
+            import_scripts: false,
             failed: None,
             bytes: 3,
             start_ms: 0,
@@ -1394,14 +1402,18 @@ mod tests {
         }
     }
 
-    /// Запрос с телом, о котором загрузчик ещё не записал, и всё за ним ждут следующего прохода; без повторов.
+    /// Запрос с телом (документ кадра тоже), о котором загрузчик ещё не записал, и всё за ним ждут следующего прохода; без повторов.
     #[test]
     fn request_with_a_body_on_its_way_is_held() {
+        ["fetch", "document"].into_iter().for_each(held);
+    }
+
+    fn held(ty: &'static str) {
         let facts = NetFacts::default();
         facts.enable(0);
         let mut r = untra_page::Request::navigation(untra_page::Url::parse("http://h/").unwrap());
         facts.asked(&r);
-        let mut post = entry(1, "fetch", "http://h/p", false);
+        let mut post = entry(1, ty, "http://h/p", false);
         post.method = "POST".into();
         let es = [entry(0, "document", "http://h/", true), post, entry(2, "image", "http://h/i", false)];
         let mut s = scope(es[0].started);
@@ -1413,16 +1425,23 @@ mod tests {
         r.url = untra_page::Url::parse("http://h/p").unwrap();
         r.method = "POST".into();
         r.body = Some(b"b".to_vec());
+        r.initiator = Some("http://o".into());
+        r.referrer = Some("http://o/".into());
         facts.asked(&r);
         let out = changes(&mut cur, &es, &s, false);
         assert_eq!(names(&out), ["Network.requestWillBeSent"]);
-        assert_eq!(out[0].1["request"]["postData"], "b");
+        let sent = &out[0].1["request"];
+        assert_eq!((&sent["postData"], &sent["headers"]["Origin"], &sent["initialPriority"]), (&json!("b"), &json!("http://o"), &json!("VeryHigh")), "{ty}");
         // Картинка ждёт сведений об `Origin`.
         assert!(!cur.settled());
         (r.url, r.method, r.body) = (untra_page::Url::parse("http://h/i").unwrap(), "GET".into(), None);
         r.destination = untra_page::Destination::Image;
         facts.asked(&r);
         assert_eq!(names(&changes(&mut cur, &es, &s, false)), ["Network.requestWillBeSent"]);
+        assert!(cur.settled());
+        // Запись закрыта без сведений (поток страницы погиб, загрузчик или брокер отказал): ждать нечего.
+        let lost = NetEntry { failed: Some("x".into()), duration_ms: Some(1), ..entry(3, ty, "http://h/d", false) };
+        assert_eq!(names(&changes(&mut cur, &[lost], &s, false)), ["Network.requestWillBeSent", "Network.loadingFailed"]);
         assert!(cur.settled());
     }
 

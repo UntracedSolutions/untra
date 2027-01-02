@@ -815,6 +815,7 @@ mod tests {
             referrer: Some("https://u:p@a.example.com/doc?q=1#frag".into()),
             referrer_policy: ReferrerPolicy::StrictOriginWhenCrossOrigin,
             async_or_defer: false,
+            synchronous: false,
             headers: Vec::new(),
             redirect: crate::RedirectMode::Follow,
             source: crate::RequestSource::Fetch,

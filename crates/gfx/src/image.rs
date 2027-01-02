@@ -122,10 +122,14 @@ impl Image {
     }
 }
 
+/// Флаги блока `VP8X` (WebP).
+pub(crate) const WEBP_ANIMATION: u8 = 0x02;
+pub(crate) const WEBP_ALPHA: u8 = 0x10;
+
 /// PNG без пометок цвета, которые Chrome не учитывает, а кодек на libpng учёл бы (`CreateColorProfile`
 /// в SkPngRustCodec.cpp): `cHRM` без `gAMA` и `gAMA` ≈ 1/2.2 без `cHRM`. При `iCCP` и `sRGB` оба кодека
 /// на них не смотрят. Из повторных пометок оба берут первую, поэтому снимаются все.
-fn png_colors(bytes: &[u8]) -> Cow<'_, [u8]> {
+pub(crate) fn png_colors(bytes: &[u8]) -> Cow<'_, [u8]> {
     const HEAD: usize = 8;
     if !bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
         return Cow::Borrowed(bytes);
@@ -189,13 +193,11 @@ fn tagged_to_srgb(codec: &mut sk::Codec, read: impl Fn(sk::codec::Result) -> boo
 /// - `VP8X` без флага альфы, но с альфой в кадре (и анимация): `RGBOutputMode` не умножает цвет на
 ///   альфу, и Chrome смешивает его как уже умноженный. Умножает перевод цвета (`tagged_to_srgb`).
 fn decode_webp(bytes: &[u8]) -> Option<sk::Image> {
-    const ANIMATION: u8 = 0x02;
-    const ALPHA: u8 = 0x10;
     if webp_truncated(bytes)? {
         return None;
     }
     let extended = if bytes.get(12..16)? == b"VP8X" { Some(*bytes.get(20)?) } else { None };
-    let animated = extended.is_some_and(|f| f & ANIMATION != 0);
+    let animated = extended.is_some_and(|f| f & WEBP_ANIMATION != 0);
     // Предел размера (ш·в·4 в `int32_t`) проверяет сам `SkWebpCodec::MakeFromStream`.
     let mut codec = sk::Codec::from_data(sk::Data::new_copy(bytes))?;
     let info = codec.info();
@@ -203,7 +205,7 @@ fn decode_webp(bytes: &[u8]) -> Option<sk::Image> {
     if !animated && !is_srgb {
         return tagged_to_srgb(&mut codec, |r| r == sk::codec::Result::Success);
     }
-    let raw = extended.is_some_and(|f| f & ALPHA == 0);
+    let raw = extended.is_some_and(|f| f & WEBP_ALPHA == 0);
     let srgb = info.with_color_space(sk::ColorSpace::new_srgb());
     let info = match srgb.alpha_type() {
         sk::AlphaType::Unpremul if !raw => srgb.with_alpha_type(sk::AlphaType::Premul),
@@ -230,7 +232,7 @@ fn decode_webp(bytes: &[u8]) -> Option<sk::Image> {
 /// Не весь ли файл: `WebPDemuxPartial` (libwebp demux.c) остановился не в `WEBP_DEMUX_DONE`,
 /// потому что данные кончились раньше `RIFF`. Прочие ошибки разбора находит сам кодек.
 /// `None` — нет и заголовка.
-fn webp_truncated(b: &[u8]) -> Option<bool> {
+pub(crate) fn webp_truncated(b: &[u8]) -> Option<bool> {
     let le32 = |at: usize| Some(u32::from_le_bytes(b.get(at..at + 4)?.try_into().ok()?) as usize);
     if b.len() >= le32(4)?.checked_add(8)? {
         return Some(false);

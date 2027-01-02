@@ -352,7 +352,7 @@ impl Side {
                             _ => None,
                         };
                         let document = document.and_then(|top| Some((Dec::new(&f.body).u32().ok()?, top)));
-                        let awaited = crate::netloader::facts::awaited(&req) || self.names(page).is_some_and(|n| n.2.commanded());
+                        let awaited = crate::netloader::facts::awaited(&req);
                         let facts = journaled.then(|| Arc::new(Facts { side: self.clone(), id: f.id, preflight: false }) as _);
                         loader.start_remote(req, session, Out { side: self.clone(), id: f.id, document, _ticket: ticket }, stop, self.names(page).as_ref(), facts);
                         // Событие запроса ждало этого кадра (`NetFacts::in_flight`).
@@ -1376,25 +1376,31 @@ pub(crate) mod tests {
         assert_eq!(side.watch_count.count(), 0);
     }
 
-    /// Кадр запроса с телом будит рассылку страницы (её событие могло ждать этого кадра), без тела — нет.
+    /// Кадр запроса, чьё событие ждёт сведений (сетевой или с телом), будит рассылку своей страницы, `data:` без тела — нет.
     #[test]
-    fn fetch_with_a_body_wakes_the_page() {
+    fn fetch_whose_event_waits_wakes_the_page() {
         let (side, mut eng) = broker(MAX_IN_FLIGHT);
-        let (tx, wakes) = std::sync::mpsc::sync_channel(2);
-        lock(&side.wakes).insert(1, tx);
-        lock(&side.names).insert(1, Arc::default());
         let silent = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-        let mut req = untra_page::Request::navigation(Url::parse(&format!("http://127.0.0.1:{}/", silent.local_addr().unwrap().port())).unwrap());
-        for id in 1..=2 {
-            let mut body = Enc::new().u32(0).u32(1).done();
-            body.extend_from_slice(&frame::enc_request(&req));
-            eng.write_all(&frame::encode(id, kind::FETCH, &body).unwrap()).unwrap();
-            req.method = "POST".into();
-            req.body = Some(b"x".to_vec());
+        let http = format!("http://127.0.0.1:{}/", silent.local_addr().unwrap().port());
+        // У каждого запроса своя страница: видно, чей кадр её разбудил.
+        let asked = [("GET", "data:,a", None), ("GET", http.as_str(), None), ("POST", "data:,a", Some(b"x".to_vec()))];
+        let mut wakes = Vec::new();
+        for (page, (method, url, body)) in (1..).zip(asked) {
+            let (tx, rx) = std::sync::mpsc::sync_channel(2);
+            lock(&side.wakes).insert(page, tx);
+            lock(&side.names).insert(page, Arc::default());
+            wakes.push(rx);
+            let mut req = untra_page::Request::navigation(Url::parse(url).unwrap());
+            req.method = method.into();
+            req.body = body;
+            let mut f = Enc::new().u32(0).u32(page).done();
+            f.extend_from_slice(&frame::enc_request(&req));
+            eng.write_all(&frame::encode(page, kind::FETCH, &f).unwrap()).unwrap();
         }
-        wakes.recv_timeout(Duration::from_secs(10)).unwrap();
-        // Кадры разбираются по порядку: разбудил второй, первый — уже позади.
-        assert!(wakes.try_recv().is_err());
+        wakes[1].recv_timeout(Duration::from_secs(10)).expect("GET http");
+        wakes[2].recv_timeout(Duration::from_secs(10)).expect("тело");
+        // Кадры разбираются по порядку: первый уже позади, и его побудка была бы в канале.
+        assert!(wakes[0].try_recv().is_err());
     }
 
     /// Движок шлёт запросов больше предела в полёте: лишние — ошибка запроса

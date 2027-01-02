@@ -7,6 +7,7 @@ extern crate self as untra_gfx;
 #[cfg(test)]
 mod testfonts;
 mod analytic;
+mod bitmap;
 mod border;
 mod canvas;
 mod canvas_cpu;
@@ -33,7 +34,9 @@ pub mod stages;
 pub mod svg;
 mod text;
 mod webfont;
+mod webp;
 
+pub use bitmap::{BitmapImage, Filter, IntRect, Orientation};
 pub use canvas::{
     COMPOSITE_OPS, Canvas2D, CanvasRaster, Color, FillRule, Gradient, GradientKind, LineCap, LineJoin, Pattern, Repeat, Style,
 };
@@ -42,6 +45,7 @@ pub use gpu::GraphiteRules;
 pub use fontdir::{fonts_dir, missing_families, set_fonts_dir};
 pub use pdf::{PdfInfo, PdfLink, PdfNode, PdfPage, PdfPart, PdfTarget, PdfTime, encode_pdf};
 pub use png::encode_canvas_png;
+pub use webp::{MAX_WEBP_QUALITY, encode_webp};
 pub use font_selection::{
     BOLD_THRESHOLD, FontSelectionCapabilities, FontSelectionRange, FontSelectionRequest, FontSelectionValue,
     ITALIC_SLOPE, NORMAL_WEIGHT, NORMAL_WIDTH, select_face,

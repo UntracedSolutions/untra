@@ -425,3 +425,27 @@ fn worker_requests_allow_only_save_data() {
     }
     assert!(hints("/window").allow.iter().any(|a| a.name == "sec-ch-ua" && a.all));
 }
+
+/// Поток держат только синхронный XHR и `importScripts`; главный скрипт воркера грузит браузер, хотя поток его и ждёт.
+#[test]
+fn only_blocking_loads_are_synchronous() {
+    let (mut p, loader) = load(&[
+        (
+            "https://a.test/c.js",
+            "text/javascript",
+            "importScripts('/i.js'); for (const a of [false, true]) { const x = new XMLHttpRequest(); x.open('GET', '/w-' + a, a); x.send(); }
+             fetch('/f'); import('/d.js');",
+        ),
+        ("https://a.test/i.js", "text/javascript", ""),
+        ("https://a.test/d.js", "text/javascript", ""),
+    ]);
+    ev(&mut p, "for (const a of [false, true]) { const x = new XMLHttpRequest(); x.open('GET', '/p-' + a, a); x.send(); } new Worker('/c.js');");
+    idle(&mut p);
+    let reqs = loader.log.lock().unwrap();
+    let got: Vec<_> = ["/p-false", "/w-false", "/i.js", "/p-true", "/w-true", "/c.js", "/f", "/d.js"]
+        .map(|path| (path, reqs.iter().find(|r| r.url.path() == path).unwrap_or_else(|| panic!("нет запроса {path}")).synchronous))
+        .into_iter()
+        .filter_map(|(path, s)| s.then_some(path))
+        .collect();
+    assert_eq!(got, ["/p-false", "/w-false", "/i.js"]);
+}

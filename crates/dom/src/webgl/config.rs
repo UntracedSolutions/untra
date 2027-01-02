@@ -2,7 +2,7 @@
 //!
 //! Контекст выбирает `untra_webgl::context_class` по классу карты и строке рендерера: `nogpu` и профиль
 //! без снимка WebGL — `null`; SwiftShader — ANGLE + SwiftShader с описанием из профиля; настоящая карта —
-//! пока `null` без загрузки ANGLE ([`available`]; контекст включит ADR 159).
+//! тот же рендерер со значениями карты (ADR 159); версии контекста — [`available`].
 
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
@@ -32,7 +32,7 @@ fn available(kind: ContextClass, version: Version) -> bool {
     let webgl2 = WEBGL2.get();
     #[cfg(not(feature = "testing"))]
     let webgl2 = false;
-    kind == ContextClass::SwiftShader && (version == Version::WebGl1 || webgl2)
+    version == Version::WebGl1 || (kind == ContextClass::SwiftShader && webgl2)
 }
 
 #[cfg(feature = "testing")]

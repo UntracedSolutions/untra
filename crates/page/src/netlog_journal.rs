@@ -4,7 +4,7 @@
 //! мира страницы; странице журнал не виден. Без журнала ([`crate::LoadOptions::net_journal`] —
 //! `None`) не собирается ничего.
 
-use crate::loader::{BodyTotals, PhaseTimes, Request, Response, StepTiming};
+use crate::loader::{BodyTotals, Destination, PhaseTimes, Request, Response, StepTiming};
 use crate::netlog::{Notify, resource_type};
 use crate::netlog_body::{Collector, Stored};
 use crate::netlog_origin::NetOrigin;
@@ -201,7 +201,7 @@ pub struct NetRecord {
     /// Без имени и пароля. Адрес `data:` длиннее 1024 байт обрезан: начало, `…` и полная длина в байтах;
     /// в целом адресе знака `…` не бывает (URL Standard его кодирует). Так же — [`Initiator::url`].
     pub url: String,
-    /// Как [`crate::NetEntry::resource_type`]; ещё `websocket`, `eventsource`, `preflight`.
+    /// Как [`crate::NetEntry::resource_type`], но `importScripts` — `script`; ещё `websocket`, `eventsource`, `preflight`.
     pub resource_type: &'static str,
     /// Заголовки, как ушли; до отправки и у загрузчика, который их не отдаёт, — заголовки автора
     /// (`headers_sent` — `false`).
@@ -593,7 +593,12 @@ impl NetJournal {
     pub(crate) fn begin(&self, r: &Request, document: u64, origin: NetOrigin, keepalive: bool) -> Track {
         let NetOrigin { source, initiator, event_source } = origin;
         let initiator = initiator.shown();
-        let resource_type = if event_source { "eventsource" } else { resource_type(r) };
+        // Журнал читает агент (MCP, HAR, сохранение страницы): `importScripts` для него скрипт, `Other` — только в событиях CDP.
+        let resource_type = match r.destination {
+            _ if event_source => "eventsource",
+            Destination::Script => "script",
+            _ => resource_type(r),
+        };
         let capture = self.bodies();
         let (id, stored) = self.write(|s| {
             let stored = r.body.as_deref().map_or(Stored::NONE, |b| Collector::whole(&capture, s.next, Part::Request, b));

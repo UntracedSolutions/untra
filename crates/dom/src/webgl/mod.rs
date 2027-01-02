@@ -1,11 +1,14 @@
-//! WebGL (Blink `modules/webgl`) поверх `untra-webgl` (ADR 071, 072). Контекст есть только у
-//! профиля класса SwiftShader (`config.rs`); у nogpu и «железных» GPU `getContext('webgl*')` —
+//! WebGL (Blink `modules/webgl`) поверх `untra-webgl` (ADR 071, 072, 159). Контекст есть у
+//! профилей SwiftShader и карт (`config.rs`); у nogpu `getContext('webgl*')` —
 //! `null`. Контекст ANGLE не `Send`, поэтому живёт в реестре потока страницы, а объект GC держит
 //! номер (как растр 2D в `canvas.rs`). Члены вне `implemented.toml` — заглушки формы (ADR 018),
 //! вызов на чужом `this` — `Illegal invocation`.
 
 mod config;
 mod convert;
+mod ext;
+mod query;
+mod restore;
 mod tex;
 
 pub use config::{WebglReduced, set_angle_dir, webgl_reduced};
@@ -23,8 +26,9 @@ use crate::events::{Event, EventKind, UiData};
 use crate::node::Node;
 use untra_bindings::{
     CanvasContextCreationAttributesModule, CanvasPowerPreference, Float32ArrayOrSequenceUnrestrictedFloat,
-    HTMLCanvasElementOrOffscreenCanvas, Int32ArrayOrSequenceLong, WebGLContextAttributes, WebGLPowerPreference,
+    HTMLCanvasElementOrOffscreenCanvas, Int32ArrayOrSequenceLong, PredefinedColorSpace, WebGLContextAttributes, WebGLPowerPreference,
 };
+use untra_js::event_loop::{self, Sender, TaskSource};
 use untra_js::{BufferKind, Fallible, Gc, JsBuffer, JsObject, JsValue, Member, MemberVec, Scope, Trace, WeakMember, Wrappable, WrapperSlot};
 use untra_webgl as wg;
 
@@ -44,6 +48,8 @@ thread_local! {
 struct ContextId {
     id: u64,
     owner: ThreadId,
+    /// Задача после сборки ([`restore::restore_evicted`]): в самой сборке к куче обращаться нельзя.
+    freed: Sender<()>,
 }
 
 impl Drop for ContextId {
@@ -51,14 +57,19 @@ impl Drop for ContextId {
         if std::thread::current().id() != self.owner || !destroy_now(self.id) {
             DEAD.lock().unwrap_or_else(|e| e.into_inner()).push((self.owner, self.id));
         }
+        self.freed.send(());
     }
 }
 
 impl ContextId {
-    fn new(c: wg::Context) -> ContextId {
+    fn new(cx: &mut Scope<'_, '_>, c: wg::Context) -> ContextId {
         let id = NEXT_CONTEXT.fetch_add(1, Ordering::Relaxed);
         CONTEXTS.with(|m| m.borrow_mut().insert(id, c));
-        ContextId { id, owner: std::thread::current().id() }
+        let freed = event_loop::channel(cx, TaskSource::DomManipulation, |cx, ()| {
+            restore::restore_evicted(cx);
+            Ok(())
+        });
+        ContextId { id, owner: std::thread::current().id(), freed }
     }
 }
 
@@ -147,7 +158,7 @@ pub(crate) fn context_destroyed<'s>(cx: &mut Scope<'s, '_>, doc: Gc<'s, Node>) {
         if let Some(c) = s.c.get(cx)
             && !c.lost()
         {
-            c.gl(|g| g.lose_context());
+            c.gl(|g| g.lose_context(wg::LostMode::Synthetic));
         }
         i += 1;
     }
@@ -185,6 +196,7 @@ pub(crate) fn composite<'s>(cx: &mut Scope<'s, '_>, docs: Gc<'s, crate::renderin
             {
                 gl.gl(|g| g.present());
                 gl.mark_flushed();
+                crate::frame_view::canvas_changed(cx, n);
             }
             cur = crate::node::next_in_tree(cx, n, doc);
         }
@@ -207,6 +219,15 @@ fn unpremultiply(px: &mut [u8]) {
     }
 }
 
+/// Пиксели буфера рисования без премультипликации.
+fn pixels(s: wg::Snapshot) -> Option<untra_gfx::Pixels> {
+    let mut rgba = s.rgba;
+    if s.premultiplied {
+        unpremultiply(&mut rgba);
+    }
+    untra_gfx::Pixels::new(s.width, s.height, rgba).ok()
+}
+
 // ---- объекты ----
 
 /// Что за объект WebGL.
@@ -219,6 +240,9 @@ enum Kind {
         /// Номер последнего сброса очереди команд (`GetLastFlushIdCHROMIUM`): по нему ищется старейший
         /// контекст ([`activate`]).
         flushed: Cell<u64>,
+        restore: restore::Restore,
+        /// `drawing_buffer_color_space_`, `unpack_color_space_`.
+        spaces: Cell<[PredefinedColorSpace; 2]>,
     },
     Shader(wg::Shader),
     Program(wg::Program),
@@ -319,8 +343,8 @@ pub struct GlObject {
     #[no_trace]
     gone: Cell<bool>,
     /// Blink `attachment_count_`: у шейдера — программы, к которым он прикреплён; у программы — 1,
-    /// пока она текущая. Вложения остальных объектов считает сама ANGLE (удалённая текстура или
-    /// буфер живут, пока на них ссылается непривязанный буфер кадра или массив вершин).
+    /// пока она текущая; у буфера — привязки массивов вершин ([`GlObject::hold_buffer`]). Вложения остальных
+    /// объектов считает сама ANGLE (удалённая текстура живёт, пока на неё ссылается непривязанный буфер кадра).
     #[no_trace]
     attachments: Cell<u32>,
     /// Текстура и буфер: цель первой привязки (`WebGLTexture::GetTarget`,
@@ -329,6 +353,10 @@ pub struct GlObject {
     /// активный блок текстур (с 0).
     #[no_trace]
     tag: Cell<u32>,
+    /// Контекст: сколько раз восстановлен; объект: при каком значении создан (Blink
+    /// `cached_number_of_context_losses_`) — объекты до потери восстановленному контексту чужие.
+    #[no_trace]
+    life: Cell<u32>,
     #[no_trace]
     kind: Kind,
 }
@@ -372,7 +400,7 @@ impl Wrappable for GlObject {
 }
 
 /// `getContext('webgl' | 'experimental-webgl' | 'webgl2')` холста `canvas`: новый контекст или
-/// `None` (`null`) — профиль не класса SwiftShader, ANGLE нет или буфер рисования не выделен.
+/// `None` (`null`) — у профиля нет WebGL этой версии (`config::gpu_config`), ANGLE нет или буфер рисования не выделен.
 pub(crate) fn create_context<'s>(
     cx: &mut Scope<'s, '_>,
     canvas: Gc<'s, Node>,
@@ -410,7 +438,14 @@ pub(crate) fn create_context<'s>(
         CanvasPowerPreference::LowPower => WebGLPowerPreference::LowPower,
         CanvasPowerPreference::HighPerformance => WebGLPowerPreference::HighPerformance,
     };
-    let kind = Kind::Context { id: ContextId::new(context), version, power, flushed: Cell::new(0) };
+    let kind = Kind::Context {
+        id: ContextId::new(cx, context),
+        version,
+        power,
+        flushed: Cell::new(0),
+        restore: restore::Restore::default(),
+        spaces: Cell::new([PredefinedColorSpace::Srgb; 2]),
+    };
     let c = GlObject::new(cx, kind);
     c.canvas.set(cx, Some(canvas));
     if let Some(doc) = Node::owner_document(canvas, cx) {
@@ -432,32 +467,41 @@ const MAX_ACTIVE_CONTEXTS: usize = 16;
 /// сайт: здесь — документы дерева кадров того же сайта, что и `doc`.
 fn activate<'s>(cx: &mut Scope<'s, '_>, doc: Gc<'s, Node>, new: Gc<'s, GlObject>) {
     let Some(win) = crate::node::window_of(cx, doc) else { return };
-    let top = crate::submission::top(cx, win);
-    let docs = crate::rendering::documents(cx, top);
     loop {
         let (mut live, mut oldest) = (0, None::<Gc<'s, GlObject>>);
-        for i in 0..docs.v.len(cx) {
-            let w = docs.v.get(cx, i).expect("документ кадра");
-            if !crate::submission::same_site_windows(cx, win, w) {
-                continue;
+        each_context(cx, win, |c| {
+            if c.lost() || Gc::ptr_eq(c, new) {
+                return;
             }
-            let Some(rare) = w.document(cx).rare(cx) else { continue };
-            for i in 0..rare.webgl_contexts.len(cx) {
-                let Some(c) = rare.webgl_contexts.get(cx, i).and_then(|s| s.c.get(cx)) else { continue };
-                if c.lost() || Gc::ptr_eq(c, new) {
-                    continue;
-                }
-                live += 1;
-                if oldest.is_none_or(|o| c.flushed() < o.flushed()) {
-                    oldest = Some(c);
-                }
+            live += 1;
+            if oldest.is_none_or(|o| c.flushed() < o.flushed()) {
+                oldest = Some(c);
             }
-        }
+        });
         let Some(c) = oldest.filter(|_| live >= MAX_ACTIVE_CONTEXTS) else { return };
         let text = "WARNING: Too many active WebGL contexts. Oldest context will be lost.";
         crate::csp::browser_message(crate::ConsoleSource::Rendering, "warning", text.into());
-        c.gl(|g| g.lose_context());
+        c.gl(|g| g.lose_context(wg::LostMode::Synthetic));
+        c.evicted();
         GlObject::post_context_lost(c, cx);
+    }
+}
+
+/// Контексты холстов документов дерева кадров того же сайта, что и `win`.
+fn each_context<'s>(cx: &mut Scope<'s, '_>, win: Gc<'s, crate::Window>, mut f: impl FnMut(Gc<'s, GlObject>)) {
+    let top = crate::submission::top(cx, win);
+    let docs = crate::rendering::documents(cx, top);
+    for i in 0..docs.v.len(cx) {
+        let w = docs.v.get(cx, i).expect("документ кадра");
+        if !crate::submission::same_site_windows(cx, win, w) {
+            continue;
+        }
+        let Some(rare) = w.document(cx).rare(cx) else { continue };
+        for i in 0..rare.webgl_contexts.len(cx) {
+            if let Some(c) = rare.webgl_contexts.get(cx, i).and_then(|s| s.c.get(cx)) {
+                f(c);
+            }
+        }
     }
 }
 
@@ -481,6 +525,7 @@ impl GlObject {
                 gone: Cell::new(false),
                 attachments: Cell::new(0),
                 tag: Cell::new(0),
+                life: Cell::new(0),
                 kind,
             },
         )
@@ -490,6 +535,7 @@ impl GlObject {
     fn child<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, kind: Kind) -> Gc<'s, GlObject> {
         let o = GlObject::new(cx, kind);
         o.owner.set(cx, Some(this));
+        o.life.set(this.life.get());
         o
     }
 
@@ -511,7 +557,7 @@ impl GlObject {
     /// Аргумент-объект `o`, созданный этим контекстом (иначе Blink `ValidateWebGLObject` —
     /// `INVALID_OPERATION`; каркас вызов пропускает).
     fn own<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, o: Gc<'s, GlObject>) -> Option<Gc<'s, GlObject>> {
-        o.owner.get(cx).filter(|c| Gc::ptr_eq(*c, this)).map(|_| o)
+        o.owner.get(cx).filter(|c| Gc::ptr_eq(*c, this) && o.life.get() == this.life.get()).map(|_| o)
     }
 
     fn shader<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, o: Gc<'s, GlObject>) -> Option<wg::Shader> {
@@ -601,11 +647,12 @@ impl GlObject {
     pub(crate) fn snapshot(&self) -> Option<untra_gfx::Pixels> {
         let s = self.gl(|g| g.snapshot())?;
         self.mark_flushed();
-        let mut rgba = s.rgba;
-        if s.premultiplied {
-            unpremultiply(&mut rgba);
-        }
-        untra_gfx::Pixels::new(s.width, s.height, rgba).ok()
+        pixels(s)
+    }
+
+    /// Картинка холста на странице (снимок страницы, кадр зрителя): контекст её чтения не замечает.
+    pub(crate) fn displayed(&self) -> Option<untra_gfx::Pixels> {
+        self.gl(|g| g.displayed()).and_then(pixels)
     }
 
     /// Холст сменил размер (`Reshape`). Буфер рисования не выделился — контекст потерян, страница
@@ -618,20 +665,6 @@ impl GlObject {
         if this.lost() {
             Self::post_context_lost(this, cx);
         }
-    }
-
-    /// `ForceLostContext`, `DispatchContextLostEvent`: `webglcontextlost` (отменяемое) на холсте —
-    /// всегда отдельной задачей.
-    fn post_context_lost<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>) {
-        let Some(canvas) = this.canvas.get(cx) else { return };
-        let canvas = untra_js::Root::new(canvas);
-        untra_js::event_loop::post_task(cx, untra_js::event_loop::TaskSource::DomManipulation, move |cx| {
-            let canvas = canvas.get(cx);
-            let init = untra_bindings::EventInit { bubbles: false, cancelable: true, composed: false };
-            let e = Event::new(cx, EventKind::WebGlContext, "webglcontextlost".into(), &init, true);
-            crate::events::dispatch(cx, crate::events::Target::Node(canvas), e, None);
-            Ok(())
-        });
     }
 
     /// Очередь команд контекста сброшена: `flush`, `finish`, снимок или показ буфера рисования
@@ -691,15 +724,21 @@ impl GlObject {
 
     /// Снять объект `o` со всех привязок (удаление объекта).
     fn unbind_everywhere<'s>(&self, cx: &mut Scope<'s, '_>, o: Gc<'s, GlObject>) {
-        let mut i = 0;
+        self.unbind_where(cx, o, |_| true);
+    }
+
+    /// То же — только с привязок, чей ключ подходит; сколько снято.
+    fn unbind_where<'s>(&self, cx: &mut Scope<'s, '_>, o: Gc<'s, GlObject>, fits: impl Fn(u32) -> bool) -> usize {
+        let (mut i, before) = (0, self.bound.len(cx));
         while i < self.bound.len(cx) {
-            if self.bound.get(cx, i).is_some_and(|b| Gc::ptr_eq(b, o)) {
+            if fits(self.bound_keys.borrow()[i]) && self.bound.get(cx, i).is_some_and(|b| Gc::ptr_eq(b, o)) {
                 self.bound.remove(cx, i);
                 self.bound_keys.borrow_mut().remove(i);
             } else {
                 i += 1;
             }
         }
+        before - self.bound.len(cx)
     }
 
     /// Объект, у которого привязка `ELEMENT_ARRAY_BUFFER`: текущий массив вершин или контекст.
@@ -788,7 +827,15 @@ impl GlObject {
             Kind::Texture(n) => this.gl(|g| g.delete_texture(n)),
             Kind::Framebuffer(n) => this.gl(|g| g.delete_framebuffer(n)),
             Kind::Renderbuffer(n) => this.gl(|g| g.delete_renderbuffer(n)),
-            Kind::VertexArray(n, _) => this.gl(|g| g.delete_vertex_array(n)),
+            Kind::VertexArray(n, _) => {
+                this.gl(|g| g.delete_vertex_array(n));
+                // `WebGLVertexArrayObjectBase::DispatchDetached`: буферы массива больше не держатся.
+                for i in 0..o.bound.len(cx) {
+                    if let Some(b) = o.bound.get(cx, i) {
+                        Self::on_detached(this, cx, b);
+                    }
+                }
+            }
             _ => {}
         }
     }
@@ -1077,7 +1124,7 @@ impl GlObject {
 
     /// Blink `BufferDataImpl` до GL: цель (`ValidateBufferDataTarget` — привязанный буфер, иначе
     /// `INVALID_OPERATION`; неверная цель — `INVALID_ENUM`), `usage` (`ValidateBufferDataUsage`),
-    /// размер (`ValidateValueFitNonNegInt32` — `INVALID_VALUE`).
+    /// размер (`ValidateValueFitNonNegInt32`, `ValidateBufferDataBufferSize`).
     fn buffer_data_ok<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, target: u32, size: i64, usage: u32) -> bool {
         if this.lost() {
             return false;
@@ -1102,11 +1149,7 @@ impl GlObject {
             this.synthesize(wg::consts::INVALID_ENUM);
             return false;
         }
-        if !(0..=i64::from(i32::MAX)).contains(&size) {
-            this.synthesize(wg::consts::INVALID_VALUE);
-            return false;
-        }
-        true
+        this.gl(|g| g.fit_buffer_size(size)).is_some()
     }
 }
 
@@ -1217,11 +1260,13 @@ macro_rules! context_base {
                 o.tag.set(target);
             }
             this.gl(|g| g.bind_buffer(target, name));
-            let holder = if target == ELEMENT_ARRAY_BUFFER { GlObject::vertex_array_holder(this, cx) } else { this };
-            holder.set_binding(cx, target, buffer);
+            if target == ELEMENT_ARRAY_BUFFER {
+                GlObject::hold_buffer(this, cx, target, buffer);
+            } else {
+                this.set_binding(cx, target, buffer);
+            }
         }
-        /// `bufferData(target, size, usage)`: нули длины `size` (отрицательный — проверка Blink,
-        /// долг).
+        /// `bufferData(target, size, usage)`: нули длины `size`.
         fn buffer_data<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, target: u32, size: i64, usage: u32) {
             if GlObject::buffer_data_ok(this, cx, target, size, usage) {
                 this.buffer_bytes(target, &vec![0; size as usize], usage);
@@ -1253,7 +1298,7 @@ macro_rules! context_base {
         #[allow(clippy::too_many_arguments)]
         fn vertex_attrib_pointer<'s>(
             this: Gc<'s, Self>,
-            _: &mut Scope<'s, '_>,
+            cx: &mut Scope<'s, '_>,
             index: u32,
             size: i32,
             ty: u32,
@@ -1261,9 +1306,7 @@ macro_rules! context_base {
             stride: i32,
             offset: i64,
         ) {
-            if let Ok(offset) = u32::try_from(offset) {
-                this.gl(|g| g.vertex_attrib_pointer(index, size, ty, normalized, stride, offset));
-            }
+            GlObject::attrib_pointer(this, cx, index, (size, ty, normalized, stride), offset);
         }
         fn viewport<'s>(this: Gc<'s, Self>, _: &mut Scope<'s, '_>, x: i32, y: i32, width: i32, height: i32) {
             this.gl(|g| g.viewport(x, y, width, height));
@@ -1272,10 +1315,12 @@ macro_rules! context_base {
             this.gl(|c| c.clear_color(r, g, b, a));
         }
         fn clear<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, mask: u32) {
+            GlObject::note_depth_stencil(this, cx);
             this.gl(|g| g.clear(mask));
             GlObject::drew(this, cx);
         }
         fn draw_arrays<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, mode: u32, first: i32, count: i32) {
+            GlObject::note_depth_stencil(this, cx);
             this.gl(|g| g.draw_arrays(mode, first, count));
             GlObject::drew(this, cx);
         }
@@ -1291,6 +1336,7 @@ macro_rules! context_base {
             ty: u32,
             pixels: Option<JsBuffer<'s>>,
         ) {
+            GlObject::note_depth_stencil(this, cx);
             this.read_pixels_into(cx, x, y, width, height, format, ty, pixels);
         }
         fn finish<'s>(this: Gc<'s, Self>, _: &mut Scope<'s, '_>) {
@@ -1394,6 +1440,7 @@ macro_rules! context_base {
             this.gl(|g| g.disable_vertex_attrib_array(i));
         }
         fn draw_elements<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, mode: u32, count: i32, ty: u32, offset: i64) {
+            GlObject::note_depth_stencil(this, cx);
             this.gl(|g| g.draw_elements(mode, count, ty, offset));
             GlObject::drew(this, cx);
         }
@@ -1457,8 +1504,7 @@ macro_rules! context_base {
         /// других массивов вершин буфер остаётся.
         fn delete_buffer<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, o: Option<Gc<'s, GlObject>>) {
             if let Some(o) = GlObject::delete_object(this, cx, o) {
-                this.unbind_everywhere(cx, o);
-                GlObject::vertex_array_holder(this, cx).unbind_everywhere(cx, o);
+                GlObject::forget_buffer(this, cx, o);
             }
         }
         fn is_shader<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, o: Option<Gc<'s, GlObject>>) -> bool {
@@ -1687,7 +1733,7 @@ macro_rules! context_base {
         }
         fn delete_texture<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, o: Option<Gc<'s, GlObject>>) {
             if let Some(o) = GlObject::delete_object(this, cx, o) {
-                this.unbind_everywhere(cx, o);
+                GlObject::forget_image(this, cx, o);
             }
         }
 
@@ -1719,20 +1765,10 @@ macro_rules! context_base {
             }
         }
         fn framebuffer_texture2_d<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, target: u32, att: u32, tt: u32, t: Option<Gc<'s, GlObject>>, level: i32) {
-            if !this.gl(|g| g.valid_framebuffer_target(target)) {
-                return;
-            }
-            let Some(t) = GlObject::bindable(this, cx, t) else { return };
-            let name = t.and_then(|o| o.texture());
-            this.gl(|g| g.framebuffer_texture_2d(target, att, tt, name, level));
+            GlObject::attach_texture(this, cx, (target, att, tt), t, level);
         }
         fn framebuffer_renderbuffer<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, target: u32, att: u32, rt: u32, r: Option<Gc<'s, GlObject>>) {
-            if !this.gl(|g| g.valid_framebuffer_target(target)) {
-                return;
-            }
-            let Some(r) = GlObject::bindable(this, cx, r) else { return };
-            let name = r.and_then(|o| o.renderbuffer());
-            this.gl(|g| g.framebuffer_renderbuffer(target, att, rt, name));
+            GlObject::attach_renderbuffer(this, cx, (target, att, rt), r);
         }
         fn check_framebuffer_status<'s>(this: Gc<'s, Self>, _: &mut Scope<'s, '_>, target: u32) -> u32 {
             this.gl(|g| g.check_framebuffer_status(target))
@@ -1783,8 +1819,68 @@ macro_rules! context_base {
         }
         fn delete_renderbuffer<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, o: Option<Gc<'s, GlObject>>) {
             if let Some(o) = GlObject::delete_object(this, cx, o) {
-                this.unbind_everywhere(cx, o);
+                GlObject::forget_image(this, cx, o);
             }
+        }
+
+        // ---- запросы объектов ----
+        fn buffer_sub_data<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, target: u32, offset: i64, data: JsBuffer<'s>) {
+            GlObject::sub_data(this, cx, target, offset, data);
+        }
+        fn get_buffer_parameter<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, target: u32, pname: u32) -> JsValue<'s> {
+            GlObject::buffer_parameter(this, cx, target, pname)
+        }
+        fn get_renderbuffer_parameter<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, target: u32, pname: u32) -> JsValue<'s> {
+            GlObject::renderbuffer_parameter(this, cx, target, pname)
+        }
+        fn get_framebuffer_attachment_parameter<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, target: u32, attachment: u32, pname: u32) -> JsValue<'s> {
+            GlObject::attachment_parameter(this, cx, target, attachment, pname)
+        }
+        fn get_tex_parameter<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, target: u32, pname: u32) -> JsValue<'s> {
+            GlObject::tex_parameter(this, cx, target, pname)
+        }
+        fn get_shader_source<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, shader: Gc<'s, GlObject>) -> Option<String> {
+            GlObject::shader_source_text(this, cx, shader)
+        }
+        fn get_attached_shaders<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, program: Gc<'s, GlObject>) -> Option<Vec<untra_js::AnyGc<'s>>> {
+            GlObject::attached_shaders(this, cx, program)
+        }
+        fn get_uniform<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, program: Gc<'s, GlObject>, location: Gc<'s, GlObject>) -> JsValue<'s> {
+            GlObject::uniform_value(this, cx, program, location)
+        }
+        fn get_vertex_attrib<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, index: u32, pname: u32) -> JsValue<'s> {
+            GlObject::vertex_attrib(this, cx, index, pname)
+        }
+        fn get_vertex_attrib_offset<'s>(this: Gc<'s, Self>, _: &mut Scope<'s, '_>, index: u32, pname: u32) -> i64 {
+            this.gl(|g| g.vertex_attrib_offset(index, pname))
+        }
+        fn vertex_attrib1f<'s>(this: Gc<'s, Self>, _: &mut Scope<'s, '_>, i: u32, x: f32) {
+            this.attrib_values(i, 1, &[x]);
+        }
+        fn vertex_attrib2f<'s>(this: Gc<'s, Self>, _: &mut Scope<'s, '_>, i: u32, x: f32, y: f32) {
+            this.attrib_values(i, 2, &[x, y]);
+        }
+        fn vertex_attrib3f<'s>(this: Gc<'s, Self>, _: &mut Scope<'s, '_>, i: u32, x: f32, y: f32, z: f32) {
+            this.attrib_values(i, 3, &[x, y, z]);
+        }
+        fn vertex_attrib4f<'s>(this: Gc<'s, Self>, _: &mut Scope<'s, '_>, i: u32, x: f32, y: f32, z: f32, w: f32) {
+            this.attrib_values(i, 4, &[x, y, z, w]);
+        }
+        fn vertex_attrib1fv<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, i: u32, v: Float32ArrayOrSequenceUnrestrictedFloat<'s>) {
+            let v = GlObject::floats(cx, v);
+            this.attrib_values(i, 1, &v);
+        }
+        fn vertex_attrib2fv<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, i: u32, v: Float32ArrayOrSequenceUnrestrictedFloat<'s>) {
+            let v = GlObject::floats(cx, v);
+            this.attrib_values(i, 2, &v);
+        }
+        fn vertex_attrib3fv<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, i: u32, v: Float32ArrayOrSequenceUnrestrictedFloat<'s>) {
+            let v = GlObject::floats(cx, v);
+            this.attrib_values(i, 3, &v);
+        }
+        fn vertex_attrib4fv<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, i: u32, v: Float32ArrayOrSequenceUnrestrictedFloat<'s>) {
+            let v = GlObject::floats(cx, v);
+            this.attrib_values(i, 4, &v);
         }
     };
 }
@@ -1838,6 +1934,57 @@ impl GlObject {
 
 impl untra_bindings::WebGLRenderingContextMethods<Dom> for GlObject {
     context_base!();
+    fn drawing_buffer_color_space<'s>(this: Gc<'s, Self>, _: &mut Scope<'s, '_>) -> PredefinedColorSpace {
+        this.spaces()[0]
+    }
+    fn set_drawing_buffer_color_space<'s>(this: Gc<'s, Self>, _: &mut Scope<'s, '_>, value: PredefinedColorSpace) -> Fallible<()> {
+        this.set_space(0, value)
+    }
+    fn unpack_color_space<'s>(this: Gc<'s, Self>, _: &mut Scope<'s, '_>) -> PredefinedColorSpace {
+        this.spaces()[1]
+    }
+    fn set_unpack_color_space<'s>(this: Gc<'s, Self>, _: &mut Scope<'s, '_>, value: PredefinedColorSpace) -> Fallible<()> {
+        this.set_space(1, value)
+    }
+    fn drawing_buffer_format<'s>(this: Gc<'s, Self>, _: &mut Scope<'s, '_>) -> u32 {
+        this.gl(|g| g.drawing_buffer_format())
+    }
+    fn drawing_buffer_storage<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, sizedformat: u32, width: i32, height: i32) {
+        let was_lost = this.lost();
+        this.gl(|g| g.drawing_buffer_storage(sizedformat, width, height));
+        if !was_lost && this.lost() {
+            GlObject::post_context_lost(this, cx);
+        }
+        GlObject::drew(this, cx);
+    }
+    #[allow(clippy::too_many_arguments)]
+    fn compressed_tex_image2_d<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, target: u32, level: i32, internalformat: u32, width: i32, height: i32, border: i32, data: JsBuffer<'s>) {
+        if !this.lost() && tex::texture_bound(this, cx, target) {
+            let data = data.to_vec(cx);
+            this.gl(|g| g.compressed_tex_image_2d(target, level, internalformat, width, height, border, &data));
+        }
+    }
+    #[allow(clippy::too_many_arguments)]
+    fn compressed_tex_sub_image2_d<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, target: u32, level: i32, xoffset: i32, yoffset: i32, width: i32, height: i32, format: u32, data: JsBuffer<'s>) {
+        if !this.lost() && tex::texture_bound(this, cx, target) {
+            let data = data.to_vec(cx);
+            this.gl(|g| g.compressed_tex_sub_image_2d(target, level, xoffset, yoffset, width, height, format, &data));
+        }
+    }
+    #[allow(clippy::too_many_arguments)]
+    fn copy_tex_image2_d<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, target: u32, level: i32, internalformat: u32, x: i32, y: i32, width: i32, height: i32, border: i32) {
+        if !this.lost() && tex::texture_bound(this, cx, target) {
+            GlObject::note_depth_stencil(this, cx);
+            this.gl(|g| g.copy_tex_image_2d(target, level, internalformat, x, y, width, height, border));
+        }
+    }
+    #[allow(clippy::too_many_arguments)]
+    fn copy_tex_sub_image2_d<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, target: u32, level: i32, xoffset: i32, yoffset: i32, x: i32, y: i32, width: i32, height: i32) {
+        if !this.lost() && tex::texture_bound(this, cx, target) {
+            GlObject::note_depth_stencil(this, cx);
+            this.gl(|g| g.copy_tex_sub_image_2d(target, level, (xoffset, yoffset), x, y, width, height));
+        }
+    }
 }
 
 impl untra_bindings::WebGL2RenderingContextMethods<Dom> for GlObject {
@@ -1966,8 +2113,6 @@ impl untra_bindings::WebGL2RenderingContextMethods<Dom> for GlObject {
         GlObject::uniform_fv2(this, cx, l, wg::UniformKind::Matrix(4), t, v, (o, n));
     }
 
-    /// `bufferData(target, srcData, usage, srcOffset, length)` (WebGL2): элементы представления с
-    /// `srcOffset`, `length` — 0: до конца; выход за представление — проверка Blink, долг.
     /// `bufferData(target, srcData, usage, srcOffset, length)`: вне `srcData` — `INVALID_VALUE`
     /// (`ValidateSubSourceAndGetData`), затем проверки `BufferDataImpl`.
     fn buffer_data_4<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, target: u32, data: JsBuffer<'s>, usage: u32, src_offset: i64, length: u32) {
@@ -1976,17 +2121,17 @@ impl untra_bindings::WebGL2RenderingContextMethods<Dom> for GlObject {
         }
         let size = data.kind().element_size();
         let bytes = data.to_vec(cx);
-        let range = usize::try_from(src_offset).ok().and_then(|s| s.checked_mul(size)).filter(|&s| s <= bytes.len()).and_then(|start| {
-            let end = if length == 0 { Some(bytes.len()) } else { (length as usize).checked_mul(size).and_then(|n| n.checked_add(start)) };
-            end.filter(|&e| e <= bytes.len()).map(|end| start..end)
-        });
-        let Some(range) = range else {
+        let Some(range) = query::source_range(bytes.len(), size, src_offset, length) else {
             this.synthesize(wg::consts::INVALID_VALUE);
             return;
         };
         if GlObject::buffer_data_ok(this, cx, target, range.len() as i64, usage) {
             this.buffer_bytes(target, &bytes[range], usage);
         }
+    }
+
+    fn buffer_sub_data_2<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, target: u32, offset: i64, data: JsBuffer<'s>, src_offset: i64, length: u32) {
+        GlObject::sub_data_range(this, cx, target, offset, data, (src_offset, length));
     }
 
     /// `readPixels(…, dstData, dstOffset)` (WebGL2): запись с элемента `dstOffset`.
@@ -2024,7 +2169,7 @@ impl untra_bindings::WebGL2RenderingContextMethods<Dom> for GlObject {
         this.read_pixels_into(cx, x, y, width, height, format, ty, Some(view));
     }
 
-    /// `readPixels(…, offset)` в `PIXEL_PACK_BUFFER`: смещение вне `[0, 2³¹)` — `INVALID_VALUE`,
+    /// `readPixels(…, offset)` в `PIXEL_PACK_BUFFER`: отрицательное смещение — `INVALID_VALUE`, больше `i32::MAX` и
     /// без привязанного буфера — `INVALID_OPERATION` (Blink). Чтение в привязанный буфер — долг SPEC
     /// (нужны размер буфера и проверки `ValidateReadPixelsFuncParameters` по нему).
     #[allow(clippy::too_many_arguments)]
@@ -2042,9 +2187,7 @@ impl untra_bindings::WebGL2RenderingContextMethods<Dom> for GlObject {
         if this.lost() {
             return;
         }
-        if !(0..=i64::from(i32::MAX)).contains(&offset) {
-            this.synthesize(wg::consts::INVALID_VALUE);
-        } else if !this.gl(|g| g.pixel_pack_buffer_bound()) {
+        if this.gl(|g| g.fit_int32(offset)).is_some() && !this.gl(|g| g.pixel_pack_buffer_bound()) {
             this.synthesize(wg::consts::INVALID_OPERATION);
         }
     }
@@ -2114,16 +2257,6 @@ impl untra_bindings::OESVertexArrayObjectMethods<Dom> for GlObject {
     }
 }
 
-impl untra_bindings::WebGLLoseContextMethods<Dom> for GlObject {
-    /// `loseContext()` (Blink `ForceLostContext`, ручная потеря): ошибка `CONTEXT_LOST_WEBGL`,
-    /// затем задачей — `webglcontextlost` (отменяемое) на холсте. Восстановление — долг SPEC.
-    fn lose_context<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>) {
-        let Some(c) = this.owner.get(cx) else { return };
-        if c.gl(|g| g.lose_context()) {
-            GlObject::post_context_lost(c, cx);
-        }
-    }
-}
 impl untra_bindings::WebGLBufferMethods<Dom> for GlObject {}
 impl untra_bindings::WebGLFramebufferMethods<Dom> for GlObject {}
 impl untra_bindings::WebGLProgramMethods<Dom> for GlObject {}
@@ -2137,7 +2270,7 @@ impl untra_bindings::WebGLTransformFeedbackMethods<Dom> for GlObject {}
 impl untra_bindings::WebGLUniformLocationMethods<Dom> for GlObject {}
 impl untra_bindings::WebGLVertexArrayObjectMethods<Dom> for GlObject {}
 
-/// Интерфейсы объектов расширений: члены — заглушки формы.
+/// Интерфейсы объектов расширений без методов или с заглушками формы; прочие — `ext.rs`.
 macro_rules! extension_interfaces {
     ($($t:ident),* $(,)?) => {
         $(impl untra_bindings::$t<Dom> for GlObject {})*
@@ -2145,16 +2278,13 @@ macro_rules! extension_interfaces {
 }
 
 extension_interfaces!(
-    ANGLEInstancedArraysMethods,
     EXTBlendMinMaxMethods,
-    EXTClipControlMethods,
     EXTColorBufferFloatMethods,
     EXTColorBufferHalfFloatMethods,
     EXTConservativeDepthMethods,
     EXTDepthClampMethods,
     EXTFloatBlendMethods,
     EXTFragDepthMethods,
-    EXTPolygonOffsetClampMethods,
     EXTRenderSnormMethods,
     EXTsRGBMethods,
     EXTShaderTextureLODMethods,
@@ -2179,18 +2309,13 @@ extension_interfaces!(
     WebGLBlendFuncExtendedMethods,
     WebGLClipCullDistanceMethods,
     WebGLColorBufferFloatMethods,
-    WebGLCompressedTextureASTCMethods,
     WebGLCompressedTextureETCMethods,
     WebGLCompressedTextureETC1Methods,
     WebGLCompressedTexturePVRTCMethods,
     WebGLCompressedTextureS3TCMethods,
     WebGLCompressedTextureS3TCsRGBMethods,
     WebGLDebugRendererInfoMethods,
-    WebGLDebugShadersMethods,
     WebGLDepthTextureMethods,
-    WebGLDrawBuffersMethods,
-    WebGLMultiDrawMethods,
-    WebGLPolygonModeMethods,
     WebGLProvokingVertexMethods,
     WebGLRenderSharedExponentMethods,
     WebGLStencilTexturingMethods,

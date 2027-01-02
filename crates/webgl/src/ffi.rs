@@ -140,6 +140,22 @@ fns!(GlFns {
     front_face = "glFrontFace": fn(u32);
     line_width = "glLineWidth": fn(f32);
     polygon_offset = "glPolygonOffset": fn(f32, f32);
+    buffer_sub_data = "glBufferSubData": fn(u32, isize, isize, *const c_void);
+    get_buffer_parameteriv = "glGetBufferParameteriv": fn(u32, u32, *mut i32);
+    get_renderbuffer_parameteriv = "glGetRenderbufferParameteriv": fn(u32, u32, *mut i32);
+    get_attachment_parameteriv = "glGetFramebufferAttachmentParameteriv": fn(u32, u32, u32, *mut i32);
+    get_tex_parameteriv = "glGetTexParameteriv": fn(u32, u32, *mut i32);
+    get_tex_parameterfv = "glGetTexParameterfv": fn(u32, u32, *mut f32);
+    get_uniformfv = "glGetUniformfv": fn(u32, i32, *mut f32);
+    get_uniformiv = "glGetUniformiv": fn(u32, i32, *mut i32);
+    get_uniformuiv = "glGetUniformuiv": fn(u32, i32, *mut u32);
+    get_vertex_attribiv = "glGetVertexAttribiv": fn(u32, u32, *mut i32);
+    get_vertex_attribfv = "glGetVertexAttribfv": fn(u32, u32, *mut f32);
+    get_vertex_attrib_pointerv = "glGetVertexAttribPointerv": fn(u32, u32, *mut *mut c_void);
+    vertex_attrib1fv = "glVertexAttrib1fv": fn(u32, *const f32);
+    vertex_attrib2fv = "glVertexAttrib2fv": fn(u32, *const f32);
+    vertex_attrib3fv = "glVertexAttrib3fv": fn(u32, *const f32);
+    vertex_attrib4fv = "glVertexAttrib4fv": fn(u32, *const f32);
     sample_coverage = "glSampleCoverage": fn(f32, u8);
     hint = "glHint": fn(u32, u32);
     pixel_storei = "glPixelStorei": fn(u32, i32);
@@ -147,6 +163,7 @@ fns!(GlFns {
     draw_elements = "glDrawElements": fn(u32, i32, u32, *const c_void);
     flush = "glFlush": fn();
     validate_program = "glValidateProgram": fn(u32);
+    get_attached_shaders = "glGetAttachedShaders": fn(u32, i32, *mut i32, *mut u32);
     delete_shader = "glDeleteShader": fn(u32);
     delete_program = "glDeleteProgram": fn(u32);
     detach_shader = "glDetachShader": fn(u32, u32);
@@ -179,6 +196,22 @@ fns!(GlFns {
     gen_vertex_arrays_oes = "glGenVertexArraysOES": fn(i32, *mut u32);
     bind_vertex_array_oes = "glBindVertexArrayOES": fn(u32);
     delete_vertex_arrays_oes = "glDeleteVertexArraysOES": fn(i32, *const u32);
+    compressed_tex_image_2d = "glCompressedTexImage2D": fn(u32, i32, u32, i32, i32, i32, i32, *const c_void);
+    compressed_tex_sub_image_2d = "glCompressedTexSubImage2D": fn(u32, i32, i32, i32, i32, i32, u32, i32, *const c_void);
+    copy_tex_image_2d = "glCopyTexImage2D": fn(u32, i32, u32, i32, i32, i32, i32, i32);
+    copy_tex_sub_image_2d = "glCopyTexSubImage2D": fn(u32, i32, i32, i32, i32, i32, i32, i32);
+    draw_arrays_instanced = "glDrawArraysInstancedANGLE": fn(u32, i32, i32, i32);
+    draw_elements_instanced = "glDrawElementsInstancedANGLE": fn(u32, i32, u32, *const c_void, i32);
+    vertex_attrib_divisor = "glVertexAttribDivisorANGLE": fn(u32, u32);
+    draw_buffers = "glDrawBuffersEXT": fn(i32, *const u32);
+    get_translated_shader_source = "glGetTranslatedShaderSourceANGLE": fn(u32, i32, *mut i32, *mut c_char);
+    multi_draw_arrays = "glMultiDrawArraysANGLE": fn(u32, *const i32, *const i32, i32);
+    multi_draw_arrays_instanced = "glMultiDrawArraysInstancedANGLE": fn(u32, *const i32, *const i32, *const i32, i32);
+    multi_draw_elements = "glMultiDrawElementsANGLE": fn(u32, *const i32, u32, *const *const c_void, i32);
+    multi_draw_elements_instanced = "glMultiDrawElementsInstancedANGLE": fn(u32, *const i32, u32, *const *const c_void, *const i32, i32);
+    polygon_mode = "glPolygonModeANGLE": fn(u32, u32);
+    polygon_offset_clamp = "glPolygonOffsetClampEXT": fn(f32, f32, f32);
+    clip_control = "glClipControlEXT": fn(u32, u32);
 });
 
 /// Вид `glUniform*` (`Uniform{N}{f,i}v`, `UniformMatrix{N}fv`).
@@ -197,6 +230,18 @@ impl UniformKind {
             UniformKind::Matrix(n) => n * n,
         }
     }
+}
+
+/// Целый параметр объекта GL: цель или номер и имя параметра.
+#[derive(Clone, Copy)]
+pub(crate) enum ObjectParam {
+    Buffer(u32, u32),
+    /// Привязанного `RENDERBUFFER`.
+    Renderbuffer(u32),
+    /// Цель, вложение, параметр.
+    Attachment(u32, u32, u32),
+    Texture(u32, u32),
+    VertexAttrib(u32, u32),
 }
 
 /// Параметры `glGet*`, которые крейт читает у ANGLE; число значений известно заранее.
@@ -580,6 +625,14 @@ impl Angle {
         unsafe { (self.gl.attach_shader)(program, shader) }
     }
 
+    /// Шейдеры программы: не больше двух, вершинный и фрагментный.
+    pub(crate) fn attached_shaders(&self, program: u32) -> Vec<u32> {
+        let (mut n, mut ids) = (0, [0; 2]);
+        // SAFETY: буфер на два имени, ANGLE пишет не больше `maxCount`.
+        unsafe { (self.gl.get_attached_shaders)(program, 2, &mut n, ids.as_mut_ptr()) };
+        ids[..n.clamp(0, 2) as usize].to_vec()
+    }
+
     pub(crate) fn bind_attrib_location(&self, program: u32, index: u32, name: &str) {
         let Ok(c) = CString::new(name) else { return };
         // SAFETY: строка завершена нулём и живёт до конца вызова.
@@ -805,6 +858,88 @@ impl Angle {
     pub(crate) fn line_width(&self, w: f32) {
         // SAFETY: только число.
         unsafe { (self.gl.line_width)(w) }
+    }
+
+    pub(crate) fn buffer_sub_data(&self, target: u32, offset: isize, data: &[u8]) {
+        let Ok(len) = isize::try_from(data.len()) else { return };
+        // SAFETY: ANGLE читает ровно `len` байт среза; место в буфере проверяет сама.
+        unsafe { (self.gl.buffer_sub_data)(target, offset, len, data.as_ptr().cast()) }
+    }
+
+    /// Целый параметр объекта; ошибка GL — 0.
+    pub(crate) fn object_param(&self, what: ObjectParam) -> i32 {
+        // Запас против параметра, который пишет больше одного значения (`CURRENT_VERTEX_ATTRIB`).
+        let mut v = [0i32; 16];
+        let out = v.as_mut_ptr();
+        // SAFETY: перечисления, номер атрибута и буфер, которого хватает любому параметру.
+        unsafe {
+            match what {
+                ObjectParam::Buffer(target, pname) => (self.gl.get_buffer_parameteriv)(target, pname, out),
+                ObjectParam::Renderbuffer(pname) => (self.gl.get_renderbuffer_parameteriv)(0x8D41, pname, out),
+                ObjectParam::Attachment(target, attachment, pname) => (self.gl.get_attachment_parameteriv)(target, attachment, pname, out),
+                ObjectParam::Texture(target, pname) => (self.gl.get_tex_parameteriv)(target, pname, out),
+                ObjectParam::VertexAttrib(index, pname) => (self.gl.get_vertex_attribiv)(index, pname, out),
+            }
+        }
+        v[0]
+    }
+
+    pub(crate) fn tex_parameter_float(&self, target: u32, pname: u32) -> f32 {
+        let mut v = [0f32; 16];
+        // SAFETY: как в `object_param`.
+        unsafe { (self.gl.get_tex_parameterfv)(target, pname, v.as_mut_ptr()) };
+        v[0]
+    }
+
+    /// Значение uniform; у `uniform_i` и `uniform_u` — то же для целых. Наибольший тип — `mat4`, 16 чисел.
+    pub(crate) fn uniform_floats(&self, program: u32, location: i32) -> [f32; 16] {
+        let mut v = [0f32; 16];
+        // SAFETY: место принадлежит программе (проверяет ANGLE); одно значение — не больше 16 чисел.
+        unsafe { (self.gl.get_uniformfv)(program, location, v.as_mut_ptr()) };
+        v
+    }
+
+    pub(crate) fn uniform_ints(&self, program: u32, location: i32) -> [i32; 16] {
+        let mut v = [0i32; 16];
+        // SAFETY: как в `uniform_floats`.
+        unsafe { (self.gl.get_uniformiv)(program, location, v.as_mut_ptr()) };
+        v
+    }
+
+    pub(crate) fn uniform_uints(&self, program: u32, location: i32) -> [u32; 16] {
+        let mut v = [0u32; 16];
+        // SAFETY: как в `uniform_floats`.
+        unsafe { (self.gl.get_uniformuiv)(program, location, v.as_mut_ptr()) };
+        v
+    }
+
+    /// `CURRENT_VERTEX_ATTRIB`.
+    pub(crate) fn current_vertex_attrib(&self, index: u32) -> [f32; 4] {
+        let mut v = [0f32; 4];
+        // SAFETY: у этого параметра четыре значения.
+        unsafe { (self.gl.get_vertex_attribfv)(index, 0x8626, v.as_mut_ptr()) };
+        v
+    }
+
+    /// `VERTEX_ATTRIB_ARRAY_POINTER`: смещение в буфере, как адрес не используется.
+    pub(crate) fn vertex_attrib_offset(&self, index: u32, pname: u32) -> usize {
+        let mut p = std::ptr::null_mut();
+        // SAFETY: пишется один указатель.
+        unsafe { (self.gl.get_vertex_attrib_pointerv)(index, pname, &mut p) };
+        p as usize
+    }
+
+    /// `glVertexAttrib{1,2,3,4}fv` по длине `v`.
+    pub(crate) fn vertex_attrib(&self, index: u32, v: &[f32]) {
+        let f = match v.len() {
+            1 => self.gl.vertex_attrib1fv,
+            2 => self.gl.vertex_attrib2fv,
+            3 => self.gl.vertex_attrib3fv,
+            4 => self.gl.vertex_attrib4fv,
+            _ => return,
+        };
+        // SAFETY: функция читает ровно `v.len()` чисел.
+        unsafe { f(index, v.as_ptr()) }
     }
 
     pub(crate) fn polygon_offset(&self, factor: f32, units: f32) {
@@ -1114,4 +1249,106 @@ unsafe fn cstr(p: *const c_char) -> String {
     }
     // SAFETY: по контракту функции.
     unsafe { CStr::from_ptr(p) }.to_string_lossy().into_owned()
+}
+
+/// Методы расширений и загрузок (`methods.rs`).
+impl Angle {
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn compressed_tex_image_2d(&self, target: u32, level: i32, format: u32, w: i32, h: i32, border: i32, data: &[u8]) {
+        let size = i32::try_from(data.len()).unwrap_or(i32::MAX);
+        // SAFETY: ANGLE отвергает вызов, если `imageSize` не равен размеру изображения, и читает не больше него.
+        unsafe { (self.gl.compressed_tex_image_2d)(target, level, format, w, h, border, size, data.as_ptr().cast()) }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn compressed_tex_sub_image_2d(&self, target: u32, level: i32, x: i32, y: i32, w: i32, h: i32, format: u32, data: &[u8]) {
+        let size = i32::try_from(data.len()).unwrap_or(i32::MAX);
+        // SAFETY: как в `compressed_tex_image_2d`.
+        unsafe { (self.gl.compressed_tex_sub_image_2d)(target, level, x, y, w, h, format, size, data.as_ptr().cast()) }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn copy_tex_image_2d(&self, target: u32, level: i32, internal: u32, x: i32, y: i32, w: i32, h: i32, border: i32) {
+        // SAFETY: только числа.
+        unsafe { (self.gl.copy_tex_image_2d)(target, level, internal, x, y, w, h, border) }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn copy_tex_sub_image_2d(&self, target: u32, level: i32, to: (i32, i32), x: i32, y: i32, w: i32, h: i32) {
+        // SAFETY: только числа.
+        unsafe { (self.gl.copy_tex_sub_image_2d)(target, level, to.0, to.1, x, y, w, h) }
+    }
+
+    pub(crate) fn draw_arrays_instanced(&self, mode: u32, first: i32, count: i32, instances: i32) {
+        // SAFETY: границы вершинных буферов проверяет ANGLE (контекст WebGL, robust access).
+        unsafe { (self.gl.draw_arrays_instanced)(mode, first, count, instances) }
+    }
+
+    pub(crate) fn draw_elements_instanced(&self, mode: u32, count: i32, ty: u32, offset: usize, instances: i32) {
+        // SAFETY: `offset` — смещение в `ELEMENT_ARRAY_BUFFER`: клиентские массивы выключены, границы проверяет ANGLE.
+        unsafe { (self.gl.draw_elements_instanced)(mode, count, ty, offset as *const c_void, instances) }
+    }
+
+    pub(crate) fn vertex_attrib_divisor(&self, index: u32, divisor: u32) {
+        // SAFETY: только числа.
+        unsafe { (self.gl.vertex_attrib_divisor)(index, divisor) }
+    }
+
+    pub(crate) fn draw_buffers(&self, buffers: &[u32]) {
+        // SAFETY: читается ровно `buffers.len()` чисел; длину ограничил вызывающий.
+        unsafe { (self.gl.draw_buffers)(buffers.len() as i32, buffers.as_ptr()) }
+    }
+
+    pub(crate) fn translated_shader_source(&self, shader: u32) -> String {
+        const GL_TRANSLATED_SHADER_SOURCE_LENGTH_ANGLE: u32 = 0x93A0;
+        let n = self.shader_param(shader, GL_TRANSLATED_SHADER_SOURCE_LENGTH_ANGLE).max(0);
+        let mut buf = vec![0u8; n as usize + 1];
+        let mut len = 0;
+        // SAFETY: буфер на `n + 1` байт, ANGLE пишет не больше `bufSize`.
+        unsafe { (self.gl.get_translated_shader_source)(shader, n + 1, &mut len, buf.as_mut_ptr().cast()) };
+        buf.truncate(len.clamp(0, n) as usize);
+        String::from_utf8_lossy(&buf).into_owned()
+    }
+
+    /// `counts` и `instances` — той же длины, что `firsts`.
+    pub(crate) fn multi_draw_arrays(&self, mode: u32, firsts: &[i32], counts: &[i32], instances: Option<&[i32]>) {
+        assert!(counts.len() == firsts.len() && instances.is_none_or(|i| i.len() == firsts.len()));
+        let n = firsts.len() as i32;
+        // SAFETY: в каждом срезе `n` чисел (проверено выше); границы вершинных буферов проверяет ANGLE.
+        unsafe {
+            match instances {
+                None => (self.gl.multi_draw_arrays)(mode, firsts.as_ptr(), counts.as_ptr(), n),
+                Some(i) => (self.gl.multi_draw_arrays_instanced)(mode, firsts.as_ptr(), counts.as_ptr(), i.as_ptr(), n),
+            }
+        }
+    }
+
+    /// `offsets` и `instances` — той же длины, что `counts`.
+    pub(crate) fn multi_draw_elements(&self, mode: u32, counts: &[i32], ty: u32, offsets: &[i32], instances: Option<&[i32]>) {
+        assert!(offsets.len() == counts.len() && instances.is_none_or(|i| i.len() == counts.len()));
+        let n = counts.len() as i32;
+        let offsets: Vec<*const c_void> = offsets.iter().map(|&o| o as isize as *const c_void).collect();
+        // SAFETY: в каждом срезе `n` чисел (проверено выше); `offsets` — смещения в `ELEMENT_ARRAY_BUFFER`, границы проверяет ANGLE.
+        unsafe {
+            match instances {
+                None => (self.gl.multi_draw_elements)(mode, counts.as_ptr(), ty, offsets.as_ptr(), n),
+                Some(i) => (self.gl.multi_draw_elements_instanced)(mode, counts.as_ptr(), ty, offsets.as_ptr(), i.as_ptr(), n),
+            }
+        }
+    }
+
+    pub(crate) fn polygon_mode(&self, face: u32, mode: u32) {
+        // SAFETY: только числа.
+        unsafe { (self.gl.polygon_mode)(face, mode) }
+    }
+
+    pub(crate) fn polygon_offset_clamp(&self, factor: f32, units: f32, clamp: f32) {
+        // SAFETY: только числа.
+        unsafe { (self.gl.polygon_offset_clamp)(factor, units, clamp) }
+    }
+
+    pub(crate) fn clip_control(&self, origin: u32, depth: u32) {
+        // SAFETY: только числа.
+        unsafe { (self.gl.clip_control)(origin, depth) }
+    }
 }

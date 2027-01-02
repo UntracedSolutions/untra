@@ -146,7 +146,8 @@ fn answer(method: &str, path: &str) -> Option<String> {
         "/303" => full("303 See Other", "Location: /to?q#f\r\nX-Step: two\r\n", ""),
         "/307" => full("307 Temporary Redirect", "Location: /to\r\n", ""),
         "/doc302" => full("302 Found", "Location: /page\r\n", ""),
-        "/hang" => None,
+        "/hang" | "/hang?next" | "/hang?worker" | "/hang?frame" | "/hang?gone" => None,
+        "/no-frames" => full("200 OK", "Content-Type: text/html\r\nContent-Security-Policy: frame-src 'none'\r\n", "<!DOCTYPE html><title>n</title>"),
         "/empty-body" => full("200 OK", "Content-Type: text/plain\r\n", ""),
         "/cached" => full("200 OK", "Content-Type: text/plain\r\nCache-Control: max-age=99\r\n", "cached"),
         "/missing" => full("404 Not Found", "Content-Type: application/json\r\n", r#"{"error":"none"}"#),
@@ -156,6 +157,11 @@ fn answer(method: &str, path: &str) -> Option<String> {
         "/a.js" => full("200 OK", "Content-Type: text/javascript\r\n", "var a=1;"),
         "/i.png" | "/b.png" | "/i.png?f" => full("200 OK", "Content-Type: image/png\r\n", "picture"),
         "/page" => full("200 OK", "Content-Type: text/html\r\n", "<!DOCTYPE html><title>n</title>"),
+        "/csp" => full("200 OK", "Content-Type: text/html\r\nContent-Security-Policy: connect-src 'self'\r\n", "<!DOCTYPE html><title>n</title>"),
+        "/busy" => full("200 OK", "Content-Type: text/html\r\n", "<!DOCTYPE html><title>n</title><script>fetch('/hang').catch(() => 0)</script>"),
+        "/imports.js" => full("200 OK", "Content-Type: text/javascript\r\n", "importScripts('/dep.js'); postMessage(1)"),
+        "/dep.js" | "/pre.js" => full("200 OK", "Content-Type: text/javascript\r\n", "var dep=1;"),
+        "/hang-worker.js" => full("200 OK", "Content-Type: text/javascript\r\n", "fetch('/hang?worker')"),
         _ => full("200 OK", "Content-Type: text/plain\r\n", method),
     }
 }
@@ -361,9 +367,14 @@ fn page_resources(engine: &str) {
     assert_eq!(*get("/s.css"), json!({"url": format!("{base}/s.css"), "type": "Stylesheet", "mimeType": "text/css", "contentSize": 27, "lastModified": 1445412480}));
     assert_eq!((&get("/a.js")["type"], &get("/i.png")["type"], &get("/b.png")["mimeType"]), (&json!("Script"), &json!("Image"), &json!("image/png")));
     assert!(list.iter().all(|r| r["url"] != format!("{base}/j") && r["url"] != format!("{base}/")), "{list:?}");
+    t.eval("new Promise(r => { globalThis.w = new Worker('/imports.js'); w.onmessage = () => r(1) })");
+    t.eval("new Promise(r => { const l = document.createElement('link'); l.rel = 'prefetch'; l.href = '/pre.js'; l.onload = l.onerror = r; document.head.append(l) }).then(() => 1)");
     let mut content = |url: String| t.call("Page.getResourceContent", json!({"frameId": main, "url": url}));
     assert_eq!(content(format!("{base}/#x"))["result"], json!({"content": RICH, "base64Encoded": false}));
     assert_eq!(content(format!("{base}/a.js"))["result"], json!({"content": "var a=1;", "base64Encoded": false}));
+    assert_eq!(content(format!("{base}/dep.js"))["result"], json!({"content": "var dep=1;", "base64Encoded": false}));
+    // Предзагруженное Chrome текстом не считает (`HasTextContent`, `inspector_page_agent.cc:258`).
+    assert_eq!(content(format!("{base}/pre.js"))["result"], json!({"content": "dmFyIGRlcD0xOw==", "base64Encoded": true}));
     assert_eq!(content(format!("{base}/i.png"))["result"], json!({"content": "cGljdHVyZQ==", "base64Encoded": true}));
     for p in ["/j", "/none"] {
         assert_eq!(error(&content(format!("{base}{p}"))), (-32000, "No resource with given URL found"), "{p}");
@@ -489,6 +500,177 @@ fn aborted(engine: &str) {
     assert_eq!(t.eval("c.abort(); p"), "AbortError");
     let f = t.wait("Network.loadingFailed", |p| p["requestId"] == id);
     assert_eq!((&f["errorText"], &f["canceled"]), (&json!("net::ERR_ABORTED"), &json!(true)));
+}
+
+/// Событие запроса не ждёт ни ответа, ни сведений, которых не будет: обрыв сразу после отправки, отказ CSP перед следующим
+/// запросом, запрос воркера без ответа, подмена и отказ на паузе `Fetch`. Перехвата у процесса движка нет — он отказывает (SPEC.md).
+fn early_ends(engine: &str) {
+    let mut t = Tab::new(engine, json!({}));
+    t.navigate("/csp");
+    let url = |t: &Tab, path: &str| format!("{}{path}", t.base);
+    // Порядок событий запроса `id`: первое — его начало.
+    let order = |t: &Tab, id: &Value| -> Vec<String> {
+        let mine = t.events.iter().filter(|e| e["params"]["requestId"] == *id || e["params"]["networkId"] == *id);
+        mine.map(|e| e["method"].as_str().unwrap().to_string()).filter(|m| !m.ends_with("ExtraInfo")).collect()
+    };
+
+    assert_eq!(t.eval("const c = new AbortController(); const p = fetch('/hang', {signal: c.signal}).catch(e => e.name); c.abort(); p"), "AbortError");
+    let hang = url(&t, "/hang");
+    let id = t.wait("Network.requestWillBeSent", |p| p["request"]["url"] == hang)["requestId"].clone();
+    t.wait("Network.loadingFailed", |p| p["requestId"] == id);
+    assert_eq!(order(&t, &id), ["Network.requestWillBeSent", "Network.loadingFailed"]);
+
+    let other = format!("http://127.0.0.1:{}", server());
+    assert_eq!(t.eval(&format!("fetch('{other}/json').catch(e => e.name)")), "TypeError");
+    t.eval("fetch('/hang?next').catch(() => 0); new Worker('/hang-worker.js'); 1");
+    for path in ["/hang?next", "/hang?worker"] {
+        let u = url(&t, path);
+        t.wait("Network.requestWillBeSent", |p| p["request"]["url"] == u);
+    }
+    // Долг: Chrome по исходнику сообщает и о запрещённом (`InspectorNetworkAgent::DidBlockRequest`, `inspector_network_agent.cc:1314`).
+    assert!(!t.events.iter().any(|e| e["params"]["request"]["url"] == format!("{other}/json")), "{:?}", t.events);
+
+    if engine == "process" {
+        let r = t.call("Fetch.enable", json!({}));
+        assert_eq!(error(&r), (-32000, "Fetch interception is not supported for engine-process targets"));
+        return;
+    }
+    t.ok("Fetch.enable", json!({"patterns": [{"urlPattern": "*/twin"}]}));
+    for (command, more, end) in [
+        ("Fetch.fulfillRequest", json!({"responseCode": 200}), &["Network.responseReceived", "Network.loadingFinished"][..]),
+        ("Fetch.failRequest", json!({"errorReason": "Failed"}), &["Network.loadingFailed"][..]),
+    ] {
+        t.events.clear();
+        t.eval("fetch('/twin').catch(() => 0); 1");
+        let paused = t.wait("Fetch.requestPaused", |_| true);
+        let id = paused["networkId"].clone();
+        let mut go = more;
+        go["requestId"] = paused["requestId"].clone();
+        t.ok(command, go);
+        t.wait(end[end.len() - 1], |p| p["requestId"] == id);
+        let all: Vec<&str> = ["Network.requestWillBeSent", "Fetch.requestPaused"].iter().chain(end).copied().collect();
+        assert_eq!(order(&t, &id), all, "{command}");
+    }
+}
+
+/// Событие документа кадра ждёт сведений о запросе; чем бы навигация кадра ни кончилась, ни оно, ни событие следующего запроса не
+/// застревает. `VeryHigh` — константа навигации (`network_handler.cc:3220`); съёмка 157 есть для обычного кадра и `/hang-doc`.
+fn frame_documents(engine: &str) {
+    let mut t = Tab::new(engine, json!({}));
+    let port = tokio::net::TcpSocket::new_v4().unwrap();
+    port.bind("127.0.0.1:0".parse().unwrap()).unwrap();
+    let (finished, failed) = ("Network.loadingFinished", "Network.loadingFailed");
+    let mut n = 0;
+    // Навигация кадра `f`, адрес её запроса (пусто — запроса нет) и исход (пусто — его не ждём); следом — запрос страницы.
+    let mut run = |t: &mut Tab, start: &str, url: &str, end: &str| {
+        n += 1;
+        t.events.clear();
+        t.eval(&format!("{{ const f = document.createElement('iframe'); {start}; if (!f.name && !f.dataset.gone) document.body.append(f); fetch('/json?{n}').then(r => r.text(), () => 0) }}"));
+        let next = format!("{}/json?{n}", t.base);
+        t.wait("Network.requestWillBeSent", |p| p["request"]["url"] == next);
+        if url.is_empty() {
+            return Value::Null;
+        }
+        let url = if url.starts_with('/') { format!("{}{url}", t.base) } else { url.to_string() };
+        let sent = t.wait("Network.requestWillBeSent", |p| p["request"]["url"] == url);
+        assert_eq!((&sent["type"], &sent["request"]["initialPriority"]), (&json!("Document"), &json!("VeryHigh")), "{start}");
+        if !end.is_empty() {
+            t.wait(end, |p| p["requestId"] == sent["requestId"]);
+        }
+        sent
+    };
+    let far = format!("http://localhost:{}/f?far", t.port());
+    let dead = format!("http://{}/", port.local_addr().unwrap());
+    for (url, end) in [("/f", finished), (far.as_str(), finished), ("/doc302", finished), ("/cached", finished), ("/cached", finished), (dead.as_str(), failed), ("/hang?frame", "")] {
+        run(&mut t, &format!("f.src = '{url}'"), url, end);
+    }
+    run(&mut t, "f.src = '/hang?gone'; document.body.append(f); f.remove(); f.dataset.gone = 1", "/hang?gone", failed);
+    for start in ["f.src = 'data:text/html,a'", "f.src = 'about:blank'", "f.srcdoc = 'c'", "f.src = URL.createObjectURL(new Blob(['b'], {type: 'text/html'}))"] {
+        run(&mut t, start, "", "");
+    }
+    let form = "f.name = 'p'; document.body.append(f); const m = document.createElement('form'); [m.method, m.action, m.target] = ['post', '/post', 'p']; \
+                m.innerHTML = '<input name=a value=1>'; document.body.append(m); m.submit()";
+    let sent = run(&mut t, form, "/post", finished)["request"].clone();
+    assert_eq!((&sent["method"], &sent["postData"], &sent["headers"]["Origin"]), (&json!("POST"), &json!("a=1"), &json!(t.base)));
+    // Заголовок сессии, с которым сеть Chrome запрос не начинает: отказ до загрузчика.
+    t.ok("Network.setExtraHTTPHeaders", json!({"headers": {"Connection": "upgrade"}}));
+    run(&mut t, "f.src = '/f?refused'", "/f?refused", failed);
+    t.ok("Network.setExtraHTTPHeaders", json!({"headers": {}}));
+    if engine == "thread" {
+        t.ok("Fetch.enable", json!({"patterns": [{"urlPattern": "*/twin?*"}]}));
+        for (command, mut go, end) in [("Fetch.fulfillRequest", json!({"responseCode": 200}), finished), ("Fetch.failRequest", json!({"errorReason": "Failed"}), failed)] {
+            let sent = run(&mut t, &format!("f.src = '/twin?{command}'"), &format!("/twin?{command}"), "");
+            go["requestId"] = t.wait("Fetch.requestPaused", |p| p["networkId"] == sent["requestId"])["requestId"].clone();
+            t.ok(command, go);
+            t.wait(end, |p| p["requestId"] == sent["requestId"]);
+        }
+        t.ok("Fetch.disable", json!({}));
+    }
+    t.navigate("/no-frames");
+    run(&mut t, "f.src = '/f'", "", "");
+}
+
+/// Новое соединение и его сессия цели.
+fn attach(cdp: &Cdp, target: &Value) -> (TcpStream, String) {
+    let mut s = connect(cdp);
+    send(&mut s, json!({"id": 1, "method": "Target.attachToTarget", "params": {"targetId": target, "flatten": true}}));
+    loop {
+        let v = recv(&mut s);
+        if v["id"] == 1 {
+            return (s, v["result"]["sessionId"].as_str().unwrap_or_else(|| panic!("{v}")).to_string());
+        }
+    }
+}
+
+/// Страница сама ушла на адрес, где никто не слушает; следующая команда — `Network.enable` новой сессии: ни висевшего запроса,
+/// ни самого отказа она не знает.
+fn enabled_after_a_failed_navigation(engine: &str) {
+    let mut t = Tab::new(engine, json!({}));
+    t.navigate("/busy");
+    let hang = format!("{}/hang", t.base);
+    let hang = t.wait("Network.requestWillBeSent", |p| p["request"]["url"] == hang)["requestId"].clone();
+    let target = t.ok("Page.getFrameTree", json!({}))["frameTree"]["frame"]["id"].clone();
+    let second = attach(&t._cdp, &target);
+    // Привязан, но не слушает: в соединении отказано, а порт до конца теста никто не займёт.
+    let port = tokio::net::TcpSocket::new_v4().unwrap();
+    port.bind("127.0.0.1:0".parse().unwrap()).unwrap();
+    let dead = format!("http://{}/", port.local_addr().unwrap());
+    t.eval(&format!("setTimeout(() => location.href = '{dead}', 0); 1"));
+    let failed = t.wait("Network.requestWillBeSent", |p| p["request"]["url"] == dead);
+    assert_eq!(failed["request"]["initialPriority"], "VeryHigh");
+    let failed = failed["requestId"].clone();
+    t.wait("Network.loadingFailed", |p| p["requestId"] == failed);
+    let _first = (std::mem::replace(&mut t.s, second.0), std::mem::replace(&mut t.sid, second.1));
+    t.events.clear();
+    t.ok("Network.enable", json!({}));
+    t.eval("1");
+    for id in [hang, failed] {
+        assert!(!t.events.iter().any(|e| e["params"]["requestId"] == id), "{:?}", t.events);
+        let r = t.call("Network.getResponseBody", json!({"requestId": id}));
+        assert_eq!(error(&r), (-32000, "No resource with given identifier found"), "{id}");
+    }
+    drop(port);
+}
+
+/// `Network.enable` той же сессии и другой, когда `fetch()` документа уже начат и ответа не имеет: о прежних запросах событий
+/// начала нет, а событий следующих они не держат. Посреди навигации включить нельзя: команды цели идут по одной.
+fn enabled_after_a_pending_request(engine: &str) {
+    for other in [false, true] {
+        let mut t = Tab::new(engine, json!({}));
+        t.ok("Network.disable", json!({}));
+        t.events.clear();
+        t.navigate("/busy");
+        let target = t.ok("Page.getFrameTree", json!({}))["frameTree"]["frame"]["id"].clone();
+        if other {
+            (t.s, t.sid) = attach(&t._cdp, &target);
+        }
+        t.ok("Network.enable", json!({}));
+        t.eval("fetch('/json').then(r => r.text())");
+        t.request("/json");
+        t.eval("1");
+        let sent: Vec<_> = t.events.iter().filter(|e| e["method"] == "Network.requestWillBeSent").map(|e| e["params"]["request"]["url"].as_str().unwrap()).collect();
+        assert_eq!(sent, [format!("{}/json", t.base)], "{other}");
+    }
 }
 
 /// Агент `Network` у каждой сессии свой (`inspector_network_agent.cc`): тела отдаются той, что включила его до запроса; уход одной
@@ -655,6 +837,10 @@ both! {
     redirects: redirects_thread, redirects_process;
     transfer: transfer_thread, transfer_process;
     aborted: aborted_thread, aborted_process;
+    early_ends: early_ends_thread, early_ends_process;
+    frame_documents: frame_documents_thread, frame_documents_process;
+    enabled_after_a_pending_request: enabled_after_a_pending_request_thread, enabled_after_a_pending_request_process;
+    enabled_after_a_failed_navigation: enabled_after_a_failed_navigation_thread, enabled_after_a_failed_navigation_process;
     sessions_keep_their_bodies: sessions_keep_their_bodies_thread, sessions_keep_their_bodies_process;
     data_received: data_received_thread, data_received_process;
     opaque_bodies: opaque_bodies_thread, opaque_bodies_process;

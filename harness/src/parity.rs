@@ -8,6 +8,7 @@
 //! поимённо: порт сервера ([`strip_port`]), порядок прихода запросов ([`journal`]) и [`VALUES_SKIP`].
 
 use crate::collect::{pretty, sha_hex, win_wait_listen_for};
+use crate::winexe::{foreign_exe, native_path};
 use crate::{root, target_dir, untra_bin, Out};
 use serde_json::{json, Map, Value};
 use std::collections::BTreeMap;
@@ -75,11 +76,6 @@ fn parse_args(args: &[String]) -> Result<Args, String> {
         return Err(format!("--update пишет весь набор и только своей сборкой ({}), без UNTRA_BIN и пути", own.display()));
     }
     Ok(a)
-}
-
-/// `untra.exe`, запущенный из WSL: пути ему нужны в виде Windows, порт — проброшенный.
-fn foreign_exe(bin: &Path) -> bool {
-    !cfg!(windows) && bin.extension().is_some_and(|e| e == "exe")
 }
 
 pub fn gate(out: &mut Out, args: &[String]) -> bool {
@@ -443,17 +439,6 @@ impl Shooter {
         let err = errors.join().map_err(|_| "stderr")?.map_err(|e| e.to_string())?;
         Err(format!("код {:?}: {}", status.code(), crate::tail(&String::from_utf8_lossy(&err), 1).join(" ")))
     }
-}
-
-fn native_path(p: &Path, foreign: bool) -> Result<String, String> {
-    if !foreign {
-        return Ok(p.display().to_string());
-    }
-    let o = Command::new("wslpath").arg("-w").arg(p).output().map_err(|e| format!("wslpath: {e}"))?;
-    if !o.status.success() {
-        return Err(format!("wslpath -w {}: ошибка", p.display()));
-    }
-    Ok(String::from_utf8_lossy(&o.stdout).trim().to_string())
 }
 
 /// Вывод построчно; `\r` остаётся в строке, чтобы другой перевод строк был виден.

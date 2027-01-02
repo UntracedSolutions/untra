@@ -1413,6 +1413,7 @@ impl Page {
             credentials: CredentialsMode::Include,
             redirect: RedirectMode::Follow,
             async_or_defer: false,
+            synchronous: false,
             source: RequestSource::Fetch,
             use_cors_preflight: false,
             agent: None,

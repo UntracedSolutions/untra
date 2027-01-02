@@ -5,6 +5,7 @@
 //! (`toDataURL`, `drawImage`), как `GetImage()` у Blink.
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use crate::Dom;
 use crate::canvas::{self, Context2D};
@@ -12,10 +13,13 @@ use crate::image_size::{self, Content, ImageSize};
 use crate::node::{Node, dom_err};
 use crate::offscreen_canvas::{self, Host, HostSlot};
 use crate::paint_images;
-use untra_bindings::{ImageBitmapMethods, ImageBitmapOptions, ImageBitmapRenderingContextMethods, PremultiplyAlpha};
+use untra_bindings::{
+    ColorSpaceConversion, ImageBitmapMethods, ImageBitmapOptions, ImageBitmapRenderingContextMethods, ImageOrientation, PremultiplyAlpha, ResizeQuality,
+};
 use untra_gfx as gfx;
-use untra_js::event_loop::{TaskSource, post_task};
-use untra_js::{Error, Fallible, Gc, GcCell, JsPromise, Member, Root, Scope, Serialized, Trace, TracedPromise, Wrappable, WrapperSlot};
+use untra_js::event_loop::{TaskSource, post_delayed_task, post_task, queue_native_microtask};
+use untra_js::{Error, Fallible, Gc, GcCell, JsPromise, JsValue, Member, Root, Scope, Serialized, Trace, TracedPromise, Wrappable, WrapperSlot};
+use untra_layout::NaturalSize;
 
 pub(crate) type Image = Arc<gfx::Pixels>;
 
@@ -36,6 +40,10 @@ pub struct ImageBitmap {
     /// текстур WebGL.
     #[no_trace]
     premultiplied: bool,
+    /// Ориентация EXIF источника (Blink `StaticBitmapImage::Orientation`). Пиксели уже повёрнуты; признак
+    /// нужен повторному `createImageBitmap`: вырезку Blink снова ведёт через неё.
+    #[no_trace]
+    orientation: gfx::Orientation,
 }
 
 impl Wrappable for ImageBitmap {
@@ -49,8 +57,12 @@ impl Wrappable for ImageBitmap {
 
 impl ImageBitmap {
     pub(crate) fn new<'s>(cx: &mut Scope<'s, '_>, px: Image, origin_clean: bool, premultiplied: bool) -> Gc<'s, ImageBitmap> {
+        ImageBitmap::oriented(cx, px, origin_clean, premultiplied, gfx::Orientation::default())
+    }
+
+    fn oriented<'s>(cx: &mut Scope<'s, '_>, px: Image, origin_clean: bool, premultiplied: bool, orientation: gfx::Orientation) -> Gc<'s, ImageBitmap> {
         let size = (px.width(), px.height());
-        Gc::new(cx, ImageBitmap { wrapper: WrapperSlot::new(), px: GcCell::new(Some(px)), size, origin_clean, premultiplied })
+        Gc::new(cx, ImageBitmap { wrapper: WrapperSlot::new(), px: GcCell::new(Some(px)), size, origin_clean, premultiplied, orientation })
     }
 
     pub(crate) fn origin_clean(&self) -> bool {
@@ -77,8 +89,8 @@ impl ImageBitmapMethods<Dom> for ImageBitmap {
     fn close<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>) {
         this.px.set(cx, None);
     }
-    /// HTML «serialization steps»: ширина, высота, тип альфы, RGBA; отсоединённый и с чужой картинкой —
-    /// отказ (Blink `V8ScriptValueSerializer::WriteDOMObject`).
+    /// HTML «serialization steps»: ширина, высота, байт типа альфы (бит 0) и ориентации (номер EXIF − 1),
+    /// RGBA; отсоединённый и с чужой картинкой — отказ (Blink `V8ScriptValueSerializer::WriteDOMObject`).
     fn serialization_steps<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>) -> Vec<u8> {
         let Some(px) = this.image(cx) else {
             Serialized::refuse_object("An ImageBitmap is detached and could not be cloned.");
@@ -91,7 +103,7 @@ impl ImageBitmapMethods<Dom> for ImageBitmap {
         let mut out = Vec::with_capacity(9 + px.data().len());
         out.extend_from_slice(&px.width().to_le_bytes());
         out.extend_from_slice(&px.height().to_le_bytes());
-        out.push(u8::from(this.premultiplied));
+        out.push(u8::from(this.premultiplied) | ((this.orientation.exif() - 1) << 1));
         out.extend_from_slice(px.data());
         out
     }
@@ -100,7 +112,8 @@ impl ImageBitmapMethods<Dom> for ImageBitmap {
         let w = u32::from_le_bytes(head[..4].try_into().ok()?);
         let h = u32::from_le_bytes(head[4..8].try_into().ok()?);
         let px = gfx::Pixels::new(w, h, rest.to_vec()).ok()?;
-        Some(ImageBitmap::new(cx, Arc::new(px), true, head[8] != 0))
+        let orientation = gfx::Orientation::from_exif((head[8] >> 1) + 1)?;
+        Some(ImageBitmap::oriented(cx, Arc::new(px), true, head[8] & 1 != 0, orientation))
     }
 }
 
@@ -181,6 +194,9 @@ impl ImageBitmapRenderingContextMethods<Dom> for Renderer {
             }
         };
         this.image.set(cx, Some(frame));
+        if let Host::Element(el) = this.host.get(cx) {
+            crate::frame_view::canvas_changed(cx, el);
+        }
         Ok(())
     }
 }
@@ -218,45 +234,168 @@ pub(crate) fn canvas_image<'s>(cx: &mut Scope<'s, '_>, el: Gc<'s, Node>) -> Opti
     px.map(Arc::new)
 }
 
+/// Картинка холста на странице (Blink `HTMLCanvasPainter::PaintReplaced`) и её собственный размер — размер
+/// холста; `None` — рисовать нечего: нет контекста (`IsPaintable`), растра или контекст потерян.
+/// Состояния контекста не меняет.
+pub(crate) fn canvas_content<'s>(cx: &mut Scope<'s, '_>, el: Gc<'s, Node>) -> Option<(gfx::Image, NaturalSize)> {
+    let rare = el.rare(cx)?;
+    let px = if let Some(r) = rare.bitmap_context.get(cx) {
+        r.image(cx)?
+    } else if let Some(g) = rare.webgl_context.get(cx) {
+        Arc::new(g.displayed()?)
+    } else {
+        Arc::new(rare.canvas_context.get(cx)?.snapshot(cx)?)
+    };
+    let (w, h) = canvas::canvas_size(cx, &el);
+    Some((drawable(&px)?, NaturalSize::fixed(w as f32, h as f32)))
+}
+
+/// Пиксели — картинкой для отрисовки: несжатый BMP (`BITMAPV4HEADER`, `BI_BITFIELDS`, sRGB, строки сверху
+/// вниз), который `gfx::Image` читает без потерь.
+fn drawable(px: &gfx::Pixels) -> Option<gfx::Image> {
+    const HEAD: u32 = 14 + 108;
+    let len = u32::try_from(px.data().len()).ok()?;
+    let mut b = Vec::with_capacity(HEAD as usize + px.data().len());
+    b.extend_from_slice(b"BM");
+    for v in [HEAD.checked_add(len)?, 0, HEAD, 108, px.width(), px.height().wrapping_neg(), 1 | 32 << 16, 3, len, 0, 0, 0, 0] {
+        b.extend_from_slice(&v.to_le_bytes());
+    }
+    for v in [0x0000_00ff, 0x0000_ff00, 0x00ff_0000, 0xff00_0000, 0x7352_4742_u32] {
+        b.extend_from_slice(&v.to_le_bytes());
+    }
+    b.resize(HEAD as usize, 0);
+    b.extend_from_slice(px.data());
+    gfx::Image::decode(&b)
+}
+
+/// Blink `HTMLCanvasElement::GetSourceImageForCanvas`: и `bitmaprenderer` без картинки — прозрачный кадр
+/// размера холста. В `drawImage` он не рисуется: его `ElementSize` — 0×0, там — [`canvas_image`].
+pub(crate) fn canvas_frame<'s>(cx: &mut Scope<'s, '_>, el: Gc<'s, Node>) -> Option<Image> {
+    canvas_image(cx, el).or_else(|| transparent_canvas(canvas::canvas_size(cx, &el)).map(Arc::new))
+}
+
 /// `ImageBitmap` без картинки (Blink `ImageBitmapSource::FulfillImageBitmap`).
 fn not_allocated() -> Error {
     dom_err("InvalidStateError", "The ImageBitmap could not be allocated.")
 }
 
-/// Вырезка `createImageBitmap(src, sx, sy, sw, sh)`: вне источника — прозрачный чёрный
-/// (Blink `ImageBitmap::ImageBitmap` с `crop_rect`).
-fn crop(src: &gfx::Pixels, sx: i32, sy: i32, sw: i32, sh: i32) -> Fallible<gfx::Pixels> {
-    if sw == 0 {
-        return Err(Error::Range("The crop rect width is 0.".into()));
-    }
-    if sh == 0 {
-        return Err(Error::Range("The crop rect height is 0.".into()));
-    }
-    let (x, w) = if sw < 0 { (i64::from(sx) + i64::from(sw), -i64::from(sw)) } else { (i64::from(sx), i64::from(sw)) };
-    let (y, h) = if sh < 0 { (i64::from(sy) + i64::from(sh), -i64::from(sh)) } else { (i64::from(sy), i64::from(sh)) };
-    // Предел растра Skia (`i32::MAX` байт). Стороны — модули `i32`: `w * h` помещается в `i64`, `w * h * 4` — нет.
-    if w * h > i64::from(i32::MAX) / 4 {
-        return Err(not_allocated());
-    }
-    let mut out = vec![0u8; (w * h * 4) as usize];
-    // Общая часть вырезки и источника — построчно; остальное прозрачно.
-    let (x0, x1) = (x.max(0), (x + w).min(i64::from(src.width())));
-    let (y0, y1) = (y.max(0), (y + h).min(i64::from(src.height())));
-    if x0 < x1 {
-        let n = (x1 - x0) as usize * 4;
-        for py in y0..y1 {
-            let from = (py * i64::from(src.width()) + x0) as usize * 4;
-            let to = ((py - y) * w + (x0 - x)) as usize * 4;
-            out[to..to + n].copy_from_slice(&src.data()[from..from + n]);
-        }
-    }
-    gfx::Pixels::new(w as u32, h as u32, out).map_err(|_| not_allocated())
+/// Blink `NormalizedCropRect` (image_bitmap_factories.cc:89) и `gfx::Rect`: отрицательная сторона — в
+/// другую сторону, всё с насыщением `i32`.
+fn normalized_crop((x, y, w, h): (i32, i32, i32, i32)) -> gfx::IntRect {
+    let side = |at: i32, len: i32| {
+        let (at, len) = if len < 0 { (at.saturating_add(len), 0i32.saturating_sub(len)) } else { (at, len) };
+        (at, if at > 0 { len.min(i32::MAX - at) } else { len })
+    };
+    let ((x, w), (y, h)) = (side(x, w), side(y, h));
+    gfx::IntRect { x, y, w, h }
 }
 
-/// Blink `ImageElementBase::CheckUsability` и `CreateImageBitmap`: пиксели изображения `img` в его
-/// собственном размере (SVG — `SVGImage::Size`: умолчание 300×150) и отметка источника —
-/// `WouldTaintOrigin()` без исключения для `data:`, в отличие от `drawImage`.
-fn element_pixels<'s>(cx: &mut Scope<'s, '_>, img: Gc<'s, Node>, options: &ImageBitmapOptions) -> Fallible<(Image, bool)> {
+/// Blink `ImageBitmap::ParsedOptions` (image_bitmap.cc:95).
+struct Parsed {
+    /// Вырезка; без прямоугольника — картинка до поворота EXIF, так у Blink.
+    crop: gfx::IntRect,
+    /// Вырезка в повёрнутой картинке.
+    source: gfx::IntRect,
+    /// Размер итога по `crop` и по `source`.
+    resize: (i32, i32),
+    dest: (i32, i32),
+    flip_y: bool,
+    premultiply: bool,
+    filter: gfx::Filter,
+}
+
+impl Parsed {
+    /// `raw` и `oriented` — размер картинки до и после поворота EXIF. `None` — итог не помещается в
+    /// 32-битный размер (`DstBufferSizeHasOverflow`).
+    fn new(options: &ImageBitmapOptions, rect: Option<gfx::IntRect>, raw: (i32, i32), oriented: (i32, i32)) -> Option<Parsed> {
+        let whole = |(w, h)| gfx::IntRect { x: 0, y: 0, w, h };
+        let (crop, source) = (rect.unwrap_or(whole(raw)), rect.unwrap_or(whole(oriented)));
+        let (resize, dest) = (dst_size(options, crop), dst_size(options, source));
+        let scaled = resize != (crop.w, crop.h);
+        let fits = |(w, h): (i32, i32)| u64::from(w.unsigned_abs()) * u64::from(h.unsigned_abs()) * 4 <= u64::from(u32::MAX);
+        if !fits((crop.w, crop.h)) || (scaled && !fits(resize)) {
+            return None;
+        }
+        let filter = match options.resize_quality {
+            _ if !scaled => gfx::Filter::Nearest,
+            ResizeQuality::Pixelated => gfx::Filter::Nearest,
+            ResizeQuality::Low => gfx::Filter::Low,
+            ResizeQuality::Medium => gfx::Filter::Medium,
+            ResizeQuality::High => gfx::Filter::High,
+        };
+        // `imageOrientation: 'none'` — то же, что `from-image`: `kCreateImageBitmapOrientationNone`
+        // выключен.
+        let flip_y = matches!(options.image_orientation, ImageOrientation::FlipY);
+        Some(Parsed { crop, source, resize, dest, flip_y, premultiply: premultiply(options), filter })
+    }
+
+    fn apply(&self, image: &gfx::BitmapImage) -> Option<Image> {
+        image.transform(self.source, self.dest, self.flip_y, self.premultiply, self.filter).map(Arc::new)
+    }
+}
+
+/// Blink `ParseDstSize` (image_bitmap.cc:62): одна сторона — вторая по соотношению, с округлением вверх;
+/// вычисления — в `float`, итог — `int`, отрицательный — 0 (`gfx::Size`).
+fn dst_size(options: &ImageBitmapOptions, src: gfx::IntRect) -> (i32, i32) {
+    let other = |side: u32, of: i32, to: i32| (side as f32 / of as f32 * to as f32).ceil() as u32;
+    let (w, h) = match (options.resize_width, options.resize_height) {
+        (None, None) => return (src.w, src.h),
+        (Some(w), Some(h)) => (w, h),
+        (Some(w), None) => (w, other(w, src.w, src.h)),
+        (None, Some(h)) => (other(h, src.h, src.w), h),
+    };
+    ((w as i32).max(0), (h as i32).max(0))
+}
+
+fn premultiply(options: &ImageBitmapOptions) -> bool {
+    !matches!(options.premultiply_alpha, PremultiplyAlpha::None)
+}
+
+/// `ColorBehavior::kTag`; `false` — числа пикселей считаются sRGB.
+fn convert_color(options: &ImageBitmapOptions) -> bool {
+    !matches!(options.color_space_conversion, ColorSpaceConversion::None)
+}
+
+/// Картинка холста, `ImageBitmap` или `ImageData` с опциями; `source_premultiplied` — тип её альфы,
+/// `orientation` — ориентация, с которой пиксели уже повёрнуты.
+/// Ничего не меняется — те же пиксели (`StaticBitmapImageTransform::Apply`), кроме `copy`.
+fn transformed(
+    px: Image,
+    source_premultiplied: bool,
+    orientation: gfx::Orientation,
+    copy: bool,
+    rect: Option<gfx::IntRect>,
+    options: &ImageBitmapOptions,
+) -> Option<Image> {
+    let size = (i32::try_from(px.width()).ok()?, i32::try_from(px.height()).ok()?);
+    let raw = if orientation.swaps() { (size.1, size.0) } else { size };
+    let mut p = Parsed::new(options, rect, raw, size)?;
+    let whole = gfx::IntRect { x: 0, y: 0, w: size.0, h: size.1 };
+    let same = !copy && !p.flip_y && p.source == whole && p.dest == size && convert_color(options) && p.premultiply == source_premultiplied;
+    if same {
+        return Some(px);
+    }
+    // Без поворота и растягивания нужна только видимая часть вырезки: кадр целиком не копируется.
+    if orientation == gfx::Orientation::default() && p.source != whole && p.dest == (p.source.w, p.source.h) {
+        let seen = p.source.intersect(size.0, size.1);
+        if seen.w == 0 {
+            return transparent((u32::try_from(p.dest.0).ok()?, u32::try_from(p.dest.1).ok()?)).map(Arc::new);
+        }
+        p.source = gfx::IntRect { x: p.source.x - seen.x, y: p.source.y - seen.y, ..p.source };
+        return p.apply(&gfx::BitmapImage::from_pixels(&px.part(seen)?, source_premultiplied)?);
+    }
+    p.apply(&gfx::BitmapImage::from_oriented(&px, source_premultiplied, orientation)?)
+}
+
+/// Проверенный источник `img`.
+enum ElementImage {
+    Raster(paint_images::ElementSource),
+    /// Размер — Blink `SVGImage::Size` (умолчание 300×150).
+    Svg(paint_images::ElementSource, (i32, i32)),
+}
+
+/// Blink `ImageElementBase::CheckUsability` и проверки `CreateImageBitmap` (image_element_base.cc:150, 183).
+fn element_image<'s>(cx: &mut Scope<'s, '_>, img: Gc<'s, Node>, options: &ImageBitmapOptions) -> Fallible<ElementImage> {
     let err = |m: &str| Err(dom_err("InvalidStateError", m));
     let content = image_size::content_of(cx, img);
     let size = match content {
@@ -277,102 +416,191 @@ fn element_pixels<'s>(cx: &mut Scope<'s, '_>, img: Gc<'s, Node>, options: &Image
     if zero_h {
         return err("The image source's height is 0.");
     }
-    let (w, h) = match size {
-        ImageSize::Raster { width, height } => (width, height),
+    let src = |cx: &mut Scope<'s, '_>| paint_images::element_source(cx, img).ok_or_else(|| dom_err("InvalidStateError", "The image source is not usable."));
+    match size {
+        ImageSize::Raster { .. } => Ok(ElementImage::Raster(src(cx)?)),
         ImageSize::Svg(n) => {
             let resized = options.resize_width.is_some() && options.resize_height.is_some();
             if !resized && (n.width.is_none() || n.height.is_none()) {
                 return err("The image element contains an SVG image without natural dimensions, and no resize options are specified.");
             }
             let (w, h) = image_size::concrete_object_size(n, (300.0, 150.0));
-            (w.round() as u32, h.round() as u32)
+            Ok(ElementImage::Svg(src(cx)?, (w.round() as i32, h.round() as i32)))
         }
-    };
-    let src = paint_images::element_source(cx, img).ok_or_else(|| dom_err("InvalidStateError", "The image source is not usable."))?;
-    Ok((Arc::new(src.pixels(w, h).ok_or_else(not_allocated)?), src.origin_clean))
+    }
 }
 
-/// Промис с `ImageBitmap` до задачи, которая его исполнит.
+/// Промис с `ImageBitmap` до микрозадачи или задачи, которая его исполнит; без картинки — отклонит.
 #[derive(Trace)]
 struct Pending {
     promise: TracedPromise,
     bitmap: Member<ImageBitmap>,
 }
 
-/// `createImageBitmap(source[, sx, sy, sw, sh])` окна и воркера (Blink `ImageBitmapFactories::CreateImageBitmap`):
-/// проверки источника, вырезка; промис исполняется задачей. Ошибка — отклонение (диспетчер генератора).
-/// Кадры `video` и `Blob` в dom не декодируются (долг SPEC) — `InvalidStateError`;
-/// `ImageBitmapOptions` (`resize*`, ориентация, цвет) не применяются, `premultiplyAlpha` — только признак.
+impl Pending {
+    fn new<'s>(cx: &mut Scope<'s, '_>, promise: JsPromise<'s>, bitmap: Option<Gc<'s, ImageBitmap>>) -> Root<Pending> {
+        let p = Gc::new(cx, Pending { promise: TracedPromise::empty(), bitmap: Member::empty() });
+        p.promise.set(cx, Some(promise));
+        p.bitmap.set(cx, bitmap);
+        Root::new(p)
+    }
+
+    /// Без `ImageBitmap` — отклонение значением `null`.
+    fn settle<'s>(&self, cx: &mut Scope<'s, '_>) -> Result<(), JsValue<'s>> {
+        let promise = self.promise.get(cx).expect("промис");
+        match self.bitmap.get(cx) {
+            Some(b) => {
+                let v = untra_js::to_js(cx, b);
+                promise.resolve(cx, v.into())
+            }
+            None => {
+                let null = JsValue::null(cx);
+                promise.reject(cx, null)
+            }
+        }
+    }
+}
+
+/// `createImageBitmap(source[, sx, sy, sw, sh][, options])` окна и воркера (Blink
+/// `ImageBitmapFactories::CreateImageBitmap`, image_bitmap_factories.cc:262): прямоугольник, размер,
+/// пригодность источника, картинка. Ошибка — отклонение (диспетчер генератора). Кадров `video` в dom нет
+/// (долг SPEC) — как видео без кадра.
 pub(crate) fn create_image_bitmap<'s>(
     cx: &mut Scope<'s, '_>,
     source: BitmapSource<'s>,
     rect: Option<(i32, i32, i32, i32)>,
     options: &ImageBitmapOptions,
 ) -> Fallible<JsPromise<'s>> {
-    if rect.is_some_and(|(_, _, w, _)| w == 0) {
+    let rect = rect.map(normalized_crop);
+    if rect.is_some_and(|r| r.w == 0) {
         return Err(Error::Range("The crop rect width is 0.".into()));
     }
-    if rect.is_some_and(|(_, _, _, h)| h == 0) {
+    if rect.is_some_and(|r| r.h == 0) {
         return Err(Error::Range("The crop rect height is 0.".into()));
     }
     if options.resize_width == Some(0) || options.resize_height == Some(0) {
         return Err(dom_err("InvalidStateError", "The options's resizeWidth or resizeHeight is 0."));
     }
     let not_usable = || dom_err("InvalidStateError", "The image source is not usable.");
-    let (src, clean): (Image, bool) = match source {
+    let upright = gfx::Orientation::default();
+    let mut orientation = upright;
+    let (px, clean) = match source {
         BitmapSource::HTMLCanvasElement(el) => {
-            let clean = canvas::origin_clean(cx, el);
-            let (w, h) = canvas::canvas_size(cx, &el);
-            if w == 0 {
-                return Err(dom_err("InvalidStateError", "The image source's width is 0."));
-            }
-            if h == 0 {
-                return Err(dom_err("InvalidStateError", "The image source's height is 0."));
-            }
-            // Blink `GetSourceImageForCanvas`: холст без кадра — прозрачный кадр размера холста.
-            let px = match canvas_image(cx, el) {
-                Some(px) => px,
-                None => Arc::new(transparent_canvas((w, h)).ok_or_else(not_allocated)?),
-            };
-            (px, clean)
+            check_canvas(canvas::canvas_size(cx, &el))?;
+            let px = canvas_frame(cx, el).ok_or_else(not_allocated)?;
+            (transformed(px, true, upright, false, rect, options), canvas::origin_clean(cx, el))
         }
         BitmapSource::OffscreenCanvas(c) => {
-            let (w, h) = offscreen_canvas::size(cx, &c);
-            if w == 0 {
-                return Err(dom_err("InvalidStateError", "The image source's width is 0."));
-            }
-            if h == 0 {
-                return Err(dom_err("InvalidStateError", "The image source's height is 0."));
-            }
+            check_canvas(offscreen_canvas::size(cx, &c))?;
             // Blink `OffscreenCanvas::GetSourceImageForCanvas`: без контекста — `kInvalidSourceImageStatus`.
             let px = if offscreen_canvas::has_context(cx, &c) { offscreen_canvas::source_image(cx, &c) } else { None };
-            (px.ok_or_else(not_allocated)?, offscreen_canvas::origin_clean(cx, &c))
+            (transformed(px.ok_or_else(not_allocated)?, true, upright, false, rect, options), offscreen_canvas::origin_clean(cx, &c))
         }
-        BitmapSource::ImageBitmap(b) => (b.image(cx).ok_or_else(not_usable)?, b.origin_clean),
+        BitmapSource::ImageBitmap(b) => {
+            let px = b.image(cx).ok_or_else(not_usable)?;
+            orientation = b.orientation;
+            (transformed(px, b.premultiplied, orientation, false, rect, options), b.origin_clean)
+        }
         BitmapSource::ImageData(d) => {
-            let px = d.pixels(cx).ok_or_else(|| dom_err("InvalidStateError", "The image data has been detached."))?;
-            (Arc::new(px), true)
+            let px = d.pixels(cx).ok_or_else(|| dom_err("InvalidStateError", "The source data has been detached."))?;
+            (transformed(Arc::new(px), false, upright, true, rect, options), true)
         }
-        BitmapSource::HTMLImageElement(img) => element_pixels(cx, img, options)?,
-        BitmapSource::HTMLVideoElement(_) | BitmapSource::Blob(_) => return Err(not_usable()),
+        BitmapSource::HTMLImageElement(img) => match element_image(cx, img, options)? {
+            ElementImage::Raster(src) => {
+                let image = src.decode(premultiply(options), convert_color(options));
+                orientation = image.as_ref().map_or(upright, gfx::BitmapImage::orientation);
+                (image.and_then(|i| Parsed::new(options, rect, i.raw_size(), i.size())?.apply(&i)), src.origin_clean)
+            }
+            ElementImage::Svg(src, size) => return svg_bitmap(cx, &src, size, rect, options),
+        },
+        BitmapSource::HTMLVideoElement(_) => return Err(not_usable()),
+        BitmapSource::Blob(b) => return blob_bitmap(cx, b, rect, options),
     };
-    let px = match rect {
-        Some((x, y, w, h)) => Arc::new(crop(&src, x, y, w, h)?),
-        None => src,
-    };
+    let bitmap = ImageBitmap::oriented(cx, px.ok_or_else(not_allocated)?, clean, premultiply(options), orientation);
     let promise = JsPromise::new(cx).ok_or(Error::Thrown)?;
-    let premultiplied = !matches!(options.premultiply_alpha, PremultiplyAlpha::None);
-    let bitmap = ImageBitmap::new(cx, px, clean, premultiplied);
-    let pending = Gc::new(cx, Pending { promise: TracedPromise::empty(), bitmap: Member::empty() });
-    pending.promise.set(cx, Some(promise));
-    pending.bitmap.set(cx, Some(bitmap));
-    let pending = Root::new(pending);
-    post_task(cx, TaskSource::DomManipulation, move |cx| {
-        let p = pending.get(cx);
-        let promise = p.promise.get(cx).expect("промис");
-        let bitmap = p.bitmap.get(cx).expect("bitmap");
+    // `ImageBitmapSource::FulfillImageBitmap` (image_bitmap_source.cc): `EnqueueMicrotask`.
+    let pending = Pending::new(cx, promise, Some(bitmap));
+    queue_native_microtask(cx, move |cx| pending.get(cx).settle(cx));
+    Ok(promise)
+}
+
+/// Blink `CanvasRenderingContextHost::CheckUsability`.
+fn check_canvas((w, h): (u32, u32)) -> Fallible<()> {
+    match (w, h) {
+        (0, _) => Err(dom_err("InvalidStateError", "The image source's width is 0.")),
+        (_, 0) => Err(dom_err("InvalidStateError", "The image source's height is 0.")),
+        _ => Ok(()),
+    }
+}
+
+/// Blink `ImageBitmap::CreateAsync` (image_bitmap.cc:594): SVG рисуется сразу в размер итога; вырезка мимо
+/// картинки — прозрачный растр и уже исполненный промис. `premultiplyAlpha` не действует.
+fn svg_bitmap<'s>(
+    cx: &mut Scope<'s, '_>,
+    src: &paint_images::ElementSource,
+    size: (i32, i32),
+    rect: Option<gfx::IntRect>,
+    options: &ImageBitmapOptions,
+) -> Fallible<JsPromise<'s>> {
+    let p = Parsed::new(options, rect, size, size).ok_or_else(not_allocated)?;
+    let hits = |at: i32, len: i32, side: i32| at < side && i64::from(at) + i64::from(len) > 0;
+    if !hits(p.crop.x, p.crop.w, size.0) || !hits(p.crop.y, p.crop.h, size.1) {
+        let px = transparent((p.resize.0 as u32, p.resize.1 as u32)).ok_or_else(not_allocated)?;
+        let bitmap = ImageBitmap::new(cx, Arc::new(px), src.origin_clean, true);
+        let promise = JsPromise::new(cx).ok_or(Error::Thrown)?;
         let v = untra_js::to_js(cx, bitmap);
-        promise.resolve(cx, v.into())
+        promise.resolve(cx, v.into()).map_err(|e| Error::value(cx, e))?;
+        return Ok(promise);
+    }
+    let px = src.svg_part(size, p.crop, p.resize, p.flip_y);
+    let bitmap = px.map(|px| ImageBitmap::new(cx, Arc::new(px), src.origin_clean, true));
+    let promise = JsPromise::new(cx).ok_or(Error::Thrown)?;
+    let pending = Pending::new(cx, promise, bitmap);
+    // `TaskType::kInternalDefault`; растр Blink рисует в пуле потоков.
+    post_task(cx, TaskSource::DomManipulation, move |cx| pending.get(cx).settle(cx));
+    Ok(promise)
+}
+
+/// Задержка чтения `Blob` — как у `Blob.text()` (`untra_web`): Chrome 157 читает его через IPC.
+const BLOB_READ_LATENCY: Duration = Duration::from_micros(500);
+
+/// Промис `createImageBitmap(blob)` до чтения.
+#[derive(Trace)]
+struct Load {
+    promise: TracedPromise,
+    blob: Member<untra_web::Blob>,
+}
+
+/// Blink `ImageBitmapFactories::ImageBitmapLoader` (image_bitmap_factories.cc:330): чтение, декодирование
+/// (у Blink — в пуле потоков), итог — задачей `kNetworking`. Тип `Blob` не смотрится; SVG не растр — ошибка.
+fn blob_bitmap<'s>(cx: &mut Scope<'s, '_>, blob: Gc<'s, untra_web::Blob>, rect: Option<gfx::IntRect>, options: &ImageBitmapOptions) -> Fallible<JsPromise<'s>> {
+    let promise = JsPromise::new(cx).ok_or(Error::Thrown)?;
+    let load = Gc::new(cx, Load { promise: TracedPromise::empty(), blob: Member::empty() });
+    load.promise.set(cx, Some(promise));
+    load.blob.set(cx, Some(blob));
+    let (load, options) = (Root::new(load), options.clone());
+    post_delayed_task(cx, TaskSource::DomManipulation, BLOB_READ_LATENCY, move |cx| {
+        let blob = load.get(cx).blob.get(cx).expect("Blob промиса");
+        let image = blob.read().ok().and_then(|b| gfx::BitmapImage::decode(&b, premultiply(&options), convert_color(&options)));
+        post_task(cx, TaskSource::Networking, move |cx| {
+            let promise = load.get(cx).promise.get(cx).expect("промис");
+            let made = match &image {
+                None => Err(dom_err("InvalidStateError", "The source image could not be decoded.")),
+                Some(i) => Parsed::new(&options, rect, i.raw_size(), i.size()).and_then(|p| p.apply(i)).map(|px| (px, i.orientation())).ok_or_else(not_allocated),
+            };
+            match made {
+                Ok((px, orientation)) => {
+                    let bitmap = ImageBitmap::oriented(cx, px, true, premultiply(&options), orientation);
+                    let v = untra_js::to_js(cx, bitmap);
+                    promise.resolve(cx, v.into())
+                }
+                Err(e) => {
+                    let reason = e.into_value(cx).unwrap_or_else(|| JsValue::undefined(cx));
+                    promise.reject(cx, reason)
+                }
+            }
+        });
+        Ok(())
     });
     Ok(promise)
 }

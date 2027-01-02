@@ -33,6 +33,8 @@ pub(crate) struct View {
     document: u64,
     /// `image_size::epoch` последней смены изображений документа.
     pictures: u64,
+    /// Номер последней смены содержимого холстов документа ([`canvas_changed`]).
+    canvases: u64,
     /// Вне окна просмотра верхнего кадра или без бокса у владельца (Blink `hidden_for_throttling_`).
     hidden: bool,
     schemes: Schemes,
@@ -65,6 +67,7 @@ thread_local! {
     static DOCUMENTS: Cell<u64> = const { Cell::new(0) };
     static PASSIVE: Cell<u32> = const { Cell::new(0) };
     static UPDATING: Cell<bool> = const { Cell::new(false) };
+    static CANVASES: Cell<u64> = const { Cell::new(0) };
 }
 
 /// Область, где размер вида читается готовым.
@@ -158,6 +161,28 @@ pub(crate) fn images_changed<'s>(cx: &Scope<'s, '_>, w: Gc<'s, Window>) {
 /// Номер последней смены изображений документа кадра `w`.
 pub(crate) fn images_version<'s>(cx: &Scope<'s, '_>, w: Gc<'s, Window>) -> u64 {
     w.frames_state(cx).map_or(0, |f| f.view.get().pictures)
+}
+
+/// Сменилось содержимое холста `el`. Номер нужен только зрителю: без него не считается.
+pub(crate) fn canvas_changed<'s>(cx: &mut Scope<'s, '_>, el: Gc<'s, Node>) {
+    if !crate::rendering::decided::has_viewer() {
+        return;
+    }
+    CANVASES.set(CANVASES.get() + 1);
+    let win = Node::owner_document(el, cx).and_then(|d| crate::node::window_of(cx, d));
+    if let Some(f) = win.and_then(|w| w.frames_state(cx)) {
+        f.view.set(View { canvases: CANVASES.get(), ..f.view.get() });
+    }
+}
+
+/// Номер последней смены содержимого холстов потока.
+pub(crate) fn canvases() -> u64 {
+    CANVASES.get()
+}
+
+/// Номер последней смены содержимого холстов документа кадра `w`.
+pub(crate) fn canvases_version<'s>(cx: &Scope<'s, '_>, w: Gc<'s, Window>) -> u64 {
+    w.frames_state(cx).map_or(0, |f| f.view.get().canvases)
 }
 
 /// Готовый размер вида кадра `w`: раскладку не запускает.

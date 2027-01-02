@@ -58,6 +58,8 @@ pub struct NetEntry {
     /// Тип ресурса, как у DevTools: `document`, `stylesheet`, `image`, `script`, `font`, `media`,
     /// `texttrack`, `manifest`, `fetch`, `xhr`, `ping`, `other`.
     pub resource_type: &'static str,
+    /// Запрос `importScripts`: тип у него `other`, как и у предзагрузки, а содержимое — текст.
+    pub import_scripts: bool,
     /// Ошибка сети или отказ загрузчика.
     pub failed: Option<String>,
     /// Размер тела ответа (распакованного).
@@ -157,6 +159,7 @@ impl NetLog {
             url: without_userinfo(&r.url),
             status: None,
             resource_type: resource_type(r),
+            import_scripts: r.destination == Destination::Script && r.synchronous,
             failed: None,
             bytes: 0,
             start_ms: self.origin.elapsed().as_millis() as u64,
@@ -433,6 +436,8 @@ pub(crate) fn resource_type(r: &Request) -> &'static str {
     match r.destination {
         Destination::Document | Destination::Iframe | Destination::Frame => "document",
         // Скрипт воркера — тип ресурса `Script` (Blink `WorkerClassicScriptLoader`); сверка эталоном CDP — долг.
+        // `importScripts` — `kRaw` с контекстом `script`, а не `kScript`: прочее (съёмка Chrome 157).
+        Destination::Script if r.synchronous => "other",
         Destination::Script | Destination::Worker => "script",
         Destination::Style => "stylesheet",
         Destination::Image => "image",

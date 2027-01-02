@@ -30,6 +30,7 @@ pub(crate) fn fetch_image(tree: &style::LTree<'_, '_, '_>, el: u32, src: ImageSo
 pub(super) fn image_for(tree: &style::LTree<'_, '_, '_>, el: u32, src: ImageSource<'_>, reader: Reader) -> Option<(gfx::Image, NaturalSize)> {
     tree.with_element(el, |cx, node| match src {
         ImageSource::Content { .. } if node.is_html_element("img") => crate::paint_images::element_image(cx, node, reader),
+        ImageSource::Content { .. } if node.is_html_element("canvas") => crate::bitmap::canvas_content(cx, node),
         ImageSource::Content { inherited } => crate::paint_images::inline_svg(cx, node, inherited),
         ImageSource::Style { url, cors } => crate::paint_images::style_image(cx, node, url, cors, reader),
     })

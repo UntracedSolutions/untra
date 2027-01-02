@@ -728,4 +728,8 @@ interface UndefUnion {
     constructor();
     (undefined or GenPart) find(DOMString label);
     [RaisesException] (undefined or GenPart) findOrThrow(DOMString label);
+    // На входе (`GPUDeviceDescriptor.requiredLimits`): `undefined` — свой член, не число.
+    DOMString limits(record<DOMString, ([EnforceRange] unsigned long long or undefined)> r);
+    // `pending`, `T` вне среза (`GPUAdapter.requestDevice`): промис даёт реализация.
+    Promise<ForeignThing> thingLater();
 };

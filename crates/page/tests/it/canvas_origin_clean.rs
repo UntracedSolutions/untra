@@ -15,7 +15,7 @@ const PNG: [u8; 72] = [
     0x44, 0x41, 0x54, 0x78, 0x9c, 0x63, 0x60, 0x68, 0xf8, 0x8f, 0x40, 0xc8, 0x1c, 0x00, 0x93, 0xba, 0x0b, 0xf9, 0x11,
     0xd6, 0xb8, 0x28, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
 ];
-const PNG_DATA: &str = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAAACCAIAAADwyuo0AAAAD0lEQVR4nGNgaPiPQMgcAJO6C/kR1rgoAAAAAElFTkSuQmCC";
+pub(crate) const PNG_DATA: &str = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAAACCAIAAADwyuo0AAAAD0lEQVR4nGNgaPiPQMgcAJO6C/kR1rgoAAAAAElFTkSuQmCC";
 /// 8×6, красный.
 const SVG: &str = "<svg xmlns='http://www.w3.org/2000/svg' width='8' height='6'><rect width='8' height='6' fill='red'/></svg>";
 /// То же с пустым `foreignObject`.
@@ -66,7 +66,7 @@ impl ResourceLoader for Server {
 /// Помощники сценариев: `img(src, cors)` — загруженная картинка, `cnv(w, h)` — холст и контекст,
 /// `off(w, h)` — `OffscreenCanvas` и контекст, `err(f)` — ошибка вызова или `нет`, `px(ctx, x, y)` —
 /// пиксель или ошибка чтения.
-const LIB: &str = r"
+pub(crate) const LIB: &str = r"
 const ev=(t,ok,no)=>new Promise((r,j)=>{ t[ok]=()=>r(t); t[no]=()=>j(new Error('загрузка')); });
 const img=(src,cors)=>{ const i=new Image(); if(cors) i.crossOrigin='anonymous'; const p=ev(i,'onload','onerror'); i.src=src; return p; };
 const cnv=(w=10,h=10)=>{ const c=document.createElement('canvas'); c.width=w; c.height=h; return c.getContext('2d'); };

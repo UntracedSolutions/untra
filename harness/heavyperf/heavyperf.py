@@ -13,7 +13,7 @@ from pathlib import Path
 
 WIN = os.name == "nt"
 HERE = Path(__file__).resolve().parent
-CHROME_ALLOWED_WIN = r"E:\untra-transfer\cft-win64\chrome-win64\chrome.exe"
+CHROME_ALLOWED_WIN = r"D:\untra-win\cft\chrome-win64\chrome.exe"
 SITES = [("cnn", "https://edition.cnn.com/"), ("habr", "https://habr.com/ru/feed/"), ("github", "https://github.com/")]
 PAGES = [("list100", []), ("react100", ["react.production.min.js", "react-dom.production.min.js"]),
          ("preact100", ["preact.min.js"]), ("vue100", ["vue.global.prod.js"])]

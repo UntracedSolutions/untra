@@ -23,8 +23,8 @@ use crate::{fullpage::{Followed, FullPage}, netloader::NetLoader, show::{Show, S
 const STEP: Duration = Duration::from_millis(10);
 /// Stack of the page thread: V8 and deep trees (as the MCP page thread).
 const STACK: usize = 64 << 20;
-/// JPEG quality of `--screenshot` (as the MCP `screenshot` tool default).
-const JPEG_QUALITY: u8 = 80;
+/// JPEG and WebP quality of `--screenshot` (as the MCP `screenshot` tool default).
+const SHOT_QUALITY: u8 = 80;
 
 /// `--wait-until`: which document event ends the load wait.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -542,8 +542,8 @@ fn run(loader: NetLoader, profile: Arc<Profile>, url: &str, local: LocalFile, mu
     if let Some(s) = &want.shot {
         let format = match s.format {
             ShotFormat::Png => ScreenshotFormat::Png,
-            ShotFormat::Jpeg => ScreenshotFormat::Jpeg { quality: JPEG_QUALITY },
-            ShotFormat::Webp => return Err("--screenshot: webp encoding is not supported by this engine (use png or jpeg)".into()),
+            ShotFormat::Jpeg => ScreenshotFormat::Jpeg { quality: SHOT_QUALITY },
+            ShotFormat::Webp => ScreenshotFormat::Webp { quality: SHOT_QUALITY },
         };
         let params = ScreenshotParams { format, capture_beyond_viewport: s.full_page, ..ScreenshotParams::default() };
         let bytes = page.screenshot(params).map_err(|e| format!("--screenshot: {e}"))?;

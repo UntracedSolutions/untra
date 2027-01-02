@@ -69,6 +69,7 @@ fn script(target: &str, doc: &str, top: &str, credentials: Credentials) -> Fetch
             referrer: None,
             referrer_policy: ReferrerPolicy::StrictOriginWhenCrossOrigin,
             async_or_defer: false,
+            synchronous: false,
             headers: Vec::new(),
             redirect: RedirectMode::Follow,
             source: RequestSource::Fetch,

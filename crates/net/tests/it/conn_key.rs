@@ -184,6 +184,7 @@ pub(crate) fn sub(doc: &str, destination: Destination, mode: RequestMode, creden
         referrer: Some(format!("{doc}/")),
         referrer_policy: ReferrerPolicy::StrictOriginWhenCrossOrigin,
         async_or_defer: false,
+        synchronous: false,
         headers: Vec::new(),
         redirect: RedirectMode::Follow,
         source: RequestSource::Fetch,

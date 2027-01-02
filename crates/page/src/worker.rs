@@ -174,7 +174,8 @@ impl WorkerScripts for Scripts {
             };
             let url = &url;
             // HTML «import scripts»: `LoadSynchronously` — `script`, `no-cors`, `include`; тип — строго.
-            let request = request(url, &self.url, self.url.origin().ascii_serialization(), self.policy, Destination::Script, RequestMode::NoCors, CredentialsMode::Include);
+            let mut request = request(url, &self.url, self.url.origin().ascii_serialization(), self.policy, Destination::Script, RequestMode::NoCors, CredentialsMode::Include);
+            request.synchronous = true;
             let text = load_sync(&self.loader, request, &self.loads)
                 .and_then(|r| {
                     // Blink `WorkerGlobalScope::ImportScriptsInternal`: ошибки приглушаются, если
@@ -235,6 +236,7 @@ pub(crate) fn request(
         credentials,
         redirect: RedirectMode::Follow,
         async_or_defer: false,
+        synchronous: false,
         source: RequestSource::Fetch,
         use_cors_preflight: false,
         agent: None,

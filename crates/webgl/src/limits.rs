@@ -285,7 +285,8 @@ impl Context {
         }
     }
 
-    /// Номер атрибута вершины за пределом — ошибка декодера; `true` — вызов дальше не идёт.
+    /// Номер атрибута вершины за пределом у вызовов, где Blink его не сверяет (`bindAttribLocation`,
+    /// `getVertexAttribOffset`), — ошибка декодера; `true` — вызов дальше не идёт.
     pub(crate) fn attrib_over(&mut self, index: u32) -> bool {
         let over = self.over(c::MAX_VERTEX_ATTRIBS, i64::from(index) + 1);
         over.is_some_and(|err| self.decoder_error(err))
@@ -307,18 +308,27 @@ impl Context {
         true
     }
 
+    /// Объявленный и настоящий пределы стороны текстуры `target`.
+    fn texture_limit(&self, target: u32) -> (i64, i64) {
+        self.limit(if target == GL_TEXTURE_2D { c::MAX_TEXTURE_SIZE } else { c::MAX_CUBE_MAP_TEXTURE_SIZE })
+    }
+
+    /// `texImage2D` уровня `level` `w × h` не дойдёт до хранилища: он за пределом, и данные не понадобятся.
+    pub fn tex_image_beyond(&self, target: u32, level: i32, w: i32, h: i32) -> bool {
+        let (declared, real) = self.texture_limit(target);
+        // Отрицательное отвергает вызывающий или ANGLE.
+        level >= 0 && w >= 0 && h >= 0 && declared != real && !level_fits(declared.min(real), level, w, h)
+    }
+
     /// Уровень `level` текстуры `w × h` за пределом (`ValidateTexFuncLevel`, `ValidateTexFuncDimensions`);
     /// `true` — вызов дальше не идёт. Выше настоящего предела прочие ошибки `texImage2D` важнее нехватки
     /// памяти: их даёт `probe` — тот же вызов с малыми уровнем и стороной на временной текстуре.
     pub(crate) fn tex_image_over(&mut self, target: u32, level: i32, w: i32, h: i32, probe: impl FnOnce(&Angle, i32, i32)) -> bool {
         let cube = target != GL_TEXTURE_2D;
-        let (declared, real) = self.limit(if cube { c::MAX_CUBE_MAP_TEXTURE_SIZE } else { c::MAX_TEXTURE_SIZE });
-        let fits = |max: i64| i64::from(level) <= i64::from(max.max(1).ilog2()) && i64::from(w.max(h)) <= max >> level;
-        // Отрицательное отвергает вызывающий или ANGLE.
-        if level < 0 || w < 0 || h < 0 || declared == real || (fits(declared) && fits(real)) {
+        if !self.tex_image_beyond(target, level, w, h) {
             return false;
         }
-        if !fits(declared) || (cube && w != h) {
+        if !level_fits(self.texture_limit(target).0, level, w, h) || (cube && w != h) {
             self.synthesize(c::INVALID_VALUE);
             return true;
         }
@@ -358,6 +368,11 @@ impl Context {
         gl.delete_renderbuffer(temporary);
         true
     }
+}
+
+/// Есть ли у текстуры со стороной до `max` уровень `level` размером `w × h`.
+fn level_fits(max: i64, level: i32, w: i32, h: i32) -> bool {
+    i64::from(level) <= i64::from(max.max(1).ilog2()) && i64::from(w.max(h)) <= max >> level
 }
 
 fn fit(rule: Fit, want: &[f64], have: &[f64]) -> Vec<f64> {

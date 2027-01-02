@@ -25,6 +25,7 @@ fn request(doc: &str, destination: Destination, author: Vec<(String, String)>) -
         referrer: Some(doc.to_string()),
         referrer_policy: ReferrerPolicy::StrictOriginWhenCrossOrigin,
         async_or_defer: false,
+        synchronous: false,
         headers: author,
         redirect: RedirectMode::Follow,
         source: RequestSource::Fetch,

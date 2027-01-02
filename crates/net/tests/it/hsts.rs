@@ -107,6 +107,7 @@ fn sub(doc: &str, redirect: RedirectMode) -> Subresource {
         referrer: Some(doc.to_string()),
         referrer_policy: ReferrerPolicy::StrictOriginWhenCrossOrigin,
         async_or_defer: false,
+        synchronous: false,
         headers: Vec::new(),
         redirect,
         source: RequestSource::Fetch,

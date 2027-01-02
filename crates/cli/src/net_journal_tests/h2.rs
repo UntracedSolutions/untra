@@ -23,6 +23,8 @@ type Written<'a> = &'a [(&'a str, &'a str)];
 struct Got {
     conn: usize,
     stream: u32,
+    /// Вес потока из HEADERS, 1–256.
+    weight: u16,
     fields: Fields,
     body: Vec<u8>,
     /// Клиент сбросил поток.
@@ -139,7 +141,8 @@ fn session(mut c: Conn, conn: usize, seen: &Seen2, answer: Answer) -> std::io::R
             HEADERS => {
                 assert_eq!(flags & 0x8, 0, "дополнение HEADERS");
                 let skip = if flags & 0x20 != 0 { 5 } else { 0 };
-                open.push((Got { conn, stream, ..Got::default() }, payload[skip..].to_vec()));
+                let weight = if skip == 5 { u16::from(payload[4]) + 1 } else { 0 };
+                open.push((Got { conn, stream, weight, ..Got::default() }, payload[skip..].to_vec()));
             }
             CONTINUATION => open.iter_mut().find(|o| o.0.stream == stream).unwrap().1.extend(&payload),
             DATA => {
@@ -173,7 +176,7 @@ type OpenH2 = fn(untra_net::ClientBuilder) -> Arc<dyn ResourceLoader>;
 
 use super::{in_process as direct, through_broker as engine};
 
-cases! { records_match_the_frames streams_of_one_connection phases broken_streams hops_and_cookies }
+cases! { records_match_the_frames streams_of_one_connection phases broken_streams hops_and_cookies synchronous_loads_are_urgent }
 
 fn open_page(open: OpenH2, port: u16, pem: Vec<u8>, j: &NetJournal) -> Page {
     load(open(client().ca_pem(pem)), &format!("https://127.0.0.1:{port}/"), j)
@@ -249,6 +252,40 @@ fn records_match_the_frames(open: OpenH2) {
         assert_eq!((bytes(&r.response_body), r.decoded_size, r.encoded_size), (got, got.len() as u64, Some(wire as u64)), "{path}");
         assert_eq!((&r.state, r.protocol.as_deref()), (&NetState::Finished, Some("HTTP/2.0")), "{path}");
         assert_eq!(r.remote.as_deref(), Some(host.as_str()), "{path}");
+    }
+}
+
+/// Синхронный XHR страницы и воркера и `importScripts` уходят срочнее асинхронных, главный скрипт воркера — ниже. Съёмка
+/// Chrome for Testing 157.0.8103.78, HTTP/2, Windows и Linux.
+fn synchronous_loads_are_urgent(open: OpenH2) {
+    fn answer(c: &mut Conn, g: &Got, _: &[Got]) -> std::io::Result<()> {
+        const SCRIPT: Written<'static> = &[(":status", "200"), ("content-type", "text/javascript")];
+        let (head, body): (Written, &[u8]) = match g.path() {
+            "/" => (HTML, b"<!DOCTYPE html><script>
+                const get = (u, a) => { const x = new XMLHttpRequest(); x.open('GET', u, a); x.send(); };
+                get('/page-sync', false); get('/page-xhr', true); new Worker('/w.js');</script>"),
+            "/w.js" => (SCRIPT, b"importScripts('/i.js'); get('/w-sync', false); get('/w-xhr', true);"),
+            "/i.js" => (SCRIPT, b"const get = (u, a) => { const x = new XMLHttpRequest(); x.open('GET', u, a); x.send(); };"),
+            _ => (HTML, EMPTY),
+        };
+        c.head(g.stream, false, head)?;
+        c.data(g.stream, true, body)
+    }
+    let (port, pem, seen) = serve_h2(answer);
+    let j = journal(BodyLimits::default());
+    let _p = open_page(open, port, pem, &j);
+    for (path, want, weight) in [
+        ("/page-sync", "u=0, i", 256),
+        ("/w-sync", "u=0, i", 256),
+        ("/i.js", "u=0, i", 256),
+        ("/page-xhr", "u=1, i", 220),
+        ("/w-xhr", "u=1, i", 220),
+        ("/w.js", "u=4, i", 110),
+    ] {
+        settled(&j, path);
+        let g = of(&seen.lock().unwrap(), path).clone();
+        let priority = g.fields.iter().find(|f| f.0 == "priority").map(|f| f.1.as_str());
+        assert_eq!((priority, g.weight), (Some(want), weight), "{path}");
     }
 }
 

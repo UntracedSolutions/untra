@@ -13,7 +13,8 @@ use serde_json::{Value, json};
 
 use crate::course::Mcp;
 use crate::sites::b64_decode;
-use crate::{Out, collect, root, untra_bin};
+use crate::winexe::{self, native_arg, native_path};
+use crate::{Out, collect, root, target_dir, untra_bin};
 
 pub(crate) mod cdp;
 mod check;
@@ -26,8 +27,8 @@ use check::{
 };
 use truth::{Server, Truth};
 
-/// Каталог прогона — `<worktree>-<pid>`: ворота идут из нескольких worktree сразу.
-const BASE: &str = "/Volumes/Untra/tmp/capture";
+/// Каталоги прогонов `<worktree>-<pid>` в `TMPDIR` (без него — в каталоге сборки): ворота идут из нескольких worktree сразу.
+const BASE: &str = "capture";
 const EXITS: [&str; 5] = ["cdp", "mcp", "net-log", "har", "cli"];
 /// Весь сценарий: отмена и паузы страницы — около двух секунд, остальное — запас на загруженную машину.
 const LIMIT: Duration = Duration::from_secs(60);
@@ -114,6 +115,8 @@ struct Ctx {
     bin: PathBuf,
     dir: PathBuf,
     chrome: bool,
+    /// `untra.exe` из WSL: пути переводятся, порт сервера ждётся.
+    foreign: bool,
     runs: RefCell<usize>,
     /// Строки отчёта вне счёта.
     notes: RefCell<Vec<String>>,
@@ -130,12 +133,29 @@ impl Ctx {
         Ok(d)
     }
 
+    /// Свой сервер, уже видимый программе.
+    fn server(&self) -> Result<Server, String> {
+        let s = Server::start()?;
+        wait_relay(s.port, self.foreign)?;
+        Ok(s)
+    }
+
+    fn native(&self, args: &[String]) -> Result<Vec<String>, String> {
+        args.iter().map(|a| native_arg(a, self.foreign)).collect()
+    }
+
     fn common(&self) -> Vec<String> {
         vec![
             "--profile".into(),
-            collect::ref_profile().display().to_string(),
+            self.profile().display().to_string(),
             "--allow-private".into(),
         ]
+    }
+
+    /// У программы Windows профиль — копия в каталоге прогона: по нему в командной строке любого запуска
+    /// узнаются свои процессы.
+    fn profile(&self) -> PathBuf {
+        if self.foreign { self.dir.join("profile.json") } else { collect::ref_profile() }
     }
 
     fn server_args(&self, dir: &Path) -> Vec<String> {
@@ -152,7 +172,7 @@ impl Ctx {
         if self.chrome {
             cdp::start_chrome(&self.bin, &d)
         } else {
-            cdp::start_untra(&self.bin, &self.server_args(&d), &d)
+            cdp::start_untra(&self.bin, &self.native(&self.server_args(&d))?, &d)
         }
     }
 
@@ -164,8 +184,8 @@ impl Ctx {
         let kid = Command::new(&self.bin)
             .arg(sub)
             .arg(url)
-            .args(self.common())
-            .args(extra)
+            .args(self.native(&self.common())?)
+            .args(self.native(extra)?)
             .env_remove("UNTRA_PROFILE")
             .stdin(Stdio::null())
             .stdout(file(&o)?)
@@ -202,6 +222,48 @@ impl Ctx {
 
 fn want_console() -> Vec<check::Call> {
     check::expected(truth::CON_JS)
+}
+
+/// Каталог сессий прогона. Программа Windows не берёт замки файлов на диске WSL, поэтому ей он заводится
+/// рядом с ней самой; отчёт остаётся в `keep`.
+fn run_dir(bin: &Path, foreign: bool, keep: &Path, name: &str) -> PathBuf {
+    match bin.parent().filter(|_| foreign) {
+        Some(d) => d.join("untra-capture").join(name),
+        None => keep.to_path_buf(),
+    }
+}
+
+/// Остатки двух поисков; неудача одного не прячет найденного другим.
+fn both(a: Result<Vec<String>, String>, b: Result<Vec<String>, String>) -> Result<Vec<String>, String> {
+    match (a, b) {
+        (Ok(mut a), Ok(b)) => {
+            a.extend(b);
+            Ok(a)
+        }
+        (Err(a), Err(b)) => Err(format!("{a}; {b}")),
+        (Err(e), Ok(v)) | (Ok(v), Err(e)) if v.is_empty() => Err(e),
+        (Err(e), Ok(v)) | (Ok(v), Err(e)) => Err(format!("{e}; остались: {}", v.join(", "))),
+    }
+}
+
+/// Итог уборки: `false`, если процесс прогона остался, проверить это не вышло или каталог не удалён.
+fn tidy(lines: &mut Vec<String>, left: Result<Vec<String>, String>, removed: Result<(), String>) -> bool {
+    let left = match left {
+        Ok(p) if p.is_empty() => None,
+        Ok(p) => Some(format!("процессы прогона остались после срока: {}", p.join(", "))),
+        Err(e) => Some(format!("процессы прогона не проверены: {e}")),
+    };
+    let mut clean = true;
+    for why in left.into_iter().chain(removed.err()) {
+        lines.push(format!("  {why}"));
+        clean = false;
+    }
+    clean
+}
+
+/// Зелёный — только все выходы и все совпали.
+fn green(whole: bool, (ok, n): (usize, usize)) -> bool {
+    whole && ok == n && n > 0
 }
 
 /// Выход, которого нет, не совпал ни в одном случае: N у всех выходов одно и то же.
@@ -272,9 +334,9 @@ fn probe(s: &Server) -> Probe {
 }
 
 /// Проба без сбора дважды и со сбором.
-fn stealth(run: impl Fn(&Server, bool) -> Result<(), String>) -> Item {
+fn stealth(c: &Ctx, run: impl Fn(&Server, bool) -> Result<(), String>) -> Item {
     let one = |collect| {
-        let s = Server::start()?;
+        let s = c.server()?;
         run(&s, collect)?;
         Ok::<Probe, String>(probe(&s))
     };
@@ -293,7 +355,7 @@ fn stealth(run: impl Fn(&Server, bool) -> Result<(), String>) -> Item {
 // ---------- CDP ----------
 
 fn via_cdp(c: &Ctx) -> Result<Vec<Item>, String> {
-    let s = Server::start()?;
+    let s = c.server()?;
     let (_kid, mut b) = c.cdp()?;
     let sid = b.open(true)?;
     b.call("Page.navigate", json!({"url": s.url("/")}), &sid)?;
@@ -330,7 +392,7 @@ fn via_cdp(c: &Ctx) -> Result<Vec<Item>, String> {
     ));
     v.extend(check::console(
         &want_console(),
-        &[],
+        &check::failed_loads_with(&log, &s.url("/missing")),
         &b.console,
         &s.url("/con.js"),
         true,
@@ -372,14 +434,14 @@ fn via_cdp(c: &Ctx) -> Result<Vec<Item>, String> {
         Ok(world(first, inside, outside, size, shot))
     };
     v.extend(w(&mut b).unwrap_or_else(|e| world_failed(&e)));
-    v.push(idle_leave(|s| {
+    v.push(idle_leave(c, |s| {
         let sid = b.open(false)?;
         b.call("Page.navigate", json!({"url": s.url("/world")}), &sid)?;
         ready(WORLD, |e| b.eval(e, &sid, None));
         b.eval(LEAVE, &sid, None).map(|_| ())
     }));
     if !c.chrome {
-        v.push(stealth(|s, on| {
+        v.push(stealth(c, |s, on| {
             let (_kid, mut b) = c.cdp()?;
             let sid = b.open(on)?;
             b.call("Page.navigate", json!({"url": s.url("/probe")}), &sid)?;
@@ -407,8 +469,8 @@ const IDLE: &str = "переход без вызовов агента";
 const IDLE_WAIT: Duration = Duration::from_secs(10);
 
 /// `start` открывает `/world` и выполняет `LEAVE`; дальше — ни одного вызова, только запись сервера.
-fn idle_leave(start: impl FnOnce(&Server) -> Result<(), String>) -> Item {
-    let got = Server::start().and_then(|s| {
+fn idle_leave(c: &Ctx, start: impl FnOnce(&Server) -> Result<(), String>) -> Item {
+    let got = c.server().and_then(|s| {
         start(&s)?;
         Ok(if s.wait("/bye", IDLE_WAIT) {
             "запрос у сервера".into()
@@ -557,6 +619,7 @@ struct Agent {
     m: Option<Mcp>,
     /// Инструмент → его параметры.
     tools: BTreeMap<String, BTreeSet<String>>,
+    foreign: bool,
 }
 
 impl Drop for Agent {
@@ -569,11 +632,12 @@ impl Drop for Agent {
 
 impl Agent {
     fn start(c: &Ctx) -> Result<Agent, String> {
-        let mut m = Mcp::spawn(&c.server_args(&c.fresh()?), None)?;
+        let mut m = Mcp::spawn(&c.native(&c.server_args(&c.fresh()?))?, None)?;
         m.timeout = LIMIT;
         let mut a = Agent {
             m: None,
             tools: BTreeMap::new(),
+            foreign: c.foreign,
         };
         let list = m.init().and_then(|_| m.rpc("tools/list", json!({})));
         a.m = Some(m);
@@ -685,11 +749,9 @@ impl Agent {
         };
         let files = ["request_body", "response_body"].map(|part| {
             let f = dir.join(format!("{id}-{part}"));
-            self.tool(
-                "network_request",
-                json!({"id": id, "part": part, "save_to": f.display().to_string()}),
-            )
-            .and_then(|_| std::fs::read(&f).map_err(|e| format!("{part}: save_to не записан: {e}")))
+            native_path(&f, self.foreign)
+                .and_then(|to| self.tool("network_request", json!({"id": id, "part": part, "save_to": to})))
+                .and_then(|_| std::fs::read(&f).map_err(|e| format!("{part}: save_to не записан: {e}")))
         });
         (s, files)
     }
@@ -721,6 +783,12 @@ fn changed(list: &[Value]) -> String {
     }
 }
 
+/// Ждёт, пока порт сервера ворот станет виден программе Windows. В режиме mirrored слушателя-пробросчика
+/// на стороне Windows нет: ждать нечего.
+fn wait_relay(port: u16, foreign: bool) -> Result<(), String> {
+    collect::win_wait_listen_for(port, foreign && !matches!(winexe::windows_loopback_reachable(), Ok(true)))
+}
+
 /// `since` — курсор изменений, а не номер записи: `/slow` при первом вызове ещё идёт, ко второму
 /// завершён и обязан прийти с итоговым статусом; не менявшиеся записи не повторяются.
 fn since(a: &mut Agent) -> Vec<Item> {
@@ -728,6 +796,7 @@ fn since(a: &mut Agent) -> Vec<Item> {
     let mut net = || -> Result<(String, String), String> {
         a.has("network_requests", "since")?;
         let s = Server::start()?;
+        wait_relay(s.port, a.foreign)?;
         a.tool("navigate", json!({"url": s.url("/world")}))?;
         ready(WORLD, |e| a.eval(e, json!({})));
         a.eval(
@@ -781,7 +850,7 @@ fn since(a: &mut Agent) -> Vec<Item> {
 }
 
 fn via_mcp(c: &Ctx) -> Result<Vec<Item>, String> {
-    let s = Server::start()?;
+    let s = c.server()?;
     let dir = c.fresh()?;
     let mut a = Agent::start(c)?;
     a.tool("navigate", json!({"url": s.url("/")}))?;
@@ -839,12 +908,12 @@ fn via_mcp(c: &Ctx) -> Result<Vec<Item>, String> {
         Ok(world(first, inside, outside, size, shot))
     };
     v.extend(w().unwrap_or_else(|e| world_failed(&e)));
-    v.push(idle_leave(|s| {
+    v.push(idle_leave(c, |s| {
         a.tool("navigate", json!({"url": s.url("/world")}))?;
         ready(WORLD, |e| a.eval(e, json!({})));
         a.eval(LEAVE, json!({})).map(|_| ())
     }));
-    v.push(stealth(|s, on| {
+    v.push(stealth(c, |s, on| {
         let dir = c.fresh()?;
         let mut a = Agent::start(c)?;
         a.tool("navigate", json!({"url": s.url("/probe")}))?;
@@ -872,7 +941,7 @@ fn run_auto(
     flags: &dyn Fn(&str) -> Vec<String>,
     name: &str,
 ) -> Result<(Server, PathBuf, String), String> {
-    let s = Server::start()?;
+    let s = c.server()?;
     let d = c.fresh()?;
     let f = d.join(name);
     let mut a = flags(&f.display().to_string());
@@ -883,7 +952,7 @@ fn run_auto(
 }
 
 fn cli_stealth(c: &Ctx, flags: &dyn Fn(&str) -> Vec<String>) -> Item {
-    stealth(|s, on| {
+    stealth(c, |s, on| {
         let f = c.fresh()?.join("log").display().to_string();
         let mut a = if on { flags(&f) } else { vec![] };
         a.extend(["--idle-ms".into(), "20000".into()]);
@@ -941,7 +1010,7 @@ fn via_cli(c: &Ctx) -> Result<Vec<Item>, String> {
         Err(e) => absent(&[], Some(FAILED), &e),
     };
     v.push(cli_stealth(c, &flags));
-    let s = Server::start()?;
+    let s = c.server()?;
     let f = c.fresh()?.join("full.png");
     let size = c.cli("fetch", &s.url("/world"), &strings(&["--eval", SIZE]));
     let shot = c
@@ -996,8 +1065,7 @@ fn failed(exit: &str, why: &str) -> Vec<Item> {
         .copied()
         .collect();
     let console = match exit {
-        "cdp" => Some(0),
-        "mcp" | "cli" => Some(FAILED),
+        "cdp" | "mcp" | "cli" => Some(FAILED),
         _ => None,
     };
     let mut v = absent(&net, console, why);
@@ -1121,20 +1189,34 @@ fn run(out: &mut Out, names: &[&str], chrome: bool) -> Result<bool, String> {
     if !bin.exists() {
         return Err(format!("нет бинарника {}", bin.display()));
     }
-    let dir = {
+    let foreign = winexe::foreign_exe(&bin);
+    // относительный путь программы Windows не переводится, а каталог прогона строится от него
+    let bin = if foreign { std::path::absolute(&bin).map_err(|e| format!("{}: {e}", bin.display()))? } else { bin };
+    let name = {
         let tree = root()
             .file_name()
             .map_or("untra".into(), |n| n.to_string_lossy().into_owned());
-        Path::new(BASE).join(format!("{tree}-{}", std::process::id()))
+        format!("{tree}-{}", std::process::id())
     };
+    let tmp = std::env::var_os("TMPDIR").filter(|v| !v.is_empty());
+    let keep = tmp.map_or_else(target_dir, PathBuf::from).join(BASE).join(&name);
+    let dir = run_dir(&bin, foreign, &keep, &name);
     std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     let c = Ctx {
+        foreign,
         bin,
         dir,
         chrome,
         runs: RefCell::new(0),
         notes: RefCell::new(Vec::new()),
     };
+    if c.foreign
+        && let Err(e) = std::fs::copy(collect::ref_profile(), c.profile())
+    {
+        let _ = std::fs::remove_dir_all(&c.dir);
+        let _ = c.dir.parent().map(std::fs::remove_dir);
+        return Err(format!("копия профиля: {e}"));
+    }
     let picked: Vec<&str> = EXITS
         .into_iter()
         .filter(|e| {
@@ -1162,14 +1244,32 @@ fn run(out: &mut Out, names: &[&str], chrome: bool) -> Result<bool, String> {
         report.push_str(&full(e, &items));
     }
     // сессии и тела больше не нужны, остаётся один отчёт; пишущий процесс вернул бы каталог обратно
-    if !cdp::gone(&format!("{}/", c.dir.display()), Duration::from_secs(10)) {
+    // у программы Windows процессы видны только Windows: ищутся по пути каталога прогона в командной строке
+    let left = if c.foreign {
+        let exe = c.bin.file_name().unwrap_or_default().to_string_lossy();
+        let wait = Duration::from_secs(10);
+        let programs = native_path(&c.dir, true)
+            .and_then(|d| winexe::windows_leftovers(&exe, &format!("{d}\\"), wait));
+        let bridges = if winexe::bridged() {
+            winexe::windows_leftovers("powershell.exe", &winexe::bridge_mark(), wait)
+        } else {
+            Ok(Vec::new())
+        };
+        both(programs, bridges)
+    } else if cdp::gone(&format!("{}/", c.dir.display()), Duration::from_secs(10)) {
+        Ok(Vec::new())
+    } else {
         lines.push("  процессы прогона ещё живы через 10 с".into());
+        Ok(Vec::new())
+    };
+    let removed = std::fs::remove_dir_all(&c.dir).map_err(|e| format!("каталог {} не удалён: {e}", c.dir.display()));
+    let clean = tidy(&mut lines, left, removed);
+    if c.dir != keep {
+        // общий каталог соседних прогонов: уходит с последним
+        let _ = c.dir.parent().map(std::fs::remove_dir);
     }
-    if let Err(e) = std::fs::remove_dir_all(&c.dir) {
-        lines.push(format!("  каталог {} не удалён: {e}", c.dir.display()));
-    }
-    let file = c.dir.join("report.txt");
-    std::fs::create_dir_all(&c.dir)
+    let file = keep.join("report.txt");
+    std::fs::create_dir_all(&keep)
         .and_then(|()| std::fs::write(&file, report))
         .map_err(|e| format!("{}: {e}", file.display()))?;
     let whole = chrome || picked.len() == EXITS.len();
@@ -1188,11 +1288,44 @@ fn run(out: &mut Out, names: &[&str], chrome: bool) -> Result<bool, String> {
     ));
     lines.into_iter().for_each(|l| out.line(l));
     out.line(format!("полный список — {}", file.display()));
-    Ok(whole && sum.0 == sum.1 && sum.1 > 0)
+    // у программы Linux уборка только сообщается
+    Ok(green(whole, sum) && (clean || !c.foreign))
 }
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn windows_program_runs_beside_itself() {
+        let keep = std::path::Path::new("/t/capture/w-1");
+        let dir = |bin: &str, foreign| super::run_dir(bin.as_ref(), foreign, keep, "w-1");
+        assert_eq!(dir("/t/target/release/untra", false), keep);
+        assert_eq!(dir("/mnt/d/b/untra.exe", true), std::path::Path::new("/mnt/d/b/untra-capture/w-1"));
+    }
+
+    #[test]
+    fn leftovers_are_not_clean() {
+        let mut lines = Vec::new();
+        assert!(super::tidy(&mut lines, Ok(vec![]), Ok(())));
+        assert!(lines.is_empty());
+        assert!(!super::tidy(&mut lines, Ok(vec!["4 завершён".into()]), Ok(())));
+        assert!(!super::tidy(&mut lines, Err("нет".into()), Ok(())));
+        assert!(!super::tidy(&mut lines, Ok(vec![]), Err("каталог".into())));
+        assert_eq!(lines.len(), 3);
+        let one = |s: &str| Ok(vec![s.to_string()]);
+        assert_eq!(super::both(one("4"), one("5")).unwrap(), ["4", "5"]);
+        assert_eq!(super::both(Err("нет".into()), Ok(vec![])).unwrap_err(), "нет");
+        assert_eq!(super::both(Err("нет".into()), one("5")).unwrap_err(), "нет; остались: 5");
+        assert_eq!(super::both(Err("а".into()), Err("б".into())).unwrap_err(), "а; б");
+    }
+
+    #[test]
+    fn only_a_whole_matching_run_is_green() {
+        assert!(super::green(true, (3, 3)));
+        assert!(!super::green(false, (3, 3)));
+        assert!(!super::green(true, (2, 3)));
+        assert!(!super::green(true, (0, 0)));
+    }
+
     use super::*;
 
     #[test]
@@ -1211,6 +1344,8 @@ mod tests {
             );
             assert_eq!(summary(e, &v).len(), 2, "одна причина — одна строка");
         }
+        let console = |e| score(&failed(e, "выхода нет"), CONSOLE).1;
+        assert_eq!(console("cdp"), console("mcp"), "запись о /missing считается и в cdp");
     }
 
     #[test]
@@ -1232,6 +1367,7 @@ mod tests {
                 "evaluate".to_string(),
                 BTreeSet::from(["expression".to_string()]),
             )]),
+            foreign: false,
         };
         assert!(a.has("evaluate", "expression").is_ok());
         assert!(

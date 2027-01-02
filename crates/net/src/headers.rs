@@ -823,7 +823,7 @@ impl SubresourceHeaders {
                 return Err(NetError::Profile(format!("no subresource headers {d:?}")));
             }
         }
-        for u in table.kinds.iter().map(|k| k.urgency).chain([table.async_or_defer_urgency, table.beacon_urgency, table.worker_script.urgency]) {
+        for u in table.kinds.iter().map(|k| k.urgency).chain([table.synchronous_urgency, table.async_or_defer_urgency, table.beacon_urgency, table.worker_script.urgency]) {
             stream_priority(streams, u)?;
         }
         // `DNT` и `Sec-GPC` ставит `FrameFetchContext::PrepareRequest` сразу после `User-Agent` (frame_fetch_context.cc:424-447;
@@ -910,7 +910,9 @@ impl SubresourceHeaders {
     /// Срочность запроса `sub` и постоянное его назначения.
     fn urgency(&self, sub: &Subresource) -> Result<(&'static SubresourceKind, u8), NetError> {
         let kind = self.kind(sub.destination)?;
-        let urgency = if sub.destination == Destination::Script && sub.async_or_defer {
+        let urgency = if sub.synchronous {
+            self.table.synchronous_urgency
+        } else if sub.destination == Destination::Script && sub.async_or_defer {
             self.table.async_or_defer_urgency
         } else if subresource::worker_main_script(sub) {
             self.table.worker_script.urgency
@@ -960,7 +962,7 @@ impl SubresourceHeaders {
                 kind.accept
             },
             urgency,
-            incremental: if worker { self.table.worker_script.incremental } else { kind.incremental },
+            incremental: if worker { self.table.worker_script.incremental } else { sub.synchronous || kind.incremental },
             preflight: None,
         };
         match sub.destination {

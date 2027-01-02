@@ -6,7 +6,7 @@
 UL=${1:?бинарник linux}; UW=${2:?untra.exe}
 S=${HEAVYPERF_LOGS:?каталог журналов}; H=$(cd "$(dirname "$0")" && pwd)
 CL=/Volumes/Untra/tools/chrome/157.0.8103.78/chrome-linux64/chrome
-CW=/mnt/e/untra-transfer/cft-win64/chrome-win64/chrome.exe
+CW=/mnt/d/untra-win/cft/chrome-win64/chrome.exe
 PROFILE=${HEAVYPERF_PROFILE:-$S/profiles/amd-seed1.json}
 OUT=${HEAVYPERF_OUT:-$S/meas/heavyperf-$(date +%d%m-%H%M)}
 ROUNDS=${HEAVYPERF_ROUNDS:-7}; MAXLOAD=${HEAVYPERF_MAXLOAD:-3}

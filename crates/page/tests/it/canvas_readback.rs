@@ -163,3 +163,17 @@ fn reads_after_fallback_and_resize_before_drawing_are_not_counted() {
     );
     assert_eq!(run(Some(class(true)), &s), out("[true,true]"));
 }
+
+/// `fillRect` узором из картинки, которой нет на GPU, отключает ускорение до рисования
+/// (canvas_2d_recorder_context.cc:1741): дальше холст рисует как CPU. Узор из ускоренного холста и нулевой
+/// прямоугольник (`ValidateRectForCanvas`) — нет.
+#[test]
+fn fill_rect_with_cpu_pattern_falls_back() {
+    let s = scene(
+        "const look=(src,attrs,n=1)=>{const [c,x]=mk(128,attrs); x.fillStyle=x.createPattern(src,''); x.fillRect(0,0,n,n); draw(x,128); return rd(x,128);}; \
+         const src=attrs=>{const [c,x]=mk(4,attrs); x.fillStyle='#fff'; x.fillRect(0,0,4,4); return c;}; \
+         const cpu=src({willReadFrequently:true}), gpu=src(), w=look(cpu,{willReadFrequently:true}); \
+         return JSON.stringify([look(cpu)===w, look(gpu)===w, look(cpu,undefined,0)===w]);",
+    );
+    assert_eq!(run(Some(class(true)), &s), out("[true,false,false]"));
+}

@@ -1,5 +1,6 @@
 //! Разбор выходов по договору форматов №160: запись `--net-log`, HAR, `--console-log`, ответы MCP.
 
+use crate::winexe::from_program;
 use std::path::Path;
 
 use serde_json::Value;
@@ -49,7 +50,7 @@ pub fn body(v: &Value, base: &Path) -> Got<Vec<u8>> {
         return Err("усечено".into());
     }
     if let Some(f) = v["file"].as_str() {
-        return std::fs::read(base.join(f)).map_err(|e| format!("файл тела: {e}"));
+        return from_program(base, f).and_then(|p| std::fs::read(p).map_err(|e| format!("файл тела: {e}")));
     }
     match (v["text"].as_str(), v["encoding"].as_str()) {
         (Some(t), Some("base64")) => Ok(b64_decode(t)),
@@ -109,7 +110,7 @@ fn whole_frames(shown: &[Value], file: &Value, base: &Path) -> Got<Vec<Frame>> {
     let file = file
         .as_str()
         .ok_or("кадр усечён, а framesFile в ответе нет")?;
-    let src = std::fs::read_to_string(base.join(file)).map_err(|e| format!("framesFile: {e}"))?;
+    let src = std::fs::read_to_string(from_program(base, file)?).map_err(|e| format!("framesFile: {e}"))?;
     let lines: Vec<Value> = src
         .lines()
         .map(|l| serde_json::from_str(l).map_err(|e| format!("framesFile не NDJSON: {e}")))

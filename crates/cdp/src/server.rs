@@ -718,7 +718,7 @@ impl<'a> Pipe<'a> {
             // следующее той же цели) — перед её ответом. Сверх `MAX_PENDING` — потеря; ответ на команду не теряется.
             match live.route(&q.ev) {
                 Some(msgs) => {
-                    let Queued { ev, charge } = q;
+                    let Queued { ev, charge, told: _told } = q;
                     drop(charge);
                     self.offer(msgs, &ev, out);
                 }
@@ -734,8 +734,8 @@ impl<'a> Pipe<'a> {
             }
             return;
         }
-        // Место события переходит к его сообщениям.
-        let Queued { ev: e, charge } = q;
+        // Место события переходит к его сообщениям. `told` — до конца обработки: сессии новой цели к нему присоединены.
+        let Queued { ev: e, charge, told: _told } = q;
         let bytes = charge.bytes();
         drop(charge);
         let Some(conn) = self.conn.as_mut() else { return };
@@ -975,6 +975,9 @@ impl<'a> Pipe<'a> {
     fn leave(&mut self) {
         if let Some(conn) = self.conn.as_mut() {
             conn.flush_deferred();
+        }
+        if let Some(live) = self.live.take() {
+            tokio::task::spawn_blocking(move || live.close_sessions());
         }
         for (call, _, r) in self.finished.drain(..) {
             call.ended_unanswered(r, self.hub);

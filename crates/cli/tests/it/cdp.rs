@@ -1122,6 +1122,16 @@ fn png_info(b: &[u8]) -> (u32, u32, [u8; 4]) {
     (w, h, raw[1..5].try_into().unwrap())
 }
 
+/// Пиксели картинки (PNG, WebP) на прозрачном.
+fn decoded(b: &[u8]) -> untra_gfx::Pixels {
+    use untra_gfx::{DisplayList, Image, Item, Rect, Rgba, Sampling, rasterize};
+    let image = Image::decode(b).expect("картинка");
+    let n = image.natural();
+    let dest = Rect::new(0.0, 0.0, n.width.unwrap(), n.height.unwrap());
+    let items = vec![Item::Image { image, dest, clip: None, sampling: Sampling::Smooth }];
+    rasterize(&DisplayList { items }, dest, 1.0, Some(Rgba::new(0, 0, 0, 0))).unwrap()
+}
+
 fn capture_screenshot_formats_clip_and_background(engine: &str) {
     let web = page_server();
     let cdp = start_in(engine);
@@ -1160,7 +1170,7 @@ fn capture_screenshot_formats_clip_and_background(engine: &str) {
     // ошибки параметров
     for (id, p) in [
         (20, json!({"format": "bmp"})),
-        (21, json!({"format": "jpeg", "quality": 101})),
+        (21, json!({"format": "webp", "quality": "80"})),
         (22, json!({"clip": {"x": 0, "y": 0, "width": 0, "height": 10, "scale": 1}})),
         (23, json!({"clip": {"x": 0, "y": 0, "width": 10, "height": 10, "scale": -1}})),
         (24, json!({"clip": {"x": 0, "y": 0, "width": 10}})),
@@ -1170,6 +1180,42 @@ fn capture_screenshot_formats_clip_and_background(engine: &str) {
     }
     let (_, r) = call(&mut s, 25, Some(sid), "Emulation.setDefaultBackgroundColorOverride", json!({"color": {"r": 0, "g": 0, "b": 0, "a": 2}}));
     assert_eq!(r["error"]["code"], -32602, "{r}");
+    let r = shot(&mut s, 26, json!({"format": "bmp"}));
+    assert_eq!(r["error"]["message"], "Invalid image format", "{r}");
+    // WebP и качество (GetEncoder): без quality и вне 0..=100 — 80, у WebP 100 — без потерь
+    let paint = "document.body.style.cssText = 'margin:0;height:200px;background:linear-gradient(90deg,red,lime,blue)'; 1";
+    let (_, r) = call(&mut s, 30, Some(sid), "Runtime.evaluate", json!({"expression": paint}));
+    assert_eq!(r["result"]["result"]["value"], 1, "{r}");
+    let mut id = 30;
+    let mut image = |format: &str, quality: Option<i32>| {
+        id += 1;
+        let mut p = json!({"format": format, "clip": {"x": 20, "y": 10, "width": 50, "height": 40, "scale": 2}});
+        if let Some(q) = quality {
+            p["quality"] = json!(q);
+        }
+        let r = shot(&mut s, id, p);
+        unb64(r["result"]["data"].as_str().unwrap_or_else(|| panic!("{format} {quality:?}: {r}")))
+    };
+    let png = image("png", None);
+    assert!(image("png", Some(101)) == png, "png не смотрит на quality");
+    for format in ["jpeg", "webp"] {
+        let q80 = image(format, None);
+        for q in [80, 101, -1] {
+            assert!(image(format, Some(q)) == q80, "{format} quality {q}");
+        }
+        let low = image(format, Some(5));
+        assert!(low.len() < q80.len(), "{format}: {} {}", low.len(), q80.len());
+    }
+    let (q80, lossless) = (image("webp", None), image("webp", Some(100)));
+    let has = |b: &[u8], tag: &[u8]| b.windows(4).any(|w| w == tag);
+    assert_eq!((&q80[..4], &q80[8..12]), (b"RIFF".as_slice(), b"WEBP".as_slice()));
+    assert!(has(&q80, b"VP8 ") && has(&lossless, b"VP8L"));
+    let (png, q80, lossless) = (decoded(&png), decoded(&q80), decoded(&lossless));
+    assert_eq!((png.width(), png.height()), (100, 80));
+    assert!(lossless == png, "без потерь — пиксели PNG");
+    assert_eq!((q80.width(), q80.height()), (100, 80));
+    let off = q80.data().iter().zip(png.data()).map(|(a, b)| a.abs_diff(*b)).max().unwrap();
+    assert!((1..=24).contains(&off), "с потерями: {off}");
 }
 
 fn attach(s: &mut TcpStream, id: i64, ctx: Option<&str>, url: &str) -> (String, String) {

@@ -88,6 +88,7 @@ fn sub(origin: &str, destination: Destination, mode: RequestMode, source: Reques
         referrer: Some(format!("{origin}/page")),
         referrer_policy: ReferrerPolicy::StrictOriginWhenCrossOrigin,
         async_or_defer: false,
+        synchronous: false,
         headers: Vec::new(),
         redirect: RedirectMode::Follow,
         source,

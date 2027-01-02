@@ -127,6 +127,7 @@ fn sub(doc: &str, destination: Destination, mode: RequestMode, async_or_defer: b
         referrer: Some(doc.to_string()),
         referrer_policy: ReferrerPolicy::StrictOriginWhenCrossOrigin,
         async_or_defer,
+        synchronous: false,
         headers: Vec::new(),
         redirect: untra_net::RedirectMode::Follow,
         source: untra_net::RequestSource::Fetch,

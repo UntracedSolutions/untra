@@ -41,8 +41,9 @@ const VOLATILE: &[&str] = &[
 
 /// ADR 076: эталон Windows снимается из WSL — настоящий chrome.exe через interop.
 pub const WIN_PLATFORM: &str = "windows-x64";
-/// Единственное место вне тома.
-pub const WIN_ROOT: &str = "/mnt/e/untra-transfer/cft-win64";
+/// Chrome for Testing и его временные профили: диск Windows, вне тома. Рядом лежит и чужое — уборка трогает только
+/// профили сборщика (`orphan_pid`).
+pub const WIN_ROOT: &str = "/mnt/d/untra-win/cft";
 
 /// Сборщик снимает эталон Windows: `UNTRA_COLLECT_PLATFORM=windows-x64` (ADR 076).
 pub fn collect_windows() -> bool {
@@ -172,12 +173,17 @@ pub(crate) struct Chrome {
     win: bool,
     /// Последний кадр моста: закрыты ли все процессы Chrome этого запуска.
     ended: Arc<OnceLock<Result<(), String>>>,
+    /// Почему мост завершился сам (кадр `untra.error`).
+    why: Arc<OnceLock<String>>,
 }
 
 /// Ожидание первого ответа CDP: под нагрузкой хоста запуск Chrome занимает десятки секунд.
 pub(crate) const START_SECS: u64 = 90;
 
-/// Сколько ждать последнего кадра моста, а без него — ответа отдельной проверки процессов.
+/// Сколько ждать последнего кадра моста: само завершение под чужой записью на E: занимало 96 с, и до 90 с после него мост
+/// ждёт выхода завершённых (`Stop-Chrome` в `winbridge.ps1`). Погибший мост обнаруживается сразу, без этого срока.
+const BRIDGE_LIMIT: Duration = Duration::from_secs(240);
+/// Сколько ждать ответа отдельной проверки процессов, когда мост погиб или молчит.
 const CLOSE_LIMIT: Duration = Duration::from_secs(15);
 
 /// Последний кадр моста: `untra.closed` — процессов этого запуска больше нет, дальше мост только удаляет профиль;
@@ -277,7 +283,7 @@ impl Chrome {
     }
 
     /// Запускает `cmd` (Chrome или мост) и читает его кадры; `dir` — профиль этого запуска.
-    fn attach(mut cmd: Command, dir: PathBuf, win: bool) -> Result<Chrome, String> {
+    pub(crate) fn attach(mut cmd: Command, dir: PathBuf, win: bool) -> Result<Chrome, String> {
         let mut child = match cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).spawn() {
             Ok(c) => c,
             Err(e) => {
@@ -290,6 +296,8 @@ impl Chrome {
         let (tx, rx) = mpsc::channel();
         let ended = Arc::new(OnceLock::new());
         let end = ended.clone();
+        let why = Arc::new(OnceLock::new());
+        let error = why.clone();
         std::thread::spawn(move || {
             let mut r = BufReader::new(stdout);
             let mut buf = Vec::new();
@@ -304,6 +312,10 @@ impl Chrome {
                         let Ok(v) = serde_json::from_slice::<Value>(&buf) else {
                             continue;
                         };
+                        if win && v["method"] == "untra.error" {
+                            let _ = error.set(v["params"]["why"].as_str().unwrap_or("причина не названа").to_string());
+                            continue;
+                        }
                         if win && let Some(r) = bridge_end(&v) {
                             let _ = end.set(r);
                             break;
@@ -326,6 +338,7 @@ impl Chrome {
             attach_workers: false,
             win,
             ended,
+            why,
         })
     }
 
@@ -360,6 +373,11 @@ impl Chrome {
         }
     }
 
+    /// Причина, которую назвал мост Windows, — продолжение текста ошибки; пусто, если моста нет или он молчит.
+    fn bridge_why(&self) -> String {
+        self.why.get().map(|w| format!("; мост Windows: {w}")).unwrap_or_default()
+    }
+
     pub(crate) fn call(
         &mut self,
         method: &str,
@@ -386,7 +404,7 @@ impl Chrome {
             let v = match self.rx.recv_timeout(left) {
                 Ok(v) => v,
                 Err(mpsc::RecvTimeoutError::Timeout) => {
-                    return Err(format!("{method}: нет ответа за {secs} с"));
+                    return Err(format!("{method}: нет ответа за {secs} с{}", self.bridge_why()));
                 }
                 // канал закрыт: Chrome (или мост Windows) завершился, ждать нечего
                 Err(mpsc::RecvTimeoutError::Disconnected) => {
@@ -394,7 +412,7 @@ impl Chrome {
                         Ok(Some(s)) => s.to_string(),
                         _ => "процесс ещё жив".to_string(),
                     };
-                    return Err(format!("{method}: Chrome закрыл канал CDP ({st})"));
+                    return Err(format!("{method}: Chrome закрыл канал CDP ({st}){}", self.bridge_why()));
                 }
             };
             if v.get("id").and_then(Value::as_u64) == Some(id) {
@@ -436,7 +454,7 @@ impl Drop for Chrome {
         // мост Windows по концу stdin закрывает chrome.exe этого запуска, сообщает об этом и сам удаляет профиль
         self.stdin = None;
         if self.win {
-            let end = Instant::now() + CLOSE_LIMIT;
+            let end = Instant::now() + BRIDGE_LIMIT;
             while Instant::now() < end {
                 if self.ended.get().is_some() {
                     break;
@@ -529,6 +547,7 @@ fn sweep_command(dir: &Path) -> Result<Command, String> {
 
 /// Закрыт ли Chrome этого запуска. Без кадра мост погиб или ждёт (его не убиваем): решает первый кадр `sweep` — кто жив
 /// на входе, до уборки, — или опоздавший кадр самого моста. Ответа нет и за `limit` — отказ: непроверенное закрытым не считается.
+/// Процесс `sweep` и после срока намеренно не обрывается и не ждётся: он закрывает Chrome и удаляет профиль.
 fn closed(ended: &OnceLock<Result<(), String>>, sweep: impl FnOnce() -> Result<Command, String>, limit: Duration) -> Result<(), String> {
     if let Some(r) = ended.get() {
         return r.clone();
@@ -602,17 +621,18 @@ fn sweep_orphans() {
     };
     for e in rd.flatten() {
         let name = e.file_name().to_string_lossy().into_owned();
-        let Some(rest) = name
-            .strip_prefix("ref-chrome-")
-            .or_else(|| name.strip_prefix("ref-net-chrome-"))
-        else {
-            continue;
-        };
-        let pid = rest.split('-').next().unwrap_or("");
-        if pid.parse::<u32>().is_ok() && !Path::new("/proc").join(pid).exists() {
+        if orphan_pid(&name).is_some_and(|pid| !Path::new("/proc").join(pid.to_string()).exists()) {
             win_sweep(&e.path());
         }
     }
+}
+
+/// Номер процесса сборщика из имени профиля `ref-chrome-<pid>-<нс>` или `ref-net-chrome-<pid>-<нс>`; другое имя — не наш каталог.
+fn orphan_pid(name: &str) -> Option<u32> {
+    let rest = name.strip_prefix("ref-chrome-").or_else(|| name.strip_prefix("ref-net-chrome-"))?;
+    let (pid, nanos) = rest.split_once('-')?;
+    let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
+    if digits(pid) && digits(nanos) { pid.parse().ok() } else { None }
 }
 
 /// Путь на диске Windows переводится без `wslpath`: тот обращается к самому файлу и на занятом E: ждёт вместе с диском.
@@ -1932,9 +1952,18 @@ mod tests {
     use serde_json::json;
 
     #[test]
+    fn only_own_profiles_are_swept() {
+        assert_eq!(super::orphan_pid("ref-chrome-41-1798"), Some(41));
+        assert_eq!(super::orphan_pid("ref-net-chrome-42-1798"), Some(42));
+        for other in ["chrome-win64", "prof", "ref-chrome-", "ref-chrome-41", "ref-chrome-41-", "ref-chrome-41-x", "ref-chrome-+41-1", "ref-chrome-41-1-2", "d-pt2.0Io7", "my-ref-chrome-41-1"] {
+            assert_eq!(super::orphan_pid(other), None, "{other}");
+        }
+    }
+
+    #[test]
     fn drive_path_is_translated_without_touching_the_disk() {
         let w = |p: &str| super::drive_path_w(std::path::Path::new(p));
-        assert_eq!(w("/mnt/e/untra-transfer/cft-win64/ref-chrome-1-2").as_deref(), Some(r"E:\untra-transfer\cft-win64\ref-chrome-1-2"));
+        assert_eq!(w("/mnt/d/untra-win/cft/ref-chrome-1-2").as_deref(), Some(r"D:\untra-win\cft\ref-chrome-1-2"));
         for p in ["/mnt/wslg/x", "/Volumes/Untra/x", "/mnt/e", "/mnt/e/../x", "/mnt/e//x", "/mnt/E/x"] {
             assert_eq!(w(p), None, "{p}");
         }
@@ -1961,13 +1990,44 @@ mod tests {
         assert!(e.contains("pid [41,42]") && e.contains("41 gpu-process: завершение: принято") && e.contains("ref-chrome-1-2"), "{e}");
     }
 
+    /// Мост завершился с ошибкой: текст сбоя вызова называет её, а не только закрытый канал.
+    #[test]
+    fn bridge_error_is_named_in_the_call_error() {
+        let c = sh(
+            r#"head -c 1 >/dev/null; printf '%s\0' "$0" '{"method":"untra.closed"}'; cat >/dev/null"#,
+            r#"{"method":"untra.error","params":{"why":"нет DevToolsActivePort за 60 с"}}"#,
+        );
+        let mut ch = super::Chrome::attach(c, "/nonexistent/ref-chrome-1-2".into(), true).unwrap();
+        let e = ch.call("Browser.getVersion", json!({}), None, 10).unwrap_err();
+        assert!(e.contains("Chrome закрыл канал CDP") && e.ends_with("; мост Windows: нет DevToolsActivePort за 60 с"), "{e}");
+        // мост назвал причину, но ещё убирает процессы: канал открыт, вызов кончается по сроку
+        let c = sh(
+            r#"printf '%s\0' "$0"; cat >/dev/null; printf '%s\0' '{"method":"untra.closed"}'"#,
+            r#"{"method":"untra.error","params":{"why":"нет DevToolsActivePort за 60 с"}}"#,
+        );
+        let mut ch = super::Chrome::attach(c, "/nonexistent/ref-chrome-1-2".into(), true).unwrap();
+        let e = ch.call("Browser.getVersion", json!({}), None, 2).unwrap_err();
+        assert!(e.ends_with("нет ответа за 2 с; мост Windows: нет DevToolsActivePort за 60 с"), "{e}");
+    }
+
     /// Последнего кадра нет: молчание моста само по себе ни успех, ни отказ — решает отдельная проверка процессов.
+    #[cfg(unix)]
     #[test]
     fn silent_bridge_is_judged_by_a_separate_check() {
-        use std::{sync::OnceLock, time::Duration};
+        use std::io::{BufRead, BufReader};
+        use std::os::unix::process::CommandExt;
+        use std::sync::{OnceLock, mpsc};
+        use std::time::{Duration, Instant};
+        // stderr заглушек — общий канал: первой строкой номер группы, конец — когда вышли все они и их потомки
+        let (alive, held) = std::io::pipe().unwrap();
+        let stub = |script: &str, frame: &str| {
+            let mut c = sh(&format!("echo $$ >&2; {script}"), frame);
+            c.process_group(0).stderr(held.try_clone().unwrap());
+            c
+        };
         let say = r#"printf '%s\0' "$0"; sleep 5"#;
         let limit = Duration::from_secs(2);
-        let run = |script: &str, frame: &str| super::closed(&OnceLock::new(), || Ok(sh(script, frame)), limit);
+        let run = |script: &str, frame: &str| super::closed(&OnceLock::new(), || Ok(stub(script, frame)), limit);
         assert_eq!(run(say, r#"{"method":"untra.closed"}"#), Ok(()));
         let e = run(say, r#"{"method":"untra.notClosed","params":{"pids":[7],"why":["7 browser"]}}"#).unwrap_err();
         assert!(e.contains("pid [7]") && e.contains("7 browser"), "{e}");
@@ -1981,8 +2041,26 @@ mod tests {
                 std::thread::sleep(Duration::from_millis(500));
                 late.set(Ok(())).unwrap();
             });
-            assert_eq!(super::closed(&late, || Ok(sh("sleep 5", "")), limit), Ok(()));
+            assert_eq!(super::closed(&late, || Ok(stub("sleep 5", "")), limit), Ok(()));
         });
+        // `closed` их не обрывает: тест дожидается сам, а не вышедших за срок завершает группами (номер занят, пока мы не забрали код)
+        drop(held);
+        let (tx, rx) = mpsc::channel();
+        std::thread::spawn(move || BufReader::new(alive).lines().map_while(Result::ok).try_for_each(|l| tx.send(l)));
+        let (end, mut groups) = (Instant::now() + Duration::from_secs(20), Vec::new());
+        let out = loop {
+            match rx.recv_timeout(end.saturating_duration_since(Instant::now())) {
+                Ok(l) => groups.push(l.parse::<u32>().unwrap()),
+                Err(e) => break e == mpsc::RecvTimeoutError::Disconnected,
+            }
+        };
+        if !out {
+            for g in &groups {
+                let _ = std::process::Command::new("kill").args(["-KILL", "--", &format!("-{g}")]).status();
+            }
+        }
+        assert!(out, "заглушки не вышли за 20 с, завершены: {groups:?}");
+        assert_eq!(groups.len(), 5, "{groups:?}");
     }
 
     /// Уборка `winbridge.ps1` на безвредных процессах вместо Chrome: сценарии и ожидания — в самом скрипте.

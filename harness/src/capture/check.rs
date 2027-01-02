@@ -810,14 +810,25 @@ fn kind_ok(want: &str, got: &str, exact: bool) -> bool {
 pub fn failed_loads(log: &[Truth]) -> Vec<(String, String)> {
     log.iter()
         .filter_map(|t| Some((t.status.filter(|s| *s >= 400)?, t)))
-        .map(|(s, t)| {
-            let text = format!(
-                "Failed to load resource: the server responded with a status of {s} ({})",
-                reason(s)
-            );
-            (text, t.url.clone())
-        })
+        .map(|(s, t)| failed_load(s, &t.url))
         .collect()
+}
+
+fn failed_load(status: u16, url: &str) -> (String, String) {
+    let text = format!(
+        "Failed to load resource: the server responded with a status of {status} ({})",
+        reason(status)
+    );
+    (text, url.into())
+}
+
+/// То же, но запись о `missing` обязательна и тогда, когда запрос до сервера не дошёл: N от этого не зависит.
+pub fn failed_loads_with(log: &[Truth], missing: &str) -> Vec<(String, String)> {
+    let mut v = failed_loads(log);
+    if !v.iter().any(|f| f.1 == missing) {
+        v.push(failed_load(404, missing));
+    }
+    v
 }
 
 /// Консоль: каждый ожидаемый вызов есть, на своём месте и в своём порядке; на каждую неудачную загрузку — одна
@@ -1565,6 +1576,8 @@ mod tests {
         t[0].status = Some(404);
         let fails = failed_loads(&t);
         assert_eq!(fails.len(), 1);
+        assert_eq!(failed_loads_with(&t, &t[0].url), fails);
+        assert_eq!(failed_loads_with(&[], &t[0].url), fails, "запрос не дошёл");
         let want = expected(CON_JS);
         let entry = Entry {
             kind: "error".into(),

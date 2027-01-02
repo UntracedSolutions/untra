@@ -10,9 +10,12 @@
 mod extensions;
 mod ffi;
 mod limits;
+mod methods;
+mod query;
+mod shader_limits;
 
 use std::cell::RefCell;
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 use std::fmt;
 use std::path::Path;
 use std::rc::Rc;
@@ -21,6 +24,7 @@ use extensions::{ContextInfo, Kind, Util};
 
 use ffi::{Angle, EGL_FALSE, EGL_TRUE, EglPtr, Get};
 use limits::Read;
+pub use query::Attached;
 pub use ffi::UniformKind;
 pub use limits::{ContextClass, Declared, Reduced, context_class, declare, device_limit};
 
@@ -83,10 +87,14 @@ const GL_FRAMEBUFFER: u32 = 0x8D40;
 const GL_READ_FRAMEBUFFER: u32 = 0x8CA8;
 const GL_DRAW_FRAMEBUFFER: u32 = 0x8CA9;
 const GL_FRAMEBUFFER_COMPLETE: u32 = 0x8CD5;
+const GL_FRAMEBUFFER_UNSUPPORTED: u32 = 0x8CDD;
 const GL_COLOR_ATTACHMENT0: u32 = 0x8CE0;
 const GL_DEPTH_STENCIL_ATTACHMENT: u32 = 0x821A;
+const GL_UNSIGNED_INT: u32 = 0x1405;
 const GL_RGBA8: u32 = 0x8058;
 const GL_RGB8: u32 = 0x8051;
+const GL_SRGB8_ALPHA8: u32 = 0x8C43;
+const GL_RGBA16F: u32 = 0x881A;
 const GL_RGB: u32 = 0x1907;
 const GL_DEPTH24_STENCIL8: u32 = 0x88F0;
 const GL_EXTENSIONS: u32 = 0x1F03;
@@ -103,7 +111,6 @@ const GL_TEXTURE_3D: u32 = 0x806F;
 const GL_TEXTURE_2D_ARRAY: u32 = 0x8C1A;
 const GL_TEXTURE0: u32 = 0x84C0;
 const GL_RENDERBUFFER: u32 = 0x8D41;
-const GL_DEPTH_STENCIL: u32 = 0x84F9;
 const GL_PIXEL_UNPACK_BUFFER: u32 = 0x88EC;
 const GL_PIXEL_UNPACK_BUFFER_BINDING: u32 = 0x88EF;
 const GL_TEXTURE_BINDING_2D: u32 = 0x8069;
@@ -118,6 +125,7 @@ const GL_UNPACK_COLORSPACE_CONVERSION_WEBGL: u32 = 0x9243;
 const GL_DEPTH_TEST: u32 = 0x0B71;
 const GL_STENCIL_TEST: u32 = 0x0B90;
 const GL_BACK: u32 = 0x0405;
+const GL_NONE: u32 = 0;
 const GL_DRAW_BUFFER0: u32 = 0x8825;
 const GL_COMPLETION_STATUS_KHR: u32 = 0x91B1;
 const GL_SHADER_TYPE: u32 = 0x8B4F;
@@ -227,7 +235,7 @@ pub struct ApiConfig {
 /// Описание GPU из профиля (ADR 072).
 #[derive(Debug, Clone, PartialEq)]
 pub struct GpuConfig {
-    /// `UNMASKED_VENDOR_WEBGL`/`UNMASKED_RENDERER_WEBGL` — должны совпасть со строками ANGLE.
+    /// `UNMASKED_VENDOR_WEBGL`/`UNMASKED_RENDERER_WEBGL` профиля; со строками ANGLE не сверяются (ADR 159).
     pub unmasked_vendor: String,
     pub unmasked_renderer: String,
     pub webgl1: ApiConfig,
@@ -301,7 +309,8 @@ impl Backend {
         self.check_abilities(version, gpu)?;
         let declared = declare(gpu);
         let api = if version == Version::WebGl2 { declared.webgl2 } else { declared.webgl1 };
-        let mut context = self.open(version, attrs, api, gpu, canvas_size)?;
+        let unmasked = (gpu.unmasked_vendor.clone(), gpu.unmasked_renderer.clone());
+        let mut context = self.open(version, attrs, api, unmasked, canvas_size)?;
         context.card = card;
         context.init_drawing_buffer()?;
         Ok(context)
@@ -317,7 +326,7 @@ impl Backend {
         let mismatch = |what: &str, table: String, backend: String| {
             Err(Error::RendererMismatch { what: format!("{version:?} {what}"), table, backend })
         };
-        let mut probe = self.open(version, ContextAttributes::default(), gpu.webgl1.clone(), gpu, (1, 1))?;
+        let mut probe = self.open(version, ContextAttributes::default(), gpu.webgl1.clone(), Default::default(), (1, 1))?;
         let renderer = self.angle.get_string(c::RENDERER);
         if !renderer.contains(SWIFTSHADER_DEVICE) {
             return mismatch("renderer", SWIFTSHADER_DEVICE.into(), renderer);
@@ -352,7 +361,7 @@ impl Backend {
         version: Version,
         attrs: ContextAttributes,
         api: ApiConfig,
-        gpu: &GpuConfig,
+        unmasked: (String, String),
         canvas_size: (u32, u32),
     ) -> Result<Context, Error> {
         let a = &self.angle;
@@ -370,7 +379,7 @@ impl Backend {
             version,
             api,
             card: false,
-            unmasked: (gpu.unmasked_vendor.clone(), gpu.unmasked_renderer.clone()),
+            unmasked,
             requested: attrs,
             actual: attrs,
             canvas_size,
@@ -380,11 +389,15 @@ impl Backend {
             util,
             enabled_extensions: Vec::new(),
             lost: false,
+            lost_mode: LostMode::Real,
+            back_draw_buffer: GL_BACK,
+            storage_format: None,
             lost_context_errors: Vec::new(),
             synthetic_errors: Vec::new(),
             decoder_errors: BTreeSet::new(),
             clear_needed: false,
             contents_changed: false,
+            front: None,
             depth_enabled: false,
             stencil_enabled: false,
             unpack_flip_y: false,
@@ -392,6 +405,18 @@ impl Backend {
             unpack_colorspace_conversion: GL_BROWSER_DEFAULT_WEBGL,
             framebuffer: 0,
             read_framebuffer: 0,
+            shader_sources: HashMap::new(),
+            compiled_sources: HashMap::new(),
+            link_logs: HashMap::new(),
+            array_buffer: 0,
+            pixel_pack_buffer: 0,
+            pixel_unpack_buffer: 0,
+            vertex_array: 0,
+            attribs: HashMap::new(),
+            program_in_use: false,
+            depth_stencil_conflict: false,
+            renderbuffer: 0,
+            renderbuffer_formats: HashMap::new(),
         })
     }
 }
@@ -447,6 +472,19 @@ struct DrawingBuffer {
     implicit_resolve: bool,
     /// Сэмплов мультисэмпла (0 — без него).
     samples: i32,
+    /// Формат цвета выделенного хранилища.
+    format: u32,
+}
+
+/// `LostContextMode` Blink.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LostMode {
+    /// Сбой ANGLE или нехватка памяти (`kRealLostContext`).
+    Real,
+    /// `WEBGL_lose_context.loseContext()` (`kWebGLLoseContextLostContext`).
+    Page,
+    /// Вытеснение по пределу живых контекстов, уничтожение документа (`kSyntheticLostContext`).
+    Synthetic,
 }
 
 /// Контекст WebGL. Не `Send`: контекст EGL текущий в потоке, где создан.
@@ -471,6 +509,12 @@ pub struct Context {
     /// Включённые `getExtension` расширения WebGL (`extension_enabled_` Blink).
     enabled_extensions: Vec<String>,
     lost: bool,
+    /// Чем вызвана потеря; имеет смысл только у потерянного.
+    lost_mode: LostMode,
+    /// `back_draw_buffer_`: `drawBuffersWEBGL` у буфера рисования — `BACK` или `NONE`.
+    back_draw_buffer: u32,
+    /// Формат `drawingBufferStorage`; `None` — по атрибуту `alpha`.
+    storage_format: Option<u32>,
     /// `lost_context_errors_` и `synthetic_errors_` Blink: без повторов, по порядку.
     lost_context_errors: Vec<u32>,
     synthetic_errors: Vec<u32>,
@@ -482,6 +526,8 @@ pub struct Context {
     clear_needed: bool,
     /// `DrawingBuffer::contents_changed_`: после последнего показа в буфер рисовали.
     contents_changed: bool,
+    /// Показанный кадр, если буфер после показа очищен, а нового рисования в него не было.
+    front: Option<Snapshot>,
     /// `depth_enabled_`/`stencil_enabled_` Blink: в GL тест включён, только если у текущего
     /// буфера кадра есть такой буфер (`ApplyDepthAndStencilTest`).
     depth_enabled: bool,
@@ -495,6 +541,28 @@ pub struct Context {
     /// привязка одна — оба поля равны.
     framebuffer: u32,
     read_framebuffer: u32,
+    /// Исходники шейдеров по имени GL (`WebGLShader::Source`): ANGLE отдаёт их не дословно.
+    shader_sources: HashMap<u32, String>,
+    /// Скомпилированное (с числами профиля вместо `gl_Max*`) — только если профиль объявляет меньше
+    /// рендерера; живёт и после `deleteShader`, пока имя GL не занято снова ([`shader_limits`]).
+    compiled_sources: HashMap<u32, String>,
+    /// Журналы программ, не уместившихся в пределы профиля.
+    link_logs: HashMap<u32, String>,
+    /// Привязки `ARRAY_BUFFER` и массива вершин, атрибуты каждого массива вершин (0 — по умолчанию).
+    array_buffer: u32,
+    vertex_array: u32,
+    attribs: HashMap<u32, Vec<query::Attrib>>,
+    /// `bound_pixel_pack_buffer_`, `bound_pixel_unpack_buffer_` (WebGL2). После `deleteBuffer` расходятся с GL: буфер,
+    /// который держит другой массив вершин, в GL остаётся привязанным.
+    pixel_pack_buffer: u32,
+    pixel_unpack_buffer: u32,
+    /// Есть ли текущая программа (`current_program_`) и спорят ли вложения буфера кадра WebGL1.
+    program_in_use: bool,
+    depth_stencil_conflict: bool,
+    /// Привязанный рендербуфер страницы.
+    renderbuffer: u32,
+    /// Запрошенные форматы рендербуферов по имени GL (`WebGLRenderbuffer::InternalFormat`).
+    renderbuffer_formats: HashMap<u32, u32>,
 }
 
 /// Снимок буфера рисования (`PaintRenderingResultsToSnapshot` / `GetRGBAUnaccelerated…`):
@@ -513,6 +581,8 @@ pub struct Snapshot {
 enum ClearCaller {
     DrawOrClear,
     Other,
+    /// Хранилище буфера новое: показанного кадра в нём нет, сохранять нечего.
+    Reallocated,
 }
 
 /// Исход `ClearIfComposited` (Blink `HowToClear`).
@@ -626,10 +696,12 @@ impl Context {
     fn resize_framebuffer(&mut self, gl: &Angle, w: i32, h: i32) -> bool {
         let max = clamp_limit(self.limit(c::MAX_TEXTURE_SIZE).0);
         let mut size = Some((w.min(max), h.min(max)));
-        if size != Some((self.width, self.height)) {
+        if size != Some((self.width, self.height)) || self.buffer.format != self.color_format() {
             let tex = gl.get(Get::Int(GL_TEXTURE_BINDING_2D))[0] as u32;
             let rb = gl.get(Get::Int(GL_RENDERBUFFER_BINDING))[0] as u32;
-            size = allocate_adjusted((w.min(max), h.min(max)), |w, h| self.reallocate_framebuffer(gl, w, h));
+            let es3 = self.version == Version::WebGl2;
+            size = methods::without_unpack_buffer(gl, es3, || allocate_adjusted((w.min(max), h.min(max)), |w, h| self.reallocate_framebuffer(gl, w, h)));
+            self.buffer.format = self.color_format();
             gl.bind_texture(GL_TEXTURE_2D, tex);
             gl.bind_renderbuffer(rb);
             self.restore_framebuffer(gl);
@@ -637,7 +709,8 @@ impl Context {
         }
         (self.width, self.height) = size.unwrap_or_default();
         self.clear_needed = size.is_some();
-        self.clear_if_composited(ClearCaller::Other, 0);
+        self.clear_if_composited(ClearCaller::Reallocated, 0);
+        self.front = None;
         size.is_some()
     }
 
@@ -655,10 +728,10 @@ impl Context {
         if (b.depth_stencil != 0 || b.resolve_fbo != 0) && i64::from(w.max(h)) > self.limit(c::MAX_RENDERBUFFER_SIZE).0 {
             return false;
         }
-        let format = if self.requested.alpha { c::RGBA } else { GL_RGB };
+        let (internal, format, ty) = self.color_texture_format();
         while gl.get_error() != c::NO_ERROR {}
         gl.bind_texture(GL_TEXTURE_2D, b.color);
-        gl.tex_image_2d(GL_TEXTURE_2D, 0, format as i32, w, h, 0, format, c::UNSIGNED_BYTE, None);
+        gl.tex_image_2d(GL_TEXTURE_2D, 0, internal as i32, w, h, 0, format, ty, None);
         gl.bind_framebuffer(GL_FRAMEBUFFER, if b.resolve_fbo != 0 { b.resolve_fbo } else { b.fbo });
         gl.framebuffer_texture(GL_COLOR_ATTACHMENT0, b.color, if b.implicit_resolve { b.samples } else { 0 });
         if b.resolve_fbo != 0 {
@@ -683,9 +756,10 @@ impl Context {
     }
 
     /// Формат цвета буфера рисования (Blink `requested_format_`): `GL_RGBA8`, при `alpha: false` —
-    /// `GL_RGB8` (`kRGBX_8888` без обходов драйвера — альфа не хранится, чтение даёт 1).
+    /// `GL_RGB8` (`kRGBX_8888` без обходов драйвера — альфа не хранится, чтение даёт 1), после
+    /// `drawingBufferStorage` — заданный ей.
     fn color_format(&self) -> u32 {
-        if self.requested.alpha { GL_RGBA8 } else { GL_RGB8 }
+        self.storage_format.unwrap_or(if self.requested.alpha { GL_RGBA8 } else { GL_RGB8 })
     }
 
     /// Смена размера холста (`webgl_rendering_context_base.cc` `Reshape`): стороны ограничены
@@ -700,11 +774,6 @@ impl Context {
         }
         let Some(gl) = self.gl() else { return };
         self.canvas_size = (width, height);
-        let es3 = self.version == Version::WebGl2;
-        let unpack = if es3 { gl.get(Get::Int(GL_PIXEL_UNPACK_BUFFER_BINDING))[0] as u32 } else { 0 };
-        if unpack != 0 {
-            gl.bind_buffer(GL_PIXEL_UNPACK_BUFFER, 0);
-        }
         let max_size = clamp_limit(self.limit(c::MAX_TEXTURE_SIZE).0.min(self.limit(c::MAX_RENDERBUFFER_SIZE).0));
         let dims = self.viewport_dims();
         let mut w = clamp_dimension(width, max_size.min(dims[0]));
@@ -729,9 +798,7 @@ impl Context {
             return;
         }
         self.contents_changed = true;
-        if unpack != 0 {
-            gl.bind_buffer(GL_PIXEL_UNPACK_BUFFER, unpack);
-        }
+        self.front = None;
     }
 
     /// `drawingBufferWidth`/`drawingBufferHeight`.
@@ -903,9 +970,7 @@ impl Context {
             GL_UNPACK_FLIP_Y_WEBGL => return Value::Bool(self.unpack_flip_y),
             GL_UNPACK_PREMULTIPLY_ALPHA_WEBGL => return Value::Bool(self.unpack_premultiply_alpha),
             GL_UNPACK_COLORSPACE_CONVERSION_WEBGL => return Value::Int(i64::from(self.unpack_colorspace_conversion)),
-            // `compressed_texture_formats_`: форматы включённых расширений сжатых текстур (долг SPEC:
-            // без включённых — пусто, как в Blink).
-            GL_COMPRESSED_TEXTURE_FORMATS => return Value::Uints(Vec::new()),
+            GL_COMPRESSED_TEXTURE_FORMATS => return Value::Uints(self.compressed_texture_formats()),
             // `kMaxClientWaitTimeout` WebGL2.
             GL_MAX_CLIENT_WAIT_TIMEOUT_WEBGL if es3 => return Value::Int(0),
             GL_READ_BUFFER if es3 && self.read_framebuffer == 0 => return Value::Int(i64::from(GL_BACK)),
@@ -914,7 +979,7 @@ impl Context {
                 && (GL_DRAW_BUFFER0..GL_DRAW_BUFFER0 + 16).contains(&p)
                 && i64::from(p - GL_DRAW_BUFFER0) < self.limit(GL_MAX_DRAW_BUFFERS).0 =>
             {
-                return Value::Int(if p == GL_DRAW_BUFFER0 { i64::from(GL_BACK) } else { 0 });
+                return Value::Int(i64::from(self.back_draw_buffer));
             }
             _ => {}
         }
@@ -980,15 +1045,13 @@ impl Context {
 
     pub fn create_shader(&mut self, kind: u32) -> Option<Shader> {
         let id = self.with(|gl| gl.create_shader(kind));
+        self.compiled_sources.remove(&id);
         (id != 0).then_some(Shader(id))
     }
 
     pub fn shader_source(&mut self, shader: Shader, src: &str) {
+        self.shader_sources.insert(shader.0, src.to_string());
         self.with(|gl| gl.shader_source(shader.0, src));
-    }
-
-    pub fn compile_shader(&mut self, shader: Shader) {
-        self.with(|gl| gl.compile_shader(shader.0));
     }
 
     /// `getShaderParameter(shader, COMPILE_STATUS)`.
@@ -1002,6 +1065,7 @@ impl Context {
 
     pub fn create_program(&mut self) -> Option<Program> {
         let id = self.with(|gl| gl.create_program());
+        self.link_logs.remove(&id);
         (id != 0).then_some(Program(id))
     }
 
@@ -1016,20 +1080,13 @@ impl Context {
         self.with(|gl| gl.bind_attrib_location(program.0, index, name));
     }
 
-    pub fn link_program(&mut self, program: Program) {
-        self.with(|gl| gl.link_program(program.0));
-    }
-
     /// `getProgramParameter(program, LINK_STATUS)`.
     pub fn program_linked(&mut self, program: Program) -> bool {
         self.with(|gl| gl.program_param(program.0, c::LINK_STATUS) != 0)
     }
 
-    pub fn program_info_log(&mut self, program: Program) -> String {
-        self.with(|gl| gl.program_info_log(program.0))
-    }
-
     pub fn use_program(&mut self, program: Option<Program>) {
+        self.program_in_use = program.is_some();
         self.with(|gl| gl.use_program(program.map_or(0, |p| p.0)));
     }
 
@@ -1039,25 +1096,18 @@ impl Context {
     }
 
     pub fn bind_buffer(&mut self, target: u32, buffer: Option<Buffer>) {
-        self.with(|gl| gl.bind_buffer(target, buffer.map_or(0, |b| b.0)));
+        let name = buffer.map_or(0, |b| b.0);
+        match target {
+            c::ARRAY_BUFFER => self.array_buffer = name,
+            GL_PIXEL_PACK_BUFFER => self.pixel_pack_buffer = name,
+            GL_PIXEL_UNPACK_BUFFER => self.pixel_unpack_buffer = name,
+            _ => {}
+        }
+        self.with(|gl| gl.bind_buffer(target, name));
     }
 
     pub fn buffer_data(&mut self, target: u32, data: &[u8], usage: u32) {
         self.with(|gl| gl.buffer_data(target, data, usage));
-    }
-
-    pub fn enable_vertex_attrib_array(&mut self, index: u32) {
-        if self.attrib_over(index) {
-            return;
-        }
-        self.with(|gl| gl.enable_vertex_attrib_array(index));
-    }
-
-    pub fn vertex_attrib_pointer(&mut self, index: u32, size: i32, ty: u32, normalized: bool, stride: i32, offset: u32) {
-        if self.attrib_over(index) {
-            return;
-        }
-        self.with(|gl| gl.vertex_attrib_pointer(index, size, ty, normalized, stride, offset as usize));
     }
 
     pub fn viewport(&mut self, x: i32, y: i32, w: i32, h: i32) {
@@ -1102,6 +1152,9 @@ impl Context {
             self.synthesize(c::INVALID_VALUE);
             return;
         }
+        if self.attachments_refused() {
+            return;
+        }
         if self.clear_if_composited(ClearCaller::DrawOrClear, mask) != HowToClear::CombinedClear {
             let mut mask = mask;
             if self.has_implicit_stencil() && mask & c::DEPTH_BUFFER_BIT != 0 {
@@ -1113,7 +1166,7 @@ impl Context {
     }
 
     pub fn draw_arrays(&mut self, mode: u32, first: i32, count: i32) {
-        if self.lost {
+        if self.lost || self.draw_refused() {
             return;
         }
         self.before_draw();
@@ -1131,6 +1184,7 @@ impl Context {
         // С объектом буфера кадра страницы буфер рисования не меняется.
         if !self.lost && self.framebuffer == 0 {
             self.contents_changed = true;
+            self.front = None;
         }
     }
 
@@ -1154,6 +1208,11 @@ impl Context {
         if caller == ClearCaller::DrawOrClear && discard {
             return HowToClear::Skipped;
         }
+        // Нового рисования в буфер за этой очисткой нет: на странице остаётся показанный кадр (у Chrome
+        // он в отдельном буфере у композитора).
+        if caller != ClearCaller::Reallocated && (caller == ClearCaller::Other || self.framebuffer != 0) {
+            self.front = self.read_back();
+        }
         let scissor = gl.is_enabled(GL_SCISSOR_TEST);
         let color_mask: [bool; 4] = gl.booleans(GL_COLOR_WRITEMASK);
         let depth_mask = gl.booleans::<1>(GL_DEPTH_WRITEMASK)[0];
@@ -1162,7 +1221,7 @@ impl Context {
         let clear_color = [cc[0] as f32, cc[1] as f32, cc[2] as f32, cc[3] as f32];
         let clear_depth = gl.get(Get::Float(GL_DEPTH_CLEAR_VALUE))[0] as f32;
         let clear_stencil = gl.get(Get::Int(GL_STENCIL_CLEAR_VALUE))[0] as i32;
-        let combined = mask != 0 && !scissor;
+        let combined = mask != 0 && !scissor && self.back_draw_buffer == GL_BACK;
         gl.set_enabled(GL_SCISSOR_TEST, false);
         if combined && mask & c::COLOR_BUFFER_BIT != 0 {
             let m = |i: usize| if color_mask[i] { clear_color[i] } else { 0.0 };
@@ -1200,7 +1259,7 @@ impl Context {
             gl.clear(c::COLOR_BUFFER_BIT);
         }
         gl.bind_framebuffer(GL_FRAMEBUFFER, self.buffer.fbo);
-        gl.clear(clear_mask);
+        self.clear_back_buffer(&gl, clear_mask);
         if discard {
             gl.set_enabled(GL_RASTERIZER_DISCARD, true);
         }
@@ -1268,6 +1327,26 @@ impl Context {
             return None;
         }
         self.clear_if_composited(ClearCaller::Other, 0);
+        self.read_back()
+    }
+
+    /// Картинка холста на странице (съёмка кадра): нарисованное после последнего показа, иначе —
+    /// показанный кадр. Буфер, состояние и ошибки страницы не меняются, показом это не считается.
+    /// `None` — контекст потерян.
+    pub fn displayed(&mut self) -> Option<Snapshot> {
+        if self.lost {
+            return None;
+        }
+        match &self.front {
+            Some(front) => Some(front.clone()),
+            None => self.read_back(),
+        }
+    }
+
+    /// Весь буфер рисования как есть, строки — сверху вниз.
+    fn read_back(&mut self) -> Option<Snapshot> {
+        #[cfg(test)]
+        READ_BACKS.set(READ_BACKS.get() + 1);
         let (w, h) = (self.width, self.height);
         let mut px = vec![0u8; w as usize * h as usize * 4];
         let es3 = self.version == Version::WebGl2;
@@ -1295,12 +1374,17 @@ impl Context {
                 (p, v)
             })
             .collect();
-        gl.read_pixels(0, 0, w, h, c::RGBA, c::UNSIGNED_BYTE, &mut px);
+        if self.color_format() == GL_RGBA16F {
+            Self::read_half_float(&gl, w, h, &mut px);
+        } else {
+            gl.read_pixels(0, 0, w, h, c::RGBA, c::UNSIGNED_BYTE, &mut px);
+        }
         for (p, v) in store {
             gl.pixel_store(p, v);
         }
         if pack != 0 {
-            gl.bind_buffer(GL_PIXEL_PACK_BUFFER, pack);
+            // `DrawingBufferClientRestorePixelPackBufferBinding`: возвращается привязка Blink, а не GL.
+            gl.bind_buffer(GL_PIXEL_PACK_BUFFER, self.pixel_pack_buffer);
         }
         self.restore_framebuffer(&gl);
         while gl.get_error() != c::NO_ERROR {}
@@ -1328,7 +1412,7 @@ impl Context {
             self.synthesize(c::INVALID_OPERATION);
             return;
         }
-        if !self.valid_read_format_and_type(format, ty, view) {
+        if self.attachments_refused() || !self.valid_read_format_and_type(format, ty, view) {
             return;
         }
         let Some(gl) = self.gl() else { return };
@@ -1355,9 +1439,9 @@ impl Context {
         }
     }
 
-    /// Привязан ли `PIXEL_PACK_BUFFER` (WebGL2; у WebGL1 — нет).
-    pub fn pixel_pack_buffer_bound(&mut self) -> bool {
-        self.version == Version::WebGl2 && self.with(|gl| gl.get(Get::Int(GL_PIXEL_PACK_BUFFER_BINDING))[0] as u32) != 0
+    /// Привязан ли `PIXEL_PACK_BUFFER` (WebGL2; у WebGL1 — нет) по счёту Blink (`bound_pixel_pack_buffer_`).
+    pub fn pixel_pack_buffer_bound(&self) -> bool {
+        self.pixel_pack_buffer != 0
     }
 
     /// `ValidateReadPixelsFormatAndType` WebGL1/WebGL2.
@@ -1636,13 +1720,6 @@ impl Context {
         }
     }
 
-    pub fn disable_vertex_attrib_array(&mut self, index: u32) {
-        if self.attrib_over(index) {
-            return;
-        }
-        self.with(|gl| gl.disable_vertex_attrib_array(index));
-    }
-
     // ---------- шейдеры и программы ----------
 
     /// `getShaderParameter` без `DELETE_STATUS` (его ведёт вызывающий): `COMPILE_STATUS`,
@@ -1687,6 +1764,7 @@ impl Context {
     }
 
     pub fn validate_program(&mut self, program: Program) {
+        self.link_logs.remove(&program.0);
         self.with(|gl| gl.validate_program(program.0));
     }
 
@@ -1763,7 +1841,7 @@ impl Context {
     }
 
     pub fn uniform_i(&mut self, kind: UniformKind, location: i32, data: &[i32]) {
-        if self.lost || !self.uniform_len_ok(kind, data.len()) {
+        if self.lost || !self.uniform_len_ok(kind, data.len()) || (kind.size() == 1 && self.sampler_unit_over(location, data)) {
             return;
         }
         self.with(|gl| gl.uniform_i(kind, location, data));
@@ -1778,22 +1856,34 @@ impl Context {
         true
     }
 
-    /// `drawElements(mode, count, type, offset)`: отрицательные `count`/`offset` — `INVALID_VALUE`
-    /// (`ValidateDrawElements`); остальное — ANGLE (WebGL-совместимость: тип, выравнивание, границы).
-    pub fn draw_elements(&mut self, mode: u32, count: i32, ty: u32, offset: i64) {
+    /// `ValidateDrawElements` и проверка `DrawWrapper`: тип, смещение ([`Context::fit_int32`]), отказы рисования;
+    /// отдаёт смещение.
+    pub(crate) fn elements_offset(&mut self, ty: u32, offset: i64) -> Option<i32> {
         if self.lost {
-            return;
+            return None;
         }
-        if count < 0 || offset < 0 {
-            self.synthesize(c::INVALID_VALUE);
-            return;
+        if ty == GL_UNSIGNED_INT && self.version == Version::WebGl1 && !self.extension_enabled("OES_element_index_uint") {
+            self.synthesize(c::INVALID_ENUM);
+            return None;
         }
-        let Ok(offset) = usize::try_from(offset) else { return };
+        let offset = self.fit_int32(offset)?;
+        (!self.draw_refused()).then_some(offset)
+    }
+
+    /// `drawElements`: `count < 0` отвергает уже клиент буфера команд (`GLES2Implementation::DrawElementsImpl`),
+    /// выравнивание и границы — ANGLE.
+    pub fn draw_elements(&mut self, mode: u32, count: i32, ty: u32, offset: i64) {
+        let Some(offset) = self.elements_offset(ty, offset) else { return };
         self.before_draw();
-        self.with(|gl| gl.draw_elements(mode, count, ty, offset));
+        if count < 0 {
+            self.decoder_error(c::INVALID_VALUE);
+            return;
+        }
+        self.with(|gl| gl.draw_elements(mode, count, ty, offset as usize));
     }
 
     pub fn delete_shader(&mut self, shader: Shader) {
+        self.shader_sources.remove(&shader.0);
         self.with(|gl| gl.delete_shader(shader.0));
     }
 
@@ -1806,6 +1896,7 @@ impl Context {
     }
 
     pub fn delete_buffer(&mut self, buffer: Buffer) {
+        self.forget_attrib_buffer(buffer);
         self.with(|gl| gl.delete_buffer(buffer.0));
     }
 
@@ -1969,7 +2060,7 @@ impl Context {
 
     /// WebGL2 `texImage2D`/`texSubImage2D(…, offset)` из `PIXEL_UNPACK_BUFFER` (Blink): без
     /// привязанного буфера, с `UNPACK_FLIP_Y_WEBGL` или `UNPACK_PREMULTIPLY_ALPHA_WEBGL` —
-    /// `INVALID_OPERATION`, смещение вне `[0, 2³¹)` — `INVALID_VALUE`; остальное — ANGLE.
+    /// `INVALID_OPERATION`, затем смещение ([`Context::fit_int32`]); остальное — ANGLE.
     #[allow(clippy::too_many_arguments)]
     pub fn tex_image_2d_from_unpack_buffer(&mut self, sub: Option<(i32, i32)>, target: u32, level: i32, internal: i32, w: i32, h: i32, border: i32, format: u32, ty: u32, offset: i64) {
         if self.lost {
@@ -1979,10 +2070,8 @@ impl Context {
             self.synthesize(c::INVALID_OPERATION);
             return;
         }
-        let Some(offset) = usize::try_from(offset).ok().filter(|&o| o <= i32::MAX as usize) else {
-            self.synthesize(c::INVALID_VALUE);
-            return;
-        };
+        let Some(offset) = self.fit_int32(offset) else { return };
+        let offset = offset as usize;
         let probe = |gl: &Angle, level, side| gl.tex_image_2d_from_unpack_buffer(None, target, level, internal, side, side, border, format, ty, offset);
         if sub.is_none() && self.tex_image_over(target, level, w, h, probe) {
             return;
@@ -1998,9 +2087,9 @@ impl Context {
         self.with(|gl| (gl.get(Get::Int(0x0CF4))[0] as i32, gl.get(Get::Int(0x0CF3))[0] as i32))
     }
 
-    /// Привязан ли `PIXEL_UNPACK_BUFFER` (WebGL2; у WebGL1 — нет).
-    pub fn pixel_unpack_buffer_bound(&mut self) -> bool {
-        self.version == Version::WebGl2 && self.with(|gl| gl.get(Get::Int(GL_PIXEL_UNPACK_BUFFER_BINDING))[0] as u32) != 0
+    /// Привязан ли `PIXEL_UNPACK_BUFFER` (WebGL2; у WebGL1 — нет) по счёту Blink (`bound_pixel_unpack_buffer_`).
+    pub fn pixel_unpack_buffer_bound(&self) -> bool {
+        self.pixel_unpack_buffer != 0
     }
 
     /// `(UNPACK_FLIP_Y_WEBGL, UNPACK_PREMULTIPLY_ALPHA_WEBGL)`.
@@ -2081,9 +2170,13 @@ impl Context {
         self.apply_depth_and_stencil_test(&gl);
     }
 
-    /// `checkFramebufferStatus`: без объекта у `target` — `FRAMEBUFFER_COMPLETE`; у потерянного — 0.
+    /// `checkFramebufferStatus`: без объекта у `target` — `FRAMEBUFFER_COMPLETE`; у потерянного —
+    /// `FRAMEBUFFER_UNSUPPORTED`, неверная цель — 0.
     pub fn check_framebuffer_status(&mut self, target: u32) -> u32 {
-        if self.lost || !self.valid_framebuffer_target(target) {
+        if self.lost {
+            return GL_FRAMEBUFFER_UNSUPPORTED;
+        }
+        if !self.valid_framebuffer_target(target) {
             return 0;
         }
         if self.framebuffer_binding(target) == 0 {
@@ -2113,10 +2206,12 @@ impl Context {
     }
 
     pub fn bind_renderbuffer(&mut self, rb: Option<Renderbuffer>) {
-        self.with(|gl| gl.bind_renderbuffer_to(GL_RENDERBUFFER, rb.map_or(0, |r| r.0)));
+        self.renderbuffer = rb.map_or(0, |r| r.0);
+        let name = self.renderbuffer;
+        self.with(|gl| gl.bind_renderbuffer_to(GL_RENDERBUFFER, name));
     }
 
-    /// `renderbufferStorage`: отрицательные размеры — `INVALID_VALUE`; WebGL1 `DEPTH_STENCIL` —
+    /// `renderbufferStorage`: отрицательные размеры — `INVALID_VALUE`; `DEPTH_STENCIL` —
     /// `DEPTH24_STENCIL8` (`RenderbufferStorageImpl`).
     pub fn renderbuffer_storage(&mut self, target: u32, internal: u32, w: i32, h: i32) {
         if self.lost {
@@ -2126,18 +2221,24 @@ impl Context {
             self.synthesize(c::INVALID_VALUE);
             return;
         }
-        let internal = if self.version == Version::WebGl1 && internal == GL_DEPTH_STENCIL { GL_DEPTH24_STENCIL8 } else { internal };
-        if self.renderbuffer_over(target, internal, w, h) {
+        let Some(format) = self.renderbuffer_format(internal) else { return };
+        // Формат запоминается и тогда, когда GL откажет (`SetInternalFormat` ошибки не ждёт).
+        self.renderbuffer_formats.insert(self.renderbuffer, internal);
+        if self.renderbuffer_over(target, format, w, h) {
             return;
         }
         let Some(gl) = self.gl() else { return };
-        gl.renderbuffer_storage_to(target, internal, w, h);
+        gl.renderbuffer_storage_to(target, format, w, h);
         if self.framebuffer != 0 {
             self.apply_depth_and_stencil_test(&gl);
         }
     }
 
     pub fn delete_renderbuffer(&mut self, rb: Renderbuffer) {
+        self.renderbuffer_formats.remove(&rb.0);
+        if self.renderbuffer == rb.0 {
+            self.renderbuffer = 0;
+        }
         self.with(|gl| gl.delete_renderbuffer(rb.0));
     }
 
@@ -2151,24 +2252,31 @@ impl Context {
 
     pub fn bind_vertex_array(&mut self, vao: Option<VertexArray>) {
         let es3 = self.version == Version::WebGl2;
-        self.with(|gl| gl.bind_vertex_array(es3, vao.map_or(0, |v| v.0)));
+        self.vertex_array = vao.map_or(0, |v| v.0);
+        let name = self.vertex_array;
+        self.with(|gl| gl.bind_vertex_array(es3, name));
     }
 
     pub fn delete_vertex_array(&mut self, vao: VertexArray) {
         let es3 = self.version == Version::WebGl2;
+        self.attribs.remove(&vao.0);
+        if self.vertex_array == vao.0 {
+            self.vertex_array = 0;
+        }
         self.with(|gl| gl.delete_vertex_array(es3, vao.0));
     }
 
     /// `ForceLostContext` (`WEBGL_lose_context.loseContext()`, уничтожение документа): контекст
     /// ANGLE уничтожается, `CONTEXT_LOST_WEBGL` в очередь ошибок, вызовы дальше ничего не делают;
     /// уже потерянный — `INVALID_OPERATION`. `false` — контекст уже был потерян. Восстановление —
-    /// долг SPEC.
-    pub fn lose_context(&mut self) -> bool {
+    /// [`Context::restore`].
+    pub fn lose_context(&mut self, mode: LostMode) -> bool {
         if self.lost {
             self.synthesize(c::INVALID_OPERATION);
             return false;
         }
         self.lose();
+        self.lost_mode = mode;
         true
     }
 }
@@ -2176,6 +2284,12 @@ impl Context {
 #[cfg(feature = "testing")]
 thread_local! {
     static FAIL_ALLOCATION: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Чтений всего буфера рисования на этом потоке.
+    static READ_BACKS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
 }
 
 /// Только для тестов (признак `testing`): выделение буфера рисования на этом потоке не удаётся.

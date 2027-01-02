@@ -100,6 +100,7 @@ mod navigation;
 mod navigator;
 mod device_access;
 mod webgpu;
+mod webgpu_canvas;
 mod clipboard;
 mod permission_overrides;
 mod permissions;
@@ -390,6 +391,7 @@ impl DomTypes for Dom {
     type DOMMatrix = dom_matrix::DomMatrix;
     type CanvasRenderingContext2D = canvas::Context2D;
     type CanvasGradient = canvas::CanvasGradient;
+    type CanvasPattern = canvas::CanvasPattern;
     type OffscreenCanvas = event_target::EventTargetImpl;
     type OffscreenCanvasRenderingContext2D = canvas::Context2D;
     type BaseAudioContext = webaudio::Ctx;
@@ -501,6 +503,8 @@ impl DomTypes for Dom {
     type GPU = webgpu::Gpu;
     type GPUAdapter = webgpu::GpuAdapter;
     type GPUAdapterInfo = webgpu::GpuAdapterInfo;
+    type GPUCanvasContext = webgpu_canvas::GpuCanvasContext;
+    type GPUTexture = webgpu_canvas::GpuTexture;
     type GPUSupportedFeatures = webgpu::NameSet;
     type WGSLLanguageFeatures = webgpu::NameSet;
     type GPUSupportedLimits = webgpu::GpuSupportedLimits;

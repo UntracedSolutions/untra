@@ -2,6 +2,7 @@
 
 use crate::types::{CdpError, TARGET_INFO_CHANGED, TargetInfo};
 use serde_json::Value;
+use std::any::Any;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -68,6 +69,8 @@ impl Drop for Charge {
 pub(crate) struct Queued {
     pub(crate) ev: Arc<TargetEvent>,
     pub(crate) charge: Charge,
+    /// Отпускается (`Drop`), когда событие обработано или потеряно ([`Hub::announce`]).
+    pub(crate) told: Option<Arc<dyn Any + Send + Sync>>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -83,7 +86,7 @@ pub enum TargetEvent {
     /// Отложенный ответ ([`crate::PageReply::later`]) на команду с номером `token`: уходит только приславшей её сессии, на
     /// своём месте среди событий цели.
     Reply { target: String, token: u64, result: Result<Value, CdpError> },
-    /// Команда `token` включила события своей сессии (`Runtime.enable`, `Log.enable`, `Page.setLifecycleEventsEnabled`):
+    /// Команда `token` включила события своей сессии (`Runtime.enable`, `Log.enable`, `Page.enable`, `Page.setLifecycleEventsEnabled`):
     /// накопленное `events` — только ей, на этом месте среди событий цели; они уже включают всё, что опубликовано раньше,
     /// а опубликованное дальше идёт сессии как обычно ([`crate::Backend::marks_enable`]).
     Enabled { target: String, token: u64, method: String, events: Vec<(String, Value)> },
@@ -102,6 +105,9 @@ struct Loss {
 /// Может ли событие быть нужно подписчику.
 type Wants = Box<dyn Fn(&TargetEvent) -> bool + Send>;
 
+/// Ставит ли подписчик новые цели на паузу.
+type Pauses = Box<dyn Fn() -> bool + Send>;
+
 struct Sub {
     id: u64,
     tx: UnboundedSender<Queued>,
@@ -110,6 +116,8 @@ struct Sub {
     backlog: Backlog,
     /// `None` — подписчик получает всё.
     wants: Option<Wants>,
+    /// `None` — не ставит.
+    pauses: Option<Pauses>,
     loss: Arc<Loss>,
 }
 
@@ -229,7 +237,7 @@ impl Hub {
         let id = self.next.fetch_add(1, Ordering::Relaxed) + 1;
         let (tx, rx) = unbounded_channel();
         let (queued, backlog) = (Arc::new(AtomicUsize::new(0)), Backlog::default());
-        self.subs.lock().unwrap().push(Sub { id, tx, queued: queued.clone(), backlog: backlog.clone(), wants: None, loss: Arc::new(Loss::default()) });
+        self.subs.lock().unwrap().push(Sub { id, tx, queued: queued.clone(), backlog: backlog.clone(), wants: None, pauses: None, loss: Arc::new(Loss::default()) });
         (id, Events { rx, queued, backlog })
     }
 
@@ -238,6 +246,14 @@ impl Hub {
     pub(crate) fn only(&self, id: u64, wants: impl Fn(&TargetEvent) -> bool + Send + 'static) {
         if let Some(s) = self.subs.lock().unwrap().iter_mut().find(|s| s.id == id) {
             s.wants = Some(Box::new(wants));
+        }
+    }
+
+    /// Подписчик присоединяется к новым целям с паузой, пока `pauses`: [`Self::announce`] ждёт его. Зовётся под замком
+    /// подписок.
+    pub(crate) fn pausing(&self, id: u64, pauses: impl Fn() -> bool + Send + 'static) {
+        if let Some(s) = self.subs.lock().unwrap().iter_mut().find(|s| s.id == id) {
+            s.pauses = Some(Box::new(pauses));
         }
     }
 
@@ -250,7 +266,15 @@ impl Hub {
         if let TargetEvent::Destroyed(id) = &ev {
             self.sessions.lock().unwrap().remove(id);
         }
-        self.send(from, ev);
+        self.send(from, ev, None);
+    }
+
+    /// Новая цель, первый документ которой ещё не грузится. `told` отпускается (`Drop`), когда о ней узнали все соединения
+    /// с `waitForDebuggerOnStart`: их сессии к этому времени присоединены и [`crate::Backend::session_paused`] уже вызван.
+    /// Соединение закрыто или событие потеряно — его больше не ждут; остальных не ждут вовсе.
+    pub fn announce(&self, info: TargetInfo, told: Arc<dyn Any + Send + Sync>) {
+        // Своя ссылка живёт до конца рассылки: под замком подписок `Drop` не случится.
+        self.send(None, TargetEvent::Created(info), Some(&told));
     }
 
     /// Событие страницы цели; [`TargetInfo::changed`] — всем, кто следит за целями.
@@ -261,7 +285,7 @@ impl Hub {
         if let Ok(info) = serde_json::from_value::<TargetInfo>(params) {
             let sessions = self.sessions.lock().unwrap();
             let attached = sessions.contains_key(&info.id);
-            self.send(None, TargetEvent::Changed(info, attached));
+            self.send(None, TargetEvent::Changed(info, attached), None);
         }
     }
 
@@ -278,7 +302,7 @@ impl Hub {
         *n += 1;
         let first = *n == 1;
         if first {
-            self.send(Some(from), TargetEvent::Changed(info.clone(), true));
+            self.send(Some(from), TargetEvent::Changed(info.clone(), true), None);
         }
         first
     }
@@ -293,7 +317,7 @@ impl Hub {
         }
         sessions.remove(id);
         if let Some(t) = info {
-            self.send(Some(from), TargetEvent::Changed(t.clone(), false));
+            self.send(Some(from), TargetEvent::Changed(t.clone(), false), None);
         }
         info.is_some()
     }
@@ -303,12 +327,12 @@ impl Hub {
         let mut sessions = self.sessions.lock().unwrap();
         let id = info.id.clone();
         if sessions.remove(&id).is_some() {
-            self.send(None, TargetEvent::Changed(info, false));
+            self.send(None, TargetEvent::Changed(info, false), None);
         }
-        self.send(None, TargetEvent::Destroyed(id));
+        self.send(None, TargetEvent::Destroyed(id), None);
     }
 
-    fn send(&self, from: Option<u64>, ev: TargetEvent) {
+    fn send(&self, from: Option<u64>, ev: TargetEvent, told: Option<&Arc<dyn Any + Send + Sync>>) {
         // Закрытая очередь — подписчик снимается; переполненная — событие теряется (учёт в `Loss`), подписчик жив.
         let ev = Arc::new(ev);
         let mut bytes = None;
@@ -325,7 +349,8 @@ impl Hub {
                 }
                 s.queued.fetch_add(1, Ordering::Relaxed);
             }
-            s.tx.send(Queued { ev: ev.clone(), charge: s.backlog.hold(bytes) }).is_ok()
+            let told = told.filter(|_| s.pauses.as_ref().is_some_and(|pauses| pauses())).cloned();
+            s.tx.send(Queued { ev: ev.clone(), charge: s.backlog.hold(bytes), told }).is_ok()
         });
     }
 

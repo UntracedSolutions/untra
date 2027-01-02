@@ -4301,6 +4301,16 @@ impl UndefUnionMethods<T> for Obj {
         }
         Ok(Self::find(this, cx, label))
     }
+    fn limits<'s>(_: Gc<'s, Self>, _: &mut Scope<'s, '_>, r: Vec<(String, UndefinedOrUnsignedLongLong)>) -> String {
+        let text = |v: &UndefinedOrUnsignedLongLong| match v {
+            UndefinedOrUnsignedLongLong::Undefined(()) => "undefined".to_string(),
+            UndefinedOrUnsignedLongLong::UnsignedLongLong(n) => n.to_string(),
+        };
+        r.iter().map(|(k, v)| format!("{k}={}", text(v))).collect::<Vec<_>>().join(",")
+    }
+    fn thing_later<'s>(_: Gc<'s, Self>, _: &mut Scope<'s, '_>) -> Fallible<untra_js::JsPromise<'s>> {
+        Err(Error::Type("no thing".into()))
+    }
 }
 
 /// `undefined` как член объединения в исходе (`V8UnionCSSStyleValueOrUndefined` Blink):
@@ -4317,7 +4327,14 @@ fn union_with_undefined_member() {
                 ("u.findOrThrow('') === undefined", "true"),
                 ("(p => [p instanceof GenPart, p.label].join())(u.findOrThrow('b'))", "true,b"),
                 ("u.findOrThrow('bad')", "TypeError:Failed to execute 'findOrThrow' on 'UndefUnion': bad label"),
+                ("u.limits({a: undefined, b: 7, c: '8', d: null})", "a=undefined,b=7,c=8,d=0"),
+                (
+                    "u.limits({a: -1})",
+                    "TypeError:Failed to execute 'limits' on 'UndefUnion': Value is outside the 'unsigned long long' value range.",
+                ),
             ],
         );
+        // Без `[RaisesException]` имя метода клей не дописывает, как у `requestDevice`.
+        assert_eq!(settle(s, "u.thingLater()"), "TypeError:no thing");
     });
 }

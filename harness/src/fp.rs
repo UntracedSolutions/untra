@@ -5,6 +5,7 @@
 
 use crate::brands;
 use crate::fpcol;
+use crate::winexe::{foreign_exe, native_path};
 use crate::collect::{self, cfg, diff, pretty, sha_hex};
 use crate::{root, untra_bin, Out};
 use serde_json::{json, Map, Value};
@@ -342,14 +343,17 @@ pub(crate) fn show_diff(dump: &std::path::Path) -> Result<Vec<String>, String> {
 }
 
 fn run_untra_show(platform: &str, profile: &std::path::Path, dump: Option<&std::path::Path>) -> Result<(Map<String, Value>, Value), Vec<String>> {
-    let mut cmd = Command::new(untra_bin());
-    cmd.arg("run").arg(root().join("harness/pages/fp.html"));
+    let bin = untra_bin();
+    let foreign = foreign_exe(&bin);
+    let path = |p: &std::path::Path| native_path(p, foreign).map_err(|e| vec![e]);
+    let mut cmd = Command::new(&bin);
+    cmd.arg("run").arg(path(&root().join("harness/pages/fp.html"))?);
     if let Some(d) = dump {
         crate::sites::show::with_show(&mut cmd, d);
     }
     let o = cmd
         .args(["--url", "http://127.0.0.1/fp.html", "--profile"])
-        .arg(profile)
+        .arg(path(profile)?)
         .arg("--eval")
         .arg(format!("globalThis.__FP_PIXELS = true;\n{FP_JS}"))
         .env("UNTRA_GATE_PLATFORM", platform)

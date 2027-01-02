@@ -85,6 +85,7 @@ impl LoaderFetcher {
         let source = r.source;
         let mut request = to_request(r, self.client(cx), self.origin(cx), self.policy(cx));
         request.client_hints = crate::resources::current_hints(cx, &request);
+        request.synchronous = true;
         let load = load(cx, &request, source, allowed);
         let Some(loader) = self.loader.as_ref().filter(|_| allowed) else {
             load.finish(cx, None);
@@ -478,6 +479,7 @@ fn to_request(r: NetRequest, client: Option<Url>, origin: String, policy: Referr
             RequestRedirect::Manual => RedirectMode::Manual,
         },
         async_or_defer: false,
+        synchronous: false,
         source: match r.source {
             untra_web::RequestSource::Fetch | untra_web::RequestSource::EventSource => RequestSource::Fetch,
             untra_web::RequestSource::Xhr => RequestSource::Xhr,

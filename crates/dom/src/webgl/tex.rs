@@ -96,7 +96,7 @@ fn int(this: &GlObject, pname: u32) -> i32 {
 
 /// `ValidateTexture2DBinding`: цель `TEXTURE_2D` или грань кубической карты (иначе `INVALID_ENUM`),
 /// текстура привязана к цели активного блока (иначе `INVALID_OPERATION`).
-fn texture_bound<'s>(this: Gc<'s, GlObject>, cx: &mut Scope<'s, '_>, target: u32) -> bool {
+pub(super) fn texture_bound<'s>(this: Gc<'s, GlObject>, cx: &mut Scope<'s, '_>, target: u32) -> bool {
     if !this.gl(|g| g.valid_texture_target_2d(target)) {
         return false;
     }
@@ -278,13 +278,8 @@ impl TexCall {
         if !this.gl(|g| g.pixel_unpack_buffer_bound()) || flip || premultiply {
             this.synthesize(INVALID_OPERATION);
         } else if self.valid(&this, false, (w, h)) {
-            match i32::try_from(offset) {
-                Ok(o) if o >= 0 => {
-                    let TexCall { sub, target, level, internal, format, ty, .. } = self;
-                    this.gl(|g| g.tex_image_2d_from_unpack_buffer(sub, target, level, internal, w, h, 0, format, ty, offset));
-                }
-                _ => this.synthesize(if offset < 0 { INVALID_VALUE } else { INVALID_OPERATION }),
-            }
+            let TexCall { sub, target, level, internal, format, ty, .. } = self;
+            this.gl(|g| g.tex_image_2d_from_unpack_buffer(sub, target, level, internal, w, h, 0, format, ty, offset));
         }
     }
 
@@ -458,7 +453,10 @@ impl TexCall {
         let Some(rect) = self.sub_rect(this, (px.width() as i32, px.height() as i32)) else { return };
         let TexCall { sub, target, level, internal, format, .. } = *self;
         let ty = if self.ty == UNSIGNED_INT_10F_11F_11F_REV { FLOAT } else { self.ty };
-        match convert::pack_source(px, rect, flip, premultiply, format, ty) {
+        // За пределом хранилища будет только ошибка: источник не копируется.
+        let beyond = sub.is_none() && this.gl(|g| g.tex_image_beyond(target, level, rect.2 as i32, rect.3 as i32));
+        let data = if beyond && convert::packable(format, ty) { Some(Vec::new()) } else { convert::pack_source(px, rect, flip, premultiply, format, ty) };
+        match data {
             Some(data) => this.gl(|g| g.tex_image_2d_packed(sub, target, level, internal, rect.2 as i32, rect.3 as i32, format, ty, &data)),
             None => this.synthesize(INVALID_VALUE),
         }

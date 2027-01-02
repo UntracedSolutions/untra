@@ -150,6 +150,9 @@ pub(crate) struct Subresources {
     pub worker_script: WorkerScript,
     /// Главный скрипт service worker: свой порядок без карты Blink.
     pub service_worker: ServiceWorkerScript,
+    /// Срочность синхронной загрузки (Blink `MakeSynchronous`: `kHighest` → `HIGHEST`), инкрементальная: и `importScripts`,
+    /// и XHR — тип `kRaw`.
+    pub synchronous_urgency: u8,
     /// Срочность скрипта с `async`/`defer` (Blink `kLow` → `LOWEST`).
     pub async_or_defer_urgency: u8,
     /// Срочность `sendBeacon` (Blink `kVeryLow`).
@@ -717,6 +720,8 @@ static CHROME157: NetworkProfile = NetworkProfile {
             fixed: &[("service-worker", "script")],
             http1_case: &["Service-Worker"],
         },
+        // Съёмка Chrome 157, Linux и Windows.
+        synchronous_urgency: 0,
         async_or_defer_urgency: 3,
         beacon_urgency: 4,
         prefetch_cors_accept: "application/signed-exchange;v=b3;q=0.7,*/*;q=0.8",

@@ -10,26 +10,28 @@ use serde_json::{Value, json};
 
 use super::cdp::{Cdp, call, connect, eval, open_page, recv, send, start_args};
 
-const PROFILE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../profile/examples/windows-x64-cft157-ref.json");
-const CHANGED: &str = "Target.targetInfoChanged";
+pub(super) const PROFILE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../profile/examples/windows-x64-cft157-ref.json");
+pub(super) const CHANGED: &str = "Target.targetInfoChanged";
 const CREATED: &str = "Target.targetCreated";
 
 #[derive(Default)]
-struct Shared {
+pub(super) struct Shared {
     /// Пришедшие запросы и отданные ответы, по путям.
-    asked: Vec<String>,
+    pub(super) asked: Vec<String>,
     served: Vec<String>,
+    /// Заголовки пришедших запросов, в порядке `asked`.
+    pub(super) heads: Vec<String>,
     released: bool,
 }
 
-/// Сайт теста: `/slow…` ждёт [`Site::release`] (страховка — 3 с), остальное отвечает сразу.
-struct Site {
+/// Сайт теста: `/slow…` и `/held` ждут [`Site::release`] (страховка — 3 с и 60 с), остальное отвечает сразу.
+pub(super) struct Site {
     port: u16,
-    shared: Arc<(Mutex<Shared>, Condvar)>,
+    pub(super) shared: Arc<(Mutex<Shared>, Condvar)>,
 }
 
 impl Site {
-    fn start() -> Site {
+    pub(super) fn start() -> Site {
         let l = TcpListener::bind("127.0.0.1:0").unwrap();
         let port = l.local_addr().unwrap().port();
         let shared: Arc<(Mutex<Shared>, Condvar)> = Arc::default();
@@ -43,7 +45,7 @@ impl Site {
         Site { port, shared }
     }
 
-    fn url(&self, path: &str) -> String {
+    pub(super) fn url(&self, path: &str) -> String {
         format!("http://127.0.0.1:{}{path}", self.port)
     }
 
@@ -52,17 +54,17 @@ impl Site {
         format!("127.0.0.1:{}{path}", self.port)
     }
 
-    fn release(&self) {
+    pub(super) fn release(&self) {
         self.shared.0.lock().unwrap().released = true;
         self.shared.1.notify_all();
     }
 
-    fn served(&self, path: &str) -> bool {
+    pub(super) fn served(&self, path: &str) -> bool {
         self.shared.0.lock().unwrap().served.iter().any(|p| p == path)
     }
 
     /// Ждёт запрос `path`; `false` — не пришёл за 2 с (раньше страховки сервера).
-    fn asked(&self, path: &str) -> bool {
+    pub(super) fn asked(&self, path: &str) -> bool {
         self.wait(Duration::from_secs(2), |s| s.asked.iter().any(|p| p == path))
     }
 
@@ -70,7 +72,7 @@ impl Site {
         assert!(self.wait(Duration::from_secs(20), |s| s.served.iter().any(|p| p == path)), "{path} не отдан");
     }
 
-    fn wait(&self, limit: Duration, done: impl Fn(&Shared) -> bool) -> bool {
+    pub(super) fn wait(&self, limit: Duration, done: impl Fn(&Shared) -> bool) -> bool {
         let s = self.shared.0.lock().unwrap();
         done(&self.shared.1.wait_timeout_while(s, limit, |s| !done(s)).unwrap().0)
     }
@@ -88,9 +90,11 @@ fn serve(mut s: TcpStream, shared: &(Mutex<Shared>, Condvar)) {
     let path = String::from_utf8_lossy(&data).split(' ').nth(1).unwrap_or("/").to_string();
     let mut state = shared.0.lock().unwrap();
     state.asked.push(path.clone());
+    state.heads.push(String::from_utf8_lossy(&data).to_ascii_lowercase());
     shared.1.notify_all();
-    if path.starts_with("/slow") {
-        state = shared.1.wait_timeout_while(state, Duration::from_secs(3), |s| !s.released).unwrap().0;
+    if path.starts_with("/slow") || path == "/held" {
+        let limit = Duration::from_secs(if path == "/held" { 60 } else { 3 });
+        state = shared.1.wait_timeout_while(state, limit, |s| !s.released).unwrap().0;
     }
     state.served.push(path.clone());
     drop(state);
@@ -111,7 +115,7 @@ fn serve(mut s: TcpStream, shared: &(Mutex<Shared>, Condvar)) {
 }
 
 /// Соединение с `setDiscoverTargets` и открытой страницей `path`: (соединение, цель, сессия).
-fn opener(cdp: &Cdp, site: &Site, path: &str) -> (TcpStream, String, String) {
+pub(super) fn opener(cdp: &Cdp, site: &Site, path: &str) -> (TcpStream, String, String) {
     let mut s = connect(cdp);
     call(&mut s, 1, None, "Target.setDiscoverTargets", json!({"discover": true}));
     let (tid, sid) = open_page(&mut s, 2);
@@ -123,7 +127,8 @@ fn opener(cdp: &Cdp, site: &Site, path: &str) -> (TcpStream, String, String) {
 }
 
 /// Дочитывает `evs`, пока в них нет события `done`; не пришло за срок соединения — отказ со всем, что пришло.
-fn until(s: &mut TcpStream, evs: &mut Vec<Value>, done: impl Fn(&Value) -> bool) {
+#[track_caller]
+pub(super) fn until(s: &mut TcpStream, evs: &mut Vec<Value>, done: impl Fn(&Value) -> bool) {
     let (from, limit) = (Instant::now(), s.read_timeout().unwrap().expect("у соединения есть срок"));
     while !evs.iter().any(&done) {
         assert!(from.elapsed() < limit && s.peek(&mut [0]).is_ok_and(|n| n > 0), "событие не пришло: {evs:#?}");
@@ -132,7 +137,7 @@ fn until(s: &mut TcpStream, evs: &mut Vec<Value>, done: impl Fn(&Value) -> bool)
 }
 
 /// События, пришедшие к ответу двух пустых команд сессии: всё, что цель разослала до них.
-fn settle(s: &mut TcpStream, id: i64, sid: &str) -> Vec<Value> {
+pub(super) fn settle(s: &mut TcpStream, id: i64, sid: &str) -> Vec<Value> {
     let mut evs = call(s, id, Some(sid), "Runtime.evaluate", json!({"expression": "0"})).0;
     evs.extend(call(s, id + 1000, Some(sid), "Runtime.evaluate", json!({"expression": "0"})).0);
     evs
@@ -163,7 +168,7 @@ fn run(s: &mut TcpStream, id: i64, sid: &str, expression: &str) -> Vec<Value> {
 
 /// Скрипт щёлкает по новым ссылкам `target=_blank` с адресом и `rel`: события до ответа. `window.open` нового окна у нас
 /// пока не открывает (ADR window.open), порядок событий у них один (съёмка: 10, 13-15).
-fn open_windows(s: &mut TcpStream, id: i64, sid: &str, links: &[(&str, &str)]) -> Vec<Value> {
+pub(super) fn open_windows(s: &mut TcpStream, id: i64, sid: &str, links: &[(&str, &str)]) -> Vec<Value> {
     let script = format!(
         "for (const [href, rel] of {}) {{ const a = document.createElement('a'); a.href = href; a.rel = rel; a.target = '_blank'; document.body.append(a); a.click(); a.remove() }}",
         json!(links)
@@ -183,7 +188,7 @@ fn click(s: &mut TcpStream, id: i64, sid: &str, x: i64, y: i64) -> Vec<Value> {
 }
 
 /// Новая цель открывателя `tid` из событий: адреса и заголовка у неё ещё нет.
-fn popup(evs: &[Value], tid: &str) -> String {
+pub(super) fn popup(evs: &[Value], tid: &str) -> String {
     let t = info(&evs[at(evs, CREATED)]);
     assert_eq!((t["url"].as_str(), t["title"].as_str(), t["openerId"].as_str()), (Some(""), Some(""), Some(tid)), "{t}");
     t["targetId"].as_str().unwrap().to_string()

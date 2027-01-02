@@ -49,10 +49,12 @@ fn resource_json(e: &NetEntry) -> Value {
     v
 }
 
-/// Содержимое ресурса для `getResourceContent` (`CachedResourceContent`): текст — у документа, стилей и скриптов.
+/// Содержимое ресурса для `getResourceContent` (`CachedResourceContent`): текст — у документа, стилей и скриптов, `importScripts` тоже.
 fn content(e: &NetEntry) -> Option<(String, bool)> {
     match e.resource_type {
         "document" | "stylesheet" | "script" => response_body(e, None),
+        // `kRaw` — тоже текст (`HasTextContent`, `inspector_page_agent.cc:258`).
+        _ if e.import_scripts => response_body(e, None),
         _ => Some((base64(e.response.as_ref()?.body.as_ref()?), true)),
     }
 }

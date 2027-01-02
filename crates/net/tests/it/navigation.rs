@@ -382,6 +382,7 @@ async fn session_sec_headers_removed_on_downgrade() {
                 referrer: None,
                 referrer_policy: ReferrerPolicy::default(),
                 async_or_defer: false,
+                synchronous: false,
                 headers: Vec::new(),
                 redirect: untra_net::RedirectMode::Follow,
                 source: untra_net::RequestSource::Fetch,

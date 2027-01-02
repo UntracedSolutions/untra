@@ -17,7 +17,7 @@ test-group = "serial-stress"
 # Запись сайта настоящим Chrome (несколько сеансов подряд, сроки ответа CDP 20 с): вперемежку с полной загрузкой
 # потоков Chrome голодает (наблюдалось: нет ответа на Network.enable). По одному и с запасом потоков; сроки прежние.
 [[profile.default.overrides]]
-filter = "package(untra-harness) & test(/^sites::tests::(aborted_error_response_is_recorded_not_a_miss|pending_worker_script_and_media_are_recorded_ranges_replayed|dedicated_worker_fetch_is_recorded|aborted_media_is_recorded_whole|verification_replay_proves_optional_pair|full_version_list_comes_from_profile)$/)"
+filter = "package(untra-harness) & test(/^sites::tests::(aborted_error_response_is_recorded_not_a_miss|pending_worker_script_and_media_are_recorded_ranges_replayed|dedicated_worker_fetch_is_recorded|aborted_media_is_recorded_whole|verification_replay_proves_optional_pair|full_version_list_comes_from_profile|farewell_requests_of_replaced_page_do_not_reach_the_server|farewell_requests_of_workers_do_not_reach_the_server|retries_get_connections_held_by_page_and_by_timed_out_retries)$/)"
 test-group = "chrome-record"
 threads-required = 4
 # Первыми: пока они идут, сборки на E: (там же Chrome и его профиль) придержаны, и держать их весь прогон не нужно.

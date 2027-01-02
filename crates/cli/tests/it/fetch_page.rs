@@ -222,12 +222,14 @@ fn screenshots() {
     assert_eq!(&std::fs::read(&jpg).unwrap()[..3], b"\xff\xd8\xff");
     ok_text(fetch(addr, "/tall", &["--screenshot", forced.to_str().unwrap(), "--format", "jpeg"]));
     assert_eq!(&std::fs::read(&forced).unwrap()[..3], b"\xff\xd8\xff");
-    // The engine cannot encode webp: an honest error, no file, no other format under that name.
     let webp = dir.path().join("shot.webp");
-    let out = fetch(addr, "/tall", &["--screenshot", webp.to_str().unwrap()]);
-    assert_eq!(out.status.code(), Some(1));
-    assert!(String::from_utf8_lossy(&out.stderr).contains("webp"));
-    assert!(!webp.exists());
+    ok_text(fetch(addr, "/tall", &["--screenshot", webp.to_str().unwrap()]));
+    ok_text(fetch(addr, "/tall", &["--screenshot", forced.to_str().unwrap(), "--format", "webp"]));
+    let bytes = std::fs::read(&webp).unwrap();
+    assert_eq!((&bytes[..4], &bytes[8..12]), (b"RIFF".as_slice(), b"WEBP".as_slice()));
+    assert!(std::fs::read(&forced).unwrap() == bytes, "--format webp");
+    let size = untra_gfx::Image::decode(&bytes).unwrap().natural();
+    assert_eq!((size.width, size.height), (Some(vw as f32), Some(vh as f32)));
 }
 
 #[test]

@@ -159,6 +159,9 @@ pub struct Request {
     /// Скрипт с `async` или `defer`: не блокирует разбор (приоритет загрузки
     /// у Chrome ниже).
     pub async_or_defer: bool,
+    /// Загрузка держит поток: синхронный XHR и `importScripts` (Blink `FetchParameters::MakeSynchronous`) —
+    /// наивысший приоритет. Главный скрипт воркера грузит браузер — `false`.
+    pub synchronous: bool,
     /// Кто создал запрос: от него зависит порядок вставки заголовков автора
     /// (у запросов без них не важен).
     pub source: RequestSource,
@@ -234,6 +237,7 @@ impl Request {
             credentials: CredentialsMode::Include,
             redirect: RedirectMode::Follow,
             async_or_defer: false,
+            synchronous: false,
             source: RequestSource::Fetch,
             use_cors_preflight: false,
             agent: None,

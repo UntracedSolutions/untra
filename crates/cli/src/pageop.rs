@@ -935,6 +935,7 @@ impl Wire for NetEntry {
         let e = self.referrer.put(self.request_headers.put(self.seq.put(e)));
         let e = self.response.put(self.responded.put(self.wall_time_us.put(self.started.put(e))));
         let e = put_static(self.status.put(self.url.put(self.method.put(e))), self.resource_type);
+        let e = self.import_scripts.put(e);
         self.duration_ms.put(self.start_ms.put(self.bytes.put(self.failed.put(e))))
     }
     fn get(d: &mut Dec) -> Result<Self, String> {
@@ -950,6 +951,7 @@ impl Wire for NetEntry {
             url: Wire::get(d)?,
             status: Wire::get(d)?,
             resource_type: get_static(d, RESOURCE_TYPES, "resource type")?,
+            import_scripts: Wire::get(d)?,
             failed: Wire::get(d)?,
             bytes: Wire::get(d)?,
             start_ms: Wire::get(d)?,
@@ -964,12 +966,14 @@ impl Wire for ScreenshotFormat {
         match self {
             ScreenshotFormat::Png => e.u8(0),
             ScreenshotFormat::Jpeg { quality } => e.u8(1).u8(*quality),
+            ScreenshotFormat::Webp { quality } => e.u8(2).u8(*quality),
         }
     }
     fn get(d: &mut Dec) -> Result<Self, String> {
         Ok(match d.u8()? {
             0 => ScreenshotFormat::Png,
             1 => ScreenshotFormat::Jpeg { quality: d.u8()? },
+            2 => ScreenshotFormat::Webp { quality: d.u8()? },
             _ => return Err(bad("screenshot format")),
         })
     }
@@ -1010,6 +1014,7 @@ impl Wire for ScreenshotError {
             ScreenshotError::NoLayout => e.u8(1),
             ScreenshotError::TooLarge { width, height } => e.u8(2).u64(*width).u64(*height),
             ScreenshotError::Raster(m) => m.put(e.u8(3)),
+            ScreenshotError::Encode => e.u8(4),
         }
     }
     fn get(d: &mut Dec) -> Result<Self, String> {
@@ -1018,6 +1023,7 @@ impl Wire for ScreenshotError {
             1 => ScreenshotError::NoLayout,
             2 => ScreenshotError::TooLarge { width: d.u64()?, height: d.u64()? },
             3 => ScreenshotError::Raster(d.str()?),
+            4 => ScreenshotError::Encode,
             _ => return Err(bad("screenshot error")),
         })
     }
@@ -1568,6 +1574,9 @@ mod tests {
         let p2 = round(&p);
         assert!(matches!(p2.format, ScreenshotFormat::Jpeg { quality: 80 }));
         assert_eq!(p2.background_override.map(|c| (c.r, c.a)), Some((1, 4)));
+        let webp = ScreenshotFormat::Webp { quality: 100 };
+        assert_eq!(round(&webp), webp);
+        assert_eq!(round(&ScreenshotError::Encode), ScreenshotError::Encode);
         let e: Result<Bytes, ScreenshotError> = Err(ScreenshotError::TooLarge { width: 5, height: 6 });
         assert!(matches!(round(&e), Err(ScreenshotError::TooLarge { width: 5, height: 6 })));
     }
@@ -1623,6 +1632,7 @@ mod tests {
             url: "u".into(),
             status: Some(200),
             resource_type: "script",
+            import_scripts: true,
             failed: None,
             bytes: 2,
             start_ms: 0,
@@ -1630,7 +1640,7 @@ mod tests {
         };
         let r = round(&e);
         assert_eq!((r.started, r.responded), (e.started, e.responded));
-        assert_eq!((r.resource_type, r.response.unwrap().body.unwrap().as_slice()), ("script", &[1u8, 2][..]));
+        assert_eq!((r.resource_type, r.import_scripts, r.response.unwrap().body.unwrap().as_slice()), ("script", true, &[1u8, 2][..]));
     }
 
     #[test]

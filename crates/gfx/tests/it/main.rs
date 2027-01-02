@@ -4,6 +4,7 @@
 
 #[path = "../../src/testfonts.rs"]
 mod testfonts;
+mod bitmap;
 mod canvas;
 mod canvas_text;
 mod decoration;

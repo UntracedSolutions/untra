@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Simple page</title>
+<style>
+body { font: 16px/1.5 sans-serif; margin: 2em auto; max-width: 40em; color: #222 }
+h1 { font-size: 1.6em }
+nav a { display: inline-block; padding: .3em .6em }
+nav a:hover { background: #eee }
+.cards { display: flex; gap: 1em }
+.card { flex: 1; border: 1px solid #ccc; border-radius: 4px; padding: 1em }
+</style>
+</head>
+<body>
+<nav><a href="#one">One</a><a href="#two">Two</a></nav>
+<h1>Simple page</h1>
+<p id="one">A paragraph with a <a href="https://example.com/">link</a>, <em>emphasis</em> and <strong>strong</strong> text.</p>
+<div class="cards"><div class="card">First</div><div class="card">Second</div></div>
+<ul id="two"><li>Item</li><li>Item</li></ul>
+<form><label>Name <input name="name"></label> <button>Send</button></form>
+<script>
+const list = document.getElementById('two');
+for (const text of ['three', 'four']) {
+  const li = document.createElement('li');
+  li.textContent = text;
+  li.className = 'added';
+  list.appendChild(li);
+}
+document.querySelector('form').addEventListener('submit', e => e.preventDefault());
+document.addEventListener('DOMContentLoaded', () => {
+  document.body.dataset.ready = String(list.children.length);
+  setTimeout(() => { document.title = 'Ready ' + list.getBoundingClientRect().height; }, 0);
+});
+</script>
+</body>
+</html>

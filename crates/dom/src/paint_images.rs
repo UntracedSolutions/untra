@@ -36,6 +36,9 @@ pub(crate) struct Decoded {
     cors_same_origin: bool,
     /// Документ SVG ответа, который этого признака не лишён; у растра и чужого ответа — `None`.
     svg: Option<Arc<Mutex<SvgOrigin>>>,
+    /// Исходные байты растра (Blink `Image::Data`): `createImageBitmap` декодирует их заново со своими
+    /// опциями. У SVG и `data:` (байты — в адресе) — `None`.
+    encoded: Option<Arc<Vec<u8>>>,
 }
 
 impl Decoded {
@@ -165,6 +168,8 @@ pub(crate) struct ElementSource {
     pub(crate) origin_clean: bool,
     /// Адрес изображения — `data:`.
     pub(crate) data: bool,
+    url: url::Url,
+    encoded: Option<Arc<Vec<u8>>>,
 }
 
 impl ElementSource {
@@ -175,6 +180,36 @@ impl ElementSource {
         let (sx, sy) = (f64::from(w) / f64::from(natural.0), f64::from(h) / f64::from(natural.1));
         let items = vec![
             gfx::Item::PushTransform(Box::new([sx, 0.0, 0.0, 0.0, sy, 0.0, 0.0, 0.0, 1.0])),
+            gfx::Item::Image { image: self.image.clone()?, dest, clip: None, sampling: gfx::Sampling::Smooth },
+            gfx::Item::PopTransform,
+        ];
+        let rect = gfx::Rect { x: 0.0, y: 0.0, width: w as f32, height: h as f32 };
+        gfx::rasterize(&gfx::DisplayList { items }, rect, 1.0, None).ok()
+    }
+
+    /// Кадр растра; у SVG и без изображения — `None`.
+    pub(crate) fn raster(&self) -> Option<gfx::BitmapImage> {
+        gfx::BitmapImage::from_image(self.image.as_ref()?)
+    }
+
+    /// Исходные байты растра, декодированные заново ([`gfx::BitmapImage::decode`]).
+    pub(crate) fn decode(&self, premultiply: bool, color: bool) -> Option<gfx::BitmapImage> {
+        match &self.encoded {
+            Some(bytes) => gfx::BitmapImage::decode(bytes, premultiply, color),
+            None if self.data => gfx::BitmapImage::decode(&subresources::data_url(&self.url)?.1, premultiply, color),
+            None => None,
+        }
+    }
+
+    /// Часть `src` изображения SVG размера `natural`, растянутая на растр `w`×`h`; `flip` — отражение
+    /// сверху вниз (Blink `ImageBitmap::CreateAsync`, image_bitmap.cc:635).
+    pub(crate) fn svg_part(&self, natural: (i32, i32), src: gfx::IntRect, (w, h): (i32, i32), flip: bool) -> Option<gfx::Pixels> {
+        let (kx, ky) = (f64::from(w) / f64::from(src.w), f64::from(h) / f64::from(src.h));
+        let (x, y) = (-f64::from(src.x) * kx, -f64::from(src.y) * ky);
+        let (ky, y) = if flip { (-ky, f64::from(h) - y) } else { (ky, y) };
+        let dest = gfx::Rect { x: 0.0, y: 0.0, width: natural.0 as f32, height: natural.1 as f32 };
+        let items = vec![
+            gfx::Item::PushTransform(Box::new([kx, 0.0, x, 0.0, ky, y, 0.0, 0.0, 1.0])),
             gfx::Item::Image { image: self.image.clone()?, dest, clip: None, sampling: gfx::Sampling::Smooth },
             gfx::Item::PopTransform,
         ];
@@ -193,7 +228,7 @@ impl ElementSource {
 /// [`ElementSource`] загруженного изображения `img`; `None` — изображения нет.
 pub(crate) fn element_source<'s>(cx: &mut Scope<'s, '_>, img: Gc<'s, Node>) -> Option<ElementSource> {
     let (d, url) = element_decoded(cx, img, Reader::Page)?;
-    Some(ElementSource { origin_clean: d.origin_clean(&url), image: d.image, data: url.scheme() == "data" })
+    Some(ElementSource { origin_clean: d.origin_clean(&url), image: d.image, data: url.scheme() == "data", encoded: d.encoded, url })
 }
 
 /// Декодированное изображение `img` и его адрес; `None` — не загружено.
@@ -373,9 +408,11 @@ fn image_at<'s>(cx: &mut Scope<'s, '_>, host: Gc<'s, Node>, url: &url::Url, co: 
 /// сигнатуре. `data` — тело взято из адреса `data:`.
 fn decode(w: &Window, content_type: Option<&str>, body: Vec<u8>, cors_same_origin: bool, data: bool) -> Decoded {
     if !is_svg(content_type) {
-        return Decoded { image: gfx::Image::decode(&body), cors_same_origin, svg: None };
+        let image = gfx::Image::decode(&body);
+        let encoded = (!data && image.is_some()).then(|| Arc::new(body));
+        return Decoded { image, cors_same_origin, svg: None, encoded };
     }
-    let Some(root) = svg_tree(&String::from_utf8_lossy(&body)) else { return Decoded { image: None, cors_same_origin, svg: None } };
+    let Some(root) = svg_tree(&String::from_utf8_lossy(&body)) else { return Decoded { image: None, cors_same_origin, svg: None, encoded: None } };
     let image = w.profile().and_then(|p| {
         let platform = crate::style::platform_of(p);
         // Карты цветов страницы достаются и документу изображения (`Page::CreateNonOrdinary`).
@@ -384,7 +421,7 @@ fn decode(w: &Window, content_type: Option<&str>, body: Vec<u8>, cors_same_origi
         SvgDocument::new(&root, &color).map(gfx::Image::from_svg)
     });
     let svg = cors_same_origin.then(|| Arc::new(Mutex::new(if data { SvgOrigin::Data } else { SvgOrigin::Body(body) })));
-    Decoded { image, cors_same_origin, svg }
+    Decoded { image, cors_same_origin, svg, encoded: None }
 }
 
 fn is_svg(content_type: Option<&str>) -> bool {

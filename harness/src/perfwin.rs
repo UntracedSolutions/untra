@@ -15,7 +15,7 @@ use crate::perfchrome::{self, Meta, PAGES, Run};
 use crate::{Out, root, target_dir};
 
 const DEFAULT_UNTRA: &str = "/mnt/e/untra-transfer/win/untra.exe";
-const DEFAULT_CHROME: &str = "/mnt/e/untra-transfer/cft-win64/chrome-win64/chrome.exe";
+const DEFAULT_CHROME: &str = "/mnt/d/untra-win/cft/chrome-win64/chrome.exe";
 /// Страницы кладутся на диск Windows: Windows-python читает их без \\wsl.localhost.
 const PAGES_DIR: &str = "/mnt/d/untra-win/tmp/perf-pages";
 

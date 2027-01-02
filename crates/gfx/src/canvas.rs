@@ -12,6 +12,7 @@ use std::f32::consts::{FRAC_PI_2, TAU};
 use std::ops::Range;
 
 use crate::analytic;
+use crate::bitmap::{BitmapImage, Filter};
 use crate::gpu::{self, C4, GraphiteRules, Mode};
 use crate::raster::{Pixels, RasterError};
 use crate::tess_stroke;
@@ -63,11 +64,14 @@ pub enum Repeat {
     None,
 }
 
-/// `CanvasPattern`: картинка без премультипликации и её повтор.
+/// `CanvasPattern`: картинка (`None` — прозрачный узор), повтор, матрица узора
+/// (`setTransform`, `a b c d e f`) и сглаживание состояния на момент рисования.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Pattern {
-    pub image: Pixels,
+    pub image: Option<BitmapImage>,
     pub repeat: Repeat,
+    pub matrix: [f32; 6],
+    pub filter: Filter,
 }
 
 /// `fillStyle`/`strokeStyle`.
@@ -2078,16 +2082,16 @@ fn gradient_shader(g: &Gradient, raster: CanvasRaster) -> Option<sk::Shader> {
     }
 }
 
+/// Blink `ImagePattern::CreateShader` (platform/graphics/image_pattern.cc): повтор — плитка, без повтора —
+/// прозрачно вне картинки.
 fn pattern_shader(p: &Pattern) -> Option<sk::Shader> {
-    let info = unpremul_info(p.image.width(), p.image.height());
-    let img = sk::images::raster_from_data(&info, sk::Data::new_copy(p.image.data()), p.image.width() as usize * 4)?;
     let (tx, ty) = match p.repeat {
         Repeat::Both => (TileMode::Repeat, TileMode::Repeat),
         Repeat::X => (TileMode::Repeat, TileMode::Decal),
         Repeat::Y => (TileMode::Decal, TileMode::Repeat),
         Repeat::None => (TileMode::Decal, TileMode::Decal),
     };
-    img.to_shader((tx, ty), sk::SamplingOptions::default(), None)
+    p.image.as_ref()?.sk().to_shader((tx, ty), p.filter.sampling(), &Matrix::from_affine(&p.matrix))
 }
 
 #[cfg(test)]

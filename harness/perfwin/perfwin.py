@@ -12,7 +12,7 @@ from pathlib import Path
 
 sys.stderr.reconfigure(encoding="utf-8")
 PROF_BASE = None  # временные профили Chrome — в каталоге страниц на D:, не в %TEMP%
-CHROME_ALLOWED = r"E:\untra-transfer\cft-win64\chrome-win64\chrome.exe"
+CHROME_ALLOWED = r"D:\untra-win\cft\chrome-win64\chrome.exe"
 PAGES = ["empty", "nodes_5k", "article"]
 SETTLE_MS = 400
 MIN_AVAIL_BYTES = 2 * 1024 ** 3

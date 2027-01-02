@@ -81,8 +81,13 @@ pub(crate) struct Facts {
     pub answer: Option<Arc<Answer>>,
     /// Байты, прочитанные к концу тела; `None` — не кончилось или сеть их не знает.
     pub received: Option<u64>,
-    /// Скрипт выделенного воркера: Chrome считает у него только голову ответа.
+    /// Главный скрипт выделенного воркера (его запрашивает браузер, режим `same-origin`): Chrome считает у него только голову
+    /// ответа. Зависимости графа модулей — то же назначение, но обычные запросы Blink.
     pub worker_script: bool,
+    /// Политика запроса не разрешает `sec-ch-ua*` (воркер): на проводе их нет, нет и в событии.
+    pub no_hints: bool,
+    /// `initialPriority` события; пусто — не известен: у картинки Chrome ставит `Medium` или `Low` по очереди и вёрстке.
+    pub priority: &'static str,
     /// Документ окна или кадра.
     pub document: bool,
     /// `Origin`, поставленный до сети ([`shown_origin`]).
@@ -152,8 +157,13 @@ fn shown_origin(r: &Request) -> Option<String> {
 
 /// Событие запроса может ждать сведений о нём ([`NetFacts::in_flight`]).
 pub(crate) fn awaited(r: &Request) -> bool {
-    use Destination::{Font, Image, Script, Style, Track, Worker};
-    r.body.is_some() || !matches!(r.method.as_str(), "GET" | "HEAD") || matches!(r.destination, Script | Worker | Style | Image | Font | Track)
+    told(&r.method, r.url.as_str())
+}
+
+/// Сведения о запросе нужны его событию: тело; у сетевого — `initialPriority`, `Origin`, скрипт воркера и команда
+/// `setUserAgentOverride`, с которой он ушёл.
+fn told(method: &str, url: &str) -> bool {
+    !matches!(method, "GET" | "HEAD") || url.starts_with("http")
 }
 
 struct Record {
@@ -171,7 +181,7 @@ struct Record {
     coming: Vec<Vec<u8>>,
 }
 
-/// Что сессия застала при `Network.enable`: `loaderId` и число записей журнала. `None` — шла навигация.
+/// Что сессия застала при `Network.enable`: `loaderId` и число записей журнала. `None` — команда ещё идёт.
 pub(crate) type Before = Option<(String, u64)>;
 
 #[derive(Default)]
@@ -196,9 +206,8 @@ pub(crate) struct NetFacts {
     /// Будильник рассылки сети: пришла часть тела.
     bell: OnceLock<SyncSender<()>>,
     log: Mutex<Log>,
-    /// Последняя команда `setUserAgentOverride` цели: `Some(None)` — снята, `None` — не было ни одной. Страница могла её ещё
-    /// не получить.
-    agent: Mutex<Option<Option<Arc<AgentOverride>>>>,
+    /// Последняя команда `setUserAgentOverride` цели. Страница могла её ещё не получить.
+    agent: Mutex<Option<Arc<AgentOverride>>>,
     /// Сессии цели, у которых `Network` включён.
     holders: Mutex<BTreeMap<String, Before>>,
 }
@@ -246,7 +255,7 @@ impl Log {
         self.next += 1;
         let id = self.next;
         let url = untra_url::without_userinfo(r.url.as_str()).into_owned();
-        self.records.push_back(Record { id, mark: Mark::of(r), url, method: r.method.clone(), at: Instant::now(), begun, bound: None, coming: Vec::new(), facts: Facts { worker_script: r.destination == Destination::Worker, document: matches!(r.destination, Destination::Document | Destination::Iframe | Destination::Frame), origin: shown_origin(r), agent: r.agent.clone(), ..Facts::default() } });
+        self.records.push_back(Record { id, mark: Mark::of(r), url, method: r.method.clone(), at: Instant::now(), begun, bound: None, coming: Vec::new(), facts: Facts { priority: if r.destination == Destination::Image { "" } else { crate::cdpfetch::priority(r) }, worker_script: r.destination == Destination::Worker && r.mode == RequestMode::SameOrigin, no_hints: r.client_hints.as_ref().is_some_and(|h| !h.allow.iter().any(|a| a.name == "sec-ch-ua")), document: matches!(r.destination, Destination::Document | Destination::Iframe | Destination::Frame), origin: shown_origin(r), agent: r.agent.clone(), ..Facts::default() } });
         if self.records.len() > MAX_FACTS
             && let Some(old) = self.records.pop_front()
         {
@@ -356,8 +365,9 @@ impl NetFacts {
         log.held -= freed;
     }
 
-    /// Каждая часть тела будит `bell`.
+    /// Страница на потоке цели: сведения пишет её загрузчик ([`NetFacts::asked`]), каждая часть тела будит `bell`.
     pub(crate) fn ring(&self, bell: SyncSender<()>) {
+        self.asks.store(true, SeqCst);
         let _ = self.bell.set(bell);
     }
 
@@ -401,16 +411,11 @@ impl NetFacts {
 
     /// Команда отдаётся странице: зовётся до неё.
     pub(crate) fn set_agent(&self, agent: Option<Arc<AgentOverride>>) {
-        *self.agent.lock().unwrap_or_else(|e| e.into_inner()) = Some(agent);
+        *self.agent.lock().unwrap_or_else(|e| e.into_inner()) = agent;
     }
 
     pub(crate) fn agent(&self) -> Option<Arc<AgentOverride>> {
-        self.agent.lock().unwrap_or_else(|e| e.into_inner()).clone().flatten()
-    }
-
-    /// Команда была: с какой ушёл запрос, знают только его сведения — и после её снятия.
-    pub(crate) fn commanded(&self) -> bool {
-        self.agent.lock().unwrap_or_else(|e| e.into_inner()).is_some()
+        self.agent.lock().unwrap_or_else(|e| e.into_inner()).clone()
     }
 
     /// Страница начала запрос; до сети он ещё не дошёл (перехват `Fetch`, кэш).
@@ -471,13 +476,10 @@ impl NetFacts {
         self.log().records.iter().any(|r| r.facts.evicted && r.bound.as_ref().is_some_and(|(l, s)| *s == seq && l == loader))
     }
 
-    /// Запрос `e`, чьё событие зависит от сведений (тело; `Origin` или скрипт воркера у ресурса документа; после команды
-    /// `setUserAgentOverride` — любой из сети), журнал уже записал, а
+    /// Запрос `e`, чьё событие зависит от сведений ([`told`]), журнал уже записал, а
     /// [`NetFacts::asked`] или [`NetFacts::begin`] ещё нет: событие разошлёт его поток либо проход, который разбудит брокер.
     pub(crate) fn in_flight(&self, e: &NetEntry) -> bool {
-        let told = !matches!(e.method.as_str(), "GET" | "HEAD") || matches!(e.resource_type, "script" | "stylesheet" | "image" | "font" | "texttrack") && e.url.starts_with("http");
-        let told = told && e.resource_type != "document" || e.url.starts_with("http") && self.commanded();
-        self.asks.load(SeqCst) && told && e.response.is_none() && e.duration_ms.is_none()
+        self.asks.load(SeqCst) && told(&e.method, &e.url) && e.response.is_none() && e.duration_ms.is_none()
     }
 
     /// Тело запроса `seq` загрузки `loader`; `None` — о запросе ничего не известно. Редирект заводит запись Chrome заново, со
@@ -668,6 +670,7 @@ mod tests {
             url: url.into(),
             status: None,
             resource_type: "fetch",
+            import_scripts: false,
             failed: None,
             bytes: 0,
             start_ms: 0,
@@ -707,6 +710,9 @@ mod tests {
         let shown = |seq: u64, id: &str, destination: Destination, agent: Option<(&str, &str)>| {
             let mut r = request("http://h/a", "GET", None);
             r.destination = destination;
+            if destination == Destination::Worker {
+                r.mode = RequestMode::SameOrigin;
+            }
             r.agent = agent.map(|(ua, l)| Arc::new(AgentOverride { user_agent: ua.into(), accept_language: l.into(), ..Default::default() }));
             let e = entry(seq, "http://h/a", "GET", Instant::now());
             f.asked(&r);
@@ -752,9 +758,12 @@ mod tests {
         f.remote();
         assert!(f.in_flight(&e) && f.bind("L", &e).is_none());
         let of = |ty: &'static str, url: &str| f.in_flight(&NetEntry { resource_type: ty, ..entry(2, url, "GET", Instant::now()) });
-        assert!(of("script", "http://h/a") && !of("script", "data:,a") && !of("fetch", "http://h/a") && !of("document", "http://h/a"));
-        f.set_agent(None);
-        assert!(of("fetch", "http://h/a") && of("document", "http://h/a") && !of("fetch", "data:,a"));
+        assert!(of("script", "http://h/a") && !of("script", "data:,a") && of("fetch", "http://h/a") && of("other", "http://h/a") && !of("fetch", "data:,a") && of("document", "http://h/a"));
+        // Кого событие ждёт, о том брокер и будит рассылку: иначе оно вышло бы только с ответом.
+        for (method, url) in [("GET", "http://h/a"), ("GET", "https://h/a"), ("GET", "data:,a"), ("HEAD", "http://h/a"), ("POST", "http://h/a"), ("POST", "data:,a")] {
+            let waits = f.in_flight(&entry(3, url, method, Instant::now()));
+            assert_eq!(awaited(&request(url, method, None)), waits, "{method} {url}");
+        }
         f.begin(&request("http://h/a", "POST", Some(b"x")));
         assert_eq!(f.bind("L", &e).unwrap().post, PostData::Bytes(Arc::new(b"x".to_vec())));
     }

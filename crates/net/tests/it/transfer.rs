@@ -1042,6 +1042,7 @@ async fn content_encoding_with_range() {
             referrer: Some(url.clone()),
             referrer_policy: ReferrerPolicy::StrictOriginWhenCrossOrigin,
             async_or_defer: false,
+            synchronous: false,
             headers: if ranged { vec![("range".into(), "bytes=0-99999".into())] } else { Vec::new() },
             redirect: RedirectMode::Follow,
             source: RequestSource::Fetch,

@@ -1586,14 +1586,21 @@ event_handlers = true
 members = ["name", "state"]
 
 # WebGPU (`untra-dom` `webgpu.rs`): `navigator.gpu` и адаптеры — из снимка `profile.gpu.webgpu`.
-# `GPUAdapter.requestDevice` — заглушка (устройства нет, долг SPEC dom).
+# Устройства нет (ADR 162): `GPUDevice` вне среза, `GPUTexture` — без членов, экземпляров у них не бывает.
 [GPU]
 members = ["requestAdapter", "getPreferredCanvasFormat", "wgslLanguageFeatures"]
 # Промис `requestAdapter` исполняется задачей цикла (Blink: ответ процесса GPU).
 pending = ["requestAdapter"]
 
 [GPUAdapter]
-members = ["features", "limits", "info"]
+members = ["features", "limits", "info", "requestDevice"]
+pending = ["requestDevice"]
+
+[GPUCanvasContext]
+members = ["canvas", "configure", "unconfigure", "getConfiguration", "getCurrentTexture"]
+
+[GPUTexture]
+members = []
 
 [GPUAdapterInfo]
 members = [
@@ -1921,7 +1928,7 @@ members = [
     "canvas", "getContextAttributes", "isContextLost", "save", "restore", "reset", "scale", "rotate",
     "translate", "transform", "setTransform", "resetTransform", "globalAlpha",
     "globalCompositeOperation", "imageSmoothingEnabled", "imageSmoothingQuality", "strokeStyle", "fillStyle",
-    "createLinearGradient", "createRadialGradient", "createConicGradient", "shadowOffsetX", "shadowOffsetY",
+    "createLinearGradient", "createRadialGradient", "createConicGradient", "createPattern", "shadowOffsetX", "shadowOffsetY",
     "shadowBlur", "shadowColor", "clearRect", "fillRect", "strokeRect", "beginPath", "fill", "stroke", "clip",
     "isPointInPath", "lineWidth", "lineCap", "lineJoin", "miterLimit", "setLineDash", "getLineDash",
     "lineDashOffset", "closePath", "moveTo", "lineTo", "quadraticCurveTo", "bezierCurveTo", "arcTo", "rect",
@@ -1950,7 +1957,7 @@ members = [
     "canvas", "getContextAttributes", "isContextLost", "save", "restore", "reset", "scale", "rotate",
     "translate", "transform", "setTransform", "resetTransform", "globalAlpha",
     "globalCompositeOperation", "imageSmoothingEnabled", "imageSmoothingQuality", "strokeStyle", "fillStyle",
-    "createLinearGradient", "createRadialGradient", "createConicGradient", "shadowOffsetX", "shadowOffsetY",
+    "createLinearGradient", "createRadialGradient", "createConicGradient", "createPattern", "shadowOffsetX", "shadowOffsetY",
     "shadowBlur", "shadowColor", "clearRect", "fillRect", "strokeRect", "beginPath", "fill", "stroke", "clip",
     "isPointInPath", "lineWidth", "lineCap", "lineJoin", "miterLimit", "setLineDash", "getLineDash",
     "lineDashOffset", "closePath", "moveTo", "lineTo", "quadraticCurveTo", "bezierCurveTo", "arcTo", "rect",
@@ -1961,6 +1968,9 @@ members = [
 
 [CanvasGradient]
 members = ["addColorStop"]
+
+[CanvasPattern]
+members = ["setTransform"]
 
 [Path2D]
 members = [
@@ -2065,18 +2075,18 @@ members = ["length", "duration", "sampleRate", "numberOfChannels", "getChannelDa
 [OfflineAudioCompletionEvent]
 members = ["constructor", "renderedBuffer"]
 
-# WebGL (ADR 071, 072): контекст — только у профиля класса SwiftShader (`untra-webgl`), иначе
+# WebGL (ADR 071, 072): контекст — у профилей с WebGL (`untra-webgl`, ADR 159), у nogpu
 # `getContext` даёт `null`. Реализовано подмножество крейта (состояние, шейдеры, uniform, текстуры, буферы кадра); прочее — заглушки формы.
 
 [WebGLRenderingContext]
-members = ["drawingBufferWidth", "drawingBufferHeight", "getContextAttributes", "isContextLost", "getError", "getParameter", "getExtension", "getSupportedExtensions", "getShaderPrecisionFormat", "createShader", "shaderSource", "compileShader", "getShaderInfoLog", "createProgram", "attachShader", "bindAttribLocation", "linkProgram", "getProgramInfoLog", "useProgram", "createBuffer", "bindBuffer", "bufferData", "enableVertexAttribArray", "vertexAttribPointer", "viewport", "clearColor", "clear", "drawArrays", "readPixels", "finish", "canvas", "getShaderParameter", "getProgramParameter", "getUniformLocation", "getAttribLocation", "getActiveUniform", "getActiveAttrib", "uniform1f", "uniform1fv", "uniform1i", "uniform1iv", "uniform2f", "uniform2fv", "uniform2i", "uniform2iv", "uniform3f", "uniform3fv", "uniform3i", "uniform3iv", "uniform4f", "uniform4fv", "uniform4i", "uniform4iv", "uniformMatrix2fv", "uniformMatrix3fv", "uniformMatrix4fv", "createTexture", "bindTexture", "activeTexture", "texParameteri", "texParameterf", "texImage2D", "texSubImage2D", "generateMipmap", "deleteTexture", "createFramebuffer", "bindFramebuffer", "framebufferTexture2D", "framebufferRenderbuffer", "checkFramebufferStatus", "deleteFramebuffer", "createRenderbuffer", "bindRenderbuffer", "renderbufferStorage", "deleteRenderbuffer", "drawElements", "scissor", "enable", "disable", "isEnabled", "blendFunc", "blendFuncSeparate", "blendEquation", "blendEquationSeparate", "blendColor", "depthFunc", "depthMask", "depthRange", "clearDepth", "clearStencil", "stencilFunc", "stencilFuncSeparate", "stencilOp", "stencilOpSeparate", "stencilMask", "stencilMaskSeparate", "cullFace", "frontFace", "lineWidth", "polygonOffset", "sampleCoverage", "hint", "colorMask", "pixelStorei", "disableVertexAttribArray", "flush", "deleteShader", "deleteProgram", "deleteBuffer", "detachShader", "validateProgram", "isShader", "isProgram", "isBuffer", "isTexture", "isFramebuffer", "isRenderbuffer"]
+members = ["drawingBufferWidth", "drawingBufferHeight", "getContextAttributes", "isContextLost", "getError", "getParameter", "getExtension", "getSupportedExtensions", "getShaderPrecisionFormat", "createShader", "shaderSource", "compileShader", "getShaderInfoLog", "createProgram", "attachShader", "bindAttribLocation", "linkProgram", "getProgramInfoLog", "useProgram", "createBuffer", "bindBuffer", "bufferData", "enableVertexAttribArray", "vertexAttribPointer", "viewport", "clearColor", "clear", "drawArrays", "readPixels", "finish", "canvas", "getShaderParameter", "getProgramParameter", "getUniformLocation", "getAttribLocation", "getActiveUniform", "getActiveAttrib", "uniform1f", "uniform1fv", "uniform1i", "uniform1iv", "uniform2f", "uniform2fv", "uniform2i", "uniform2iv", "uniform3f", "uniform3fv", "uniform3i", "uniform3iv", "uniform4f", "uniform4fv", "uniform4i", "uniform4iv", "uniformMatrix2fv", "uniformMatrix3fv", "uniformMatrix4fv", "createTexture", "bindTexture", "activeTexture", "texParameteri", "texParameterf", "texImage2D", "texSubImage2D", "generateMipmap", "deleteTexture", "createFramebuffer", "bindFramebuffer", "framebufferTexture2D", "framebufferRenderbuffer", "checkFramebufferStatus", "deleteFramebuffer", "createRenderbuffer", "bindRenderbuffer", "renderbufferStorage", "deleteRenderbuffer", "drawElements", "scissor", "enable", "disable", "isEnabled", "blendFunc", "blendFuncSeparate", "blendEquation", "blendEquationSeparate", "blendColor", "depthFunc", "depthMask", "depthRange", "clearDepth", "clearStencil", "stencilFunc", "stencilFuncSeparate", "stencilOp", "stencilOpSeparate", "stencilMask", "stencilMaskSeparate", "cullFace", "frontFace", "lineWidth", "polygonOffset", "sampleCoverage", "hint", "colorMask", "pixelStorei", "disableVertexAttribArray", "flush", "deleteShader", "deleteProgram", "deleteBuffer", "detachShader", "validateProgram", "isShader", "isProgram", "isBuffer", "isTexture", "isFramebuffer", "isRenderbuffer", "bufferSubData", "getBufferParameter", "getRenderbufferParameter", "getFramebufferAttachmentParameter", "getTexParameter", "getShaderSource", "getAttachedShaders", "getUniform", "getVertexAttrib", "getVertexAttribOffset", "vertexAttrib1f", "vertexAttrib1fv", "vertexAttrib2f", "vertexAttrib2fv", "vertexAttrib3f", "vertexAttrib3fv", "vertexAttrib4f", "vertexAttrib4fv", "drawingBufferFormat", "drawingBufferStorage", "compressedTexImage2D", "compressedTexSubImage2D", "copyTexImage2D", "copyTexSubImage2D", "drawingBufferColorSpace", "unpackColorSpace"]
 null_ret = ["getShaderPrecisionFormat", "createShader", "createProgram", "createBuffer", "getUniformLocation", "getActiveUniform", "getActiveAttrib", "createTexture", "createFramebuffer", "createRenderbuffer"]
 overloads = ["bufferData", "texImage2D", "texSubImage2D"]
 
 [WebGL2RenderingContext]
-members = ["drawingBufferWidth", "drawingBufferHeight", "getContextAttributes", "isContextLost", "getError", "getParameter", "getExtension", "getSupportedExtensions", "getShaderPrecisionFormat", "createShader", "shaderSource", "compileShader", "getShaderInfoLog", "createProgram", "attachShader", "bindAttribLocation", "linkProgram", "getProgramInfoLog", "useProgram", "createBuffer", "bindBuffer", "bufferData", "enableVertexAttribArray", "vertexAttribPointer", "viewport", "clearColor", "clear", "drawArrays", "readPixels", "finish", "canvas", "getShaderParameter", "getProgramParameter", "getUniformLocation", "getAttribLocation", "getActiveUniform", "getActiveAttrib", "uniform1f", "uniform1fv", "uniform1i", "uniform1iv", "uniform2f", "uniform2fv", "uniform2i", "uniform2iv", "uniform3f", "uniform3fv", "uniform3i", "uniform3iv", "uniform4f", "uniform4fv", "uniform4i", "uniform4iv", "uniformMatrix2fv", "uniformMatrix3fv", "uniformMatrix4fv", "createTexture", "bindTexture", "activeTexture", "texParameteri", "texParameterf", "texImage2D", "texSubImage2D", "generateMipmap", "deleteTexture", "createFramebuffer", "bindFramebuffer", "framebufferTexture2D", "framebufferRenderbuffer", "checkFramebufferStatus", "deleteFramebuffer", "createRenderbuffer", "bindRenderbuffer", "renderbufferStorage", "deleteRenderbuffer", "drawElements", "scissor", "enable", "disable", "isEnabled", "blendFunc", "blendFuncSeparate", "blendEquation", "blendEquationSeparate", "blendColor", "depthFunc", "depthMask", "depthRange", "clearDepth", "clearStencil", "stencilFunc", "stencilFuncSeparate", "stencilOp", "stencilOpSeparate", "stencilMask", "stencilMaskSeparate", "cullFace", "frontFace", "lineWidth", "polygonOffset", "sampleCoverage", "hint", "colorMask", "pixelStorei", "disableVertexAttribArray", "flush", "deleteShader", "deleteProgram", "deleteBuffer", "detachShader", "validateProgram", "createVertexArray", "bindVertexArray", "deleteVertexArray", "isShader", "isProgram", "isBuffer", "isTexture", "isFramebuffer", "isRenderbuffer", "isVertexArray"]
+members = ["drawingBufferWidth", "drawingBufferHeight", "getContextAttributes", "isContextLost", "getError", "getParameter", "getExtension", "getSupportedExtensions", "getShaderPrecisionFormat", "createShader", "shaderSource", "compileShader", "getShaderInfoLog", "createProgram", "attachShader", "bindAttribLocation", "linkProgram", "getProgramInfoLog", "useProgram", "createBuffer", "bindBuffer", "bufferData", "enableVertexAttribArray", "vertexAttribPointer", "viewport", "clearColor", "clear", "drawArrays", "readPixels", "finish", "canvas", "getShaderParameter", "getProgramParameter", "getUniformLocation", "getAttribLocation", "getActiveUniform", "getActiveAttrib", "uniform1f", "uniform1fv", "uniform1i", "uniform1iv", "uniform2f", "uniform2fv", "uniform2i", "uniform2iv", "uniform3f", "uniform3fv", "uniform3i", "uniform3iv", "uniform4f", "uniform4fv", "uniform4i", "uniform4iv", "uniformMatrix2fv", "uniformMatrix3fv", "uniformMatrix4fv", "createTexture", "bindTexture", "activeTexture", "texParameteri", "texParameterf", "texImage2D", "texSubImage2D", "generateMipmap", "deleteTexture", "createFramebuffer", "bindFramebuffer", "framebufferTexture2D", "framebufferRenderbuffer", "checkFramebufferStatus", "deleteFramebuffer", "createRenderbuffer", "bindRenderbuffer", "renderbufferStorage", "deleteRenderbuffer", "drawElements", "scissor", "enable", "disable", "isEnabled", "blendFunc", "blendFuncSeparate", "blendEquation", "blendEquationSeparate", "blendColor", "depthFunc", "depthMask", "depthRange", "clearDepth", "clearStencil", "stencilFunc", "stencilFuncSeparate", "stencilOp", "stencilOpSeparate", "stencilMask", "stencilMaskSeparate", "cullFace", "frontFace", "lineWidth", "polygonOffset", "sampleCoverage", "hint", "colorMask", "pixelStorei", "disableVertexAttribArray", "flush", "deleteShader", "deleteProgram", "deleteBuffer", "detachShader", "validateProgram", "createVertexArray", "bindVertexArray", "deleteVertexArray", "isShader", "isProgram", "isBuffer", "isTexture", "isFramebuffer", "isRenderbuffer", "isVertexArray", "bufferSubData", "getBufferParameter", "getRenderbufferParameter", "getFramebufferAttachmentParameter", "getTexParameter", "getShaderSource", "getAttachedShaders", "getUniform", "getVertexAttrib", "getVertexAttribOffset", "vertexAttrib1f", "vertexAttrib1fv", "vertexAttrib2f", "vertexAttrib2fv", "vertexAttrib3f", "vertexAttrib3fv", "vertexAttrib4f", "vertexAttrib4fv"]
 null_ret = ["getShaderPrecisionFormat", "createShader", "createProgram", "createBuffer", "getUniformLocation", "getActiveUniform", "getActiveAttrib", "createTexture", "createFramebuffer", "createRenderbuffer", "createVertexArray"]
-overloads = ["bufferData", "readPixels", "texImage2D", "texSubImage2D", "uniform1fv", "uniform1iv", "uniform2fv", "uniform2iv", "uniform3fv", "uniform3iv", "uniform4fv", "uniform4iv", "uniformMatrix2fv", "uniformMatrix3fv", "uniformMatrix4fv"]
+overloads = ["bufferData", "bufferSubData", "readPixels", "texImage2D", "texSubImage2D", "uniform1fv", "uniform1iv", "uniform2fv", "uniform2iv", "uniform3fv", "uniform3iv", "uniform4fv", "uniform4iv", "uniformMatrix2fv", "uniformMatrix3fv", "uniformMatrix4fv"]
 
 [WebGLObject]
 members = []
@@ -2172,17 +2182,17 @@ members = ["key", "primaryKey", "value"]
 [IDBVersionChangeEvent]
 members = ["constructor", "oldVersion", "newVersion", "dataLoss", "dataLossMessage"]
 
-# Объекты расширений WebGL (`getExtension`, `[LegacyNoInterfaceObject]`): экземпляры есть, члены —
+# Объекты расширений WebGL (`getExtension`, `[LegacyNoInterfaceObject]`): экземпляры есть, члены вне списков —
 # заглушки формы (включение расширения — в `getExtension`, крейт `untra-webgl`).
 
 [ANGLEInstancedArrays]
-members = []
+members = ["drawArraysInstancedANGLE", "drawElementsInstancedANGLE", "vertexAttribDivisorANGLE"]
 
 [EXTBlendMinMax]
 members = []
 
 [EXTClipControl]
-members = []
+members = ["clipControlEXT"]
 
 [EXTColorBufferFloat]
 members = []
@@ -2203,7 +2213,7 @@ members = []
 members = []
 
 [EXTPolygonOffsetClamp]
-members = []
+members = ["polygonOffsetClampEXT"]
 
 [EXTRenderSnorm]
 members = []
@@ -2282,7 +2292,7 @@ members = []
 members = []
 
 [WebGLCompressedTextureASTC]
-members = []
+members = ["getSupportedProfiles"]
 
 [WebGLCompressedTextureETC]
 members = []
@@ -2303,22 +2313,22 @@ members = []
 members = []
 
 [WebGLDebugShaders]
-members = []
+members = ["getTranslatedShaderSource"]
 
 [WebGLDepthTexture]
 members = []
 
 [WebGLDrawBuffers]
-members = []
+members = ["drawBuffersWEBGL"]
 
 [WebGLLoseContext]
-members = ["loseContext"]
+members = ["loseContext", "restoreContext"]
 
 [WebGLMultiDraw]
-members = []
+members = ["multiDrawArraysWEBGL", "multiDrawElementsWEBGL", "multiDrawArraysInstancedWEBGL", "multiDrawElementsInstancedWEBGL"]
 
 [WebGLPolygonMode]
-members = []
+members = ["polygonModeWEBGL"]
 
 [WebGLProvokingVertex]
 members = []

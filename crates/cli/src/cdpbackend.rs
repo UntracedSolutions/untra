@@ -208,11 +208,53 @@ impl PageLink {
         let _ = self.net.try_send(());
     }
 
-    /// Команда цели закончилась и сняла замок: рассылка, не заставшая его, идёт снова.
+    /// Замок цели снят: рассылка, не заставшая его свободным, идёт снова.
     fn released(&self) {
         if self.deferred.swap(false, SeqCst) {
             self.wake();
         }
+    }
+}
+
+/// Очередь цели: команды и фоновая рассылка её событий идут по одной — события страницы не вклиниваются в команду. Замок
+/// снимает только [`Passage`], и он же будит рассылку, не заставшую его свободным.
+struct Gate {
+    lock: Mutex<()>,
+    link: Arc<PageLink>,
+}
+
+impl Gate {
+    fn new(link: Arc<PageLink>) -> Gate {
+        Gate { lock: Mutex::new(()), link }
+    }
+
+    fn enter(&self) -> Passage<'_> {
+        Passage { held: Some(self.lock.lock().unwrap_or_else(|e| e.into_inner())), link: &self.link }
+    }
+
+    /// Вход рассылки, без ожидания; `None` — занято, её разбудит снявший замок.
+    fn enter_or_defer(&self) -> Option<Passage<'_>> {
+        self.link.deferred.store(true, SeqCst);
+        let held = match self.lock.try_lock() {
+            Ok(g) => g,
+            Err(std::sync::TryLockError::Poisoned(p)) => p.into_inner(),
+            Err(std::sync::TryLockError::WouldBlock) => return None,
+        };
+        self.link.deferred.store(false, SeqCst);
+        Some(Passage { held: Some(held), link: &self.link })
+    }
+}
+
+/// Замок цели ([`Gate`]), пока жив.
+struct Passage<'a> {
+    held: Option<std::sync::MutexGuard<'a, ()>>,
+    link: &'a PageLink,
+}
+
+impl Drop for Passage<'_> {
+    fn drop(&mut self) {
+        self.held = None;
+        self.link.released();
     }
 }
 
@@ -284,6 +326,29 @@ struct Starting {
 struct Opening {
     url: String,
     nav: ClientNav,
+    /// Жива, пока об окне узнали не все соединения, ставящие новые цели на паузу.
+    announced: Weak<Announced>,
+}
+
+impl Opening {
+    /// Перезагрузка до первого документа: Chrome повторяет ждущую запись (`pending_entry_`, `NavigationControllerImpl::Reload`,
+    /// `navigation_controller_impl.cc:990`) с её реферером и телом, и новый запрос стоит на той же паузе.
+    fn reload(&mut self, gesture: bool) {
+        if let Some(r) = self.nav.request.take() {
+            let post_from_history = r.post.is_some();
+            let r = RequestedNavigation { kind: NavigationKind::Reload, reason: NavigationReason::Reload, user_activation: true, post_from_history, ..r };
+            self.nav = ClientNav { gesture, link: false, ..client_nav(r) };
+        }
+    }
+}
+
+/// Объявление окна ([`Hub::announce`]): последнее узнавшее соединение будит рассылку цели.
+struct Announced(Arc<PageLink>);
+
+impl Drop for Announced {
+    fn drop(&mut self) {
+        self.0.wake();
+    }
 }
 
 struct Entry {
@@ -301,6 +366,8 @@ struct Entry {
     uncommitted: bool,
     /// Ждёт рассылки цели: открыватель загрузку окна не ждёт. Любая навигация окна её отменяет.
     opening: Option<Opening>,
+    /// Сессии, держащие цель на паузе (`waitForDebuggerOnStart`): до них `opening` не грузится.
+    waiting: BTreeSet<String>,
     /// Номер текущего документа (его `loaderId`) или документа идущей навигации.
     loaders: u64,
     /// Последний выданный номер: навигация, оставившая документ прежним, свой номер занимает.
@@ -355,8 +422,7 @@ struct Entry {
     context: Option<String>,
     /// `Network.setCacheDisabled` сессий цели.
     cache: Arc<CacheSwitch>,
-    /// Команды цели и фоновая рассылка её событий идут по одной: события страницы не вклиниваются в команду.
-    gate: Arc<Mutex<()>>,
+    gate: Arc<Gate>,
     /// Кадр грузится: от `frameStartedLoading` до `frameStoppedLoading` (Chrome шлёт их только на смене
     /// состояния загрузки, `page_handler.cc` `DidChangeFrameLoadingState`).
     loading: bool,
@@ -440,6 +506,12 @@ struct PriorDocument {
 }
 
 impl Entry {
+    /// Окно отпущено: о нём узнали все соединения, ставящие новые цели на паузу, и ни одна сессия его не держит.
+    /// Снявший последнюю задержку будит рассылку цели.
+    fn window_free(&self) -> bool {
+        self.waiting.is_empty() && self.opening.as_ref().is_none_or(|o| o.announced.strong_count() == 0)
+    }
+
     /// Номер новой навигации — он же номер её документа.
     fn issue(&mut self) {
         self.issued += 1;
@@ -769,12 +841,12 @@ impl CdpBackend {
     /// `NetworkHandler` независимо от рендерера (`network_handler.cc:3187`). Остальное — заданиями потока страницы
     /// под замком цели и только если поток свободен: занятый (долгая задача JS, раскладка) по концу шага разбудит
     /// рассылку снова, а замок цели и задания `Take*` не ждут его (не теряются по сроку `EVAL_WAIT`). Замок цели
-    /// держит команда — её конец будит рассылку (`PageLink::released`).
+    /// держит команда — её конец будит рассылку ([`Passage`]).
     fn background_flush(&self, target: &str) {
         let Some((gate, link, thread)) = self.lock().pages.get(target).map(|e| (e.gate.clone(), e.link.clone(), matches!(e.host, Host::Thread(_)))) else { return };
         if !thread {
             // Страница в процессе движка: её журналы — только заданием её потока (долг, SPEC).
-            let _g = gate.lock().unwrap_or_else(|e| e.into_inner());
+            let _g = gate.enter();
             self.wait_owed(target);
             if self.load_window(target) {
                 self.follow_name(target);
@@ -783,13 +855,7 @@ impl CdpBackend {
             return;
         }
         self.net_background(target, true);
-        link.deferred.store(true, SeqCst);
-        let _g = match gate.try_lock() {
-            Ok(g) => g,
-            Err(std::sync::TryLockError::Poisoned(p)) => p.into_inner(),
-            Err(std::sync::TryLockError::WouldBlock) => return,
-        };
-        link.deferred.store(false, SeqCst);
+        let Some(_g) = gate.enter_or_defer() else { return };
         self.wait_owed(target);
         if !self.load_window(target) {
             return;
@@ -1158,6 +1224,7 @@ impl CdpBackend {
             url: url.into(),
             status: answer.map(|a| a.status),
             resource_type: "document",
+            import_scripts: false,
             failed: Some(text.into()),
             bytes: 0,
             start_ms: 0,
@@ -1719,6 +1786,21 @@ impl CdpBackend {
         Ok(PageReply { result: json!({}), events, ..Default::default() })
     }
 
+    /// `Page.enable`: случившееся до включения — прочим сессиям, этой оно не идёт (`InspectorPageAgent::enable`,
+    /// `inspector_page_agent.cc:557`: до него агент страницу не слушает). Повторное включение ничего не меняет.
+    fn enable_page(&self, session: &str, target: &str, token: Option<u64>) -> Result<PageReply, CdpError> {
+        const METHOD: &str = "Page.enable";
+        if !self.is_enabled(target, session, METHOD) {
+            let turns = self.turns(target).ok_or_else(gone)?;
+            let mut acked = turns.lock().unwrap_or_else(|e| e.into_inner());
+            self.flush_after(target, &mut acked, true);
+            self.set_enabled(target, session, "Page", true);
+            let none = (*acked, Vec::new());
+            self.publish_enabled(target, &mut acked, none, (METHOD, Vec::new()), token);
+        }
+        self.page_session_command(target, METHOD, &json!({}))
+    }
+
     fn lifecycle_marks(&self, target: &str) -> Vec<(String, Value)> {
         // Тишина сети — из детектора страницы: её начало повторяется и до конца окна, как у Blink.
         let (almost, idle) = self.call(target, EVAL_WAIT, op::NetworkQuietTimes {}).unwrap_or_default();
@@ -1886,8 +1968,8 @@ impl CdpBackend {
         }
         let (host, cache, link) = self.spawn(context.as_deref(), wake_tx, net_tx, shown.as_ref().map(crate::show::Tab::sight))?;
         // Рассылка новой цели ждёт конца создания (навигации по адресу).
-        let gate = Arc::new(Mutex::new(()));
-        let g = gate.lock().unwrap_or_else(|e| e.into_inner());
+        let gate = Arc::new(Gate::new(link.clone()));
+        let g = gate.enter();
         let id = {
             let mut s = self.lock();
             s.next += 1;
@@ -1895,7 +1977,7 @@ impl CdpBackend {
             let me = self.me.clone();
             let t = id.clone();
             cache.fetch.bind(&id, Box::new(move || me.upgrade().and_then(|b| b.fetch_net_ids(&t))));
-            s.pages.insert(id.clone(), Entry { shown, seq, host, url: "about:blank".into(), frames: BTreeMap::new(), title: String::new(), uncommitted: !by_client, opening: None, loaders: 0, issued: 0, left: 0, left_requested: false, unrequested: Some("about:blank".into()), history: vec![HistEntry { id: 1, url: "about:blank".into(), ..HistEntry::default() }], current: 0, entry_ids: 1, doc_start: 0, dom: (vec!["about:blank".into()], 0), page_enabled: false, net: NetCursor::default(), watch: None, staged: None, net_quiet: false, navigating: false, net_order: Arc::new(Mutex::new(())), link: link.clone(), turns: Arc::default(), enabled: BTreeMap::new(), buttons: 0, touched: Default::default(), nav_initiator: None, nav_post: None, opener: None, context, cache, gate: gate.clone(), loading: false, owed: VecDeque::new(), owed_session: String::new(), owed_loss: 0, life: Vec::new(), name_retry: None, name_probe: None, interrupted: Arc::default(), starting: Vec::new(), running: None, interrupted_now: false, name_note: None });
+            s.pages.insert(id.clone(), Entry { shown, seq, host, url: "about:blank".into(), frames: BTreeMap::new(), title: String::new(), uncommitted: !by_client, opening: None, waiting: BTreeSet::new(), loaders: 0, issued: 0, left: 0, left_requested: false, unrequested: Some("about:blank".into()), history: vec![HistEntry { id: 1, url: "about:blank".into(), ..HistEntry::default() }], current: 0, entry_ids: 1, doc_start: 0, dom: (vec!["about:blank".into()], 0), page_enabled: false, net: NetCursor::default(), watch: None, staged: None, net_quiet: false, navigating: false, net_order: Arc::new(Mutex::new(())), link: link.clone(), turns: Arc::default(), enabled: BTreeMap::new(), buttons: 0, touched: Default::default(), nav_initiator: None, nav_post: None, opener: None, context, cache, gate: gate.clone(), loading: false, owed: VecDeque::new(), owed_session: String::new(), owed_loss: 0, life: Vec::new(), name_retry: None, name_probe: None, interrupted: Arc::default(), starting: Vec::new(), running: None, interrupted_now: false, name_note: None });
             let _ = link.target.set(id.clone());
             id
         };
@@ -1910,7 +1992,6 @@ impl CdpBackend {
             }
         }
         drop(g);
-        link.released();
         let s = self.lock();
         let e = s.pages.get(&id).ok_or("No target with given id found")?;
         Ok(e.info(&id))
@@ -1929,36 +2010,50 @@ impl CdpBackend {
     /// `target=_blank`, `window.open`: новая цель-вкладка с адресом и `openerId`. Долг: `window.opener` в странице
     /// новой цели не выставляется (у `Page` нет окна-открывателя).
     fn open_popup(&self, target: &str, url: &str, req: &RequestedNavigation) {
-        let ctx = self.lock().pages.get(target).and_then(|e| e.context.clone());
-        let Ok(info) = self.open_page("about:blank", ctx.as_deref(), false) else { return };
-        let info = {
-            let mut s = self.lock();
-            let Some(e) = s.pages.get_mut(&info.id) else { return };
-            e.opener = Some((target.to_string(), req.opener));
-            e.info(&info.id)
-        };
-        if let Some(h) = self.hub.get() {
-            h.publish(None, TargetEvent::Created(info.clone()));
-        }
-        // Инициатор — открывший документ (`Referer`, `Sec-Fetch-Site`), активация — жест страницы.
-        let Some((gate, link)) = self.lock().pages.get_mut(&info.id).map(|e| {
-            e.opening = Some(Opening { url: url.into(), nav: client_nav(req.clone()) });
-            (e.gate.clone(), e.link.clone())
-        }) else { return };
-        // Пустому окну ждать нечего: оно готово до ответа открывателю.
+        let Some(id) = self.new_window(target, url, req) else { return };
+        // Пустому окну ждать нечего: оно готово до ответа открывателю. Задержка DevTools держит запрос, а его у `about:` нет
+        // (`RequestThrottle`, `target_handler.cc`).
         if !url.starts_with("about:") {
-            return link.wake();
+            return;
         }
-        let g = gate.lock().unwrap_or_else(|e| e.into_inner());
-        self.load_window(&info.id);
-        drop(g);
-        link.released();
+        let Some(gate) = self.lock().pages.get(&id).map(|e| e.gate.clone()) else { return };
+        let _g = gate.enter();
+        // Отдельной строкой: в условии `if let` замок состояния жил бы до конца загрузки, а она берёт его сама.
+        let opening = self.lock().pages.get_mut(&id).and_then(|e| e.opening.take());
+        if let Some(o) = opening {
+            self.start_window(&id, o);
+        }
     }
 
-    /// Первая загрузка окна, открытого страницей, если она ещё впереди (замок цели — у вызвавшего). `false` — окна больше
-    /// нет: вместо документа пришёл файл, и такое окно браузер закрывает сам.
+    /// Окно создано и объявлено, его первый документ ещё не грузится: этим займётся рассылка цели ([`Self::load_window`]),
+    /// как только о нём узнают все соединения и его отпустят сессии, поставившие его на паузу. Вызвавший не ждёт.
+    fn new_window(&self, target: &str, url: &str, req: &RequestedNavigation) -> Option<String> {
+        let ctx = self.lock().pages.get(target).and_then(|e| e.context.clone());
+        let id = self.open_page("about:blank", ctx.as_deref(), false).ok()?.id;
+        let (info, announced) = {
+            let mut s = self.lock();
+            let e = s.pages.get_mut(&id)?;
+            let announced = Arc::new(Announced(e.link.clone()));
+            e.opener = Some((target.to_string(), req.opener));
+            // Инициатор — открывший документ (`Referer`, `Sec-Fetch-Site`), активация — жест страницы.
+            e.opening = Some(Opening { url: url.into(), nav: client_nav(req.clone()), announced: Arc::downgrade(&announced) });
+            (e.info(&id), announced)
+        };
+        if let Some(h) = self.hub.get() {
+            h.announce(info, announced);
+        }
+        Some(id)
+    }
+
+    /// Первая загрузка окна, открытого страницей, если она ещё впереди и окно отпущено ([`Entry::window_free`]; замок
+    /// цели — у вызвавшего). `false` — окна больше нет.
     fn load_window(&self, target: &str) -> bool {
-        let Some(o) = self.lock().pages.get_mut(target).and_then(|e| e.opening.take()) else { return true };
+        let Some(o) = self.lock().pages.get_mut(target).filter(|e| e.window_free()).and_then(|e| e.opening.take()) else { return true };
+        self.start_window(target, o)
+    }
+
+    /// `false` — вместо документа пришёл файл: такое окно браузер закрывает сам.
+    fn start_window(&self, target: &str, o: Opening) -> bool {
         if let Ok((reply, after)) = self.load_document_as(target, &o.url, None, Some(o.nav)) {
             for (m, p) in after {
                 self.emit(target, &m, p);
@@ -1970,6 +2065,15 @@ impl CdpBackend {
         }
         self.adopt_net_of(target);
         true
+    }
+
+    /// Сессия больше не держит цель на паузе.
+    fn release_window(&self, session: &str, target: &str) {
+        let mut s = self.lock();
+        let Some(e) = s.pages.get_mut(target) else { return };
+        if e.waiting.remove(session) && e.waiting.is_empty() {
+            e.link.wake();
+        }
     }
 
     fn context_event(target: &str, c: &Ctx) -> Value {
@@ -2727,8 +2831,12 @@ impl CdpBackend {
     /// Перезагрузка текущего документа как `Page.reload`; события загрузки уходят сразу (ответа команды нет).
     fn reload_current(&self, target: &str, bypass: bool, gesture: bool) -> Result<Vec<(String, Value)>, CdpError> {
         let (idx, url, entry) = {
-            let s = self.lock();
-            let e = s.pages.get(target).ok_or_else(gone)?;
+            let mut s = self.lock();
+            let e = s.pages.get_mut(target).ok_or_else(gone)?;
+            if let Some(o) = &mut e.opening {
+                o.reload(gesture);
+                return Ok(Vec::new());
+            }
             (e.current, e.url.clone(), e.history.get(e.current).cloned())
         };
         let cache = if bypass { untra_page::CacheMode::BypassCache } else { untra_page::CacheMode::ValidateCache };
@@ -2958,20 +3066,15 @@ fn background_color(p: &Value) -> Result<Option<Rgba>, CdpError> {
     Ok(Some(Rgba::new(byte("r")?, byte("g")?, byte("b")?, (a * 255.0).round() as u8)))
 }
 
-/// Параметры `Page.captureScreenshot`: формат, качество JPEG (80 по умолчанию), `clip`, `captureBeyondViewport`.
+/// Параметры `Page.captureScreenshot`: формат и качество — `GetEncoder` (`page_handler.cc:134-151`: JPEG и WebP, без
+/// `quality` и вне `0..=100` — 80), `clip`, `captureBeyondViewport`.
 fn screenshot_params(p: &Value) -> Result<ScreenshotParams, CdpError> {
-    let quality = match p.get("quality") {
-        None | Some(Value::Null) => None,
-        Some(_) => Some(int32(p.get("quality"), "quality")?.unwrap_or(80)),
-    };
+    let quality = int32(p.get("quality"), "quality")?.and_then(|q| u8::try_from(q).ok()).filter(|q| *q <= MAX_JPEG_QUALITY).unwrap_or(80);
     let format = match p.get("format").and_then(Value::as_str) {
         None | Some("png") => ScreenshotFormat::Png,
-        Some("jpeg") => {
-            let q = quality.unwrap_or(80);
-            let q = u8::try_from(q).ok().filter(|q| *q <= MAX_JPEG_QUALITY).ok_or_else(|| CdpError::invalid_params("quality: value must be between 0 and 100"))?;
-            ScreenshotFormat::Jpeg { quality: q }
-        }
-        Some(f) => return Err(CdpError::invalid_params(format!("format: unsupported format '{f}'"))),
+        Some("jpeg") => ScreenshotFormat::Jpeg { quality },
+        Some("webp") => ScreenshotFormat::Webp { quality },
+        Some(_) => return Err(CdpError::new(-32602, "Invalid image format")),
     };
     if !matches!(p.get("format"), None | Some(Value::Null) | Some(Value::String(_))) {
         return Err(de_error("format", "string value expected"));
@@ -3147,7 +3250,7 @@ impl CdpBackend {
         // Сессию за это время могли отсоединить.
         let Some(before) = h.get_mut(session) else { return Ok(()) };
         if let Some(e) = self.lock().pages.get_mut(target) {
-            if new && !e.navigating {
+            if new {
                 *before = Some((id32(e.loaders), existing.iter().map(|x| x.seq + 1).max().unwrap_or(0)));
             }
             // Другой сессии события уже идут: её курсор не трогается.
@@ -3176,7 +3279,7 @@ impl CdpBackend {
     }
 
     /// Запрос `id` агенту сессии известен: `Network` у неё включён, и начался запрос после этого (`resources_data_` у каждого
-    /// агента свои). Включённая во время навигации знает все.
+    /// агента свои). Запросы документа, загруженного после включения, знает все.
     fn session_knows(&self, session: &str, target: &str, id: &str) -> bool {
         let Some((loader, requested, link)) = self.lock().pages.get(target).map(|e| (id32(e.loaders), e.unrequested.is_none(), e.link.clone())) else {
             return false;
@@ -3266,7 +3369,7 @@ impl CdpBackend {
             _ => {}
         }
         let (gate, link) = self.lock().pages.get(target).map(|e| (e.gate.clone(), e.link.clone())).ok_or_else(gone)?;
-        let g = gate.lock().unwrap_or_else(|e| e.into_inner());
+        let g = gate.enter();
         // Объявленный переход на соседнее имя — раньше команды другой сессии: пустая страница на месте отвергнутого документа
         // ей не видна, и её `load` загрузку вкладки не кончает.
         if self.lock().pages.get(target).is_some_and(|e| e.name_retry.is_some()) {
@@ -3286,6 +3389,11 @@ impl CdpBackend {
                 None => match self.screencast_command(session, target, method, p).or_else(|| self.print_command(session, target, method, p)) {
                     Some(r) => r,
                     None if method == "Page.setLifecycleEventsEnabled" && p.get("enabled").and_then(Value::as_bool) == Some(true) => self.replay_lifecycle(target, method, later),
+                    None if method == "Page.enable" => self.enable_page(session, target, later),
+                    None if method == "Page.disable" => {
+                        self.set_enabled(target, session, "Page", false);
+                        self.page_session_command(target, method, p)
+                    }
                     None if method == "Input.dispatchTouchEvent" => {
                         self.dispatch_touch_event(session, target, p).map(|()| PageReply { result: json!({}), ..Default::default() })
                     }
@@ -3336,7 +3444,6 @@ impl CdpBackend {
         }
         drop(_o);
         drop(g);
-        link.released();
         r
     }
 }
@@ -3484,7 +3591,7 @@ impl Backend for CdpBackend {
 
     /// Их место среди событий цели называет [`CdpBackend::publish_enabled`].
     fn marks_enable(&self, method: &str) -> bool {
-        matches!(method, "Runtime.enable" | "Log.enable" | "Page.setLifecycleEventsEnabled")
+        matches!(method, "Runtime.enable" | "Log.enable" | "Page.enable" | "Page.setLifecycleEventsEnabled")
     }
 
     fn session_opened(&self, session: &str, target: &str) {
@@ -3518,6 +3625,18 @@ impl Backend for CdpBackend {
         self.post(target, op::CloseSession { session: session.to_string() });
         self.close_network(session, target, &c);
         c.agents.close(session, |a| self.give_agent(target, a));
+        // Последним: первый документ окна грузится уже без перехвата и настроек этой сессии.
+        self.release_window(session, target);
+    }
+
+    fn session_paused(&self, session: &str, target: &str) {
+        if let Some(e) = self.lock().pages.get_mut(target) {
+            e.waiting.insert(session.to_string());
+        }
+    }
+
+    fn session_resumed(&self, session: &str, target: &str) {
+        self.release_window(session, target);
     }
 
     fn page_session_command(&self, target: &str, method: &str, p: &Value) -> Result<PageReply, CdpError> {
@@ -3739,6 +3858,22 @@ fn is_script(url: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Рассылка застала замок цели занятым: снявший его будит её, даже если сам был не командой.
+    #[test]
+    fn gate_wakes_the_flush_it_kept_out() {
+        let (wake, woken) = sync_channel(1);
+        let gate = Gate::new(Arc::new(PageLink::new(wake, sync_channel(1).0)));
+        drop(gate.enter());
+        assert!(woken.try_recv().is_err(), "будить некого");
+        let held = gate.enter();
+        assert!(gate.enter_or_defer().is_none());
+        assert!(woken.try_recv().is_err(), "замок ещё занят");
+        drop(held);
+        assert!(woken.try_recv().is_ok(), "рассылка не разбужена");
+        assert!(gate.enter_or_defer().is_some());
+        assert!(woken.try_recv().is_err(), "рассылка вошла сама");
+    }
 
     /// Переход на соседнее имя начался, а поток страницы погиб: загрузка кончается, как у неудачной навигации.
     #[test]
@@ -4008,6 +4143,8 @@ mod tests {
             assert!(r.is_ok(), "{method}: {:?}", r.err());
         };
         let sends = || b.lock().pages[&id].net.enabled;
+        // Первый же запрос новой цели ждёт своих сведений.
+        assert!(b.lock().pages[&id].link.names.2.in_flight(&cdpnet::tests::entry(0, "fetch", "http://h/a", false)));
         for s in ["S", "T", "U"] {
             b.session_opened(s, &id);
         }
@@ -4039,7 +4176,7 @@ mod tests {
         let b = CdpBackend::new(loader, storage, Arc::new(profile), None);
         let id = b.create_page("about:blank", None).unwrap().id;
         let turns = b.turns(&id).unwrap();
-        for method in ["Runtime.enable", "Log.enable"] {
+        for method in ["Runtime.enable", "Log.enable", "Page.enable"] {
             b.session_opened("S", &id);
             let held = turns.lock().unwrap();
             let idle = Arc::strong_count(&turns);

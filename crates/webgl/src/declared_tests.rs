@@ -9,7 +9,7 @@ const TEXTURE_2D: u32 = 0x0DE1;
 const CUBE_POSITIVE_X: u32 = 0x8515;
 const RGBA4: u32 = 0x8056;
 
-fn set(gpu: &mut GpuConfig, pname: u32, v: Value) {
+pub(crate) fn set(gpu: &mut GpuConfig, pname: u32, v: Value) {
     for api in [&mut gpu.webgl1, &mut gpu.webgl2] {
         api.params.iter_mut().find(|(p, _)| *p == pname).unwrap().1 = v.clone();
     }
@@ -30,6 +30,9 @@ fn storage_between_the_limits_is_out_of_memory() {
             let mut gl = backend.create_card_context(version, ContextAttributes::default(), &gpu, 4, 4).unwrap();
             assert_eq!(gl.get_parameter(c::MAX_TEXTURE_SIZE), Value::Int(16384));
             assert_eq!(gl.get_parameter(c::MAX_RENDERBUFFER_SIZE), Value::Int(16384));
+            for (level, w, want) in [(0, 8192, false), (0, 8193, true), (0, 16385, true), (1, 4096, false), (1, 4097, true), (-1, 9000, false)] {
+                assert_eq!(gl.tex_image_beyond(TEXTURE_2D, level, w, 1), want, "уровень {level}, сторона {w}");
+            }
             let texture = gl.create_texture().unwrap();
             gl.bind_texture(TEXTURE_2D, Some(texture));
             assert_eq!(image(&mut gl, TEXTURE_2D, 0, 2, 2), c::NO_ERROR);

@@ -160,6 +160,11 @@ pub(super) fn extract(data: &[u8], (w, h): (usize, usize), stride: usize, format
     Some(out)
 }
 
+/// Умеет ли [`pack_source`] это сочетание.
+pub(super) fn packable(format: u32, ty: u32) -> bool {
+    known(format, ty) && untra_webgl::bytes_per_pixel(format, ty).is_some()
+}
+
 /// Прямоугольник `(x, y, w, h)` источника `px` (RGBA без премультипликации, строки сверху вниз) в
 /// `format`/`type` (`modules/webgl/webgl_rendering_context_base.cc`, `TexImageSkImage` →
 /// `PackSkPixmap`): `flip` — строки снизу вверх (прямоугольник отсчитан от низа источника),

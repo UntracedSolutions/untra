@@ -203,8 +203,7 @@ fn redirects_recompute_hints_for_origin_of_new_url() {
 /// `/page-after`, `/page-after-x`, `/frame-after`, `/frame-fetch`, `/dw.js`, `/dw-import.js`, `/dw-import-x.js`, `/dw-fetch`,
 /// `/dw-fetch-x`, `/dw-xhr`, `/dw-dyn.js`, `/dw-es`, `/dw-redirected`, `/nested.js`, `/nested-import.js`, `/nested-fetch`, `/mw.js`,
 /// `/mw-static.js`, `/mw-static-x.js`, `/mw-fetch`, `/mw-dyn.js`, `/mw-es`, `/blob-fetch`; редирект там — `/redir`, здесь `/r`.
-/// В этих наборах нет `/page-sync` и `/dw-sync`: они сняты отдельно (`linux-syncprio-h2.json` там же: Linux, HTTP/2, без
-/// `Accept-CH`). Есть в съёмке, но не здесь: `/dw-post` и общие воркеры (`/sw*`, `/msw*`).
+/// В этих наборах нет `/page-sync` и `/dw-sync`: они сняты отдельно, в той же версии. Есть в съёмке, но не здесь: `/dw-post` и общие воркеры (`/sw*`, `/msw*`).
 fn worker_site(path: &str, b: &str) -> (&'static str, String) {
     let js = |s: String| ("text/javascript", s);
     let es = |k: &str| format!("new Promise(r => {{ const e = new EventSource('/{k}-es'); e.onmessage = () => {{ e.close(); r(); }}; }})");
@@ -249,9 +248,8 @@ fn worker_site(path: &str, b: &str) -> (&'static str, String) {
 /// Запросы воркера подсказок не несут — ни главный скрипт (его запрашивает браузер: `worker_script_fetcher.cc`
 /// `AddAdditionalRequestHeaders`), ни подресурсы (`worker_fetch_context.cc` `WorkerFetchContext::AddAdditionalRequestHeaders`:
 /// у воркера нет политики разрешений) — и при `Accept-CH` страницы или самих воркеров; кадр и `fetch` страницы после них
-/// несут. Имена и порядок заголовков — съёмка Chrome for Testing 157.0.8103.78 (win64 и linux, HTTP/1.1), одинаковы в обеих;
-/// у `/page-sync` и `/dw-sync` — Linux, HTTP/2, без `Accept-CH`. Синхронный XHR с `Accept-CH` не снят: ждём того же, что у
-/// `fetch()` (подсказки ставят те же `AddAdditionalRequestHeaders`).
+/// несут. Имена и порядок заголовков — съёмки Chrome for Testing 157.0.8103.78 (Windows и Linux, HTTP/1.1 и HTTP/2, все три
+/// случая `Accept-CH`, синхронный XHR тоже), `/page-after-x` — прежние.
 #[test]
 fn worker_requests_carry_no_hints() {
     const MAIN: &str = "accept sec-fetch-site sec-fetch-mode sec-fetch-dest referer user-agent";
@@ -327,10 +325,10 @@ fn worker_requests_carry_no_hints() {
 }
 
 /// `Save-Data` — единственная подсказка воркера (`WorkerFetchContext::AddAdditionalRequestHeaders`; у главного скрипта —
-/// `UpdateAdditionalHeadersForBrowserInitiatedRequest`). Съёмки нет (вывод не сохранён), по исходнику Chromium 157:
-/// `worker_fetch_context.cc:244-247`, `frame_fetch_context.cc:829-836`, у главного скрипта — `worker_script_fetcher.cc:109-129`.
-/// Место среди заголовков подресурсов и страницы — из порядка карты Blink в net, съёмкой не подтверждено; у главного скрипта
-/// проверяется только наличие.
+/// `UpdateAdditionalHeadersForBrowserInitiatedRequest`). Место у подресурсов воркера и страницы — съёмка Chrome 157 (Windows
+/// и Linux) с `Emulation.setDataSaverOverride` в обоих сеансах. Главному скрипту эта подмена `Save-Data` не ставит: она
+/// действует в Blink (`worker_fetch_context.cc:244-247`, `frame_fetch_context.cc:829-836`), а его запрос строит браузер по
+/// `IsDataSaverEnabled` (`browser_initiated_resource_request.cc:55`); у него проверяется только наличие, по исходнику.
 #[test]
 fn worker_requests_keep_save_data() {
     let text = std::fs::read_to_string(PROFILE).unwrap();
@@ -357,4 +355,131 @@ fn worker_requests_keep_save_data() {
     assert_eq!(names(&head(&seen, "/page-fetch")), format!("host connection sec-ch-ua-platform save-data user-agent sec-ch-ua sec-ch-ua-mobile accept {tail}"));
     let main = head(&seen, "/w.js");
     assert!(has(&main, "save-data") && !main.contains("sec-ch-ua"), "{main}");
+}
+
+/// Вкладка, дождавшаяся [`worker_site`]; запросы и адреса двух его серверов.
+fn worker_tab(engine: &str) -> (crate::cdp_net_bodies::Tab, [(Seen, String); 2]) {
+    let (a, b) = (TcpListener::bind("127.0.0.1:0").unwrap(), TcpListener::bind("127.0.0.1:0").unwrap());
+    let [ua, ub] = [&a, &b].map(|l| format!("http://{}", l.local_addr().unwrap()));
+    let serve = |l| {
+        let ub = ub.clone();
+        serve_with(l, move |path| {
+            let (ctype, body) = worker_site(path, &ub);
+            (ctype, "Access-Control-Allow-Origin: *\r\n".into(), body)
+        })
+    };
+    let (sa, sb) = (serve(a), serve(b));
+    let mut t = crate::cdp_net_bodies::Tab::at(engine, &[], &ua);
+    t.navigate("/page");
+    assert_eq!(t.eval("window.done"), "done");
+    (t, [(sa, ua), (sb, ub)])
+}
+
+/// Заголовки самого `Network.requestWillBeSent` у запросов воркера: подсказок нет, как и на проводе; у главного скрипта —
+/// один `Accept`, зависимости графа модулей — обычные запросы Blink с `Origin`. Имена — съёмка Chrome for Testing
+/// 157.0.8103.78 (Windows и Linux, HTTP/1.1 и HTTP/2, без `Accept-CH`), значения — с провода. Chrome шлёт эти события
+/// в сессию воркера, у нас целей-воркеров нет, и они идут в сессию страницы (cli/SPEC.md, долг).
+fn worker_events(engine: &str) {
+    const MAIN: &str = "accept";
+    const OWN: &str = "referer user-agent";
+    const MODULE: &str = "origin referer user-agent";
+    const STREAM: &str = "accept referer user-agent";
+    const PAGE: &str = "referer sec-ch-ua sec-ch-ua-mobile sec-ch-ua-platform user-agent";
+    const PAGE_STREAM: &str = "accept referer sec-ch-ua sec-ch-ua-mobile sec-ch-ua-platform user-agent";
+    const FRAME: &str = "referer sec-ch-ua sec-ch-ua-mobile sec-ch-ua-platform upgrade-insecure-requests user-agent";
+    let (t, [(sa, ua), (sb, ub)]) = worker_tab(engine);
+    let own = [
+        ("/dw.js", MAIN),
+        ("/mw.js", MAIN),
+        ("/nested.js", MAIN),
+        ("/dw-import.js", OWN),
+        ("/nested-import.js", OWN),
+        ("/dw-fetch", OWN),
+        ("/mw-fetch", OWN),
+        ("/nested-fetch", OWN),
+        ("/dw-xhr", OWN),
+        ("/dw-redirected", OWN),
+        ("/blob-fetch", OWN),
+        ("/dw-dyn.js", MODULE),
+        ("/mw-dyn.js", MODULE),
+        ("/mw-static.js", MODULE),
+        ("/dw-es", STREAM),
+        ("/mw-es", STREAM),
+        ("/page-fetch", PAGE),
+        ("/page-after", PAGE),
+        ("/frame-fetch", PAGE),
+        ("/page-es", PAGE_STREAM),
+        ("/frame-after", FRAME),
+    ];
+    let crossed = [("/dw-import-x.js", OWN), ("/dw-fetch-x", OWN), ("/mw-static-x.js", MODULE), ("/page-after-x", PAGE)];
+    let mut wrong = Vec::new();
+    for (seen, base, path, want) in own.map(|(p, w)| (&sa, &ua, p, w)).into_iter().chain(crossed.map(|(p, w)| (&sb, &ub, p, w))) {
+        let url = format!("{base}{path}");
+        let sent = t.events.iter().find(|e| e["method"] == "Network.requestWillBeSent" && e["params"]["request"]["url"] == url.as_str());
+        let Some(headers) = sent.and_then(|e| e["params"]["request"]["headers"].as_object()) else {
+            wrong.push(format!("{path}: события нет"));
+            continue;
+        };
+        let mut got: Vec<_> = headers.iter().map(|(n, v)| (n.to_lowercase(), v.as_str().unwrap().to_lowercase())).collect();
+        got.sort();
+        let h = head(seen, path);
+        let wire = |n: &str| h.split("\r\n").find_map(|l| l.strip_prefix(n)?.strip_prefix(": ")).unwrap_or_default().to_string();
+        let want: Vec<_> = want.split(' ').map(|n| (n.to_string(), wire(n))).collect();
+        if got != want {
+            wrong.push(format!("{path}\n  Chrome {want:?}\n  событие {got:?}"));
+        }
+    }
+    assert!(wrong.is_empty(), "расхождений {}:\n{}", wrong.len(), wrong.join("\n"));
+}
+
+#[test]
+fn worker_events_carry_no_hints_thread() {
+    worker_events("thread");
+}
+
+#[test]
+fn worker_events_carry_no_hints_process() {
+    worker_events("process");
+}
+
+/// `type` и `initialPriority` события `Network.requestWillBeSent`: скрипт воркера грузит браузер (`VeryLow`), синхронные загрузки —
+/// `VeryHigh`, а `importScripts` к тому же не `Script`. Съёмка Chrome for Testing 157.0.8103.78, Windows и Linux, HTTP/1.1 и HTTP/2.
+fn worker_priorities(engine: &str) {
+    let (t, [(_, ua), (_, ub)]) = worker_tab(engine);
+    let want = [
+        (&ua, "/dw.js", "Script", "VeryLow"),
+        (&ua, "/mw.js", "Script", "VeryLow"),
+        (&ua, "/nested.js", "Script", "VeryLow"),
+        (&ua, "/dw-import.js", "Other", "VeryHigh"),
+        (&ub, "/dw-import-x.js", "Other", "VeryHigh"),
+        (&ua, "/dw-sync", "XHR", "VeryHigh"),
+        (&ua, "/page-sync", "XHR", "VeryHigh"),
+        (&ua, "/dw-xhr", "XHR", "High"),
+        (&ua, "/dw-fetch", "Fetch", "High"),
+        (&ua, "/page-fetch", "Fetch", "High"),
+        (&ua, "/dw-dyn.js", "Script", "High"),
+        (&ua, "/mw-static.js", "Script", "High"),
+        (&ub, "/mw-static-x.js", "Script", "High"),
+        (&ua, "/frame-after", "Document", "VeryHigh"),
+    ];
+    let mut wrong = Vec::new();
+    for (base, path, ty, priority) in want {
+        let url = format!("{base}{path}");
+        let sent = t.events.iter().find(|e| e["method"] == "Network.requestWillBeSent" && e["params"]["request"]["url"] == url.as_str());
+        let got = sent.map(|e| (&e["params"]["type"], &e["params"]["request"]["initialPriority"]));
+        if !got.is_some_and(|(t, p)| t == ty && p == priority) {
+            wrong.push(format!("{path}: Chrome {ty} {priority}, событие {got:?}"));
+        }
+    }
+    assert!(wrong.is_empty(), "расхождений {}:\n{}", wrong.len(), wrong.join("\n"));
+}
+
+#[test]
+fn worker_events_priority_thread() {
+    worker_priorities("thread");
+}
+
+#[test]
+fn worker_events_priority_process() {
+    worker_priorities("process");
 }

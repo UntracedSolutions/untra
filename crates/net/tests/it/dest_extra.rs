@@ -45,6 +45,7 @@ fn request(doc: &str, destination: Destination, mode: RequestMode, credentials: 
         referrer: Some(doc.to_string()),
         referrer_policy: ReferrerPolicy::StrictOriginWhenCrossOrigin,
         async_or_defer: false,
+        synchronous: false,
         headers: Vec::new(),
         redirect: RedirectMode::Follow,
         source: RequestSource::Fetch,

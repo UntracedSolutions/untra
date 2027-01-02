@@ -430,7 +430,8 @@ fn class_of(r: &Request) -> Class {
     }
 }
 
-/// `resourceType` события (`Network.ResourceType`), как в `Network.requestWillBeSent`.
+/// `resourceType` события (`Network.ResourceType`). Как в `Network.requestWillBeSent`, кроме `importScripts`: там `Other`
+/// (съёмка Chrome 157), здесь `Script` — что шлёт в `Fetch.requestPaused` Chrome, не снято.
 fn resource_type(r: &Request) -> &'static str {
     match r.destination {
         Destination::Document | Destination::Iframe | Destination::Frame => "Document",
@@ -452,10 +453,16 @@ fn resource_type(r: &Request) -> &'static str {
 }
 
 /// `initialPriority` по `TypeToPriority` (`resource_fetcher.cc:177`) и приоритетам по умолчанию Blink.
-fn priority(r: &Request) -> &'static str {
+pub(crate) fn priority(r: &Request) -> &'static str {
     match r.destination {
+        // `FetchParameters::MakeSynchronous` (`fetch_parameters.cc:104-112`).
+        _ if r.synchronous => "VeryHigh",
         Destination::Document | Destination::Iframe | Destination::Frame | Destination::Style | Destination::Font => "VeryHigh",
         Destination::Script if r.async_or_defer => "Low",
+        // Главный скрипт воркера запрашивает браузер (`net::IDLE`), модули-зависимости (`cors`) — Blink; съёмка Chrome 157.
+        Destination::Worker if r.mode == RequestMode::SameOrigin => "VeryLow",
+        // `ComputeLoadPriority` понижает `sendBeacon` (`resource_fetcher.cc:650-656`).
+        Destination::Empty if r.source == RequestSource::Beacon => "VeryLow",
         Destination::Script | Destination::Worker | Destination::Empty | Destination::Favicon => "High",
         Destination::Manifest => "Medium",
         Destination::Image | Destination::Track | Destination::Audio | Destination::Video => "Low",
@@ -874,6 +881,13 @@ mod tests {
 
     fn w(p: &str, s: &str) -> bool {
         wildcard(&p.chars().collect::<Vec<_>>(), &s.chars().collect::<Vec<_>>())
+    }
+
+    /// Blink понижает `sendBeacon` (`resource_fetcher.cc:650-656`): так же он идёт и по сети (`u=4`).
+    #[test]
+    fn beacons_are_very_low() {
+        let of = |source| priority(&Request { source, destination: Destination::Empty, ..Request::navigation(Url::parse("http://h/").unwrap()) });
+        assert_eq!([RequestSource::Beacon, RequestSource::Fetch, RequestSource::Xhr].map(of), ["VeryLow", "High", "High"]);
     }
 
     #[test]

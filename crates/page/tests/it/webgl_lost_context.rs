@@ -79,3 +79,93 @@ fn failed_resize_loses_context() {
     idle(&mut p);
     assert_eq!(ev(&mut p, "log.join() + c.toDataURL().startsWith('data:image/png')"), "0:truetrue");
 }
+
+/// `restoreContext()` (`ForceRestoreContext`, `MaybeRestoreContext`): без `preventDefault` и у живого контекста —
+/// `INVALID_OPERATION`; с ним — отдельной задачей новый контекст с начальным состоянием и `webglcontextrestored`.
+/// Объекты до потери восстановленному контексту чужие, расширения — новые.
+#[test]
+fn page_restores_the_context() {
+    let mut p = page();
+    ev(&mut p, LIB);
+    ev(
+        &mut p,
+        "const c = document.createElement('canvas'); c.width = c.height = 4; const g = c.getContext('webgl', {alpha: false});
+         const lose = g.getExtension('WEBGL_lose_context'), vao = g.getExtension('OES_vertex_array_object'); let keep = false;
+         c.addEventListener('webglcontextlost', e => { log.push('lost'); if (keep) e.preventDefault() });
+         c.addEventListener('webglcontextrestored', e => log.push('restored:' + e.cancelable + g.isContextLost()));
+         const tex = g.createTexture(); g.bindTexture(g.TEXTURE_2D, tex); g.enable(g.BLEND)",
+    );
+    assert_eq!(ev(&mut p, "lose.restoreContext(); [g.getError(), g.getError()].join()"), "1282,0", "живой контекст");
+    ev(&mut p, "lose.loseContext()");
+    idle(&mut p);
+    assert_eq!(ev(&mut p, "g.getError(); lose.restoreContext(); [g.getError(), g.isContextLost(), log].join()"), "1282,true,lost", "без preventDefault");
+    drop(p);
+
+    let mut p = page();
+    ev(&mut p, LIB);
+    ev(
+        &mut p,
+        "const c = document.createElement('canvas'); c.width = c.height = 4; const g = c.getContext('webgl', {alpha: false});
+         const lose = g.getExtension('WEBGL_lose_context'), vao = g.getExtension('OES_vertex_array_object');
+         c.addEventListener('webglcontextlost', e => { log.push('lost'); e.preventDefault() });
+         c.addEventListener('webglcontextrestored', e => log.push('restored:' + e.cancelable + g.isContextLost()));
+         const tex = g.createTexture(); g.bindTexture(g.TEXTURE_2D, tex); g.enable(g.BLEND); lose.loseContext()",
+    );
+    idle(&mut p);
+    assert_eq!(ev(&mut p, "g.getError(); c.width = 6; lose.restoreContext(); [g.isContextLost(), log].join()"), "true,lost", "восстановление — задачей");
+    idle(&mut p);
+    assert_eq!(ev(&mut p, "log.join()"), "lost,restored:truefalse");
+    let state = "[g.getParameter(g.TEXTURE_BINDING_2D), g.isEnabled(g.BLEND), g.drawingBufferWidth, g.getContextAttributes().alpha, g.isTexture(tex), g.getError()].join()";
+    assert_eq!(ev(&mut p, state), ",false,6,false,false,0");
+    assert_eq!(ev(&mut p, "g.bindTexture(g.TEXTURE_2D, tex); g.getError()"), "1282", "объект до потери");
+    assert_eq!(
+        ev(&mut p, "[g.getExtension('WEBGL_lose_context') === lose, g.getExtension('OES_vertex_array_object') === vao].join()"),
+        "true,false"
+    );
+    let drawn = "(() => { const t = g.createTexture(); g.bindTexture(g.TEXTURE_2D, t); g.clearColor(1, 0, 0, 1); g.clear(g.COLOR_BUFFER_BIT);
+        const px = new Uint8Array(4); g.readPixels(1, 1, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px); return [px, g.isTexture(t), g.getError()].join() })()";
+    assert_eq!(ev(&mut p, drawn), "255,0,0,255,true,0");
+}
+
+/// `RestoreEvictedContext`: собран один из живых — возвращается вытесненный раньше всех, если его `webglcontextlost`
+/// отменено; не отменено — из списка он выбывает, и очередь следующего.
+#[test]
+fn evicted_context_returns_when_another_is_collected() {
+    let mut p = page();
+    ev(&mut p, LIB);
+    ev(
+        &mut p,
+        "globalThis.a = many(18, 'webgl'); [0, 1, 2].forEach(i => { const c = a[i].canvas;
+           if (i) c.addEventListener('webglcontextlost', e => e.preventDefault()); c.addEventListener('webglcontextrestored', () => log.push('back' + i)); }); 0",
+    );
+    idle(&mut p);
+    assert_eq!(ev(&mut p, "[lost(a), log].join()"), "0 1,0:true,1:true");
+    p.collect_garbage_precise();
+    idle(&mut p);
+    assert_eq!(ev(&mut p, "lost(a)"), "0 1", "места нет");
+    ev(&mut p, "a.pop(); 0");
+    p.collect_garbage_precise();
+    idle(&mut p);
+    assert_eq!(ev(&mut p, "[lost(a), log].join()"), "0,0:true,1:true,back1");
+    ev(&mut p, "a.pop(); 0");
+    p.collect_garbage_precise();
+    idle(&mut p);
+    assert_eq!(ev(&mut p, "[lost(a), log].join()"), "0,0:true,1:true,back1", "без preventDefault не возвращается");
+}
+
+/// Восстановленный страницей контекст занимает место (`InitializeNewContext` → `ActivateContext`): живых снова не больше
+/// предела.
+#[test]
+fn restored_context_counts_towards_the_limit() {
+    let mut p = page();
+    ev(&mut p, LIB);
+    ev(
+        &mut p,
+        "globalThis.a = many(1, 'webgl'); a[0].canvas.addEventListener('webglcontextlost', e => e.preventDefault());
+         globalThis.x = a[0].getExtension('WEBGL_lose_context'); x.loseContext(); a.push(...many(16, 'webgl')); 0",
+    );
+    idle(&mut p);
+    assert_eq!(ev(&mut p, "x.restoreContext(); lost(a)"), "0");
+    idle(&mut p);
+    assert_eq!(ev(&mut p, "lost(a)"), "1");
+}

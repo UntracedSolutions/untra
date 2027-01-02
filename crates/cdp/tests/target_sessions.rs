@@ -16,6 +16,17 @@ struct Rec {
     started: Mutex<Sender<()>>,
     /// Блокировать `Backend::session_closed` (бэкенд ждёт поток страницы).
     block_close: AtomicBool,
+    /// Постановка целей на паузу и [`Told`], по порядку.
+    pauses: Arc<Mutex<Vec<String>>>,
+}
+
+/// Отметка `Hub::announce`: пишет в журнал, когда её отпустили.
+struct Told(Arc<Mutex<Vec<String>>>);
+
+impl Drop for Told {
+    fn drop(&mut self) {
+        self.0.lock().unwrap().push("узнали".into());
+    }
 }
 
 impl Backend for Rec {
@@ -38,6 +49,9 @@ impl Backend for Rec {
         }
         Ok(json!({"target": target}))
     }
+    fn session_paused(&self, _: &str, target: &str) {
+        self.pauses.lock().unwrap().push(format!("пауза {target}"));
+    }
     fn session_closed(&self, session: &str, _: &str) {
         self.closed.lock().unwrap().push(session.to_string());
         if self.block_close.load(Ordering::SeqCst) {
@@ -45,6 +59,11 @@ impl Backend for Rec {
             self.gate.lock().unwrap().recv().unwrap();
         }
     }
+}
+
+/// Копия: паника сравнения не должна держать замок — разбор соединения зовёт `session_closed`.
+fn closed(b: &Rec) -> Vec<String> {
+    b.closed.lock().unwrap().clone()
 }
 
 fn target(id: &str) -> TargetInfo {
@@ -67,7 +86,7 @@ fn cfg() -> Config {
 fn backend() -> (Arc<Rec>, Sender<()>, Receiver<()>) {
     let (gate_tx, gate_rx) = channel();
     let (st_tx, st_rx) = channel();
-    (Arc::new(Rec { targets: Mutex::new(vec![target("A")]), closed: Mutex::new(Vec::new()), gate: Mutex::new(gate_rx), started: Mutex::new(st_tx), block_close: AtomicBool::new(false) }), gate_tx, st_rx)
+    (Arc::new(Rec { targets: Mutex::new(vec![target("A")]), closed: Mutex::new(Vec::new()), gate: Mutex::new(gate_rx), started: Mutex::new(st_tx), block_close: AtomicBool::new(false), pauses: Arc::default() }), gate_tx, st_rx)
 }
 
 fn call(c: &mut Connection, v: Value) -> Vec<Value> {
@@ -115,7 +134,7 @@ fn detach_from_foreign_browser_session_is_rejected() {
     assert_eq!(r.len(), 1);
     assert_eq!(r[0]["error"]["code"], -32602);
     assert_eq!(r[0]["error"]["data"], "No session with given id");
-    assert!(b.closed.lock().unwrap().is_empty());
+    assert!(closed(&b).is_empty());
     // сессия жива
     assert!(call(&mut c, json!({"id": 4, "sessionId": s1, "method": "Page.getFrameTree"}))[0].get("result").is_some());
     // несуществующая — та же ошибка; без идентификаторов — своя
@@ -127,7 +146,7 @@ fn detach_from_foreign_browser_session_is_rejected() {
     let r = call(&mut c, json!({"id": 7, "sessionId": b1, "method": "Target.detachFromTarget", "params": {"targetId": "A"}}));
     assert_eq!(r[0]["method"], "Target.detachedFromTarget");
     assert_eq!(r[0]["params"]["sessionId"], json!(s1));
-    assert_eq!(*b.closed.lock().unwrap(), [s1]);
+    assert_eq!(closed(&b), [s1]);
 }
 
 #[test]
@@ -145,7 +164,7 @@ fn closed_owner_takes_its_sessions_with_it() {
     assert_eq!(r.len(), 2);
     assert_eq!(r[0]["method"], "Target.detachedFromTarget");
     assert_eq!(r[0]["params"]["sessionId"], json!(b1));
-    assert_eq!(*b.closed.lock().unwrap(), [b1.clone(), s1.clone()]);
+    assert_eq!(closed(&b), [b1.clone(), s1.clone()]);
     assert!(c.on_event(&ev).is_empty());
     // живая цель: `Created` исчезнувшей соединение пропускает и без снятых флагов
     assert!(c.on_event(&TargetEvent::Created(target("A"))).is_empty());
@@ -379,6 +398,68 @@ async fn attached_state_is_shared_between_connections() {
         expect(&mut two, &[(CHANGED, Some(true)), ("Target.attachedToTarget", Some(true)), ("ответ", None)]).await;
         send(&mut two, json!({"id": 4, "method": "Target.closeTarget", "params": {"targetId": "A"}})).await;
         expect(&mut two, &[("ответ", None), (CHANGED, Some(false)), ("Target.detachedFromTarget", None), ("Target.targetDestroyed", None)]).await;
+    })
+    .await
+    .expect("тест завис");
+}
+
+/// `autoAttach: false` отсоединяет сессии, присоединённые этой командой, раньше ответа; `attachToTarget` — остаётся
+/// (`TargetHandler::SetAutoAttachInternal`, `target_handler.cc:899`).
+#[test]
+fn auto_attach_off_detaches_only_its_sessions() {
+    let (b, ..) = backend();
+    let mut c = Connection::new(Arc::new(cfg()), b.clone());
+    let auto = |id: i64, on: bool| json!({"id": id, "method": "Target.setAutoAttach", "params": {"autoAttach": on, "waitForDebuggerOnStart": on, "flatten": true}});
+    let r = call(&mut c, auto(1, true));
+    let own = r[0]["params"]["sessionId"].as_str().unwrap().to_string();
+    let by_hand = sid(&call(&mut c, json!({"id": 2, "method": "Target.attachToTarget", "params": {"targetId": "A", "flatten": true}})));
+    let r = call(&mut c, auto(3, false));
+    assert_eq!(r.iter().map(|m| seen(m).0).collect::<Vec<_>>(), ["Target.detachedFromTarget", "ответ"], "{r:?}");
+    assert_eq!(r[0]["params"]["sessionId"], json!(own));
+    assert_eq!(closed(&b), [own]);
+    assert!(call(&mut c, json!({"id": 4, "sessionId": by_hand, "method": "Page.getFrameTree"}))[0].get("result").is_some());
+    assert_eq!(call(&mut c, auto(5, false)).len(), 1);
+    // Снова включённое присоединяет цель заново.
+    call(&mut c, json!({"id": 6, "method": "Target.detachFromTarget", "params": {"sessionId": by_hand}}));
+    assert_eq!(call(&mut c, auto(7, true))[0]["method"], "Target.attachedToTarget");
+}
+
+/// `Hub::announce` ждёт соединение с `waitForDebuggerOnStart` — до присоединения его сессии, прочих не ждёт. Рабочий поток
+/// здесь один: пока тест не уступил его, соединение события не видело.
+#[tokio::test]
+async fn announcement_waits_only_for_pausing_connections() {
+    tokio::time::timeout(std::time::Duration::from_secs(60), async {
+        let (b, ..) = backend();
+        let (addr, hub) = start(b.clone()).await;
+        let mut s = connect(addr).await;
+        let log = || b.pauses.lock().unwrap().clone();
+        let announce = |id: &str| {
+            b.targets.lock().unwrap().push(target(id));
+            hub.announce(target(id), Arc::new(Told(b.pauses.clone())));
+        };
+        for (i, (on, wait)) in [(false, false), (true, false), (false, true)].into_iter().enumerate() {
+            reply(&mut s, json!({"id": i, "method": "Target.setAutoAttach", "params": {"autoAttach": on, "waitForDebuggerOnStart": wait, "flatten": true}})).await;
+            announce(&format!("N{i}"));
+            assert_eq!(log(), ["узнали"], "autoAttach {on}, wait {wait}");
+            b.pauses.lock().unwrap().clear();
+        }
+        reply(&mut s, json!({"id": 10, "method": "Target.setAutoAttach", "params": {"autoAttach": true, "waitForDebuggerOnStart": true, "flatten": true}})).await;
+        announce("P");
+        assert!(log().is_empty(), "{:?}", log());
+        loop {
+            let m = read_text(&mut s).await;
+            if m["method"] == "Target.attachedToTarget" && m["params"]["targetInfo"]["targetId"] == "P" {
+                assert_eq!(m["params"]["waitingForDebugger"], true, "{m}");
+                break;
+            }
+        }
+        assert_eq!(log(), ["пауза P", "узнали"]);
+        // Закрытого соединения не ждут.
+        drop(s);
+        announce("Q");
+        while log().last().is_none_or(|l| l != "узнали") || log().len() < 3 {
+            tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+        }
     })
     .await
     .expect("тест завис");

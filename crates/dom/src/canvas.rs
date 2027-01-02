@@ -1,6 +1,6 @@
 //! HTML «The canvas element» (§4.12.5): контекст 2D и его объекты (Blink
 //! `HTMLCanvasElement`, `CanvasRenderingContext2D`, `Canvas2DRecorderContext`, `CanvasPath`,
-//! `ImageData`, `TextMetrics`, `CanvasGradient`, `Path2D`). Растр — `untra_gfx::Canvas2D`
+//! `ImageData`, `TextMetrics`, `CanvasGradient`, `CanvasPattern`, `Path2D`). Растр — `untra_gfx::Canvas2D`
 //! (ADR 069): он не `Send`, поэтому живёт в реестре потока страницы, а объект GC держит
 //! только номер (освобождение — при сборке объекта или смене размера).
 
@@ -16,7 +16,7 @@ use crate::node::{Node, dom_err};
 use crate::offscreen_canvas::{Host, HostSlot};
 use untra_bindings::{
     CanvasContextCreationAttributesModule, CanvasDirection, CanvasFillRule, CanvasFontKerning, CanvasFontStretch,
-    CanvasFontVariantCaps, CanvasGradientMethods, CanvasToneMapping, CanvasToneMappingMode, CanvasWillReadFrequently, CanvasRenderingContext2DMethods, CanvasRenderingContext2DSettings,
+    CanvasFontVariantCaps, CanvasGradientMethods, CanvasPatternMethods, CanvasToneMapping, CanvasToneMappingMode, CanvasWillReadFrequently, CanvasRenderingContext2DMethods, CanvasRenderingContext2DSettings,
     CanvasTextAlign, CanvasTextBaseline, CanvasTextRendering, DOMMatrix2DInit, DOMMatrixInit,
     DOMPointInitOrUnrestrictedDouble, Float16ArrayOrFloat32ArrayOrUint8ClampedArray, ImageDataMethods,
     ImageDataPixelFormat, ImageDataSettings, ImageSmoothingQuality, Path2DMethods, Path2DOrString, Platform,
@@ -83,11 +83,12 @@ fn with_bitmap<R>(id: u64, f: impl FnOnce(&mut gfx::Canvas2D) -> R) -> Option<R>
 // ---- состояние контекста ----
 
 /// `fillStyle`/`strokeStyle`: цвет (с исходными 8-битными компонентами для сериализации)
-/// или градиент по номеру (объект — в `Context2D::grads`).
+/// или градиент и узор по номеру (объекты — в `Context2D::grads` и `Context2D::patterns`).
 #[derive(Clone)]
 enum Paint {
     Color([u8; 3], f32),
     Gradient(u64),
+    Pattern(u64),
 }
 
 /// `CanvasRenderingContext2DState`: зеркало состояния растра для геттеров.
@@ -170,6 +171,8 @@ pub struct Context2D {
     host: HostSlot,
     /// Градиенты, на которые ссылаются состояние и стек `save()`.
     grads: MemberVec<CanvasGradient>,
+    /// Узоры, на которые ссылаются состояние и стек `save()`.
+    patterns: MemberVec<CanvasPattern>,
     #[no_trace]
     bitmap: GcCell<Option<Arc<BitmapId>>>,
     #[no_trace]
@@ -277,6 +280,7 @@ impl Context2D {
                 wrapper: WrapperSlot::new(),
                 host: HostSlot::empty_for(host),
                 grads: MemberVec::new(),
+                patterns: MemberVec::new(),
                 bitmap: GcCell::new(new_bitmap(w, h, raster)),
                 inner: GcCell::new(Inner::default()),
                 attrs: GcCell::new(attrs),
@@ -368,6 +372,25 @@ impl Context2D {
         }
     }
 
+    /// `IsAccelerated` растра.
+    pub(crate) fn is_accelerated(&self, cx: &mut Scope<'_, '_>) -> bool {
+        self.gfx(cx, |c| c.is_accelerated()).unwrap_or(false)
+    }
+
+    /// `fillRect` узором, картинка которого не на GPU, отключает ускорение холста до рисования
+    /// (`kLargePatternDrawnToGPU`, canvas_2d_recorder_context.cc:1741); у `OffscreenCanvas` — нет.
+    fn pattern_fallback(&self, cx: &mut Scope<'_, '_>) {
+        let Paint::Pattern(id) = self.st(cx, |s| s.fill.clone()) else { return };
+        if self.host.is_offscreen() || self.pattern(cx, id).is_none_or(|p| p.accelerated) {
+            return;
+        }
+        self.ensure_backing(cx);
+        if self.is_accelerated(cx) {
+            self.gfx(cx, gfx::Canvas2D::disable_acceleration);
+            self.readback.with(cx, |r| r.gpu_hint = false);
+        }
+    }
+
     /// Blink `CanvasRenderingContextHost::OriginClean`.
     pub(crate) fn origin_clean(&self, cx: &mut Scope<'_, '_>) -> bool {
         self.origin_clean.get(cx)
@@ -403,20 +426,28 @@ impl Context2D {
         while !self.grads.is_empty(cx) {
             self.grads.remove(cx, 0);
         }
+        while !self.patterns.is_empty(cx) {
+            self.patterns.remove(cx, 0);
+        }
+        self.drew(cx);
     }
 
     fn gradient<'s>(&self, cx: &mut Scope<'s, '_>, id: u64) -> Option<Gc<'s, CanvasGradient>> {
         (0..self.grads.len(cx)).filter_map(|i| self.grads.get(cx, i)).find(|g| g.id == id)
     }
 
-    /// Убирает из `grads` градиенты, на которые больше нет ссылок.
+    fn pattern<'s>(&self, cx: &mut Scope<'s, '_>, id: u64) -> Option<Gc<'s, CanvasPattern>> {
+        (0..self.patterns.len(cx)).filter_map(|i| self.patterns.get(cx, i)).find(|p| p.id == id)
+    }
+
+    /// Убирает из `grads` и `patterns` объекты, на которые больше нет ссылок.
     fn prune(&self, cx: &mut Scope<'_, '_>) {
         let used: Vec<u64> = self.inner.with(cx, |i| {
             std::iter::once(&i.st)
                 .chain(i.stack.iter())
                 .flat_map(|s| [&s.fill, &s.stroke])
                 .filter_map(|p| match p {
-                    Paint::Gradient(id) => Some(*id),
+                    Paint::Gradient(id) | Paint::Pattern(id) => Some(*id),
                     Paint::Color(..) => None,
                 })
                 .collect()
@@ -428,9 +459,18 @@ impl Context2D {
                 self.grads.remove(cx, i);
             }
         }
+        let mut i = self.patterns.len(cx);
+        while i > 0 {
+            i -= 1;
+            if self.patterns.get(cx, i).is_some_and(|p| !used.contains(&p.id)) {
+                self.patterns.remove(cx, i);
+            }
+        }
     }
 
-    /// Стиль растра из состояния (стопы градиента — на момент рисования, как у Blink).
+    /// Стиль растра из состояния: стопы градиента, матрица узора и сглаживание — на момент рисования
+    /// (`CanvasStyle::ApplyToFlags`, canvas_style.cc:147; `UpdateFilterQuality`,
+    /// canvas_rendering_context_2d_state.cc:799).
     fn style_of(&self, cx: &mut Scope<'_, '_>, p: &Paint) -> gfx::Style {
         match p {
             Paint::Color(rgb, a) => gfx::Style::Color(gfx::Color::rgba(rgb[0], rgb[1], rgb[2], *a)),
@@ -438,6 +478,29 @@ impl Context2D {
                 Some(g) => gfx::Style::Gradient(g.data.get(cx)),
                 None => gfx::Style::Color(gfx::Color::BLACK),
             },
+            Paint::Pattern(id) => match self.pattern(cx, *id) {
+                Some(p) => {
+                    let filter = self.st(cx, |s| match s.quality {
+                        _ if !s.smoothing => gfx::Filter::Nearest,
+                        ImageSmoothingQuality::Low => gfx::Filter::Low,
+                        ImageSmoothingQuality::Medium => gfx::Filter::Medium,
+                        ImageSmoothingQuality::High => gfx::Filter::High,
+                    });
+                    // Blink `AffineTransform::ToSkMatrix` (affine_transform.h:198): `ClampToWithNaNTo0<float>` —
+                    // `NaN` — 0, бесконечность — предел `f32`.
+                    let float = |v: f64| if v.is_nan() { 0.0 } else { v.clamp(f64::from(f32::MIN), f64::from(f32::MAX)) as f32 };
+                    let matrix = p.matrix.get(cx).map(float);
+                    gfx::Style::Pattern(gfx::Pattern { image: p.image.clone(), repeat: p.repeat, matrix, filter })
+                }
+                None => gfx::Style::Color(gfx::Color::BLACK),
+            },
+        }
+    }
+
+    /// Растр холста страницы изменился.
+    fn drew(&self, cx: &mut Scope<'_, '_>) {
+        if let Host::Element(el) = self.host(cx) {
+            crate::frame_view::canvas_changed(cx, el);
         }
     }
 
@@ -451,6 +514,7 @@ impl Context2D {
             c.set_stroke_style(stroke);
             f(c);
         });
+        self.drew(cx);
     }
 
     /// Команда текущего пути: в растр и в запись (при необратимой матрице Blink путь не
@@ -522,6 +586,16 @@ impl Context2D {
                 self.grads.push(cx, g);
             }
             Paint::Gradient(g.id)
+        } else if let Some(p) = value.downcast::<CanvasPattern>(cx) {
+            // Чужая картинка пачкает холст уже при присвоении (`origin_tainted_by_content_`,
+            // canvas_2d_recorder_context.cc:963, 1083).
+            if !p.origin_clean {
+                self.origin_clean.set(cx, false);
+            }
+            if self.pattern(cx, p.id).is_none() {
+                self.patterns.push(cx, p);
+            }
+            Paint::Pattern(p.id)
         } else {
             let text = value.to_string(cx).map_err(|e| Error::value(cx, e))?;
             match self.parse_color(cx, &text) {
@@ -573,6 +647,10 @@ impl Context2D {
                 Some(g) => untra_js::to_js(cx, g).into(),
                 None => JsValue::string(cx, "#000000"),
             },
+            Paint::Pattern(id) => match this.pattern(cx, id) {
+                Some(p) => untra_js::to_js(cx, p).into(),
+                None => JsValue::string(cx, "#000000"),
+            },
         }
     }
 
@@ -621,6 +699,7 @@ impl Context2D {
                 c.draw_text_pieces(font, pieces, &text, x, y, layout, max, stroke);
             });
         });
+        self.drew(cx);
     }
 
     /// `textAlign`, `textBaseline` и `direction` состояния для `gfx` (`DrawTextInternal`, `measureText`).
@@ -1176,6 +1255,42 @@ impl CanvasRenderingContext2DMethods<Dom> for Context2D {
         let [angle, x, y] = [angle, x, y].map(|v| v as f32);
         CanvasGradient::new(cx, gfx::GradientKind::Conic { angle, x, y })
     }
+    /// Blink `Canvas2DRecorderContext::createPattern` (canvas_2d_recorder_context.cc:2433): вид
+    /// источника, повтор, картинка.
+    fn create_pattern<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, image: CanvasImageSource<'s>, repetition: String) -> Fallible<Option<Gc<'s, CanvasPattern>>> {
+        check_source(cx, &image)?;
+        let repeat = match repetition.as_str() {
+            "" | "repeat" => gfx::Repeat::Both,
+            "no-repeat" => gfx::Repeat::None,
+            "repeat-x" => gfx::Repeat::X,
+            "repeat-y" => gfx::Repeat::Y,
+            other => {
+                let m = format!("The provided type ('{other}') is not one of 'repeat', 'no-repeat', 'repeat-x', or 'repeat-y'.");
+                return Err(dom_err("SyntaxError", m));
+            }
+        };
+        let default = this.host.get(cx).size(cx);
+        // `Pattern::IsTextureBacked`: снимок ускоренного холста 2D или живого контекста WebGL. Снимок WebGL —
+        // текстура при композиции на GPU (`GetSharedImageResourceProvider`, webgl_rendering_context_base.cc:2206),
+        // без неё не ускорен и сам холст 2D (`CreateBacking`, canvas_rendering_context_2d.cc:1081): отката нет в
+        // обоих случаях. Потерянный контекст — прозрачная картинка CPU (html_canvas_element.cc:2002).
+        let webgl = match &image {
+            CanvasImageSource::HTMLCanvasElement(el) => el.rare(cx).and_then(|r| r.webgl_context.get(cx)),
+            _ => None,
+        };
+        let accelerated = if let Some(g) = webgl {
+            !<crate::webgl::GlObject as untra_bindings::WebGLRenderingContextMethods<Dom>>::is_context_lost(g, cx)
+        } else {
+            match &image {
+                CanvasImageSource::HTMLCanvasElement(el) => el.rare(cx).and_then(|r| r.canvas_context.get(cx)),
+                CanvasImageSource::OffscreenCanvas(c) => crate::offscreen_canvas::context_2d(cx, c),
+                _ => None,
+            }
+            .is_some_and(|c| c.is_accelerated(cx))
+        };
+        let Some((image, origin_clean)) = pattern_image(cx, image, default)? else { return Ok(None) };
+        Ok(Some(CanvasPattern::new(cx, image, repeat, origin_clean, accelerated)))
+    }
     fn shadow_offset_x<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>) -> f64 {
         this.st(cx, |s| s.shadow[0])
     }
@@ -1213,6 +1328,7 @@ impl CanvasRenderingContext2DMethods<Dom> for Context2D {
         if finite(&[x, y, w, h]) {
             this.ensure_backing(cx);
             this.gfx(cx, |c| c.clear_rect(x as f32, y as f32, w as f32, h as f32));
+            this.drew(cx);
         }
     }
     fn draw_image<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, image: CanvasImageSource<'s>, x: f64, y: f64) -> Fallible<()> {
@@ -1237,12 +1353,15 @@ impl CanvasRenderingContext2DMethods<Dom> for Context2D {
         this.draw_source(cx, image, |_, _| ([sx, sy, sw, sh], [dx, dy, dw, dh]))
     }
     fn fill_rect<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, x: f64, y: f64, w: f64, h: f64) {
-        if finite(&[x, y, w, h]) {
+        // `ValidateRectForCanvas` (canvas_rendering_context.h:398): нулевой прямоугольник не рисуется
+        // и ускорение не отключает.
+        if finite(&[x, y, w, h]) && (w != 0.0 || h != 0.0) {
+            this.pattern_fallback(cx);
             this.draw(cx, |c| c.fill_rect(x as f32, y as f32, w as f32, h as f32));
         }
     }
     fn stroke_rect<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, x: f64, y: f64, w: f64, h: f64) {
-        if finite(&[x, y, w, h]) {
+        if finite(&[x, y, w, h]) && (w != 0.0 || h != 0.0) {
             this.draw(cx, |c| c.stroke_rect(x as f32, y as f32, w as f32, h as f32));
         }
     }
@@ -1256,6 +1375,7 @@ impl CanvasRenderingContext2DMethods<Dom> for Context2D {
     fn fill_2<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, path: Gc<'s, Path2D>, r: Option<CanvasFillRule>) {
         this.ensure_backing(cx);
         this.with_path(cx, &path, |c| c.fill(rule(r)));
+        this.drew(cx);
     }
     fn stroke<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>) {
         this.draw(cx, |c| c.stroke());
@@ -1263,6 +1383,7 @@ impl CanvasRenderingContext2DMethods<Dom> for Context2D {
     fn stroke_2<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, path: Gc<'s, Path2D>) {
         this.ensure_backing(cx);
         this.with_path(cx, &path, |c| c.stroke());
+        this.drew(cx);
     }
     fn clip<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, r: Option<CanvasFillRule>) {
         this.ensure_backing(cx);
@@ -1427,6 +1548,7 @@ impl CanvasRenderingContext2DMethods<Dom> for Context2D {
         let (tx, ty) = (i64::from(dx) + x0, i64::from(dy) + y0);
         let clamp = |v: i64| v.clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32;
         this.gfx(cx, |c| c.put_image_data(&px, clamp(tx), clamp(ty)));
+        this.drew(cx);
         Ok(())
     }
     fn font<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>) -> String {
@@ -1542,42 +1664,27 @@ fn parse_spacing(text: &str, platform: Platform) -> Option<String> {
     }
 }
 
-/// Geometry «validate and fixup (2D)» для `DOMMatrix2DInit`/`DOMMatrixInit`.
+/// Blink `DOMMatrixReadOnly::fromMatrix2D` (Geometry «validate and fixup (2D)»).
 fn matrix_2d(m: &DOMMatrix2DInit) -> Fallible<Matrix> {
-    let pick = |a: Option<f64>, m: Option<f64>, name: &str, def: f64| -> Fallible<f64> {
-        match (a, m) {
-            (Some(a), Some(m)) if !(a == m || (a.is_nan() && m.is_nan())) => Err(Error::Type(format!(
-                "Failed to read the '{}' property from 'DOMMatrix2DInit': The '{name}' property should equal the 'm{}' property.",
-                name, matrix_m(name)
-            ))),
-            (Some(a), _) => Ok(a),
-            (None, Some(m)) => Ok(m),
-            (None, None) => Ok(def),
+    let pick = |a: Option<f64>, m: Option<f64>, def: f64| match (a, m) {
+        (Some(a), Some(m)) if !(a == m || (a.is_nan() && m.is_nan())) => {
+            Err(Error::Type("Property mismatch on matrix initialization.".into()))
         }
+        _ => Ok(m.or(a).unwrap_or(def)),
     };
     Ok([
-        pick(m.a, m.m11, "a", 1.0)?,
-        pick(m.b, m.m12, "b", 0.0)?,
-        pick(m.c, m.m21, "c", 0.0)?,
-        pick(m.d, m.m22, "d", 1.0)?,
-        pick(m.e, m.m41, "e", 0.0)?,
-        pick(m.f, m.m42, "f", 0.0)?,
+        pick(m.a, m.m11, 1.0)?,
+        pick(m.b, m.m12, 0.0)?,
+        pick(m.c, m.m21, 0.0)?,
+        pick(m.d, m.m22, 1.0)?,
+        pick(m.e, m.m41, 0.0)?,
+        pick(m.f, m.m42, 0.0)?,
     ])
-}
-
-fn matrix_m(name: &str) -> &'static str {
-    match name {
-        "a" => "11",
-        "b" => "12",
-        "c" => "21",
-        "d" => "22",
-        "e" => "41",
-        _ => "42",
-    }
 }
 
 // ---- CanvasGradient ----
 
+/// Номера градиентов и узоров — общие.
 static NEXT_GRADIENT: AtomicU64 = AtomicU64::new(1);
 
 #[derive(Trace)]
@@ -1629,6 +1736,52 @@ impl CanvasGradientMethods<Dom> for CanvasGradient {
             }
         };
         this.data.with(cx, |g| g.stops.push((offset as f32, c)));
+        Ok(())
+    }
+}
+
+// ---- CanvasPattern ----
+
+/// Blink `CanvasPattern` (canvas_pattern.cc): картинка снята при создании.
+#[derive(Trace)]
+pub struct CanvasPattern {
+    wrapper: WrapperSlot,
+    #[no_trace]
+    id: u64,
+    /// `None` — прозрачный узор.
+    #[no_trace]
+    image: Option<gfx::BitmapImage>,
+    #[no_trace]
+    repeat: gfx::Repeat,
+    #[no_trace]
+    origin_clean: bool,
+    /// Картинка на GPU (`Pattern::IsTextureBacked`).
+    #[no_trace]
+    accelerated: bool,
+    #[no_trace]
+    matrix: GcCell<Matrix>,
+}
+
+impl Wrappable for CanvasPattern {
+    fn wrapper_slot(&self) -> &WrapperSlot {
+        &self.wrapper
+    }
+    fn interface_name(&self) -> &'static str {
+        "CanvasPattern"
+    }
+}
+
+impl CanvasPattern {
+    fn new<'s>(cx: &mut Scope<'s, '_>, image: Option<gfx::BitmapImage>, repeat: gfx::Repeat, origin_clean: bool, accelerated: bool) -> Gc<'s, CanvasPattern> {
+        let id = NEXT_GRADIENT.fetch_add(1, Ordering::Relaxed);
+        Gc::new(cx, CanvasPattern { wrapper: WrapperSlot::new(), id, image, repeat, origin_clean, accelerated, matrix: GcCell::new(IDENTITY) })
+    }
+}
+
+impl CanvasPatternMethods<Dom> for CanvasPattern {
+    fn set_transform<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, transform: DOMMatrix2DInit) -> Fallible<()> {
+        let m = matrix_2d(&transform)?;
+        this.matrix.set(cx, m);
         Ok(())
     }
 }
@@ -2063,7 +2216,12 @@ impl Context2D {
     /// Часть `s` растра в прямоугольник `d`: узор без повтора под матрицей «исходник → приёмник».
     fn draw_pixels(&self, cx: &mut Scope<'_, '_>, img: &Arc<gfx::Pixels>, s: [f64; 4], d: [f64; 4]) {
         let (kx, ky) = (d[2] / s[2], d[3] / s[3]);
-        let pattern = gfx::Style::Pattern(gfx::Pattern { image: (**img).clone(), repeat: gfx::Repeat::None });
+        let pattern = gfx::Style::Pattern(gfx::Pattern {
+            image: gfx::BitmapImage::from_pixels(img, false),
+            repeat: gfx::Repeat::None,
+            matrix: IDENTITY.map(|v| v as f32),
+            filter: gfx::Filter::Nearest,
+        });
         self.draw(cx, |c| {
             c.save();
             c.translate(d[0] as f32, d[1] as f32);
@@ -2155,6 +2313,56 @@ fn element_image<'s>(cx: &mut Scope<'s, '_>, img: Gc<'s, Node>, default: (u32, u
     Ok(Some(SourceImage { px: src.pixels(rw, rh).map(Arc::new), size: Some((w, h)), fitted: true, origin_clean }))
 }
 
+/// Картинка узора и отметка её источника, прошедшего [`check_source`]: внешнее `None` — `createPattern`
+/// отдаёт `null`, внутреннее — прозрачный узор (Blink `kInvalidSourceImageStatus`: пустой `BitmapImage`).
+/// `default` — размер холста, умолчание для SVG без собственных размеров.
+fn pattern_image<'s>(cx: &mut Scope<'s, '_>, src: CanvasImageSource<'s>, default: (u32, u32)) -> Fallible<Option<(Option<gfx::BitmapImage>, bool)>> {
+    use crate::image_size::{Content, ImageSize};
+    let (px, premultiplied, origin_clean) = match src {
+        CanvasImageSource::HTMLCanvasElement(el) => (crate::bitmap::canvas_frame(cx, el), true, origin_clean(cx, el)),
+        CanvasImageSource::ImageBitmap(b) => (b.image(cx), b.premultiplied(), b.origin_clean()),
+        CanvasImageSource::OffscreenCanvas(c) => {
+            if !crate::offscreen_canvas::has_context(cx, &c) {
+                return Ok(Some((None, true)));
+            }
+            (crate::offscreen_canvas::source_image(cx, &c), true, crate::offscreen_canvas::origin_clean(cx, &c))
+        }
+        CanvasImageSource::HTMLImageElement(img) => {
+            if !crate::image_size::image_complete(cx, img) {
+                return Ok(None);
+            }
+            let size = match crate::image_size::content_of(cx, img) {
+                Content::Empty | Content::Pending => return Ok(None),
+                Content::Error => return Err(dom_err("InvalidStateError", "Source image is in the 'broken' state.")),
+                Content::Loaded(size) => size,
+            };
+            let Some(src) = crate::paint_images::element_source(cx, img) else { return Ok(None) };
+            let image = match size {
+                // AVIF не декодируется (долг SPEC).
+                None => None,
+                Some(ImageSize::Raster { width, height }) => {
+                    if width == 0 || height == 0 {
+                        return Ok(None);
+                    }
+                    src.raster()
+                }
+                Some(ImageSize::Svg(n)) => {
+                    let (w, h) = crate::image_size::concrete_object_size(n, (default.0 as f32, default.1 as f32));
+                    let (w, h) = (w.round() as u32, h.round() as u32);
+                    if w == 0 || h == 0 {
+                        return Ok(None);
+                    }
+                    src.pixels(w, h).and_then(|px| gfx::BitmapImage::from_pixels(&px, true))
+                }
+            };
+            return Ok(Some((image, src.origin_clean || src.data)));
+        }
+        // Кадров `video` и `CSSImageValue` в dom нет (долг SPEC): картинки нет.
+        _ => return Ok(Some((None, true))),
+    };
+    Ok(px.map(|px| (gfx::BitmapImage::from_pixels(&px, premultiplied), origin_clean)))
+}
+
 // ---- TextMetrics ----
 
 /// `TextMetrics`: все значения `gfx::Font::measure_text` (без шрифта — нули).
@@ -2210,11 +2418,12 @@ impl TextMetricsMethods<Dom> for TextMetrics {
 // ---- HTMLCanvasElement ----
 
 impl untra_bindings::HTMLCanvasElementMethods<Dom> for Node {
-    fn get_context<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, id: String, attrs: CanvasContextCreationAttributesModule) -> Fallible<Option<untra_bindings::CanvasRenderingContext2DOrImageBitmapRenderingContextOrWebGL2RenderingContextOrWebGLRenderingContext<'s, Dom>>> {
+    fn get_context<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, id: String, attrs: CanvasContextCreationAttributesModule) -> Fallible<Option<untra_bindings::CanvasRenderingContext2DOrGPUCanvasContextOrImageBitmapRenderingContextOrWebGL2RenderingContextOrWebGLRenderingContext<'s, Dom>>> {
         let existing = this.rare(cx).and_then(|r| r.canvas_context.get(cx));
         let bitmap = this.rare(cx).and_then(|r| r.bitmap_context.get(cx));
         let webgl = this.rare(cx).and_then(|r| r.webgl_context.get(cx));
-        type Ctx<'s> = untra_bindings::CanvasRenderingContext2DOrImageBitmapRenderingContextOrWebGL2RenderingContextOrWebGLRenderingContext<'s, Dom>;
+        type Ctx<'s> = untra_bindings::CanvasRenderingContext2DOrGPUCanvasContextOrImageBitmapRenderingContextOrWebGL2RenderingContextOrWebGLRenderingContext<'s, Dom>;
+        if let Some(c) = crate::webgpu_canvas::element_context(cx, this, &id) { return Ok(c.map(Ctx::GPUCanvasContext)) }
         let version = match id.as_str() {
             "webgl" | "experimental-webgl" => Some(untra_webgl::Version::WebGl1),
             "webgl2" => Some(untra_webgl::Version::WebGl2),
@@ -2260,7 +2469,6 @@ impl untra_bindings::HTMLCanvasElementMethods<Dom> for Node {
             return Ok(Some(Ctx::ImageBitmapRenderingContext(c)));
         }
         if id != "2d" || bitmap.is_some() {
-            // `webgpu` — долг SPEC.
             return Ok(None);
         }
         if let Some(c) = existing {

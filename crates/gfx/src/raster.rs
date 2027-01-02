@@ -221,6 +221,17 @@ impl Pixels {
         debug_assert_eq!(data.len(), width as usize * height as usize * 4);
         Pixels { width, height, data }
     }
+    /// Часть изображения; `None` — пустая или выходит за края.
+    pub fn part(&self, r: crate::IntRect) -> Option<Pixels> {
+        let int = |v: i32| usize::try_from(v).ok();
+        let (x, y, w, h) = (int(r.x)?, int(r.y)?, int(r.w)?, int(r.h)?);
+        let row = self.width as usize * 4;
+        if w == 0 || h == 0 || x + w > self.width as usize || y + h > self.height as usize {
+            return None;
+        }
+        let data = self.data.chunks_exact(row).skip(y).take(h).flat_map(|line| &line[x * 4..(x + w) * 4]).copied().collect();
+        Some(Pixels::from_parts(w as u32, h as u32, data))
+    }
     pub fn width(&self) -> u32 {
         self.width
     }
@@ -253,9 +264,9 @@ pub enum RasterError {
     Unbalanced,
     /// Skia не создала поверхность или не отдала пиксели.
     Surface,
-    /// Качество JPEG больше `MAX_JPEG_QUALITY`.
+    /// Качество JPEG больше `MAX_JPEG_QUALITY` или WebP больше `MAX_WEBP_QUALITY`.
     BadQuality,
-    /// Кодировщик PNG/JPEG вернул ошибку.
+    /// Кодировщик PNG, JPEG или WebP вернул ошибку.
     Encode,
 }
 

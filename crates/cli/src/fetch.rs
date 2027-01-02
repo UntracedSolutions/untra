@@ -765,9 +765,6 @@ fn dump_bytes(d: &Doc, kind: Dump) -> Result<Vec<u8>, String> {
 /// Profile, CA and timeout of the run.
 fn setup(a: &Args) -> Result<Setup, String> {
     let read = |p: &PathBuf| std::fs::read(p).map_err(|e| format!("{}: {e}", p.display()));
-    if a.shot.as_ref().is_some_and(|s| s.format == ShotFormat::Webp) {
-        return Err("--screenshot: webp encoding is not supported by this engine (use png or jpeg)".into());
-    }
     Ok(Setup {
         profile: a.profile.load()?.0,
         ca_pem: a.ca_file.as_ref().map(read).transpose()?,

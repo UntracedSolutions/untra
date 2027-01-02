@@ -1,7 +1,7 @@
 //! Выход CDP: сырой клиент веб-сокета без Playwright, чтобы видеть сами сообщения.
 
 use std::collections::{BTreeMap, HashMap};
-use std::io::{BufReader, Write};
+use std::io::{self, BufReader, Read, Write};
 use std::net::TcpStream;
 use std::path::Path;
 use std::process::{Child, Command, Stdio};
@@ -13,6 +13,7 @@ use serde_json::{Value, json};
 use crate::collect::chrome_libs;
 use crate::proxyleak::traps::read_head;
 use crate::sites::b64_decode;
+use crate::winexe::{self, BRIDGE_START, Bridge};
 
 use super::check::{Entry, Got, Seen, Source, miss};
 use super::truth::{Frame, Headers, kind_name, read_frame, write_frame};
@@ -127,9 +128,11 @@ fn endpoint(
 pub fn start_untra(bin: &Path, args: &[String], dir: &Path) -> Result<(Kid, Cdp), String> {
     let ready = dir.join("cdp-ready.json");
     let _ = std::fs::remove_file(&ready);
+    let foreign = winexe::foreign_exe(bin);
+    let ready_arg = winexe::native_path(&ready, foreign)?;
     let mut c = Command::new(bin);
     c.args(["cdp", "--port", "0", "--ready-file"])
-        .arg(&ready)
+        .arg(ready_arg)
         .args(args)
         .env_remove("UNTRA_PROFILE");
     let mut kid = quiet(&mut c)?;
@@ -141,6 +144,10 @@ pub fn start_untra(bin: &Path, args: &[String], dir: &Path) -> Result<(Kid, Cdp)
             format!("/{}", ws.splitn(4, '/').nth(3)?),
         ))
     })?;
+    // порт программы Windows из WSL виден только в сети mirrored
+    if foreign && !matches!(winexe::windows_loopback_reachable(), Ok(true)) {
+        return Ok((kid, Cdp::bridged(port, &path)?));
+    }
     Ok((kid, Cdp::connect(port, &path)?))
 }
 
@@ -218,8 +225,51 @@ enum Ask {
     Post(String),
 }
 
+/// Сторона записи соединения с сервером CDP.
+enum Wire {
+    Tcp(TcpStream),
+    Bridge(Bridge),
+}
+
+impl Wire {
+    /// Ошибка с причиной, которую назвал мост: его отказ не должен выглядеть отказом программы.
+    fn because(&mut self, e: String) -> String {
+        match self {
+            Wire::Bridge(b) => match b.why() {
+                Some(why) => format!("{e}; мост Windows: {why}"),
+                None => e,
+            },
+            Wire::Tcp(_) => e,
+        }
+    }
+
+    /// Истёкший срок с состоянием моста.
+    fn late(&mut self, e: String) -> String {
+        match self {
+            Wire::Bridge(b) => format!("{e}; мост Windows: {}", b.state()),
+            Wire::Tcp(_) => e,
+        }
+    }
+}
+
+impl Write for Wire {
+    fn write(&mut self, b: &[u8]) -> io::Result<usize> {
+        match self {
+            Wire::Tcp(t) => t.write(b),
+            Wire::Bridge(t) => t.write(b),
+        }
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        match self {
+            Wire::Tcp(t) => t.flush(),
+            Wire::Bridge(t) => t.flush(),
+        }
+    }
+}
+
 pub struct Cdp {
-    tcp: TcpStream,
+    wire: Wire,
     rx: Receiver<Value>,
     id: u64,
     asks: HashMap<u64, Ask>,
@@ -233,23 +283,33 @@ pub struct Cdp {
 
 impl Cdp {
     fn connect(port: u16, path: &str) -> Result<Cdp, String> {
-        let e = |e: std::io::Error| format!("CDP: {e}");
-        let mut tcp = TcpStream::connect(("127.0.0.1", port)).map_err(e)?;
+        let e = |e: io::Error| format!("CDP: {e}");
+        let tcp = TcpStream::connect(("127.0.0.1", port)).map_err(e)?;
         tcp.set_nodelay(true).map_err(e)?;
-        tcp.write_all(
-            format!("GET {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n").as_bytes(),
-        )
-        .map_err(e)?;
-        let head = String::from_utf8_lossy(&read_head(&mut tcp).map_err(e)?).into_owned();
-        if !head.starts_with("HTTP/1.1 101") {
-            return Err(format!(
-                "CDP не открыл веб-сокет: {}",
-                head.lines().next().unwrap_or("")
-            ));
+        let input = tcp.try_clone().map_err(e)?;
+        Cdp::over(Wire::Tcp(tcp), input, port, path)
+    }
+
+    /// То же через процесс Windows.
+    fn bridged(port: u16, path: &str) -> Result<Cdp, String> {
+        let (bridge, output) = Bridge::open(port)?;
+        Cdp::over(Wire::Bridge(bridge), output, port, path)
+    }
+
+    fn over(mut wire: Wire, input: impl Read + Send + 'static, port: u16, path: &str) -> Result<Cdp, String> {
+        let hello = format!("GET {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n");
+        if let Err(e) = wire.write_all(hello.as_bytes()) {
+            return Err(wire.because(format!("CDP: {e}")));
         }
-        let mut r = BufReader::new(tcp.try_clone().map_err(e)?);
+        let (head_tx, head_rx) = channel();
         let (tx, rx) = channel();
         std::thread::spawn(move || {
+            let mut r = BufReader::new(input);
+            let head = read_head(&mut r);
+            let failed = head.is_err();
+            if head_tx.send(head).is_err() || failed {
+                return;
+            }
             let mut msg = Vec::new();
             while let Ok((fin, op, data)) = read_frame(&mut r) {
                 if op > 2 {
@@ -268,8 +328,20 @@ impl Cdp {
                 }
             }
         });
+        // мост сначала запускается: дольше этого не отвечает уже он сам или сервер
+        let head = match head_rx.recv_timeout(BRIDGE_START) {
+            Ok(Ok(head)) => String::from_utf8_lossy(&head).into_owned(),
+            Ok(Err(e)) => return Err(wire.because(format!("CDP: {e}"))),
+            Err(_) => return Err(wire.late(format!("CDP: нет ответа на рукопожатие {} с", BRIDGE_START.as_secs()))),
+        };
+        if !head.starts_with("HTTP/1.1 101") {
+            return Err(format!(
+                "CDP не открыл веб-сокет: {}",
+                head.lines().next().unwrap_or("")
+            ));
+        }
         Ok(Cdp {
-            tcp,
+            wire,
             rx,
             id: 0,
             asks: HashMap::new(),
@@ -286,8 +358,8 @@ impl Cdp {
         if !session.is_empty() {
             m["sessionId"] = json!(session);
         }
-        write_frame(&mut self.tcp, 1, m.to_string().as_bytes(), true)
-            .map_err(|e| format!("{method}: {e}"))?;
+        write_frame(&mut self.wire, 1, m.to_string().as_bytes(), true)
+            .map_err(|e| self.wire.because(format!("{method}: {e}")))?;
         Ok(self.id)
     }
 
@@ -299,10 +371,11 @@ impl Cdp {
             let m = match self.rx.recv_timeout(left) {
                 Ok(m) => m,
                 Err(RecvTimeoutError::Timeout) => {
-                    return Err(format!("{method}: нет ответа {} с", self.limit.as_secs()));
+                    let why = format!("{method}: нет ответа {} с", self.limit.as_secs());
+                    return Err(self.wire.late(why));
                 }
                 Err(RecvTimeoutError::Disconnected) => {
-                    return Err(format!("{method}: соединение закрыто"));
+                    return Err(self.wire.because(format!("{method}: соединение закрыто")));
                 }
             };
             if m["id"] == json!(id) {
@@ -322,7 +395,9 @@ impl Cdp {
             match self.rx.recv_timeout(Duration::from_millis(50)) {
                 Ok(m) => self.take(m)?,
                 Err(RecvTimeoutError::Timeout) => {}
-                Err(RecvTimeoutError::Disconnected) => return Err("CDP закрыл соединение".into()),
+                Err(RecvTimeoutError::Disconnected) => {
+                    return Err(self.wire.because("CDP закрыл соединение".into()));
+                }
             }
         }
         Ok(true)
@@ -562,6 +637,13 @@ impl Cdp {
                     &d["stackTrace"],
                 ));
             }
+            // сообщения других источников стенд не сверяет
+            "Log.entryAdded" if p["entry"]["source"] == "network" => {
+                let e = &p["entry"];
+                let s = |k: &str| e[k].as_str().unwrap_or("").to_string();
+                let got = entry(&s("level"), s("text"), Ok(e), &e["stackTrace"]);
+                self.console.push(got);
+            }
             _ => {}
         }
         Ok(())
@@ -760,7 +842,7 @@ pub fn late(path: &str, name: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::capture::check::{Rules, requests};
+    use crate::capture::check::{Rules, console, failed_loads, requests};
     use crate::capture::truth::{End, Truth};
 
     const RULES: Rules = Rules {
@@ -873,11 +955,11 @@ mod tests {
         ]
     }
 
-    /// Поля несовпадений после порчи событий.
-    fn after(spoil: impl FnOnce(&mut Vec<(&'static str, Value)>)) -> Vec<String> {
+    /// Слушающий сокет живёт вместе с клиентом: иначе его запросы уйдут в оборванное соединение.
+    fn client() -> (std::net::TcpListener, Cdp) {
         let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-        let mut b = Cdp {
-            tcp: TcpStream::connect(l.local_addr().unwrap()).unwrap(),
+        let b = Cdp {
+            wire: Wire::Tcp(TcpStream::connect(l.local_addr().unwrap()).unwrap()),
             rx: channel().1,
             id: 0,
             asks: HashMap::new(),
@@ -886,6 +968,12 @@ mod tests {
             collect: true,
             limit: CALL,
         };
+        (l, b)
+    }
+
+    /// Поля несовпадений после порчи событий.
+    fn after(spoil: impl FnOnce(&mut Vec<(&'static str, Value)>)) -> Vec<String> {
+        let (_l, mut b) = client();
         let mut all = events();
         spoil(&mut all);
         for (name, p) in all {
@@ -1014,6 +1102,88 @@ mod tests {
             ["ошибка"]
         );
         assert_eq!(after(|e| e[7].1["dataLength"] = json!(1)), ["размер тела"]);
+    }
+
+    /// Форма события — с записи Chrome 157 (отказ соединения); текст ответа 404 и адрес подставлены.
+    #[test]
+    fn failed_load_comes_from_the_log_event() {
+        let event = json!({"method": "Log.entryAdded", "params": {"entry": {
+            "source": "network", "level": "error",
+            "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+            "timestamp": 1797328987677.38, "url": "http://h/missing", "networkRequestId": "232313.50"
+        }}, "sessionId": "C511797AE6B14EF8DB123AF3C9BA54C8"});
+        let mut log = truth();
+        log.truncate(1);
+        (log[0].url, log[0].status) = ("http://h/missing".into(), Some(404));
+        let red = |events: &[Value]| {
+            let (_l, mut b) = client();
+            for e in events {
+                b.take(e.clone()).unwrap();
+            }
+            console(&[], &failed_loads(&log), &b.console, "http://h/con.js", true)
+                .into_iter()
+                .filter(|i| i.what != "порядок вызовов")
+                .flat_map(|i| i.misses)
+                .map(|m| m.field)
+                .collect::<Vec<_>>()
+        };
+        let spoil = |k: &str, v: Value| {
+            let mut e = event.clone();
+            e["params"]["entry"][k] = v;
+            red(&[e])
+        };
+        assert!(red(std::slice::from_ref(&event)).is_empty());
+        assert_eq!(red(&[]), ["запись"], "событие не пришло");
+        assert_eq!(red(&[event.clone(), event.clone()]), ["запись"], "лишняя");
+        assert_eq!(spoil("url", json!("http://h/other")), ["адрес"]);
+        assert_eq!(spoil("url", Value::Null), ["адрес"]);
+        assert_eq!(spoil("level", json!("warning")), ["вид"]);
+        assert_eq!(spoil("source", json!("other")), ["запись"]);
+    }
+
+    /// Порт 1 на 127.0.0.1 никто не слушает: отказ — ошибка с причиной моста, а не пропуск.
+    #[test]
+    fn refused_bridge_is_an_error() {
+        if Command::new("wslpath").args(["-w", "/"]).output().is_err() {
+            eprintln!("мост Windows: не проверено — не WSL");
+            return;
+        }
+        let why = Cdp::bridged(1, "/").err().expect("соединение не могло открыться");
+        assert!(why.starts_with("CDP: ") && why.contains("мост Windows: "), "{why}");
+    }
+
+    /// Мост-замена: открывает веб-сокет, дочитывает рукопожатие и выполняет `then`.
+    fn session(then: &str) -> Cdp {
+        let mut c = Command::new("sh");
+        c.arg("-c").arg(format!(
+            "printf 'HTTP/1.1 101 x\\r\\n\\r\\n'; while read -r l && [ ${{#l}} -gt 1 ]; do :; done; {then}"
+        ));
+        let (bridge, output) = Bridge::spawn(c).unwrap();
+        Cdp::over(Wire::Bridge(bridge), output, 1, "/").unwrap()
+    }
+
+    #[test]
+    fn bridge_lost_in_the_middle_is_a_named_error() {
+        // первый байт вызова дошёл — мост обрывается
+        let lost = |end: &str| {
+            let mut b = session(&format!("head -c 1 >/dev/null; {end}"));
+            let start = Instant::now();
+            let why = b.call("Browser.getVersion", json!({}), "").unwrap_err();
+            assert!(start.elapsed() < CALL / 2, "ждали срока вызова: {why}");
+            why
+        };
+        let why = lost("echo обрыв >&2; exit 1");
+        assert_eq!(why, "Browser.getVersion: соединение закрыто; мост Windows: обрыв");
+        let why = lost("exit 3");
+        assert!(why.contains("соединение закрыто; мост Windows: вышел: "), "{why}");
+    }
+
+    #[test]
+    fn expired_call_names_the_bridge_state() {
+        let mut b = session("cat >/dev/null");
+        b.limit = Duration::from_millis(200);
+        let why = b.call("Browser.getVersion", json!({}), "").unwrap_err();
+        assert!(why.contains("нет ответа") && why.ends_with("; мост Windows: работает"), "{why}");
     }
 
     #[test]

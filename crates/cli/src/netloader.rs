@@ -1231,6 +1231,7 @@ fn to_fetch_base(r: &Request) -> FetchRequest {
             // На редиректах сеть применяет политику заново.
             referrer_policy,
             async_or_defer: r.async_or_defer,
+            synchronous: r.synchronous,
             // Временно: `exempt_headers` net ещё не принимает (поле `Subresource` — за S); до этого они
             // идут заголовками автора, как раньше (preflight из-за них возможен только на переподключении).
             headers: r.headers.iter().chain(&r.exempt_headers).cloned().collect(),
@@ -2056,6 +2057,7 @@ pub(crate) mod tests {
             credentials: CredentialsMode::Omit,
             redirect: RedirectMode::Follow,
             async_or_defer: false,
+            synchronous: false,
             source: RequestSource::Fetch,
             use_cors_preflight: false,
             agent: None,
@@ -2108,6 +2110,7 @@ pub(crate) mod tests {
                 credentials: CredentialsMode::Include,
                 redirect: RedirectMode::Follow,
                 async_or_defer: false,
+                synchronous: false,
                 source: RequestSource::Fetch,
                 use_cors_preflight: false,
                 agent: None,
@@ -2189,6 +2192,7 @@ pub(crate) mod tests {
             credentials: CredentialsMode::Include,
             redirect: RedirectMode::Follow,
             async_or_defer: false,
+            synchronous: false,
             source: RequestSource::Fetch,
             use_cors_preflight: false,
             agent: None,

@@ -1,0 +1,80 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>s-webgpu</title>
+<pre id="o"></pre>
+<script src="cases.js"></script>
+<script>
+'use strict';
+// JSON со всеми исходами — в #o; готово, когда заголовок «done».
+const html = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
+async function canvases() {
+  const r = contextCases(html, 'html');
+  if (r) {
+    const [c, g] = r, blank = html(20, 10);
+    sync('html: toDataURL equals blank', () => [c.toDataURL() === blank.toDataURL(), c.toDataURL().length]);
+    sync('html: toDataURL jpeg', () => c.toDataURL('image/jpeg') === blank.toDataURL('image/jpeg'));
+    await new Promise((done) => c.toBlob((b) => { steps.push(['html: toBlob', b && [b.type, b.size]]); done(); }));
+    const px = (src) => { const d = html(20, 10).getContext('2d'); d.fillStyle = '#123456'; d.fillRect(0, 0, 20, 10); d.drawImage(src, 0, 0); return Array.from(d.getImageData(3, 3, 1, 1).data); };
+    sync('html: drawImage over #123456', () => px(c));
+    await settle('html: createImageBitmap', () => createImageBitmap(c));
+    sync('html: resize', () => { c.width = 30; return [c.toDataURL() === html(30, 10).toDataURL(), g === c.getContext('webgpu'), g.getConfiguration()]; });
+    sync('html: size 0', () => { c.width = 0; return c.toDataURL(); });
+    sync('html: transferControlToOffscreen', () => str(c.transferControlToOffscreen()));
+  }
+  const o = contextCases((w, h) => new OffscreenCanvas(w, h), 'offscreen');
+  if (o) {
+    const [c] = o;
+    sync('offscreen: transferToImageBitmap', () => colour(c.transferToImageBitmap()));
+    sync('offscreen: transferToImageBitmap again', () => colour(c.transferToImageBitmap()));
+    sync('offscreen: drawImage over #123456', () => { const d = html(20, 10).getContext('2d'); d.fillStyle = '#123456'; d.fillRect(0, 0, 20, 10); d.drawImage(c, 0, 0); return Array.from(d.getImageData(3, 3, 1, 1).data); });
+    await settle('offscreen: convertToBlob', () => c.convertToBlob());
+    sync('offscreen: size 0', () => { c.width = 0; return colour(c.transferToImageBitmap()); });
+  }
+}
+// Запасной путь страницы: WebGPU не дал устройства — WebGL на том же холсте.
+async function fallback() {
+  const log = [], c = html(8, 8);
+  try {
+    if (!navigator.gpu) throw new Error('no gpu');
+    const a = await navigator.gpu.requestAdapter(); log.push(a ? 'adapter' : 'no adapter');
+    if (!a) throw new Error('no adapter');
+    const d = await a.requestDevice(); log.push('device'); d.destroy();
+  } catch (e) {
+    log.push(`${e.name}: ${e.message}`);
+    const g = c.getContext('webgl2') || c.getContext('webgl'); log.push(str(g));
+    if (g) { g.clearColor(1, 0, 0, 1); g.clear(g.COLOR_BUFFER_BIT); const p = new Uint8Array(4); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, p); log.push(Array.from(p)); }
+  }
+  steps.push(['fallback', log]);
+}
+// Для съёмки снаружи: адаптер, процесс GPU которого завершат, и запросы у него.
+let held;
+async function hold() { held = await navigator.gpu.requestAdapter(); return !!held; }
+async function afterLoss() {
+  const before = steps.length, L = held.limits;
+  await settle('lost: requestDevice', () => held.requestDevice());
+  await settle('lost: limit over', () => held.requestDevice({ requiredLimits: { maxBindGroups: L.maxBindGroups + 1 } }));
+  await settle('lost: limit unknown', () => held.requestDevice({ requiredLimits: { nope: 1 } }));
+  await settle('lost: feature absent', () => held.requestDevice({ requiredFeatures: [FEATURES.find((f) => !held.features.has(f))] }));
+  const order = [], t = setTimeout(() => order.push('timeout 0'), 0);
+  const p = held.requestDevice().then(() => order.push('ok'), () => order.push('rejected'));
+  Promise.resolve().then(() => order.push('microtask')); order.push('sync end');
+  await p; await new Promise((d) => setTimeout(d, 20)); steps.push(['lost: order', order]);
+  const a = await settle('lost: requestAdapter', () => navigator.gpu.requestAdapter());
+  if (a) { const d = await settle('lost: new adapter device', () => a.requestDevice()); if (d) d.destroy(); }
+  return steps.slice(before);
+}
+let flight;
+async function inFlight() {
+  const a = await navigator.gpu.requestAdapter();
+  flight = Array.from({ length: 1 }, () => settle('in flight: requestDevice', () => a.requestDevice()));
+}
+(async () => {
+  let fatal, worker;
+  try {
+    interfaces(); await device(); await canvases(); await fallback();
+    worker = await new Promise((done) => { const w = new Worker('worker.js'); w.onmessage = (e) => done(e.data); w.onerror = (e) => done({ fatal: e.message }); setTimeout(() => done({ fatal: 'воркер молчит' }), 90000); });
+  } catch (e) { fatal = `${e && e.stack}`; }
+  document.getElementById('o').textContent = JSON.stringify({ steps, worker, fatal });
+  document.title = 'done';
+})();
+</script>

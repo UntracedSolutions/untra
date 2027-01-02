@@ -156,6 +156,36 @@ fn lifecycle_replays_to_own_session(engine: &str) {
     }
 }
 
+/// `load` новой вкладки, случившийся до `Page.enable` (отметка раньше `Timestamp`, спрошенного до неё), сессии не идёт: повтора у `Page` нет, а до включения агент
+/// страницу не слушает (`InspectorPageAgent::enable`, `inspector_page_agent.cc:557`).
+fn page_enable_skips_earlier_load(engine: &str) {
+    let cdp = start(engine);
+    let mut s = connect(&cdp);
+    let first = open_page(&mut s);
+    for i in 0..40 {
+        let id = 100 + i * 10;
+        let mut root = |id: i64, method: &str, params: Value| {
+            send(&mut s, json!({"id": id, "method": method, "params": params}));
+            loop {
+                let v = recv(&mut s);
+                if v["id"] == id {
+                    return v["result"].clone();
+                }
+            }
+        };
+        let tid = root(id, "Target.createTarget", json!({"url": "about:blank"}))["targetId"].clone();
+        let sid = root(id + 1, "Target.attachToTarget", json!({"targetId": tid, "flatten": true}))["sessionId"].as_str().unwrap().to_string();
+        call(&mut s, id + 5, &sid, "Performance.enable", json!({}));
+        let (_, r) = call(&mut s, id + 6, &sid, "Performance.getMetrics", json!({}));
+        let before = r["result"]["metrics"].as_array().unwrap().iter().find(|m| m["name"] == "Timestamp").unwrap()["value"].as_f64().unwrap();
+        let (mut evs, _) = call(&mut s, id + 2, &sid, "Page.enable", json!({}));
+        evs.extend(call(&mut s, id + 3, &sid, "Runtime.evaluate", json!({"expression": "0"})).0);
+        evs.extend(call(&mut s, id + 4, &first, "Runtime.evaluate", json!({"expression": "0"})).0);
+        let early: Vec<&Value> = evs.iter().filter(|e| e["sessionId"] == *sid && e["method"] == "Page.loadEventFired" && e["params"]["timestamp"].as_f64().unwrap() < before).collect();
+        assert!(early.is_empty(), "круг {i}: до {before}: {early:?}");
+    }
+}
+
 macro_rules! both_engines {
     ($($name:ident),* $(,)?) => {
         mod thread {
@@ -167,4 +197,4 @@ macro_rules! both_engines {
     };
 }
 
-both_engines!(runtime_replays_to_each_session, log_replays_to_each_session, lifecycle_replays_to_own_session);
+both_engines!(runtime_replays_to_each_session, log_replays_to_each_session, lifecycle_replays_to_own_session, page_enable_skips_earlier_load);

@@ -8,7 +8,7 @@ DIR = Path(os.environ.get("HEAVYPERF_DIR") or Path(__file__).resolve().parent)
 spec = importlib.util.spec_from_file_location("heavyperf", DIR / "heavyperf.py")
 hp = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(hp)
-CW = Path("/mnt/e/untra-transfer/cft-win64/chrome-win64/chrome.exe")
+CW = Path("/mnt/d/untra-win/cft/chrome-win64/chrome.exe")
 
 
 def rec(kind, i, **kw):

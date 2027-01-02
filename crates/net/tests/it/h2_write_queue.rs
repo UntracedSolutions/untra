@@ -249,6 +249,7 @@ fn sub(doc: &str, destination: Destination) -> Subresource {
         referrer: Some(doc.to_string()),
         referrer_policy: ReferrerPolicy::StrictOriginWhenCrossOrigin,
         async_or_defer: false,
+        synchronous: false,
         headers: Vec::new(),
         redirect: untra_net::RedirectMode::Follow,
         source: untra_net::RequestSource::Fetch,
@@ -783,11 +784,15 @@ async fn h2_frames_on_closed_streams() {
 }
 
 /// Вес HEADERS главного скрипта воркера — из его срочности 4 (`net::IDLE`), как у прочих видов
-/// (`SpdySession::CreateHeaders`). В съёмке Chrome 157 — 110 у `Worker` (`/dw.js`) на Linux; у `SharedWorker` и на Windows вес
-/// не снят, здесь он следует из срочности.
+/// (`SpdySession::CreateHeaders`). Съёмка Chrome 157, Linux и Windows: 110 у `Worker` и `SharedWorker`.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn worker_script_weight_follows_urgency() {
-    for d in [Destination::Worker, Destination::SharedWorker] {
+    let main = |d| (d, RequestMode::SameOrigin, false, 4);
+    // Синхронные: `importScripts` и XHR (там же — 256).
+    let sync = |d, mode| (d, mode, true, 0);
+    for (d, mode, synchronous, urgency) in
+        [main(Destination::Worker), main(Destination::SharedWorker), sync(Destination::Script, RequestMode::NoCors), sync(Destination::Empty, RequestMode::Cors)]
+    {
         let log: Arc<Mutex<Vec<Summary>>> = Arc::default();
         let frames = log.clone();
         let (addr, tls) = listen(Vec::new(), move |mut io| async move {
@@ -803,8 +808,8 @@ async fn worker_script_weight_follows_urgency() {
         })
         .await;
         let doc = doc(addr);
-        let main = Subresource { mode: RequestMode::SameOrigin, ..sub(&doc, d) };
+        let main = Subresource { mode, synchronous, ..sub(&doc, d) };
         assert_eq!(client(addr, &tls).fetch(FetchRequest::subresource(format!("{doc}w.js"), main)).await.unwrap().status, 200);
-        assert_eq!(*frames.lock().unwrap(), [(HEADERS, 1, Some((0, wire_weight(4), true)))], "{d:?}");
+        assert_eq!(*frames.lock().unwrap(), [(HEADERS, 1, Some((0, wire_weight(urgency), true)))], "{d:?}");
     }
 }

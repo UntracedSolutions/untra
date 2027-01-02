@@ -255,7 +255,7 @@ impl CdpBackend {
             }
         }
         let Some(gate) = self.lock().pages.get(target).map(|e| e.gate.clone()) else { return false };
-        let _g = gate.lock().unwrap_or_else(|e| e.into_inner());
+        let _g = gate.enter();
         self.wait_owed(target);
         if let Some(ev) = self.cast_grab(session, target, id) {
             self.emit(target, "Page.screencastFrame", ev);

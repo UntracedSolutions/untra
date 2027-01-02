@@ -571,8 +571,8 @@ impl CdpBackend {
             // Chrome ведёт кадр ссылки; увести кадр отсюда нечем (долг, SPEC), увести вместо него вкладку — неверно.
             return eprintln!("untra: download redirected to another origin in a frame is not supported: {}", untra_url::without_userinfo(to.as_str()));
         }
-        let Some((gate, link)) = self.lock().pages.get(target).map(|e| (e.gate.clone(), e.link.clone())) else { return };
-        let g = gate.lock().unwrap_or_else(|e| e.into_inner());
+        let Some(gate) = self.lock().pages.get(target).map(|e| e.gate.clone()) else { return };
+        let _g = gate.enter();
         self.wait_owed(target);
         if self.lock().pages.get(target).is_some_and(|e| e.loaders == document) {
             let req = RequestedNavigation {
@@ -593,8 +593,6 @@ impl CdpBackend {
                 self.follow_navigation(target);
             }
         }
-        drop(g);
-        link.released();
     }
 
     /// Тело `blob:` целиком; `None` — не прочиталось.

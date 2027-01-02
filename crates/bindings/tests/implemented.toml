@@ -191,4 +191,5 @@ overloads = ["constructor"]
 members = ["constructor", "take", "takeParts", "split", "splitLater", "maybeSplit"]
 
 [UndefUnion]
-members = ["constructor", "find", "findOrThrow"]
+members = ["constructor", "find", "findOrThrow", "limits", "thingLater"]
+pending = ["thingLater"]

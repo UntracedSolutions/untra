@@ -289,8 +289,8 @@ usage: untra fetch <url|file> | --file <list|-> [--concurrency <n>] [--profile <
                               the same DOM (the page does not see them; changes to the DOM it does)
          --init-script <file>  page: run the file in the page's world in every document and frame before its own scripts;
                               repeatable, in the order given
-         --screenshot <file>  page: save a screenshot; format by --format or the extension (png, jpg/jpeg), default png;
-                              webp is refused (the engine cannot encode it); --full-page captures the whole document;
+         --screenshot <file>  page: save a screenshot; format by --format or the extension (png, jpg/jpeg, webp),
+                              default png; --full-page captures the whole document;
                               pictures and fonts of the page not loaded by then are named on stderr (--json: unloaded)
          --save-page <dir>    page: save the page to the directory: the document as received and as it is after the scripts
                               (document.original.html, document.rendered.html), its resources with their bodies

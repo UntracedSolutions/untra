@@ -40,6 +40,7 @@ fn sub(doc: &str, destination: Destination, mode: RequestMode, credentials: Cred
         referrer: Some(doc.to_string()),
         referrer_policy: ReferrerPolicy::StrictOriginWhenCrossOrigin,
         async_or_defer: false,
+        synchronous: false,
         headers: Vec::new(),
         redirect: RedirectMode::Follow,
         source: RequestSource::Fetch,
@@ -1134,24 +1135,27 @@ async fn worker_destinations_headers() {
     }
 }
 
-/// `priority` запросов воркера (съёмка Chrome 157, Linux и Windows, HTTP/2). `importScripts` (`u=0, i`) — долг, net/SPEC.md.
+/// `priority` запросов воркера (съёмка Chrome 157, HTTP/2, Linux и Windows); последний — синхронный XHR.
 #[tokio::test]
 async fn worker_requests_priority() {
     let (c, port) = h2().await;
     let doc = format!("https://a.test:{port}/doc");
     let url = format!("https://a.test:{port}/echo");
     let mut wrong = Vec::new();
-    for (d, mode, want) in [
-        (Destination::Worker, RequestMode::SameOrigin, "u=4, i"),
-        (Destination::SharedWorker, RequestMode::SameOrigin, "u=4, i"),
-        (Destination::Worker, RequestMode::Cors, "u=1"),
-        (Destination::SharedWorker, RequestMode::Cors, "u=1"),
-        (Destination::Script, RequestMode::Cors, "u=1"),
-        (Destination::Empty, RequestMode::Cors, "u=1, i"),
+    for (d, mode, synchronous, want) in [
+        (Destination::Worker, RequestMode::SameOrigin, false, "u=4, i"),
+        (Destination::SharedWorker, RequestMode::SameOrigin, false, "u=4, i"),
+        (Destination::Worker, RequestMode::Cors, false, "u=1"),
+        (Destination::SharedWorker, RequestMode::Cors, false, "u=1"),
+        (Destination::Script, RequestMode::Cors, false, "u=1"),
+        (Destination::Empty, RequestMode::Cors, false, "u=1, i"),
+        // `importScripts`.
+        (Destination::Script, RequestMode::NoCors, true, "u=0, i"),
+        (Destination::Empty, RequestMode::Cors, true, "u=0, i"),
     ] {
-        let h = echo(&c, &url, sub(&doc, d, mode, Credentials::SameOrigin)).await;
+        let h = echo(&c, &url, Subresource { synchronous, ..sub(&doc, d, mode, Credentials::SameOrigin) }).await;
         if get(&h, "priority") != Some(want) {
-            wrong.push(format!("{d:?} {mode:?}: ждали {want}, дошло {:?}", get(&h, "priority")));
+            wrong.push(format!("{d:?} {mode:?} синхронный={synchronous}: ждали {want}, дошло {:?}", get(&h, "priority")));
         }
     }
     assert!(wrong.is_empty(), "{}:\n{}", wrong.len(), wrong.join("\n"));

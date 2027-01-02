@@ -362,6 +362,10 @@ pub struct Subresource {
     pub referrer_policy: ReferrerPolicy,
     /// Скрипт с `async` или `defer`: не блокирует разбор, приоритет ниже.
     pub async_or_defer: bool,
+    /// Загрузка синхронная (`XMLHttpRequest` с `async=false`, `importScripts`): наивысший приоритет
+    /// (Blink `FetchParameters::MakeSynchronous`, fetch_parameters.cc:104-112).
+    #[serde(default)]
+    pub synchronous: bool,
     /// Заголовки автора (`fetch()`, `XMLHttpRequest`) в порядке добавления;
     /// запрещённые Fetch имена отбрасываются, значения одного имени
     /// склеиваются через `, `, `accept` и `accept-language` автора заменяют

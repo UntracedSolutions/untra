@@ -124,14 +124,16 @@ pub trait Backend: Send + Sync {
     /// Соединение закрыто (после `session_closed` его сессий): бэкенд удаляет контексты с `disposeOnDetach` этого соединения.
     fn connection_closed(&self, _connection: u64) {}
     /// Сессия присоединена с `waitForDebuggerOnStart` (`waitingForDebugger: true`): цель стоит на паузе до `session_resumed`
-    /// (`Runtime.runIfWaitingForDebugger`), чтобы init-скрипты сессии успели до первого документа.
+    /// (`Runtime.runIfWaitingForDebugger`) или `session_closed`, чтобы init-скрипты сессии успели до первого документа. Все
+    /// такие сессии новой цели известны, когда отпущено `told` из [`crate::Hub::announce`].
     fn session_paused(&self, _session: &str, _target: &str) {}
     /// `Runtime.runIfWaitingForDebugger` в сессии, стоявшей на паузе.
     fn session_resumed(&self, _session: &str, _target: &str) {}
     /// Сессия открыта (`Target.attachToTarget`, автоприсоединение, соединение `/devtools/page/<id>`: `session` пуст).
     fn session_opened(&self, _session: &str, _target: &str) {}
     /// Сессия закрыта: `Target.detachFromTarget`, уничтожение цели или обрыв соединения. Бэкенд снимает всё, что
-    /// сессия поставила (init-скрипты, привязки, включённые домены): у Chrome это разбор агентов сессии.
+    /// сессия поставила (init-скрипты, привязки, включённые домены): у Chrome это разбор агентов сессии. Оборванной во время
+    /// браузерной команды приходит дважды: сразу и по её окончании (за это время могли кончиться начатые команды сессии).
     fn session_closed(&self, _session: &str, _target: &str) {}
     /// Команда сессии с её идентификатором; умолчание — `page_session_command`.
     fn page_session_command_in(&self, _session: &str, target: &str, method: &str, params: &Value) -> Result<PageReply, CdpError> {

@@ -208,6 +208,7 @@ fn module_request<'s>(
         credentials: if options.include_credentials { CredentialsMode::Include } else { CredentialsMode::SameOrigin },
         redirect: RedirectMode::Follow,
         async_or_defer: false,
+        synchronous: false,
         source: RequestSource::Fetch,
         use_cors_preflight: false,
         agent: None,

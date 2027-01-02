@@ -16,6 +16,8 @@ struct SessionState {
     lifecycle: bool,
     /// Присоединена с `waitForDebuggerOnStart`: цель на паузе до `Runtime.runIfWaitingForDebugger`.
     waiting: bool,
+    /// Присоединена `setAutoAttach`, а не `attachToTarget` (`TargetHandler::auto_attached_sessions_`).
+    auto: bool,
 }
 
 /// Снимок маршрутов страничных событий соединения на момент начала команды: события присоединённых до неё сессий
@@ -35,6 +37,8 @@ struct Routes {
     discover: bool,
     /// Исполняется `setDiscoverTargets`.
     discovering: bool,
+    /// Новые цели присоединяются с паузой (`setAutoAttach {waitForDebuggerOnStart}`).
+    pausing: bool,
 }
 
 impl Routes {
@@ -143,9 +147,19 @@ pub(crate) struct LiveRoutes {
     held: BTreeSet<String>,
     /// Общие с соединением команды, ждущие отложенного ответа.
     open: Arc<Mutex<OpenCalls>>,
+    backend: Arc<dyn Backend>,
 }
 
 impl LiveRoutes {
+    /// Клиент ушёл, а соединение ещё у команды: его сессии закрываются, не дожидаясь её, — стоящая на их паузе цель не
+    /// держится. Открытые самой командой закроет [`Connection`]; он закроет повторно и эти. Может ждать страницу.
+    pub(crate) fn close_sessions(&self) {
+        let sessions: Vec<(String, String)> = locked(&self.routes).list.iter().map(|(key, target, ..)| (key.clone(), target.clone())).collect();
+        for (key, target) in sessions {
+            self.backend.session_closed(&key, &target);
+        }
+    }
+
     /// Ответы, которые событие даёт командам соединения ([`Connection::answer`]).
     pub(crate) fn answer(&self, ev: &TargetEvent) -> Vec<(String, String)> {
         locked(&self.open).answer(ev)
@@ -567,6 +581,8 @@ impl Connection {
             }
             _ => true,
         });
+        let live = self.live.clone();
+        hub.pausing(id, move || locked(&live).pausing);
         // Сессия страничной точки — такая же сессия цели.
         if let Some(t) = self.page.as_deref().and_then(|id| self.find(id)) {
             hub.attached(id, &t);
@@ -607,7 +623,7 @@ impl Connection {
     /// `held` — цели, у которых уже есть отложенные события (их следующие события идут за ними).
     pub(crate) fn live_routes(&self, held: BTreeSet<String>) -> LiveRoutes {
         self.sync_live();
-        LiveRoutes { cfg: self.cfg.clone(), known: locked(&self.live).known.clone(), routes: self.live.clone(), held, open: self.open.clone() }
+        LiveRoutes { cfg: self.cfg.clone(), known: locked(&self.live).known.clone(), routes: self.live.clone(), held, open: self.open.clone(), backend: self.backend.clone() }
     }
 
     fn sync_live(&self) {
@@ -626,6 +642,7 @@ impl Connection {
         let known = self.reported.union(&self.auto_attached).filter(|(key, _)| discover(key)).cloned().collect();
         let mut live = locked(&self.live);
         (live.list, live.known, live.discover) = (routes, known, self.browser_flags.values().any(|f| f.0));
+        live.pausing = self.browser_flags.values().any(|f| f.1 && f.2);
     }
 
     /// Событие другого соединения или страницы → сообщения для отправки.
@@ -740,8 +757,8 @@ impl Connection {
                 tag(&mut m, &key);
                 out.push(m);
             }
-            if auto_attach && t.kind == "page" && self.auto_attached.insert((key.clone(), t.id.clone())) {
-                self.attach(t, wait, &key, out);
+            if auto_attach {
+                self.auto_attach(t, wait, &key, out);
             }
         }
     }
@@ -924,6 +941,32 @@ impl Connection {
         tag(&mut m, key);
         out.push(m);
         sid
+    }
+
+    /// `TargetHandler::AutoAttach`: цель, ещё не присоединённая этим `setAutoAttach`.
+    fn auto_attach(&mut self, t: &TargetInfo, wait: bool, key: &str, out: &mut Vec<Value>) {
+        if t.kind == "page" && self.auto_attached.insert((key.to_string(), t.id.clone())) {
+            let sid = self.attach(t, wait, key, out);
+            if let Some(st) = self.state.get_mut(&sid) {
+                st.auto = true;
+            }
+        }
+    }
+
+    /// `TargetHandler::Session::Detach`: сессия, присоединённая браузерной сессией `key`.
+    fn detach(&mut self, session: String, key: &str, out: &mut Vec<Value>) {
+        let target = self.sessions.remove(&session).unwrap_or_default();
+        self.state.remove(&session);
+        self.owners.remove(&session);
+        self.auto_attached.retain(|(o, t)| !(o == key && *t == target));
+        let mut closed = vec![(session.clone(), target.clone())];
+        if target == self.cfg.browser_id {
+            closed.extend(self.drop_owned(&session));
+        }
+        let mut m = json!({"method": "Target.detachedFromTarget", "params": {"sessionId": session, "targetId": target}});
+        tag(&mut m, key);
+        out.push(m);
+        self.close_sessions(closed, out);
     }
 
     /// Обрабатывает одно текстовое сообщение; возвращает сообщения для отправки по порядку (события, затем ответ).
@@ -1171,12 +1214,21 @@ impl Connection {
                 let f = self.browser_flags.entry(key.to_string()).or_default();
                 f.1 = a.auto_attach;
                 f.2 = a.wait_for_debugger_on_start;
+                // До списка целей: объявленная после него уже ждёт это соединение ([`Hub::announce`]).
+                self.sync_live();
                 if a.auto_attach {
                     for t in self.backend.targets() {
-                        if t.kind == "page" && !self.sessions.values().any(|s| *s == t.id) && self.auto_attached.insert((key.to_string(), t.id.clone())) {
-                            // Уже существующие цели — без паузы (пауза только у создаваемых после; сверить с target_auto_attacher).
-                            self.attach(&t, false, key, out);
+                        if !self.sessions.values().any(|s| *s == t.id) {
+                            // Пауза — только у целей, созданных после команды (`browser_devtools_agent_host.cc:160-168`).
+                            self.auto_attach(&t, false, key, out);
                         }
+                    }
+                } else {
+                    // `TargetHandler::SetAutoAttachInternal`: присоединённые этой командой сессии отсоединяются, задержки сняты.
+                    let of = |s: &&String| self.owners.get(*s).is_some_and(|o| o == key) && self.state.get(*s).is_some_and(|st| st.auto);
+                    let auto: Vec<String> = self.sessions.keys().filter(of).cloned().collect();
+                    for s in auto {
+                        self.detach(s, key, out);
                     }
                 }
                 Ok(json!({}))
@@ -1228,18 +1280,7 @@ impl Connection {
                     }
                     (None, None) => return Err(CdpError::invalid_params("Session id must be specified")),
                 };
-                let target = self.sessions.remove(&session_id).unwrap_or_default();
-                self.state.remove(&session_id);
-                self.owners.remove(&session_id);
-                self.auto_attached.retain(|(o, t)| !(o == key && *t == target));
-                let mut closed = vec![(session_id.clone(), target.clone())];
-                if target == self.cfg.browser_id {
-                    closed.extend(self.drop_owned(&session_id));
-                }
-                let mut m = json!({"method": "Target.detachedFromTarget", "params": {"sessionId": session_id, "targetId": target}});
-                tag(&mut m, key);
-                out.push(m);
-                self.close_sessions(closed, out);
+                self.detach(session_id, key, out);
                 Ok(json!({}))
             }
             target::CreateTargetParams::METHOD => {

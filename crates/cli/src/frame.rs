@@ -518,6 +518,7 @@ pub fn enc_request(r: &Request) -> Vec<u8> {
         .u8(credentials(r.credentials))
         .u8(redirect(r.redirect))
         .bool(r.async_or_defer)
+        .bool(r.synchronous)
         .u8(source(r.source))
         .bool(r.use_cors_preflight)
         .strs(&r.ancestors)
@@ -572,6 +573,7 @@ pub fn dec_request(d: &mut Dec) -> Result<Request, String> {
         credentials: d.pick(&CREDENTIALS, credentials)?,
         redirect: d.pick(&REDIRECTS, redirect)?,
         async_or_defer: d.bool()?,
+        synchronous: d.bool()?,
         source: d.pick(&SOURCES, source)?,
         use_cors_preflight: d.bool()?,
         ancestors: d.strs()?,
@@ -1132,6 +1134,7 @@ mod tests {
         r.ancestors = vec!["https://c.test".into()];
         r.cache = CacheMode::NoStore;
         r.body_from_history = true;
+        r.synchronous = true;
         r.downloads_sandboxed = true;
         r.exempt_headers = vec![("last-event-id".into(), "5".into())];
         let b = enc_request(&r);

@@ -429,3 +429,88 @@ fn delete_framebuffer_keeps_depth_test_off() {
         assert_eq!(depth(&mut ctx), 1.0, "{version:?}: привязка");
     }
 }
+
+/// Весь буфер читается только ради показанного кадра, который вот-вот очистят; у нового буфера его нет.
+#[test]
+fn resize_does_not_read_the_buffer_back() {
+    let b = backend();
+    for version in BOTH {
+        let mut ctx = context(&b, version, 4, 4, true);
+        fill(&mut ctx, BLUE);
+        assert!(ctx.present());
+        let reads = || READ_BACKS.get();
+        let before = reads();
+        ctx.resize(8, 6);
+        assert_eq!(reads(), before, "{version:?}: смена размера");
+        assert!(ctx.displayed().unwrap().rgba.iter().all(|&x| x == 0), "{version:?}: новый буфер пуст");
+        fill(&mut ctx, RED);
+        assert!(ctx.present());
+        let before = reads();
+        assert_eq!(pixel(&mut ctx, 0, 0), [0; 4], "{version:?}: показанный буфер очищен");
+        assert_eq!(reads(), before + 1, "{version:?}: показанный кадр сохранён");
+        assert_eq!(&ctx.displayed().unwrap().rgba[..4], &RED);
+        // Повторная смена: сохранённый кадр уходит, читать нечего.
+        let before = reads();
+        ctx.resize(4, 4);
+        ctx.resize(6, 8);
+        assert_eq!(reads(), before, "{version:?}: смена размера подряд");
+        let shown = ctx.displayed().unwrap();
+        assert_eq!((shown.width, shown.height), (6, 8));
+        assert!(shown.rgba.iter().all(|&x| x == 0), "{version:?}: после второй смены пусто");
+
+        // `preserveDrawingBuffer`: показанный буфер не очищается, кадр берётся из него.
+        let mut ctx = preserving(&b, version);
+        fill(&mut ctx, BLUE);
+        assert!(ctx.present());
+        let before = reads();
+        assert_eq!(pixel(&mut ctx, 0, 0), BLUE, "{version:?}: буфер сохранён");
+        for size in [(8, 6), (4, 4)] {
+            ctx.resize(size.0, size.1);
+            assert_eq!(pixel(&mut ctx, 0, 0), [0; 4], "{version:?}: новый буфер пуст");
+        }
+        assert_eq!(reads(), before, "{version:?}: preserveDrawingBuffer");
+        assert!(ctx.present(), "{version:?}: смена размера — изменение");
+    }
+}
+
+fn preserving(b: &Backend, version: Version) -> Context {
+    let attrs = ContextAttributes { preserve_drawing_buffer: true, antialias: true, stencil: true, ..Default::default() };
+    b.create_context(version, attrs, &gpu(), 4, 4).expect("контекст")
+}
+
+/// `DrawingBuffer::ResizeWithFormat`: буфер очищен, но `contents_changed_` не ставится — на странице прежний кадр до
+/// следующего рисования.
+#[test]
+fn drawing_buffer_storage_keeps_the_shown_frame() {
+    let b = backend();
+    for version in BOTH {
+        for (preserve, read) in [(false, false), (false, true), (true, false)] {
+            let case = format!("{version:?} preserve={preserve} чтение={read}");
+            let mut ctx = if preserve { preserving(&b, version) } else { context(&b, version, 4, 4, true) };
+            fill(&mut ctx, BLUE);
+            assert!(ctx.present());
+            if read {
+                // Чтение очищает показанный буфер: кадр уже сохранён.
+                assert_eq!(pixel(&mut ctx, 0, 0), [0; 4]);
+            }
+            for size in [(8, 6), (2, 2)] {
+                ctx.drawing_buffer_storage(GL_RGBA8, size.0, size.1);
+                assert_eq!(ctx.get_error(), c::NO_ERROR);
+                let shown = ctx.displayed().unwrap();
+                assert_eq!((shown.width, shown.height), (4, 4), "{case}");
+                assert!(shown.rgba.chunks(4).all(|p| p == BLUE), "{case}: прежний кадр");
+                assert!(!ctx.present(), "{case}: изменений нет");
+            }
+            let own = ctx.snapshot().unwrap();
+            assert_eq!((own.width, own.height), (2, 2));
+            assert!(own.rgba.iter().all(|&x| x == 0), "{case}: сам буфер пуст");
+            fill(&mut ctx, RED);
+            let shown = ctx.displayed().unwrap();
+            assert_eq!((shown.width, &shown.rgba[..4]), (2, &RED[..]), "{case}: нарисованное");
+            // Нарисованное и не показанное пропало вместе с буфером.
+            ctx.drawing_buffer_storage(GL_RGBA8, 4, 4);
+            assert!(ctx.displayed().unwrap().rgba.iter().all(|&x| x == 0), "{case}: не показанное стёрто");
+            assert!(ctx.present(), "{case}");
+        }
+    }
+}

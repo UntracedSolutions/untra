@@ -22,6 +22,7 @@ fn fetch_with(headers: Vec<(String, String)>, port: u16) -> FetchRequest {
             referrer: None,
             referrer_policy: ReferrerPolicy::NoReferrer,
             async_or_defer: false,
+            synchronous: false,
             headers,
             redirect: RedirectMode::Follow,
             source: RequestSource::Fetch,

@@ -25,6 +25,7 @@ pub fn picture_version<'s>(cx: &mut Scope<'s, '_>, w: Gc<'s, Window>) -> u64 {
     node::style_version().hash(&mut h);
     crate::style::shared_versions().hash(&mut h);
     crate::image_size::epoch().hash(&mut h);
+    frame_view::canvases().hash(&mut h);
     crate::emulation::changes().hash(&mut h);
     size.hash(&mut h);
     documents(cx, w, &mut h);
@@ -40,6 +41,7 @@ pub(crate) fn frame_revision<'s>(cx: &mut Scope<'s, '_>, w: Gc<'s, Window>, size
     crate::style::scroll_digest(cx, doc).hash(&mut h);
     w.with_fonts(|r| r.version()).hash(&mut h);
     frame_view::images_version(cx, w).hash(&mut h);
+    frame_view::canvases_version(cx, w).hash(&mut h);
     crate::emulation::changes().hash(&mut h);
     (frame_view::document_id(cx, w), size, render_blocking::begins(cx, w)).hash(&mut h);
     h.finish()

@@ -66,6 +66,31 @@ try {
     # из списка он пропал, но события выхода не было
     $left = Run @(@(Row $y $ours), @())
     Check 'живой вне списка' $left.Count 1
+    Check 'непринятое завершение дольше не ждут' $script:n 21
     Check 'причина записана' ((Format-Own $left[0]) -like '*завершение: *отказ-проверка*HasExited False*') $true
+    # завершение принято, а выход задерживает ввод-вывод: ждать дольше 20 кругов, но не без конца
+    $slow = [pscustomobject]@{ HasExited = $true; Left = 60 }
+    $slow | Add-Member ScriptMethod WaitForExit { param($ms) $this.Left--; $this.Left -lt 0 }
+    $slow | Add-Member ScriptMethod Kill { }
+    function Open-Own($c) { New-Own $c.ProcessId 'browser' $c.CreationDate $slow }
+    Check 'выход задержан — дождались' (Run @(, @(Row $y $ours))).Count 0
+    Check 'выход задержан — больше 20 кругов' ($script:n -gt 21) $true
+    $slow.Left = [int]::MaxValue; $script:n = 0; $script:lists = @(, @(Row $y $ours))
+    Check 'не вышел за срок — не закрыт' @(Stop-Chrome $null 1000).Count 1
+    # само завершение длилось дольше срока: срок выхода отсчитывается после него
+    $slow.Left = 60; $slow | Add-Member -Force ScriptMethod Kill { [Threading.Thread]::Sleep(1200) }
+    $script:n = 0
+    Check 'долгое завершение — дождались' @(Stop-Chrome $null 1000).Count 0
+    # выходит сам: завершение отклонено, но код выхода уже есть
+    $slow.Left = 60; $slow | Add-Member -Force ScriptMethod Kill { throw 'отказ-проверка' }
+    Check 'выходит сам — дождались' (Run @(, @(Row $y $ours))).Count 0
+    # новый процесс после 20-го круга, пока ждут умирающего: завершается, а не отказ сразу
+    $a = New-Sleeper; $slow.Left = 80; $slow | Add-Member -Force ScriptMethod Kill { }
+    function Open-Own($c) { if ($c.ProcessId -eq $a.Id) { & $open $c } else { New-Own $c.ProcessId 'browser' $c.CreationDate $slow } }
+    Check 'новый после 20-го круга' (Run (@(1..25 | ForEach-Object { , @(Row $y $ours) }) + , @((Row $y $ours), (Row $a $ours)))).Count 0
+    Check 'новый после 20-го круга вышел' $a.WaitForExit(0) $true
+    # описатель не взят, потому что процесс уже завершён: ждать, пока не пропадёт из списка
+    function Open-Own($c) { $e = New-Own $c.ProcessId 'browser' $c.CreationDate $null; $e.Dying = $true; $e }
+    Check 'завершён без описателя — дождались' (Run (@(1..30 | ForEach-Object { , @(Row $y $ours) }) + , @())).Count 0
 } finally { foreach ($p in $script:all) { if (-not $p.WaitForExit(0)) { $p.Kill() } } }
 exit [int]($script:bad -gt 0)

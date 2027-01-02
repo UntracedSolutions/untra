@@ -3183,7 +3183,9 @@ impl<'a> Gen<'a> {
                             continue;
                         };
                         let ret = self.ty(&m.m.ty);
-                        if !self.supported_ret(&ret) && !self.foreign_seq(&ret) {
+                        // `pending`: значение промису даёт реализация, `T` может быть вне среза.
+                        let settled = pending && matches!(&ret, Ty::Promise(t) if self.foreign(t).is_some());
+                        if !self.supported_ret(&ret) && !self.foreign_seq(&ret) && !settled {
                             continue;
                         }
                         if let Ok(kept) = self.kept(&format!("{n}.{name}"), args) {
@@ -4429,6 +4431,10 @@ impl<'a> Gen<'a> {
         writeln!(w, "fn union_{}{}({PIN}, v: untra_js_core::v8::Local<'s, untra_js_core::v8::Value>, ctx: &crate::conv::Ctx, index: usize) -> untra_js::Fallible<{}> {{", snake(n), self.fn_generics(&t), self.rust_ty(&t)).unwrap();
         writeln!(w, "        let _ = (ctx, index);").unwrap();
         let conv = |t: &Ty, v: &str| self.conv_arg_in(t, v, "index", false, 1, "ctx");
+        // 1. `undefined` и такой же член.
+        if let Some((var, _)) = has(&|t| matches!(t, Ty::Undefined)) {
+            writeln!(w, "        if v.is_undefined() {{ return Ok({n}::{var}(())); }}").unwrap();
+        }
         // 3. `null`/`undefined` и словарь — словарь.
         let dict_fn = |dt: &Ty| self.conv_fn(dt);
         if let Some((var, dt)) = &dict {

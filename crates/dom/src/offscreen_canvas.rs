@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use crate::Dom;
 use crate::bitmap::{self, Image, ImageBitmap, Renderer};
-use crate::canvas::{self, CanvasGradient, CanvasImageSource, Context2D, ImageData, Path2D, TextMetrics};
+use crate::canvas::{self, CanvasGradient, CanvasImageSource, CanvasPattern, Context2D, ImageData, Path2D, TextMetrics};
 use crate::event_target::EventTargetImpl;
 use crate::node::{Node, dom_err};
 use untra_bindings::{
@@ -95,6 +95,7 @@ pub(crate) struct State {
     profile: Option<Arc<untra_profile::Profile>>,
     context_2d: Member<Context2D>,
     bitmap: Member<Renderer>,
+    webgpu: Member<crate::webgpu_canvas::GpuCanvasContext>,
 }
 
 fn state<'s>(cx: &Scope<'s, '_>, c: &OffscreenCanvas) -> Gc<'s, State> {
@@ -108,7 +109,12 @@ pub(crate) fn size(cx: &mut Scope<'_, '_>, c: &OffscreenCanvas) -> (u32, u32) {
 /// Контекст холста создан.
 pub(crate) fn has_context(cx: &mut Scope<'_, '_>, c: &OffscreenCanvas) -> bool {
     let s = state(cx, c);
-    s.context_2d.get(cx).is_some() || s.bitmap.get(cx).is_some()
+    s.context_2d.get(cx).is_some() || s.bitmap.get(cx).is_some() || s.webgpu.get(cx).is_some()
+}
+
+/// Контекст 2D холста.
+pub(crate) fn context_2d<'s>(cx: &mut Scope<'s, '_>, c: &OffscreenCanvas) -> Option<Gc<'s, Context2D>> {
+    state(cx, c).context_2d.get(cx)
 }
 
 /// Кадр контекста (`context_->GetImage()`); без контекста и без кадра — `None`.
@@ -163,7 +169,7 @@ pub(crate) fn origin_clean(cx: &mut Scope<'_, '_>, c: &OffscreenCanvas) -> bool 
     }
 }
 
-type Context<'s> = untra_bindings::ImageBitmapRenderingContextOrOffscreenCanvasRenderingContext2DOrWebGL2RenderingContextOrWebGLRenderingContext<'s, Dom>;
+type Context<'s> = untra_bindings::GPUCanvasContextOrImageBitmapRenderingContextOrOffscreenCanvasRenderingContext2DOrWebGL2RenderingContextOrWebGLRenderingContext<'s, Dom>;
 
 /// Промис `convertToBlob` до задачи, которая его исполнит.
 #[derive(Trace)]
@@ -181,6 +187,7 @@ impl OffscreenCanvasMethods<Dom> for EventTargetImpl {
                 profile,
                 context_2d: Member::empty(),
                 bitmap: Member::empty(),
+                webgpu: Member::empty(),
             },
         );
         let c = EventTargetImpl::new(cx, "OffscreenCanvas");
@@ -203,7 +210,7 @@ impl OffscreenCanvasMethods<Dom> for EventTargetImpl {
     }
 
     /// Blink `GetCanvasRenderingContext`: контекст другого типа уже есть — `null`.
-    /// `webgl`/`webgl2`/`webgpu` — долг SPEC (как у `HTMLCanvasElement`): `null`.
+    /// `webgl`/`webgl2` — долг SPEC (как у `HTMLCanvasElement`): `null`.
     fn get_context<'s>(
         this: Gc<'s, Self>,
         cx: &mut Scope<'s, '_>,
@@ -212,7 +219,15 @@ impl OffscreenCanvasMethods<Dom> for EventTargetImpl {
     ) -> Fallible<Option<Context<'s>>> {
         let s = state(cx, &this);
         let (two_d, bitmap) = (s.context_2d.get(cx), s.bitmap.get(cx));
+        if let Some(c) = s.webgpu.get(cx) {
+            return Ok((ty.as_str() == "webgpu").then_some(Context::GPUCanvasContext(c)));
+        }
         Ok(match ty.as_str() {
+            "webgpu" if two_d.is_none() && bitmap.is_none() => {
+                let c = crate::webgpu_canvas::GpuCanvasContext::new(cx, Host::Offscreen(this));
+                s.webgpu.set(cx, Some(c));
+                Some(Context::GPUCanvasContext(c))
+            }
             "2d" if bitmap.is_none() => {
                 let c = two_d.unwrap_or_else(|| {
                     let c = Context2D::new(cx, Host::Offscreen(this), canvas::settings_from(&attrs), attrs.will_read_frequently);
@@ -246,6 +261,11 @@ impl OffscreenCanvasMethods<Dom> for EventTargetImpl {
             (_, Some(c)) => {
                 let clean = c.origin_clean(cx);
                 c.take_frame(cx).map(|px| (Arc::new(px), clean))
+            }
+            // Blink `GPUCanvasContext::TransferToImageBitmap`: ненастроенный — прозрачный кадр холста.
+            _ if s.webgpu.get(cx).is_some() => {
+                let size = size(cx, &this);
+                bitmap::transparent_canvas(size).map(|px| (Arc::new(px), true))
             }
             _ => None,
         };
@@ -345,6 +365,7 @@ impl OffscreenCanvasRenderingContext2DMethods<Dom> for Context2D {
         fn create_linear_gradient(x0: f64, y0: f64, x1: f64, y1: f64) -> Gc<'s, CanvasGradient>;
         fn create_radial_gradient(x0: f64, y0: f64, r0: f64, x1: f64, y1: f64, r1: f64) -> Fallible<Gc<'s, CanvasGradient>>;
         fn create_conic_gradient(angle: f64, x: f64, y: f64) -> Gc<'s, CanvasGradient>;
+        fn create_pattern(image: CanvasImageSource<'s>, repetition: String) -> Fallible<Option<Gc<'s, CanvasPattern>>>;
         fn shadow_offset_x() -> f64;
         fn set_shadow_offset_x(v: f64);
         fn shadow_offset_y() -> f64;

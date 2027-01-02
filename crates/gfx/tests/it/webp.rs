@@ -1,7 +1,8 @@
 //! Картинки WebP против Chrome for Testing 157 (linux): `tests/data/webp/*.png` — вырезки из снимка
 //! страницы с теми же файлами в `img` на белом фоне (`README.md` рядом).
+//! Кодировщик снимка: состав файла, пиксели после нашего декодера, границы качества и стороны.
 
-use untra_gfx::{DisplayList, Image, Item, Pixels, Rect, Rgba, Sampling, rasterize};
+use untra_gfx::{DisplayList, Image, Item, Pixels, RasterError, Rect, Rgba, Sampling, encode_webp, rasterize};
 
 fn data(name: &str) -> Vec<u8> {
     std::fs::read(format!("{}/tests/data/webp/{name}", env!("CARGO_MANIFEST_DIR"))).expect(name)
@@ -152,4 +153,59 @@ fn truncated_file_is_not_drawn() {
     assert!(Image::decode(&long).is_none());
     long.extend_from_slice(b"IART\x04\0\0\0abcd");
     assert_eq!(diff(&long, png), (0, 0));
+}
+
+/// Кадр `w`×`h`: цветной перепад, непрозрачный или с альфой 1..=255.
+fn frame(w: u32, h: u32, alpha: bool) -> Pixels {
+    let px = (0..h).flat_map(|y| (0..w).map(move |x| (x, y)));
+    let data = px.flat_map(|(x, y)| [(x * 6) as u8, (y * 8) as u8, (x + y) as u8, if alpha { (x * 5 + y) as u8 | 1 } else { 255 }]);
+    Pixels::new(w, h, data.collect()).expect("кадр")
+}
+
+/// Блоки файла по порядку; заголовок и длина RIFF верны.
+fn tags(b: &[u8]) -> Vec<String> {
+    assert_eq!((&b[..4], &b[8..12]), (b"RIFF".as_slice(), b"WEBP".as_slice()));
+    assert_eq!(u32::from_le_bytes(b[4..8].try_into().unwrap()) as usize, b.len() - 8, "длина RIFF");
+    chunks(b).iter().map(|(t, _)| String::from_utf8_lossy(t).into_owned()).collect()
+}
+
+/// Наибольшая разница канала с исходником после нашего декодера; размеры совпадают.
+fn read_back(webp: &[u8], src: &Pixels) -> u8 {
+    let back = draw_on(webp, Rgba::new(0, 0, 0, 0)).expect("декодер");
+    assert_eq!((back.width(), back.height()), (src.width(), src.height()));
+    back.data().iter().zip(src.data()).map(|(a, b)| a.abs_diff(*b)).max().unwrap_or(0)
+}
+
+#[test]
+fn encodes_screenshot() {
+    let p = frame(40, 30, false);
+    let lossless = encode_webp(&p, 100).unwrap();
+    assert_eq!(tags(&lossless), ["VP8X", "ICCP", "VP8L"]);
+    assert_eq!(read_back(&lossless, &p), 0, "без потерь");
+    let [lo, mid, hi] = [5, 80, 99].map(|q| encode_webp(&p, q).unwrap());
+    assert_eq!(tags(&hi), ["VP8X", "ICCP", "VP8 "]);
+    assert!(lo.len() < mid.len() && mid.len() < hi.len(), "{} {} {}", lo.len(), mid.len(), hi.len());
+    let (dl, dh) = (read_back(&lo, &p), read_back(&hi, &p));
+    assert!(0 < dh && dh < dl && dh <= 16, "{dl} {dh}");
+    assert_eq!(hi, encode_webp(&p, 99).unwrap(), "детерминизм");
+    assert!(encode_webp(&p, 0).is_ok());
+    assert_eq!(encode_webp(&p, 101), Err(RasterError::BadQuality));
+}
+
+#[test]
+fn encodes_alpha() {
+    let p = frame(40, 30, true);
+    let lossy = encode_webp(&p, 80).unwrap();
+    assert_eq!(tags(&lossy), ["VP8X", "ICCP", "ALPH", "VP8 "]);
+    let back = draw_on(&lossy, Rgba::new(0, 0, 0, 0)).expect("декодер");
+    let alpha = |p: &Pixels| p.data().iter().skip(3).step_by(4).copied().collect::<Vec<_>>();
+    assert_eq!(alpha(&back), alpha(&p), "альфа без потерь");
+    assert_eq!(tags(&encode_webp(&p, 100).unwrap()), ["VP8X", "ICCP", "VP8L"]);
+}
+
+/// Предел стороны libwebp (`WEBP_MAX_DIMENSION`) — 16383.
+#[test]
+fn side_over_webp_limit() {
+    assert!(encode_webp(&frame(16383, 2, false), 80).is_ok());
+    assert_eq!(encode_webp(&frame(16384, 2, false), 80), Err(RasterError::Encode));
 }

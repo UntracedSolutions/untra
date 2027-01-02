@@ -1,5 +1,5 @@
 //! Снимок страницы в пикселях (CDP `Page.captureScreenshot`, ADR 064): раскладка документа,
-//! команды отрисовки `untra-layout` → список отображения `untra-gfx`, растр и PNG/JPEG.
+//! команды отрисовки `untra-layout` → список отображения `untra-gfx`, растр и PNG/JPEG/WebP.
 
 use std::sync::Arc;
 
@@ -32,11 +32,12 @@ use images::{Fetch, FrameItem, Layer, image_for};
 pub(crate) use images::{ImageSource, fetch_image, missing_outline};
 pub(crate) use scrollbar::Theme as ScrollbarTheme;
 
-/// Формат снимка (`Page.captureScreenshot` `format`, `quality` — только у JPEG).
+/// Формат снимка (`Page.captureScreenshot` `format`, `quality` — у JPEG и WebP; WebP 100 — без потерь).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ScreenshotFormat {
     Png,
     Jpeg { quality: u8 },
+    Webp { quality: u8 },
 }
 
 /// Параметры снимка. `clip` — область в CSS px документа (без него — окно просмотра или, при
@@ -80,14 +81,16 @@ impl ScreenshotImage {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ScreenshotError {
-    /// Размер или масштаб области не больше нуля либо не конечен, качество JPEG вне `0..=100`.
+    /// Размер или масштаб области не больше нуля либо не конечен, качество JPEG или WebP вне `0..=100`.
     InvalidParams,
     /// У документа нет окна с профилем, таблицы агента или раскладки.
     NoLayout,
     /// Больше предела растра по стороне или площади (`untra_gfx::MAX_SIDE`, `MAX_PIXELS`).
     TooLarge { width: u64, height: u64 },
-    /// Растр или кодировщик вернули ошибку.
+    /// Растр вернул ошибку.
     Raster(String),
+    /// Кодировщик вернул ошибку (`ScreenshotCaptured`, `page_handler.cc`).
+    Encode,
 }
 
 impl std::fmt::Display for ScreenshotError {
@@ -96,6 +99,7 @@ impl std::fmt::Display for ScreenshotError {
             ScreenshotError::InvalidParams => f.write_str("Invalid parameters"),
             ScreenshotError::NoLayout => f.write_str("Unable to capture screenshot"),
             ScreenshotError::TooLarge { width, height } => write!(f, "Unable to capture screenshot: {width}x{height} is too large"),
+            ScreenshotError::Encode => f.write_str("Unable to encode screenshot"),
             ScreenshotError::Raster(e) => write!(f, "Unable to capture screenshot: {e}"),
         }
     }
@@ -121,6 +125,7 @@ pub fn capture_screenshot<'s>(
     let out = match p.format {
         ScreenshotFormat::Png => gfx::encode_png(&pixels),
         ScreenshotFormat::Jpeg { quality } => gfx::encode_jpeg(&pixels, quality),
+        ScreenshotFormat::Webp { quality } => gfx::encode_webp(&pixels, quality),
     }
     .map_err(raster_error);
     drop(t);
@@ -145,6 +150,7 @@ fn capture<'s>(cx: &mut Scope<'s, '_>, window: Gc<'s, Window>, p: &ScreenshotPar
     if !(p.scale.is_finite() && p.scale > 0.0)
         || p.clip.is_some_and(|c| !finite_pos(c.width) || !finite_pos(c.height) || !c.x.is_finite() || !c.y.is_finite())
         || matches!(p.format, ScreenshotFormat::Jpeg { quality } if quality > MAX_JPEG_QUALITY)
+        || matches!(p.format, ScreenshotFormat::Webp { quality } if quality > gfx::MAX_WEBP_QUALITY)
     {
         return Err(ScreenshotError::InvalidParams);
     }
@@ -312,6 +318,7 @@ fn raster_error(e: gfx::RasterError) -> ScreenshotError {
     match e {
         gfx::RasterError::TooLarge { width, height } => ScreenshotError::TooLarge { width, height },
         gfx::RasterError::BadScale | gfx::RasterError::Empty | gfx::RasterError::BadQuality => ScreenshotError::InvalidParams,
+        gfx::RasterError::Encode => ScreenshotError::Encode,
         e => ScreenshotError::Raster(e.to_string()),
     }
 }

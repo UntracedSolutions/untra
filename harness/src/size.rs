@@ -57,9 +57,9 @@ fn within(now: u64, base: u64) -> bool {
 
 /// `size` — сверка с базой; `size --update "<причина>"` — новая запись в журнал.
 pub fn gate(out: &mut Out, args: &[String]) -> bool {
-    if !cfg!(all(target_os = "linux", target_arch = "x86_64")) {
-        out.line("size: ПРОПУЩЕНО — база только для linux-x64");
-        return true;
+    // мерить нечем ни на другой платформе, ни у программы Windows из WSL: пропуск не зелёный
+    if !cfg!(all(target_os = "linux", target_arch = "x86_64")) || crate::winexe::foreign_exe(&untra_bin()) {
+        return crate::winexe::unchecked(out, "size", "база есть только для linux-x64");
     }
     let run = || -> Result<(bool, String), String> {
         let now = measure(&untra_bin())?;

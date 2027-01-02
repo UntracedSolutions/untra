@@ -72,6 +72,8 @@ fn server() -> String {
                     "/throws.js" => ("200 OK", "text/javascript", THROWS_JS.into()),
                     "/a.css" => ("200 OK", "text/css", "p { color: red }".into()),
                     "/app.js" => ("200 OK", "text/javascript", APP.into()),
+                    "/w.js" => ("200 OK", "text/javascript", "importScripts('/dep.js'); postMessage(1)".into()),
+                    "/dep.js" => ("200 OK", "text/javascript", "var dep = 1;".into()),
                     "/big" => ("200 OK", "text/plain", "x".repeat(50_000).into()),
                     "/bin" => ("200 OK", "application/octet-stream", vec![0, 0xFF, 0xFE, 7]),
                     "/empty" | "/favicon.ico" => ("204 No Content", "", Vec::new()),
@@ -515,6 +517,19 @@ fn page_source_original_and_resources() {
         assert_eq!(r["request"], request_to(&mut m, end)["id"], "{text}");
     }
     assert_eq!(list[2]["inline"], true, "{text}");
+}
+
+/// Скрипты воркера в дереве документа не стоят: и главный, и `importScripts` видны среди загруженного сверх него и в отборе по типу.
+#[test]
+fn worker_scripts_are_scripts() {
+    let base = server();
+    let mut m = open(&base, "/");
+    m.ok("evaluate", json!({"expression": "new Promise(r => { globalThis.w = new Worker('/w.js'); w.onmessage = () => r(1) })", "await_promise": true}));
+    let (text, v) = m.ok("page_source", json!({"part": "resources"}));
+    let besides: Vec<_> = v["besides"].as_array().unwrap().iter().map(|r| (r["kind"].as_str().unwrap(), r["url"].as_str().unwrap().strip_prefix(&*base).unwrap())).collect();
+    assert_eq!(besides, [("script", "/w.js"), ("script", "/dep.js")], "{text}");
+    let (text, v) = m.ok("network_requests", json!({"resource_type": "script", "filter": "/dep.js"}));
+    assert_eq!(v["requests"].as_array().map(Vec::len), Some(1), "{text}");
 }
 
 /// HTML после скриптов журнала запросов не требует.

@@ -4,25 +4,39 @@
 //
 // Перенесено из Chromium 157.0.8103.78, third_party/blink/renderer/:
 //   modules/webgpu/gpu.cc (`GPU::gpu`, `RequestAdapterImpl`, `OnRequestAdapterCallback`,
-//   `GetPreferredCanvasFormat`), gpu_adapter.cc (конструктор `GPUAdapter`,
-//   `CreateAdapterInfoForAdapter`), gpu_supported_features.cc и wgsl_language_features.cc
+//   `GetPreferredCanvasFormat`), gpu_adapter.cc (конструктор `GPUAdapter`, `requestDevice`,
+//   `CreateAdapterInfoForAdapter`), gpu_supported_limits.cc (`Populate`), gpu_supported_features.cc и wgsl_language_features.cc
 //   (`IterationSource`), platform/wtf/hash_table.h (`Expand`, `ReserveCapacityForSize`,
 //   `CalculateCapacity`, зондирование `insert`).
+// Из third_party/dawn/src/dawn/native/ той же версии: Adapter.cpp (`CreateDeviceInternal`),
+//   Limits.cpp (`LIMITS`, `ValidateLimits`), Limits.h (`CheckLimit`).
+// Потеря связи с процессом GPU: platform/graphics/gpu/dawn_control_client_holder.cc (`MarkContextLost`),
+//   предупреждение консоли — modules/webgpu/gpu_device.cc (`OnDeviceLost`). Порог и срок закрытия
+//   после повторных потерь: content/browser/gpu/gpu_data_manager_impl_private.cc
+//   (`ExpireOldBlockedDomainsAtTime`, `Are3DAPIsBlockedAtTime`), проверка — modules/webgpu/gpu.cc
+//   (`CheckContextProvider`); счёт — на документ, а не на хост и браузер (ADR 162).
 
 //! WebGPU: `navigator.gpu` окна и воркера. Устройства нет: адаптеры — снимок эталона
-//! `profile.gpu.webgpu` (по одному на вид запроса), `requestDevice` — заглушка (долг SPEC).
+//! `profile.gpu.webgpu` (по одному на вид запроса), `requestDevice` проверяет
+//! запрос, как Chrome, и отклоняется ошибкой создания устройства (ADR 162).
 //! Адаптер запроса `null` в снимке (класс nogpu) — `requestAdapter` исполняется `null`, как у
 //! Chrome без GPU. Без снимка (`gpu.webgpu` нет — эталон Linux) адаптеров профиль не
 //! задаёт: ответ тот же `null`; вечного ожидания нет.
 
 use crate::Dom;
+use crate::console_source::ConsoleSource;
+use crate::csp::browser_message;
+use crate::node::dom_err;
+use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 use std::sync::Arc;
+use std::time::Duration;
 use untra_bindings::{
-    GPUAdapterInfoMethods, GPUAdapterMethods, GPUMethods, GPUPowerPreference, GPURequestAdapterOptions,
-    GPUSupportedFeaturesMethods, GPUSupportedLimitsMethods, GPUTextureFormat, WGSLLanguageFeaturesMethods,
+    GPUAdapterInfoMethods, GPUAdapterMethods, GPUDeviceDescriptor, GPUMethods, GPUPowerPreference, GPURequestAdapterOptions,
+    GPUSupportedFeaturesMethods, GPUSupportedLimitsMethods, GPUTextureFormat, UndefinedOrUnsignedLongLong,
+    WGSLLanguageFeaturesMethods,
 };
-use untra_js::event_loop::{TaskSource, post_task};
+use untra_js::event_loop::{self, TaskSource, post_task};
 use untra_js::{Error, Fallible, Gc, JsPromise, Member, Root, Scope, Trace, TracedPromise, Wrappable, WrapperSlot};
 use untra_profile::Profile;
 use untra_profile::types::{OsFamily, WebGpuAdapter, WebGpuAdapterInfo};
@@ -35,15 +49,57 @@ pub struct Gpu {
     profile: Arc<Profile>,
     /// `[SameObject] wgslLanguageFeatures` — создаётся вместе с `GPU` (Blink — в конструкторе).
     wgsl: Member<NameSet>,
+    client: Member<Client>,
+    /// Недавние потери связи этого `GPU`, по часам цикла.
+    #[no_trace]
+    losses: RefCell<Vec<Duration>>,
+}
+
+/// Связь с процессом GPU — одна на `GPU` и полученные через неё адаптеры (Blink
+/// `DawnControlClientHolder`). Потеряна — её адаптеры устройства уже не дадут.
+#[derive(Trace)]
+struct Client {
+    #[no_trace]
+    lost: Cell<bool>,
+    gpu: Member<Gpu>,
+}
+
+/// Сколько потеря связи учитывается (`kBlockedDomainExpirationPeriod`).
+const LOSS_PERIOD: Duration = Duration::from_secs(120);
+
+/// Порог Chrome `Are3DAPIsBlockedAtTime` для одного хоста — у нас для одного документа: прощается одна
+/// потеря за [`LOSS_PERIOD`]. Устаревшие записи снимаются.
+fn blocked(losses: &mut Vec<Duration>, now: Duration) -> bool {
+    losses.retain(|at| now.saturating_sub(*at) <= LOSS_PERIOD);
+    losses.len() > 1
 }
 
 impl Gpu {
+    /// Связь для нового адаптера: потерянную сменяет новая (Blink `RequestAdapterImpl`). `None` —
+    /// после повторных потерь новой связи нет (`CheckContextProvider`).
+    fn live_client<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>) -> Option<Gc<'s, Client>> {
+        if let Some(c) = this.client.get(cx).filter(|c| !c.lost.get()) {
+            return Some(c);
+        }
+        if blocked(&mut this.losses.borrow_mut(), event_loop::now(cx)) {
+            browser_message(ConsoleSource::Rendering, "warning", "Failed to create WebGPU Context Provider".to_string());
+            return None;
+        }
+        let c = Gc::new(cx, Client { lost: Cell::new(false), gpu: Member::empty() });
+        c.gpu.set(cx, Some(this));
+        this.client.set(cx, Some(c));
+        Some(c)
+    }
+
     pub(crate) fn new<'s>(cx: &mut Scope<'s, '_>, profile: Arc<Profile>) -> Gc<'s, Gpu> {
         // Blink `GatherWGSLLanguageFeatures` — от сборки Dawn, не от GPU: из снимка; без снимка
         // источника нет, набор пуст.
         let wgsl = profile.gpu.webgpu.as_ref().map_or_else(Vec::new, |w| w.wgsl_language_features.clone());
         let wgsl = NameSet::new(cx, SetKind::Wgsl, &wgsl);
-        let g = Gc::new(cx, Gpu { wrapper: WrapperSlot::new(), profile, wgsl: Member::empty() });
+        let g = Gc::new(
+            cx,
+            Gpu { wrapper: WrapperSlot::new(), profile, wgsl: Member::empty(), client: Member::empty(), losses: RefCell::default() },
+        );
         g.wgsl.set(cx, Some(wgsl));
         g
     }
@@ -128,9 +184,10 @@ impl GPUMethods<Dom> for Gpu {
             let gpu = p.gpu.get(cx).expect("GPU промиса");
             let promise = p.promise.get(cx).expect("промис");
             let profile = gpu.profile.clone();
-            match request.and_then(|r| snapshot_adapter(&profile, r)) {
-                Some(a) => {
-                    let adapter = GpuAdapter::new(cx, a);
+            let found = request.and_then(|r| snapshot_adapter(&profile, r));
+            match found.and_then(|a| Some((a, Gpu::live_client(gpu, cx)?))) {
+                Some((a, client)) => {
+                    let adapter = GpuAdapter::new(cx, a, client);
                     let v = untra_js::to_js(cx, adapter).into();
                     promise.resolve(cx, v)
                 }
@@ -159,6 +216,27 @@ impl GPUMethods<Dom> for Gpu {
     }
 }
 
+/// Чем кончается запрос, прошедший все проверки: связь с процессом GPU потеряна до ответа (Dawn
+/// `RequestDeviceEvent::Complete`). Текст и вид ошибки сняты с Chrome 157 (ADR 162).
+const NO_DEVICE: &str = "A valid external Instance reference no longer exists.";
+
+/// Текст отказа `requestDevice`: Chrome начинает его с имени метода и сразу, и позже (снято с Chrome 157,
+/// ADR 162), а привязка дописывает имя только к ошибкам преобразования аргументов.
+fn refusal(why: impl std::fmt::Display) -> String {
+    format!("Failed to execute 'requestDevice' on 'GPUAdapter': {why}")
+}
+
+fn refused(why: impl std::fmt::Display) -> Error {
+    dom_err("OperationError", refusal(why))
+}
+
+/// Промис `requestDevice` до задачи, которая его отклонит.
+#[derive(Trace)]
+struct PendingDevice {
+    promise: TracedPromise,
+    client: Member<Client>,
+}
+
 /// `GPUAdapter`: значения — адаптер снимка; `features`, `limits`, `info` создаются с ним.
 #[derive(Trace)]
 pub struct GpuAdapter {
@@ -166,20 +244,28 @@ pub struct GpuAdapter {
     features: Member<NameSet>,
     limits: Member<GpuSupportedLimits>,
     info: Member<GpuAdapterInfo>,
+    client: Member<Client>,
 }
 
 impl GpuAdapter {
-    fn new<'s>(cx: &mut Scope<'s, '_>, a: &WebGpuAdapter) -> Gc<'s, GpuAdapter> {
+    fn new<'s>(cx: &mut Scope<'s, '_>, a: &WebGpuAdapter, client: Gc<'s, Client>) -> Gc<'s, GpuAdapter> {
         let features = NameSet::new(cx, SetKind::Features, &a.features);
         let limits = Gc::new(cx, GpuSupportedLimits { wrapper: WrapperSlot::new(), limits: a.limits.clone() });
         let info = Gc::new(cx, GpuAdapterInfo { wrapper: WrapperSlot::new(), info: a.info.clone() });
         let adapter = Gc::new(
             cx,
-            GpuAdapter { wrapper: WrapperSlot::new(), features: Member::empty(), limits: Member::empty(), info: Member::empty() },
+            GpuAdapter {
+                wrapper: WrapperSlot::new(),
+                features: Member::empty(),
+                limits: Member::empty(),
+                info: Member::empty(),
+                client: Member::empty(),
+            },
         );
         adapter.features.set(cx, Some(features));
         adapter.limits.set(cx, Some(limits));
         adapter.info.set(cx, Some(info));
+        adapter.client.set(cx, Some(client));
         adapter
     }
 }
@@ -193,7 +279,146 @@ impl Wrappable for GpuAdapter {
     }
 }
 
+/// Пределы `GPUSupportedLimits` шириной 64 бита; остальные — 32.
+const LIMITS_64: [&str; 3] = ["maxUniformBufferBindingSize", "maxStorageBufferBindingSize", "maxBufferSize"];
+
+/// Пределы в порядке проверки Dawn (макрос `LIMITS`): ошибка — о первом нарушенном в нём, а не в
+/// запросе страницы.
+const DAWN_ORDER: [&str; 36] = [
+    "maxComputeWorkgroupStorageSize",
+    "maxComputeInvocationsPerWorkgroup",
+    "maxComputeWorkgroupSizeX",
+    "maxComputeWorkgroupSizeY",
+    "maxComputeWorkgroupSizeZ",
+    "maxComputeWorkgroupsPerDimension",
+    "maxStorageBufferBindingSize",
+    "maxBufferSize",
+    "maxDynamicUniformBuffersPerPipelineLayout",
+    "maxDynamicStorageBuffersPerPipelineLayout",
+    "maxSampledTexturesPerShaderStage",
+    "maxSamplersPerShaderStage",
+    "maxStorageTexturesPerShaderStage",
+    "maxStorageTexturesInFragmentStage",
+    "maxStorageTexturesInVertexStage",
+    "maxUniformBuffersPerShaderStage",
+    "maxStorageBuffersPerShaderStage",
+    "maxStorageBuffersInFragmentStage",
+    "maxStorageBuffersInVertexStage",
+    "maxColorAttachmentBytesPerSample",
+    "maxInterStageShaderVariables",
+    "maxTextureDimension1D",
+    "maxTextureDimension2D",
+    "maxTextureDimension3D",
+    "maxTextureArrayLayers",
+    "maxImmediateSize",
+    "maxBindGroups",
+    "maxBindGroupsPlusVertexBuffers",
+    "maxBindingsPerBindGroup",
+    "maxUniformBufferBindingSize",
+    "minUniformBufferOffsetAlignment",
+    "minStorageBufferOffsetAlignment",
+    "maxVertexBuffers",
+    "maxVertexAttributes",
+    "maxVertexBufferArrayStride",
+    "maxColorAttachments",
+];
+
+/// Blink `GPUSupportedLimits::Populate`: запрос страницы по порядку записей; первая негодная —
+/// ошибка. Неизвестное имя со значением `undefined` — только предупреждение консоли.
+fn required_limits(asked: Vec<(String, UndefinedOrUnsignedLongLong)>) -> Fallible<BTreeMap<String, u64>> {
+    use UndefinedOrUnsignedLongLong as Limit;
+    let mut out = BTreeMap::new();
+    for (name, value) in asked {
+        match (DAWN_ORDER.contains(&name.as_str()), value) {
+            (true, Limit::Undefined(())) => {}
+            (true, Limit::UnsignedLongLong(v)) => {
+                // Верхнее значение типа — «не задан» (`kLimitU32Undefined`, `kLimitU64Undefined`).
+                let undefined = if LIMITS_64.contains(&name.as_str()) { u64::MAX } else { u64::from(u32::MAX) };
+                if v >= undefined {
+                    let m = format!("Required {name} limit ({v}) exceeds the maximum representable value for its type.");
+                    return Err(refused(m));
+                }
+                out.insert(name, v);
+            }
+            (false, Limit::Undefined(())) => {
+                browser_message(ConsoleSource::Rendering, "warning", format!("The limit \"{name}\" is not recognized."));
+            }
+            (false, Limit::UnsignedLongLong(_)) => {
+                let m = format!("The limit \"{name}\" with a non-undefined value is not recognized.");
+                return Err(refused(m));
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// Dawn `ValidateLimits`: текст ошибки первого предела, которого адаптер не даёт.
+fn limits_error(supported: &BTreeMap<String, u64>, required: &BTreeMap<String, u64>) -> Option<String> {
+    DAWN_ORDER.iter().find_map(|name| {
+        let (have, want) = (*supported.get(*name)?, *required.get(*name)?);
+        let why = if name.starts_with("min") {
+            if want < have {
+                format!("Required limit ({want}) is lower than the supported limit ({have}).")
+            } else if !want.is_power_of_two() {
+                format!("Required limit ({want}) is not a power of two.")
+            } else {
+                return None;
+            }
+        } else if want > have {
+            format!("Required limit ({want}) is greater than the supported limit ({have}).")
+        } else {
+            return None;
+        };
+        Some(format!("{why}\n - While validating {name}\n - While validating required limits\n"))
+    })
+}
+
 impl GPUAdapterMethods<Dom> for GpuAdapter {
+    /// Blink `GPUAdapter::requestDevice`: пределы, затем возможности — отказ сразу; остальное решает
+    /// процесс GPU, у нас — задача цикла: пределы адаптера (Dawn), затем создание, на котором связь
+    /// теряется. Пока она жива, отказ адаптер не расходует; у потерянной — отказ сразу, пределы
+    /// адаптера уже не проверяются.
+    fn request_device<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, d: GPUDeviceDescriptor) -> Fallible<JsPromise<'s>> {
+        let required = required_limits(d.required_limits.unwrap_or_default())?;
+        let features = this.features.get(cx).expect("features создаются с адаптером");
+        for f in &d.required_features {
+            if !features.names.iter().any(|n| n == f.as_str()) {
+                return Err(Error::Type(refusal(format_args!("Unsupported feature: {}", f.as_str()))));
+            }
+        }
+        let client = this.client.get(cx).expect("связь задаётся с адаптером");
+        if client.lost.get() {
+            return Err(refused(NO_DEVICE));
+        }
+        let limits = this.limits.get(cx).expect("limits создаются с адаптером");
+        let over = limits_error(&limits.limits, &required);
+        let promise = JsPromise::new(cx).ok_or(Error::Thrown)?;
+        let pending = Gc::new(cx, PendingDevice { promise: TracedPromise::empty(), client: Member::empty() });
+        pending.promise.set(cx, Some(promise));
+        pending.client.set(cx, Some(client));
+        let pending = Root::new(pending);
+        post_task(cx, TaskSource::DomManipulation, move |cx| {
+            let p = pending.get(cx);
+            let promise = p.promise.get(cx).expect("промис");
+            let client = p.client.get(cx).expect("связь запроса");
+            let over = over.filter(|_| !client.lost.get());
+            if over.is_none() && !client.lost.replace(true) {
+                let now = event_loop::now(cx);
+                client.gpu.get(cx).expect("GPU связи").losses.borrow_mut().push(now);
+            }
+            let why = over.as_deref().unwrap_or(NO_DEVICE);
+            let done = match refused(why).into_value(cx) {
+                Some(reason) => promise.reject(cx, reason),
+                None => Ok(()),
+            };
+            // Blink `GPUDevice::OnDeviceLost`: о неудаче проверки Dawn — ещё и предупреждение консоли.
+            if let Some(why) = over {
+                browser_message(ConsoleSource::Rendering, "warning", format!("Failed to create device:\n{why}"));
+            }
+            done
+        });
+        Ok(promise)
+    }
     fn features<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>) -> Gc<'s, NameSet> {
         this.features.get(cx).expect("features создаются с адаптером")
     }
@@ -516,6 +741,17 @@ mod tests {
         assert_eq!(calculate_capacity(15), 32);
         assert_eq!(calculate_capacity(16), 64);
         assert_eq!(calculate_capacity(0), 8);
+    }
+
+    /// Вторая потеря закрывает; запись возрастом ровно в срок ещё действует.
+    #[test]
+    fn repeated_losses_block() {
+        let (first, second) = (Duration::ZERO, Duration::from_secs(1));
+        assert!(!blocked(&mut vec![], second));
+        assert!(!blocked(&mut vec![first], second));
+        assert!(blocked(&mut vec![first, second], second));
+        assert!(blocked(&mut vec![first, second], LOSS_PERIOD));
+        assert!(!blocked(&mut vec![first, second], LOSS_PERIOD + Duration::from_millis(1)));
     }
 
     fn opts(level: &str, power: Option<GPUPowerPreference>, fallback: bool) -> GPURequestAdapterOptions {

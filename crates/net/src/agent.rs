@@ -91,6 +91,7 @@ mod tests {
             referrer: None,
             referrer_policy: crate::ReferrerPolicy::default(),
             async_or_defer: false,
+            synchronous: false,
             headers: Vec::new(),
             redirect: crate::RedirectMode::Follow,
             source: crate::RequestSource::Fetch,

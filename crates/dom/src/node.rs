@@ -240,6 +240,8 @@ pub struct NodeRare {
     pub(crate) bitmap_context: Member<crate::bitmap::Renderer>,
     /// Контекст WebGL `canvas` (`webgl/mod.rs`; режим контекста `webgl`/`webgl2`).
     pub(crate) webgl_context: Member<crate::webgl::GlObject>,
+    /// Контекст WebGPU `HTMLCanvasElement` (`getContext('webgpu')`).
+    pub(crate) webgpu_context: Member<crate::webgpu_canvas::GpuCanvasContext>,
     /// Пользовательский элемент (`custom_elements.rs`): состояние, определение, `is`, реакции.
     pub(crate) custom: Member<crate::custom_elements::CeData>,
     /// Состояние `select` для ввода пользователя (`select_type.rs`, Blink `SelectType`).
@@ -831,6 +833,7 @@ impl Node {
                 canvas_context: Member::empty(),
                 bitmap_context: Member::empty(),
                 webgl_context: Member::empty(),
+                webgpu_context: Member::empty(),
                 custom: Member::empty(),
                 select_type: Member::empty(),
                 range_drag: GcCell::new(false),
