@@ -155,7 +155,7 @@ fn service_worker(doc: &str) -> Subresource {
 }
 
 /// Вид запроса service worker эталона windows-x64 (Chrome 157.0.8103.78, net-sw.json; заголовки
-/// дословно — n-ref-win-sw-report.md, ветка n/ref-win-sw 1c0568e1).
+/// дословно).
 struct SwCase {
     name: &'static str,
     destination: Destination,

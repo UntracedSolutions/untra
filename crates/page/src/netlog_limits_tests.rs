@@ -116,6 +116,29 @@ fn oldest_bodies_go_first() {
     assert_eq!(j.changes_since(seen).1.iter().map(|r| r.id).collect::<Vec<_>>(), [a, c]);
 }
 
+/// Отданный читателю файл вытеснение не удаляет — ни предел тел, ни уход записи; опоздавшему отдавать нечего.
+#[test]
+fn a_kept_file_outlives_its_record() {
+    let dir = Dir::new();
+    let j = journal(BodyLimits { max_body: 2, max_session: 8, spill_dir: Some(dir.0.clone()) });
+    let file = |id| match body(&j, id) {
+        Body::File { path, .. } => path,
+        b => panic!("{b:?}"),
+    };
+    let (a, late) = (load(&j, "/a", &[b"aaaa"]), load(&j, "/late", &[b"bbbb"]));
+    let (a, late) = (file(a), file(late));
+    assert!(j.keep_file(&a));
+    let c = file(load(&j, "/c", &[b"cccc"]));
+    load(&j, "/d", &[b"dddd"]);
+    assert_eq!((std::fs::read(&a).unwrap(), late.exists(), j.dropped().bodies), (b"aaaa".to_vec(), false, 2));
+    assert!(!j.keep_file(&late));
+    assert!(j.keep_file(&c));
+    for _ in 0..=NET_JOURNAL_RECORDS {
+        load(&j, "/", &[]);
+    }
+    assert!(a.exists() && c.exists() && j.entry(3).is_none());
+}
+
 /// Тело запроса, повторённое звеном 307, хранится один раз и вытесняется у обоих.
 #[test]
 fn request_body_is_shared_by_the_chain() {

@@ -515,6 +515,7 @@ pub fn commit_frame_document<'s>(
     events::remove_all_listeners(cx, frame);
     crate::match_media::context_destroyed(cx, frame);
     crate::permission_overrides::context_destroyed(cx, frame);
+    crate::geolocation::context_destroyed(cx, frame);
     old_doc.window.set(cx, None);
     crate::cssom_sheets::context_lost();
     Some(w)
@@ -1147,6 +1148,7 @@ fn close<'s>(cx: &mut Scope<'s, '_>, w: Gc<'s, Window>) {
     events::remove_all_listeners(cx, w);
     crate::match_media::context_destroyed(cx, w);
     crate::permission_overrides::context_destroyed(cx, w);
+    crate::geolocation::context_destroyed(cx, w);
     if let Some(host) = host() {
         host.destroy(cx, w);
     }

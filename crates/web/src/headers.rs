@@ -20,7 +20,7 @@ pub enum Guard {
 #[derive(Trace)]
 pub struct Headers {
     wrapper: WrapperSlot,
-    /// Fetch «header list»: имена — строчными, порядок добавления.
+    /// Fetch «header list»: имена в написании страницы, у одноимённых — первого; порядок добавления.
     #[no_trace]
     list: GcCell<Vec<(String, String)>>,
     #[no_trace]
@@ -55,7 +55,7 @@ impl Headers {
         for (n, v) in pairs {
             let (n, v) = check_pair(&n, &v)?;
             if guard.accepts(&n, &v) {
-                h.list.with(cx, |l| l.push((n, v)));
+                h.list.with(cx, |l| append_pair(l, n, v));
             }
         }
         Ok(h)
@@ -64,19 +64,22 @@ impl Headers {
     /// Новые `Headers` из пар сети: пара с недопустимым именем или значением отбрасывается,
     /// охранник не применяется (список уже у ответа), затем ставится `guard`.
     pub fn from_network<'s>(cx: &mut Scope<'s, '_>, guard: Guard, pairs: Vec<(String, String)>) -> Gc<'s, Headers> {
-        let list = pairs.iter().filter_map(|(n, v)| check_pair(n, v).ok()).collect();
+        let mut list = Vec::new();
+        for (n, v) in pairs.iter().filter_map(|(n, v)| check_pair(n, v).ok()) {
+            append_pair(&mut list, n, v);
+        }
         Gc::new(cx, Headers { wrapper: WrapperSlot::new(), list: GcCell::new(list), guard: GcCell::new(guard) })
     }
 
-    /// Fetch «header list» как есть: строчные имена, порядок добавления, `set-cookie` отдельно.
+    /// Fetch «header list» как есть: имена в написании страницы, порядок добавления, `set-cookie` отдельно.
     pub fn list(this: Gc<'_, Self>, cx: &mut Scope<'_, '_>) -> Vec<(String, String)> {
         this.list.with(cx, |l| l.clone())
     }
 
-    /// Значение заголовка `name` (строчными): одноимённые через `, `.
+    /// Значение заголовка `name` (без учёта регистра): одноимённые через `, `.
     pub fn get_value(this: Gc<'_, Self>, cx: &mut Scope<'_, '_>, name: &str) -> Option<String> {
         this.list.with(cx, |l| {
-            let values: Vec<&str> = l.iter().filter(|(n, _)| n == name).map(|(_, v)| v.as_str()).collect();
+            let values: Vec<&str> = l.iter().filter(|(n, _)| n.eq_ignore_ascii_case(name)).map(|(_, v)| v.as_str()).collect();
             (!values.is_empty()).then(|| values.join(", "))
         })
     }
@@ -85,7 +88,7 @@ impl Headers {
     /// именем нет (значение по умолчанию, например `Content-Type` тела).
     pub fn append_if_absent(this: Gc<'_, Self>, cx: &mut Scope<'_, '_>, name: &str, value: &str) {
         this.list.with(cx, |l| {
-            if !l.iter().any(|(n, _)| n == name) {
+            if !l.iter().any(|(n, _)| n.eq_ignore_ascii_case(name)) {
                 l.push((name.to_string(), value.to_string()));
             }
         });
@@ -120,7 +123,7 @@ const FORBIDDEN_REQUEST: &[&str] = &[
 ];
 
 /// Fetch «forbidden request-header»: имя из списка или с префиксом; значение
-/// `x-http-method(-override)`, `x-method-override` — метод CONNECT, TRACE или TRACK.
+/// `x-http-method(-override)`, `x-method-override` — метод CONNECT, TRACE или TRACK. `name` — строчными.
 fn forbidden_request(name: &str, value: &str) -> bool {
     if FORBIDDEN_REQUEST.contains(&name) || name.starts_with("proxy-") || name.starts_with("sec-") {
         return true;
@@ -138,7 +141,7 @@ fn cors_unsafe_byte(b: u8) -> bool {
 }
 
 /// Fetch «no-CORS-safelisted request-header»: `accept`, `accept-language`,
-/// `content-language`, `content-type` с допустимым значением (не длиннее 128 байт).
+/// `content-language`, `content-type` с допустимым значением (не длиннее 128 байт). `name` — строчными.
 fn no_cors_safelisted(name: &str, value: &str) -> bool {
     if value.chars().count() > 128 {
         return false;
@@ -163,12 +166,14 @@ fn no_cors_safelisted(name: &str, value: &str) -> bool {
 
 impl Guard {
     /// Fetch «append» шаги 3–5 (после проверки `immutable`): пара принимается охранником.
+    /// Имя — в любом регистре.
     fn accepts(self, name: &str, value: &str) -> bool {
+        let name = name.to_ascii_lowercase();
         match self {
             Guard::None | Guard::Immutable => true,
-            Guard::Request => !forbidden_request(name, value),
-            Guard::RequestNoCors => no_cors_safelisted(name, value),
-            Guard::Response => !matches!(name, "set-cookie" | "set-cookie2"),
+            Guard::Request => !forbidden_request(&name, value),
+            Guard::RequestNoCors => no_cors_safelisted(&name, value),
+            Guard::Response => !matches!(name.as_str(), "set-cookie" | "set-cookie2"),
         }
     }
 }
@@ -190,35 +195,43 @@ fn valid_value(value: &str) -> bool {
     !value.contains(['\0', '\r', '\n'])
 }
 
-fn check_name(name: &str) -> Fallible<String> {
+fn check_name(name: &str) -> Fallible<()> {
     if valid_name(name) {
-        Ok(name.to_ascii_lowercase())
+        Ok(())
     } else {
         Err(Error::Type("Invalid name".into()))
     }
 }
 
 fn check_pair(name: &str, value: &str) -> Fallible<(String, String)> {
-    let name = check_name(name)?;
+    check_name(name)?;
     let value = normalize(value);
     if !valid_value(value) {
         return Err(Error::Type("Invalid value".into()));
     }
-    Ok((name, value.to_string()))
+    Ok((name.to_string(), value.to_string()))
 }
 
-/// Fetch «sort and combine»: по имени (байтово), одноимённые через `, `, `set-cookie` отдельно.
+/// Fetch «append» к списку: имя берёт написание уже имеющегося (`FetchHeaderList::Append`,
+/// `fetch_header_list.cc:26-43`).
+fn append_pair(list: &mut Vec<(String, String)>, name: String, value: String) {
+    let name = list.iter().find(|(n, _)| n.eq_ignore_ascii_case(&name)).map_or(name, |(n, _)| n.clone());
+    list.push((name, value));
+}
+
+/// Fetch «sort and combine»: по строчному имени (байтово), одноимённые через `, `, `set-cookie` отдельно.
 fn sorted_combined(list: &[(String, String)]) -> Vec<(String, String)> {
-    let mut names: Vec<&str> = list.iter().map(|(n, _)| n.as_str()).collect();
+    let mut names: Vec<String> = list.iter().map(|(n, _)| n.to_ascii_lowercase()).collect();
     names.sort_unstable();
     names.dedup();
     let mut out = Vec::new();
     for name in names {
-        let values = list.iter().filter(|(n, _)| n == name).map(|(_, v)| v.as_str());
+        let values = list.iter().filter(|(n, _)| n.eq_ignore_ascii_case(&name)).map(|(_, v)| v.as_str());
         if name == "set-cookie" {
-            out.extend(values.map(|v| (name.to_string(), v.to_string())));
+            out.extend(values.map(|v| (name.clone(), v.to_string())));
         } else {
-            out.push((name.to_string(), values.collect::<Vec<_>>().join(", ")));
+            let value = values.collect::<Vec<_>>().join(", ");
+            out.push((name, value));
         }
     }
     out
@@ -256,7 +269,7 @@ impl<D: DomTypes> HeadersMethods<D> for Headers {
             let old = this.list.with(cx, |l| {
                 let v: Vec<&str> = l
                     .iter()
-                    .filter(|(n, _)| *n == pair.0)
+                    .filter(|(n, _)| n.eq_ignore_ascii_case(&pair.0))
                     .map(|(_, v)| v.as_str())
                     .collect();
                 (!v.is_empty()).then(|| v.join(", "))
@@ -266,48 +279,49 @@ impl<D: DomTypes> HeadersMethods<D> for Headers {
             pair.1.clone()
         };
         if Headers::accepted(this, cx, &pair.0, &checked) {
-            this.list.with(cx, |l| l.push(pair));
+            this.list.with(cx, |l| append_pair(l, pair.0, pair.1));
         }
         Ok(())
     }
 
     fn delete<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, key: String) -> Fallible<()> {
-        let name = check_name(&key)?;
+        check_name(&key)?;
         Headers::writable(this, cx)?;
         // Fetch «delete» шаг 4: у `request-no-cors` — только имена из списка (и привилегированное
         // `range`), значение не проверяется.
         let allowed = if this.guard.get(cx) == Guard::RequestNoCors {
             matches!(
-                name.as_str(),
+                key.to_ascii_lowercase().as_str(),
                 "accept" | "accept-language" | "content-language" | "content-type" | "range"
             )
         } else {
-            Headers::accepted(this, cx, &name, "")
+            Headers::accepted(this, cx, &key, "")
         };
         if allowed {
-            this.list.with(cx, |l| l.retain(|(n, _)| *n != name));
+            this.list.with(cx, |l| l.retain(|(n, _)| !n.eq_ignore_ascii_case(&key)));
         }
         Ok(())
     }
 
     fn get<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, key: String) -> Fallible<Option<String>> {
-        let name = check_name(&key)?;
+        check_name(&key)?;
         Ok(this.list.with(cx, |l| {
-            let values: Vec<&str> = l.iter().filter(|(n, _)| *n == name).map(|(_, v)| v.as_str()).collect();
+            let values: Vec<&str> = l.iter().filter(|(n, _)| n.eq_ignore_ascii_case(&key)).map(|(_, v)| v.as_str()).collect();
             (!values.is_empty()).then(|| values.join(", "))
         }))
     }
 
     fn get_set_cookie<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>) -> Vec<String> {
-        this.list.with(cx, |l| l.iter().filter(|(n, _)| n == "set-cookie").map(|(_, v)| v.clone()).collect())
+        this.list.with(cx, |l| l.iter().filter(|(n, _)| n.eq_ignore_ascii_case("set-cookie")).map(|(_, v)| v.clone()).collect())
     }
 
     fn has<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, key: String) -> Fallible<bool> {
-        let name = check_name(&key)?;
-        Ok(this.list.with(cx, |l| l.iter().any(|(n, _)| *n == name)))
+        check_name(&key)?;
+        Ok(this.list.with(cx, |l| l.iter().any(|(n, _)| n.eq_ignore_ascii_case(&key))))
     }
 
-    /// Первое вхождение получает значение на своём месте, остальные удаляются.
+    /// Первое вхождение получает значение на своём месте и сохраняет написание имени
+    /// (`fetch_header_list.cc:45-59`), остальные удаляются.
     fn set<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, key: String, value: String) -> Fallible<()> {
         let (name, value) = check_pair(&key, &value)?;
         Headers::writable(this, cx)?;
@@ -315,12 +329,12 @@ impl<D: DomTypes> HeadersMethods<D> for Headers {
             return Ok(());
         }
         this.list.with(cx, |l| {
-            if let Some(first) = l.iter().position(|(n, _)| *n == name) {
+            if let Some(first) = l.iter().position(|(n, _)| n.eq_ignore_ascii_case(&name)) {
                 l[first].1 = value;
                 let mut i = 0;
                 l.retain(|(n, _)| {
                     i += 1;
-                    i - 1 == first || *n != name
+                    i - 1 == first || !n.eq_ignore_ascii_case(&name)
                 });
             } else {
                 l.push((name, value));

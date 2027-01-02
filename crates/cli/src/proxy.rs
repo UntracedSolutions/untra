@@ -2,6 +2,8 @@
 //! один разбор для `run`, `fetch`, `mcp`, `cdp`. Пароль нигде не печатается: ошибки
 //! проходят через [`scrub`]. Прокси — параметр запуска, в сессию не пишется.
 
+use std::borrow::Cow;
+
 use untra_net::ProxyBypassRules;
 
 /// Переменная окружения с паролем прокси (логин берётся из URL).
@@ -256,6 +258,37 @@ pub(crate) fn scrub_userinfo(msg: &str) -> String {
     msg.split_inclusive(char::is_whitespace).map(scrub_word).collect()
 }
 
+/// Заголовки, чьё значение — адрес или содержит его.
+const ADDRESSED: [&str; 5] = ["location", "content-location", "refresh", "link", "referer"];
+
+/// Значение заголовка для сбора (`--net-log`, `--har`, MCP): адреса — без имени и пароля ([`scrub_userinfo`]), прочее — как на
+/// проводе. Странице, переходу и CDP заголовок достаётся не отсюда.
+pub(crate) fn scrub_header<'a>(name: &str, value: &'a str) -> Cow<'a, str> {
+    if ADDRESSED.iter().any(|n| n.eq_ignore_ascii_case(name)) { Cow::Owned(scrub_userinfo(&scrub_spaced(value))) } else { Cow::Borrowed(value) }
+}
+
+/// Имя и пароль с сырым пробелом: [`scrub_userinfo`] делит текст по пробелам, а в заголовке адрес длится и за ними. Начало — две
+/// косые (у http годятся и обратные) в начале значения или после `:`, `=`, `<`, кавычки, пробела; в пути их не ищем.
+fn scrub_spaced(value: &str) -> String {
+    let (mut out, mut rest) = (String::with_capacity(value.len()), value);
+    while let Some(i) = ["//", "/\\", "\\/", "\\\\"].iter().filter_map(|s| rest.find(s)).min() {
+        let opens = rest[..i].chars().next_back().is_none_or(|c| c.is_whitespace() || matches!(c, ':' | '=' | '<' | '"' | '\''));
+        let (head, tail) = rest.split_at(rest.len() - rest[i..].trim_start_matches(['/', '\\']).len());
+        out.push_str(head);
+        rest = tail;
+        let part = &tail[..[tail.find('>'), tail.find("//")].into_iter().flatten().min().unwrap_or(tail.len())];
+        let auth = &part[..part.find(['/', '\\', '?', '#']).unwrap_or(part.len())];
+        // Без `@` в authority — как в [`scrub_word`].
+        let at = auth.rfind('@').or_else(|| (auth.contains(':') && !host_port(auth)).then(|| userinfo_end(part)).flatten());
+        if let Some(at) = at.filter(|at| opens && *at > 0) {
+            out.push_str("***");
+            rest = &tail[at..];
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
 /// `userinfo@` по точному значению; не внутри другого слова.
 fn scrub_exact(msg: &str, userinfo: &str) -> String {
     let mut out = String::with_capacity(msg.len());
@@ -299,7 +332,10 @@ fn bare_credentials(word: &str, colon: usize, at: usize) -> bool {
 
 fn scrub_word(word: &str) -> String {
     let relative = word.trim_start_matches(OPENING);
-    let start = word.find("://").map(|i| i + 3).or_else(|| relative.starts_with("//").then(|| word.len() - relative.len() + 2));
+    let relative = relative.starts_with("//").then(|| word.len() - relative.len() + 2);
+    // `Refresh: 0;url=//логин:пароль@хост/`; берётся первый адрес слова: дальше бывает другой, в запросе.
+    let value = ["=//", "='//", "=\"//"].iter().filter_map(|s| word.find(s).map(|i| i + s.len()));
+    let start = word.find("://").map(|i| i + 3).into_iter().chain(relative).chain(value).min();
     let Some(start) = start else { return scrub_bare(word) };
     let mut out = word[..start].to_string();
     let mut rest = &word[start..];
@@ -397,6 +433,8 @@ mod tests {
             ("http://bob:P/W@h,http://al:PW@h", "http://***@h,http://***@h"),
             ("http://bob:12/x@h bob:12/x@h", "http://***@h ***@h"),
             ("a@b.com:PW@h -xbob:PW@h bob.s:12@h", "***@h ***@h ***@h"),
+            ("//bob:PW@h/?next=http://h.test/", "//***@h/?next=http://h.test/"),
+            ("0;url=//bob:PW@h/ 0;url='//bob:PW@h/' 0;url=\"//bob:PW@h/\"", "0;url=//***@h/ 0;url='//***@h/' 0;url=\"//***@h/\""),
         ] {
             assert_eq!(scrub_userinfo(text), clean, "{text}");
         }
@@ -405,8 +443,35 @@ mod tests {
             "/tmp/a:b@c ./x:y@z C:\\u\\a@b dir/a:b@c",
             "localhost:3000/a@b h.test:80/a@b [::1]:80/a@b //cdn.test/a@b",
             "http://h.test:1/a@b http://localhost:3000/a@b \"http://h:1\" http://[::1]:8/a@b http://h/a@b",
+            "0;url=//h.test/a@b //h.test/?next=//h.test/a@b",
         ] {
             assert_eq!(scrub_userinfo(same), same);
+        }
+    }
+
+    #[test]
+    fn only_headers_with_addresses_are_scrubbed() {
+        let value = "http://bob:PW@h/";
+        for name in ["Location", "location", "Content-Location", "Refresh", "Link", "Referer"] {
+            assert_eq!(scrub_header(name, value), "http://***@h/", "{name}");
+        }
+        for name in ["Cookie", "Set-Cookie", "X-Location", "ETag"] {
+            assert_eq!(scrub_header(name, value), value, "{name}");
+        }
+        // Сырые пробел и табуляция в пароле: адрес — до `/`, `?`, `#`, а не до пробела; косые — любые и сколько угодно.
+        for (text, clean) in [
+            ("http://bob:Pa ss@h/x y", "http://***@h/x y"),
+            ("//bob:P\ta ss@h", "//***@h"),
+            ("http:///bob:Pa ss@h/", "http:///***@h/"),
+            ("\\\\bob:Pa ss@h\\x", "\\\\***@h\\x"),
+            ("http://bob:Pa s/s@h/", "http://***@h/"),
+            ("0; url=http://bob:Pa ss@h/", "0; url=http://***@h/"),
+            ("<http://bob:Pa ss@h/a>; rel=x, <//al:P W@h>; title=\"a b@c\"", "<http://***@h/a>; rel=x, <//***@h>; title=\"a b@c\""),
+        ] {
+            assert_eq!(scrub_header("Location", text), clean, "{text}");
+        }
+        for same in ["http://h.test/a b@c", "/x//a b@c", "http://h.test?q=a b@c", "http://h.test:80/a b@c", "<http://h.test:80>; title=\"a b@c\""] {
+            assert_eq!(scrub_header("Link", same), same);
         }
     }
 

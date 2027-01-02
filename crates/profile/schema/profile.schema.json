@@ -510,6 +510,11 @@
                 "power_preference": { "$ref": "#/$defs/str" }, "premultiplied_alpha": { "type": "boolean" },
                 "preserve_drawing_buffer": { "type": "boolean" }, "stencil": { "type": "boolean" }, "xr_compatible": { "type": "boolean" }
               }, "x-site": "yes", "x-api": "WebGL getContextAttributes", "x-engine": "no: the attributes are those of the request"
+            },
+            "internalformat_samples": {
+              "type": "object", "x-whole": [],
+              "additionalProperties": { "type": "array", "items": { "type": "integer", "minimum": 0 } },
+              "x-site": "yes", "x-api": "WebGL 2 getInternalformatParameter(RENDERBUFFER, format, SAMPLES)", "x-engine": "no: WebGL 2 does not read it yet; in gpu.webgl it is an error"
             }
           }
         }

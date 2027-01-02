@@ -1142,6 +1142,11 @@ impl Window {
         Some(n)
     }
 
+    /// `navigator.geolocation`, если страница к нему обращалась.
+    pub(crate) fn geolocation<'s>(&self, cx: &Scope<'s, '_>) -> Option<Gc<'s, crate::geolocation::Geolocation>> {
+        self.navigator.get(cx)?.modules.created_geolocation(cx)
+    }
+
     /// Основной язык профиля — русский (язык сообщений проверки ограничений).
     pub(crate) fn lang_is_ru(&self) -> bool {
         self.profile.as_deref().and_then(|p| p.locale.languages.first()).is_some_and(|l| l.starts_with("ru"))

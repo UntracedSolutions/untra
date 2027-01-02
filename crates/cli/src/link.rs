@@ -74,6 +74,9 @@ impl Drop for Ticket {
     }
 }
 
+/// Ошибка запроса к стороне, связь с которой кончилась.
+pub(crate) const ENGINE_STOPPED: &str = "engine stopped";
+
 /// Ошибка запроса с ответом: срок вышел или связь закрыта/отказ другой стороны.
 #[derive(Debug, PartialEq)]
 pub enum CallError {
@@ -229,7 +232,7 @@ impl Link {
         let b = encode(id, kind, body).map_err(|e| format!("engine link: {e}"))?;
         let q = lock(&self.q);
         if q.closed {
-            return Err("engine stopped".into());
+            return Err(ENGINE_STOPPED.into());
         }
         self.push(q, b, ticket)
     }
@@ -273,7 +276,7 @@ impl Link {
             {
                 let q = lock(&self.q);
                 if q.closed {
-                    return Err("engine stopped".into());
+                    return Err(ENGINE_STOPPED.into());
                 }
                 if q.has_space() {
                     return self.push(q, b, None);
@@ -301,7 +304,7 @@ impl Link {
 
     /// Запрос с ответом; `wait` — срок ответа, `None` — до ответа или закрытия связи.
     pub fn call(&self, kind: u16, body: &[u8], wait: Option<Duration>) -> Result<Vec<u8>, CallError> {
-        let stopped = || CallError::Failed("engine stopped".into());
+        let stopped = || CallError::Failed(ENGINE_STOPPED.into());
         let id = self.id();
         let (tx, rx) = channel();
         let waiter: Waiter = Box::new(move |r| {

@@ -36,6 +36,8 @@ pub(crate) struct Config {
     pub platform: Platform,
     pub script_timeout: Option<Duration>,
     pub group: ActivityGroup,
+    /// Часовой пояс страницы-владельца.
+    pub time_zone: untra_js::TimeZoneGroup,
     /// Политика реферера воркера-создателя (окна — [`WorkerStart::referrer_policy`]).
     pub policy: Option<ReferrerPolicy>,
     /// Создатель — окно (Blink `MimeTypeCheckForClassicWorkerScript`: у окна — `kLaxForWorker`,
@@ -423,6 +425,7 @@ fn run(cfg: Config, start: WorkerStart, link: Link, activity: Activity) {
             crate::wasm::install(hs);
             let context = glue::new_context(hs, Some(template));
             let scope = &mut v8::ContextScope::new(hs, context);
+            cfg.time_zone.join(glue::cx(scope));
             worker_modules::Net::new(cfg.loader.clone(), url.clone(), policy, credentials, outside).install(scope);
             let global = context.global(scope);
             crate::hide_shared_array_buffer(scope, global);

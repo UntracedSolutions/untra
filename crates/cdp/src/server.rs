@@ -252,13 +252,13 @@ fn route(head: &Head, host: &str, cfg: &Config, backend: &dyn Backend, hub: &Hub
             }
         }
         "activate" | "close" => {
-            if !backend.targets().iter().any(|t| t.id == target_id) {
+            let Some(target) = backend.targets().into_iter().find(|t| t.id == target_id) else {
                 return msg("404 Not Found", &format!("No such target id: {target_id}"));
-            }
+            };
             if command == "activate" {
                 msg("200 OK", "Target activated")
             } else if backend.close_page(target_id) {
-                hub.publish(None, TargetEvent::Destroyed(target_id.to_string()));
+                hub.close_target(target);
                 msg("200 OK", "Target is closing")
             } else {
                 msg("500 Internal Server Error", &format!("Could not close target id: {target_id}"))
@@ -771,7 +771,7 @@ impl<'a> Pipe<'a> {
                     out.texts(&conn.on_event(&e));
                 }
             }
-            TargetEvent::Created(_) | TargetEvent::Browser { .. } => {
+            TargetEvent::Created(_) | TargetEvent::Changed(..) | TargetEvent::Browser { .. } => {
                 let msgs = conn.on_event(&e);
                 self.offer(msgs, &e, out);
             }
@@ -1016,24 +1016,18 @@ impl<'a> Pipe<'a> {
             out.texts(&std::mem::take(&mut replies));
         }
         self.drain(&mut out);
-        self.live = None;
+        let announced = self.live.take().map(|l| l.announced()).unwrap_or_default();
+        let mut late = Vec::new();
         self.conn = Some(conn);
         if self.hub.losses(self.sub).1 {
             return Ok(Some(End::Code(1013)));
         }
         for p in std::mem::take(&mut self.pending) {
             match p {
-                Pending::Event(q) => {
-                    // Команды, кончившиеся до гибели цели, отвечают раньше отсоединения.
-                    if let TargetEvent::Destroyed(id) = &*q.ev {
-                        let (done, rest) = std::mem::take(&mut self.finished).into_iter().partition(|(c, ..)| c.target() == id);
-                        self.finished = rest;
-                        for (call, seq, r) in done {
-                            self.settle(call, seq, r, &mut out);
-                        }
-                    }
-                    self.route(q, &mut out);
-                }
+                Pending::Event(q) => match &*q.ev {
+                    TargetEvent::Changed(TargetInfo { id, .. }, _) | TargetEvent::Destroyed(id) if announced.contains(id) => late.push(q),
+                    _ => self.route_pending(q, &mut out),
+                },
                 Pending::Reply(key, t, charge) => {
                     drop(charge);
                     self.say(&key, vec![t], &mut out);
@@ -1047,6 +1041,9 @@ impl<'a> Pipe<'a> {
             }
         }
         out.texts(&replies);
+        for q in late {
+            self.route_pending(q, &mut out);
+        }
         out.write(&mut self.sock).await?;
         let Some(conn) = self.conn.as_mut() else { return Ok(None) };
         conn.flush_deferred();
@@ -1057,6 +1054,18 @@ impl<'a> Pipe<'a> {
             return Ok(Some(end));
         }
         self.pump().await
+    }
+
+    /// Отложенное событие; команды, кончившиеся до гибели цели, отвечают раньше отсоединения.
+    fn route_pending(&mut self, q: Queued, out: &mut Out) {
+        if let TargetEvent::Destroyed(id) = &*q.ev {
+            let (done, rest) = std::mem::take(&mut self.finished).into_iter().partition(|(c, ..)| c.target() == id);
+            self.finished = rest;
+            for (call, seq, r) in done {
+                self.settle(call, seq, r, out);
+            }
+        }
+        self.route(q, out);
     }
 
     /// Итоги, ждавшие соединения; при обрыве недописанные остаются для [`Self::leave`].

@@ -1,7 +1,8 @@
 //! Рассылка событий между соединениями одного сервера.
 
-use crate::types::{CdpError, TargetInfo};
+use crate::types::{CdpError, TARGET_INFO_CHANGED, TargetInfo};
 use serde_json::Value;
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, error::TryRecvError, unbounded_channel};
@@ -73,6 +74,8 @@ pub(crate) struct Queued {
 pub enum TargetEvent {
     Created(TargetInfo),
     Destroyed(String),
+    /// `Target.targetInfoChanged`: цель и есть ли у неё сессии (на любом соединении).
+    Changed(TargetInfo, bool),
     /// Событие страничного домена цели (`Page.lifecycleEvent`, …): уходит сессиям этой цели.
     Page { target: String, method: String, params: Value },
     /// Событие уровня браузера (`Browser.downloadWillBegin`, …): корневой сессии и сессиям `attachToBrowserTarget`.
@@ -168,7 +171,7 @@ pub(crate) fn never_dropped(ev: &TargetEvent) -> bool {
 /// Событие, потеря которого оставляет клиента с неверной картиной мира.
 fn is_critical(ev: &TargetEvent) -> bool {
     match ev {
-        TargetEvent::Created(_) | TargetEvent::Destroyed(_) => true,
+        TargetEvent::Created(_) | TargetEvent::Destroyed(_) | TargetEvent::Changed(..) => true,
         TargetEvent::Browser { .. } | TargetEvent::Reply { .. } | TargetEvent::Enabled { .. } | TargetEvent::Crashed(_) => false,
         TargetEvent::Page { method, .. } => method.starts_with("Target.") || method == "Runtime.executionContextCreated",
     }
@@ -189,7 +192,7 @@ fn json_len(v: &Value) -> usize {
 /// Длина сообщения события, примерно.
 fn size(ev: &TargetEvent) -> usize {
     match ev {
-        TargetEvent::Created(t) => t.title.len() + t.url.len(),
+        TargetEvent::Created(t) | TargetEvent::Changed(t, _) => t.title.len() + t.url.len(),
         TargetEvent::Destroyed(id) | TargetEvent::Crashed(id) => id.len(),
         TargetEvent::Page { method, params, .. } | TargetEvent::Browser { method, params } => method.len() + json_len(params),
         TargetEvent::Reply { result, .. } => result.as_ref().map_or_else(|e| e.message.len(), json_len),
@@ -201,6 +204,9 @@ fn size(ev: &TargetEvent) -> usize {
 pub struct Hub {
     subs: Mutex<Vec<Sub>>,
     next: AtomicU64,
+    /// Число сессий цели на всех соединениях (`DevToolsAgentHostImpl::sessions_`). Меняется и публикуется под одним замком:
+    /// `attached` событий идёт в порядке самих присоединений. Замок берётся раньше `subs`.
+    sessions: Mutex<HashMap<String, usize>>,
     /// Соединение закончилось по `Browser.close`.
     quit: tokio::sync::Notify,
 }
@@ -241,6 +247,68 @@ impl Hub {
 
     /// Всем подписчикам, кроме `from` (тот уже знает о своём действии).
     pub fn publish(&self, from: Option<u64>, ev: TargetEvent) {
+        if let TargetEvent::Destroyed(id) = &ev {
+            self.sessions.lock().unwrap().remove(id);
+        }
+        self.send(from, ev);
+    }
+
+    /// Событие страницы цели; [`TargetInfo::changed`] — всем, кто следит за целями.
+    pub fn page(&self, target: &str, method: String, params: Value) {
+        if method != TARGET_INFO_CHANGED {
+            return self.publish(None, TargetEvent::Page { target: target.into(), method, params });
+        }
+        if let Ok(info) = serde_json::from_value::<TargetInfo>(params) {
+            let sessions = self.sessions.lock().unwrap();
+            let attached = sessions.contains_key(&info.id);
+            self.send(None, TargetEvent::Changed(info, attached));
+        }
+    }
+
+    /// Есть ли у цели сессии.
+    pub(crate) fn is_attached(&self, id: &str) -> bool {
+        self.sessions.lock().unwrap().contains_key(id)
+    }
+
+    /// Новая сессия цели на соединении `from`; `true` — первая: прочим ушло `Changed` (`NotifyAttached`,
+    /// `content/browser/devtools/devtools_agent_host_impl.cc`).
+    pub(crate) fn attached(&self, from: u64, info: &TargetInfo) -> bool {
+        let mut sessions = self.sessions.lock().unwrap();
+        let n = sessions.entry(info.id.clone()).or_default();
+        *n += 1;
+        let first = *n == 1;
+        if first {
+            self.send(Some(from), TargetEvent::Changed(info.clone(), true));
+        }
+        first
+    }
+
+    /// Сессия цели закрыта; `true` — последняя: прочим ушло `Changed`. `info` — `None` у исчезнувшей цели (события нет).
+    pub(crate) fn detached(&self, from: u64, id: &str, info: Option<&TargetInfo>) -> bool {
+        let mut sessions = self.sessions.lock().unwrap();
+        let Some(n) = sessions.get_mut(id) else { return false };
+        *n -= 1;
+        if *n > 0 {
+            return false;
+        }
+        sessions.remove(id);
+        if let Some(t) = info {
+            self.send(Some(from), TargetEvent::Changed(t.clone(), false));
+        }
+        info.is_some()
+    }
+
+    /// Цель закрыта: сессии отсоединяются раньше её уничтожения.
+    pub fn close_target(&self, info: TargetInfo) {
+        let mut sessions = self.sessions.lock().unwrap();
+        let id = info.id.clone();
+        if sessions.remove(&id).is_some() {
+            self.send(None, TargetEvent::Changed(info, false));
+        }
+        self.send(None, TargetEvent::Destroyed(id));
+    }
+
+    fn send(&self, from: Option<u64>, ev: TargetEvent) {
         // Закрытая очередь — подписчик снимается; переполненная — событие теряется (учёт в `Loss`), подписчик жив.
         let ev = Arc::new(ev);
         let mut bytes = None;
@@ -281,6 +349,7 @@ fn describe(ev: &TargetEvent) -> String {
         TargetEvent::Page { method, params, .. } | TargetEvent::Browser { method, params } => format!("{method}, {} bytes", params.to_string().len()),
         TargetEvent::Created(_) => "Target.targetCreated".into(),
         TargetEvent::Destroyed(_) => "Target.targetDestroyed".into(),
+        TargetEvent::Changed(..) => TARGET_INFO_CHANGED.into(),
         TargetEvent::Reply { .. } => "command reply".into(),
         TargetEvent::Enabled { method, .. } => format!("{method} replay"),
         TargetEvent::Crashed(_) => "target crash".into(),

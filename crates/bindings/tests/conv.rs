@@ -4269,7 +4269,7 @@ fn check_security_return_value() {
 }
 
 /// Строка исхода длиннее `v8::String::kMaxLength` (2^29 − 24 на 64 бит) — `RangeError:
-/// Invalid string length`, как у V8, а не паника (ночной аудит 069 п. 1).
+/// Invalid string length`, как у V8, а не паника.
 #[test]
 fn string_result_over_max_length() {
     with_page(|s| {

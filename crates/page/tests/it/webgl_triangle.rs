@@ -4,7 +4,7 @@
 //! с разделом `gpu`, снятым там же, где сцена (`swiftshader-params.json`, Chrome 157 headless
 //! `--use-angle=swiftshader-webgl`); преобразование — как `from_ref::webgl_context`.
 //!
-//! ANGLE — сборка ADR 071: `UNTRA_ANGLE_DIR`, по умолчанию `/Volumes/Untra/tools/angle/out/untra`;
+//! ANGLE — сборка ADR 071: `UNTRA_ANGLE_DIR` (без неё — каталог из `angle`);
 //! нет каталога — тест падает (как `crates/webgl/tests/triangle.rs`); сборка — `crates/webgl/build-angle.sh`.
 #![forbid(unsafe_code)]
 

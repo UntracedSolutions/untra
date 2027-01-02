@@ -10,7 +10,7 @@ use crate::convert::{decode, media_type};
 use crate::server::base64;
 
 /// Символов адреса или сообщения в строке списка.
-const LINE_CHARS: usize = 500;
+pub(crate) const LINE_CHARS: usize = 500;
 /// Кадров стека и WebSocket в тексте ответа.
 const STACK_LINES: usize = 10;
 const FRAMES_SHOWN: usize = 100;
@@ -22,7 +22,7 @@ const CONSOLE_TEXT: usize = 10_000;
 /// Номер сеанса в записях: у сервера он один.
 const SESSION: u64 = 1;
 
-fn cut(s: &str, max: usize) -> String {
+pub(crate) fn cut(s: &str, max: usize) -> String {
     match s.char_indices().nth(max) {
         Some((at, _)) => format!("{}…", &s[..at]),
         None => s.to_string(),
@@ -346,7 +346,7 @@ pub(crate) fn summary(r: &NetRequest) -> String {
     t
 }
 
-/// Запись запроса в форме договора «СБОР» (№160); тела — только размер и тип, содержимое кладёт [`put_body`].
+/// Запись запроса в форме договора «СБОР»; тела — только размер и тип, содержимое кладёт [`put_body`].
 pub(crate) fn record(r: &NetRequest) -> Value {
     let mut request = json!({"httpVersion": r.protocol, "headers": headers_json(&r.request_headers)});
     if r.request_body != Body::None {
@@ -576,7 +576,7 @@ pub(crate) fn level_name(l: &str) -> &str {
 
 /// `mark` — `next_since` пустого списка.
 /// Консоль: `#номер [уровень] текст (место)`, у ошибок и предупреждений — стек.
-pub(crate) fn console(all: &[ConsoleItem], filter: Option<&str>, level: Option<&str>, limit: usize, from: usize, mark: u64) -> CallToolResult {
+pub(crate) fn console((all, lost): (&[ConsoleItem], u64), filter: Option<&str>, level: Option<&str>, limit: usize, from: usize, mark: u64) -> CallToolResult {
     let needle = filter.map(str::to_lowercase);
     let hits: Vec<&ConsoleItem> = all
         .iter()
@@ -591,6 +591,9 @@ pub(crate) fn console(all: &[ConsoleItem], filter: Option<&str>, level: Option<&
         text.push_str(&format!(", matching: {}", hits.len()));
     }
     text.push_str(&format!("; next since: {next}"));
+    if lost > 0 {
+        text.push_str(&format!("\n[{lost} older messages are no longer kept: the page cleared them or newer ones pushed them out]"));
+    }
     let mut shown = Vec::new();
     let lens = || hits[from..end].iter().map(|m| m.text.chars().count());
     let (max, line) = (fair(lens(), CONSOLE_TOTAL), fair(lens(), CONSOLE_TEXT).max(LINE_CHARS));
@@ -626,6 +629,9 @@ pub(crate) fn console(all: &[ConsoleItem], filter: Option<&str>, level: Option<&
         shown.push(v);
     }
     let mut meta = json!({"total": all.len(), "matching": hits.len(), "messages": shown, "next_since": next});
+    if lost > 0 {
+        meta["dropped"] = json!(lost);
+    }
     if lens().any(|n| n > line) {
         text.push_str(&format!("\n[messages longer than {line} characters are cut; a smaller limit, or filter, shows more of each]"));
     }
@@ -859,10 +865,10 @@ pub(crate) mod tests {
     fn console_shows_place_and_stack() {
         let f = |n: &str, line| Frame { function: n.into(), url: "https://a.test/a.js".into(), line, column: 7 };
         let item = |id, level, stack: Vec<Frame>| ConsoleItem {
-            id, tab: 0, document: 1, kind: "console", level, method: None, text: format!("m{id}"), at: stack.first().cloned(), stack, time_us: Some(5),
+            id, tab: 0, document: 1, kind: "console", level, method: None, text: format!("m{id}"), at: stack.first().cloned(), stack, time_us: Some(5), missed: 0,
         };
         let all = [item(1, "log", vec![f("", 1)]), item(2, "error", vec![f("inner", 2), f("", 9)]), item(3, "error", Vec::new())];
-        let r = console(&all, None, None, 20, 0, 7);
+        let r = console((&all, 0), None, None, 20, 0, 7);
         assert_eq!(
             text(&r),
             "messages: 3; next since: 3\n#1 [log] m1 (https://a.test/a.js:1:7)\n#2 [error] m2 (https://a.test/a.js:2:7)\n    at inner (https://a.test/a.js:2:7)\n    at <anonymous> (https://a.test/a.js:9:7)\n#3 [error] m3"
@@ -873,28 +879,33 @@ pub(crate) mod tests {
         // Уровень — именем из договора; фильтр знает оба написания, длинное не режется молча.
         let warn = ConsoleItem { text: "w".repeat(CONSOLE_TOTAL + 5), ..item(4, "warn", Vec::new()) };
         for l in ["warn", "warning"] {
-            let m = console(std::slice::from_ref(&warn), None, Some(l), 20, 0, 7).structured_content.unwrap();
+            let m = console((std::slice::from_ref(&warn), 0), None, Some(l), 20, 0, 7).structured_content.unwrap();
             let m = &m["messages"][0];
             assert_eq!((&m["level"], &m["truncated"], &m["size"]), (&json!("warning"), &json!(true), &json!(CONSOLE_TOTAL + 5)), "{l}");
             assert_eq!(m["text"].as_str().unwrap().len(), CONSOLE_TOTAL);
         }
-        assert_eq!(console(&all, Some("M2"), Some("error"), 20, 0, 7).structured_content.unwrap()["matching"], 1);
+        // Пропавшее названо и там, где отбор ничего не нашёл.
+        assert_eq!(m["dropped"], Value::Null);
+        let r = console((&all, 9), Some("none"), None, 20, 0, 7);
+        assert_eq!(text(&r), "messages: 3, matching: 0; next since: 3\n[9 older messages are no longer kept: the page cleared them or newer ones pushed them out]");
+        assert_eq!(r.structured_content.unwrap()["dropped"], 9);
+        assert_eq!(console((&all, 0), Some("M2"), Some("error"), 20, 0, 7).structured_content.unwrap()["matching"], 1);
         // Отметка видна в тексте и при отборе (по всем, а не по показанным), и у пустого списка.
-        assert!(text(&console(&all, Some("M2"), None, 20, 0, 7)).starts_with("messages: 3, matching: 1; next since: 3\n#2 "));
-        assert_eq!(text(&console(&[], None, None, 20, 0, 7)), "messages: 0; next since: 7");
+        assert!(text(&console((&all, 0), Some("M2"), None, 20, 0, 7)).starts_with("messages: 3, matching: 1; next since: 3\n#2 "));
+        assert_eq!(text(&console((&[], 0), None, None, 20, 0, 7)), "messages: 0; next since: 7");
     }
 
     /// Длинное сообщение видно в тексте целиком, когда их немного; обрезанное названо и достаётся меньшим `limit`.
     #[test]
     fn long_console_messages_can_be_read_whole() {
         let item = |id| ConsoleItem {
-            id, tab: 0, document: 1, kind: "console", level: "error", method: None, text: format!("{}cause{id}", "x".repeat(1900)), at: None, stack: Vec::new(), time_us: None,
+            id, tab: 0, document: 1, kind: "console", level: "error", method: None, text: format!("{}cause{id}", "x".repeat(1900)), at: None, stack: Vec::new(), time_us: None, missed: 0,
         };
         let all: Vec<ConsoleItem> = (1..=20).map(item).collect();
-        let few = text(&console(&all[..3], None, None, 20, 0, 0));
+        let few = text(&console((&all[..3], 0), None, None, 20, 0, 0));
         assert!(few.contains("cause1") && few.contains("cause3") && !few.contains("are cut"), "{few}");
-        let many = text(&console(&all, None, None, 20, 0, 0));
+        let many = text(&console((&all, 0), None, None, 20, 0, 0));
         assert!(!many.contains("cause") && many.contains("[messages longer than 500 characters are cut; a smaller limit"), "{many}");
-        assert!(text(&console(&all, None, None, 1, 19, 0)).contains("cause20"));
+        assert!(text(&console((&all, 0), None, None, 1, 19, 0)).contains("cause20"));
     }
 }

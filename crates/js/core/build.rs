@@ -1,6 +1,7 @@
 //! Сборка прослоек C++ `src/console_delegate.cc` (делегат консоли V8, ADR 057) и
 //! `src/access_check.cc` (проверка доступа другого происхождения, ADR 058),
 //! `src/wasm_limits.cc` (предел синхронной компиляции WebAssembly окна),
+//! `src/time_zone.cc` (часовой пояс ICU по потоку изолята),
 //! `src/platform.cc` (платформа V8 с часами процесса),
 //! `src/v8_api.cc` и `src/cppgc_testing.cc` (экспорты V8 без привязки крейта `v8`,
 //! ADR 057) против заголовков и с флагами той же сборки V8, что в готовой библиотеке
@@ -18,6 +19,7 @@ fn main() {
     println!("cargo:rerun-if-changed=src/platform.cc");
     println!("cargo:rerun-if-changed=src/v8_api.cc");
     println!("cargo:rerun-if-changed=src/cppgc_testing.cc");
+    println!("cargo:rerun-if-changed=src/time_zone.cc");
     println!("cargo:rerun-if-env-changed=UNTRA_V8_SRC");
     v8_ah_safe();
     let src = v8_src();
@@ -37,7 +39,11 @@ fn main() {
         .file("src/access_check.cc")
         .file("src/wasm_limits.cc")
         .file("src/platform.cc")
-        .file("src/v8_api.cc");
+        .file("src/v8_api.cc")
+        .file("src/time_zone.cc")
+        // Как `icu_config` готовой библиотеки (`third_party/icu/BUILD.gn:39-58`).
+        .define("U_USING_ICU_NAMESPACE", "0")
+        .define("U_STATIC_IMPLEMENTATION", None);
     // Обёртка cppgc для `testing.rs` — только при признаке `testing`.
     if std::env::var_os("CARGO_FEATURE_TESTING").is_some() {
         b.file("src/cppgc_testing.cc");
@@ -70,6 +76,8 @@ fn posix(b: &mut cc::Build, src: &Path, target_os: &str) {
         "v8/include",
         "",
         "third_party/abseil-cpp",
+        "third_party/icu/source/common",
+        "third_party/icu/source/i18n",
     ] {
         b.flag("-isystem").flag(src.join(dir));
     }
@@ -93,7 +101,14 @@ fn windows(b: &mut cc::Build, src: &Path) {
     // libc++abi на Windows не используется); заголовки V8 и abseil — системные (`-imsvc`).
     b.include(src.join("buildtools/third_party/libc++"))
         .include(src.join("third_party/libc++/src/include"));
-    for dir in ["v8", "v8/include", "", "third_party/abseil-cpp"] {
+    for dir in [
+        "v8",
+        "v8/include",
+        "",
+        "third_party/abseil-cpp",
+        "third_party/icu/source/common",
+        "third_party/icu/source/i18n",
+    ] {
         b.flag("-imsvc").flag(src.join(dir));
     }
     // `_LIBCXXABI_DISABLE_VISIBILITY_ANNOTATIONS` на Windows не задаётся (`c++/BUILD.gn:43`);

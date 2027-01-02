@@ -1,0 +1,334 @@
+# WebGL 2 getInternalformatParameter(RENDERBUFFER, format, SAMPLES): every answer of one capture, two equal runs.
+# Chrome for Testing 157.0.8103.78, Windows, NVIDIA GeForce RTX 5070, driver 610.88, D3D11, 01.01.2027; MAX_SAMPLES 8.
+# Line: state, format, list or GL error. States follow each other on one context: "plain", then each extension is
+# enabled in addition to the previous ones.
+plain RGB []
+plain RGBA []
+plain R8 [8,4,2,1]
+plain RG8 [8,4,2,1]
+plain RGB8 [8,4,2,1]
+plain RGB565 [8,4,2,1]
+plain RGBA8 [8,4,2,1]
+plain SRGB8_ALPHA8 [8,4,2,1]
+plain RGB5_A1 [8,4,2,1]
+plain RGBA4 [8,4,2,1]
+plain RGB10_A2 [8,4,2,1]
+plain R8UI []
+plain R8I []
+plain R16UI []
+plain R16I []
+plain R32UI []
+plain R32I []
+plain RG8UI []
+plain RG8I []
+plain RG16UI []
+plain RG16I []
+plain RG32UI []
+plain RG32I []
+plain RGBA8UI []
+plain RGBA8I []
+plain RGB10_A2UI []
+plain RGBA16UI []
+plain RGBA16I []
+plain RGBA32UI []
+plain RGBA32I []
+plain DEPTH_COMPONENT16 [8,4,2,1]
+plain DEPTH_COMPONENT24 [8,4,2,1]
+plain DEPTH_COMPONENT32F [8,4,2,1]
+plain DEPTH24_STENCIL8 [8,4,2,1]
+plain DEPTH32F_STENCIL8 [8,4,2,1]
+plain STENCIL_INDEX8 [8,4,2,1]
+plain DEPTH_STENCIL error 1280
+plain R16F error 1280
+plain RG16F error 1280
+plain RGBA16F error 1280
+plain RGB16F error 1280
+plain R32F error 1280
+plain RG32F error 1280
+plain RGBA32F error 1280
+plain R11F_G11F_B10F error 1280
+plain RGB9_E5 error 1280
+plain R16_EXT error 1280
+plain RG16_EXT error 1280
+plain RGBA16_EXT error 1280
+plain R8_SNORM error 1280
+plain RG8_SNORM error 1280
+plain RGBA8_SNORM error 1280
+plain R16_SNORM error 1280
+plain RG16_SNORM error 1280
+plain RGBA16_SNORM error 1280
+EXT_color_buffer_half_float RGB []
+EXT_color_buffer_half_float RGBA []
+EXT_color_buffer_half_float R8 [8,4,2,1]
+EXT_color_buffer_half_float RG8 [8,4,2,1]
+EXT_color_buffer_half_float RGB8 [8,4,2,1]
+EXT_color_buffer_half_float RGB565 [8,4,2,1]
+EXT_color_buffer_half_float RGBA8 [8,4,2,1]
+EXT_color_buffer_half_float SRGB8_ALPHA8 [8,4,2,1]
+EXT_color_buffer_half_float RGB5_A1 [8,4,2,1]
+EXT_color_buffer_half_float RGBA4 [8,4,2,1]
+EXT_color_buffer_half_float RGB10_A2 [8,4,2,1]
+EXT_color_buffer_half_float R8UI []
+EXT_color_buffer_half_float R8I []
+EXT_color_buffer_half_float R16UI []
+EXT_color_buffer_half_float R16I []
+EXT_color_buffer_half_float R32UI []
+EXT_color_buffer_half_float R32I []
+EXT_color_buffer_half_float RG8UI []
+EXT_color_buffer_half_float RG8I []
+EXT_color_buffer_half_float RG16UI []
+EXT_color_buffer_half_float RG16I []
+EXT_color_buffer_half_float RG32UI []
+EXT_color_buffer_half_float RG32I []
+EXT_color_buffer_half_float RGBA8UI []
+EXT_color_buffer_half_float RGBA8I []
+EXT_color_buffer_half_float RGB10_A2UI []
+EXT_color_buffer_half_float RGBA16UI []
+EXT_color_buffer_half_float RGBA16I []
+EXT_color_buffer_half_float RGBA32UI []
+EXT_color_buffer_half_float RGBA32I []
+EXT_color_buffer_half_float DEPTH_COMPONENT16 [8,4,2,1]
+EXT_color_buffer_half_float DEPTH_COMPONENT24 [8,4,2,1]
+EXT_color_buffer_half_float DEPTH_COMPONENT32F [8,4,2,1]
+EXT_color_buffer_half_float DEPTH24_STENCIL8 [8,4,2,1]
+EXT_color_buffer_half_float DEPTH32F_STENCIL8 [8,4,2,1]
+EXT_color_buffer_half_float STENCIL_INDEX8 [8,4,2,1]
+EXT_color_buffer_half_float DEPTH_STENCIL error 1280
+EXT_color_buffer_half_float R16F [8,4,2,1]
+EXT_color_buffer_half_float RG16F [8,4,2,1]
+EXT_color_buffer_half_float RGBA16F [8,4,2,1]
+EXT_color_buffer_half_float RGB16F error 1280
+EXT_color_buffer_half_float R32F error 1280
+EXT_color_buffer_half_float RG32F error 1280
+EXT_color_buffer_half_float RGBA32F error 1280
+EXT_color_buffer_half_float R11F_G11F_B10F error 1280
+EXT_color_buffer_half_float RGB9_E5 error 1280
+EXT_color_buffer_half_float R16_EXT error 1280
+EXT_color_buffer_half_float RG16_EXT error 1280
+EXT_color_buffer_half_float RGBA16_EXT error 1280
+EXT_color_buffer_half_float R8_SNORM error 1280
+EXT_color_buffer_half_float RG8_SNORM error 1280
+EXT_color_buffer_half_float RGBA8_SNORM error 1280
+EXT_color_buffer_half_float R16_SNORM error 1280
+EXT_color_buffer_half_float RG16_SNORM error 1280
+EXT_color_buffer_half_float RGBA16_SNORM error 1280
+EXT_color_buffer_float RGB []
+EXT_color_buffer_float RGBA []
+EXT_color_buffer_float R8 [8,4,2,1]
+EXT_color_buffer_float RG8 [8,4,2,1]
+EXT_color_buffer_float RGB8 [8,4,2,1]
+EXT_color_buffer_float RGB565 [8,4,2,1]
+EXT_color_buffer_float RGBA8 [8,4,2,1]
+EXT_color_buffer_float SRGB8_ALPHA8 [8,4,2,1]
+EXT_color_buffer_float RGB5_A1 [8,4,2,1]
+EXT_color_buffer_float RGBA4 [8,4,2,1]
+EXT_color_buffer_float RGB10_A2 [8,4,2,1]
+EXT_color_buffer_float R8UI []
+EXT_color_buffer_float R8I []
+EXT_color_buffer_float R16UI []
+EXT_color_buffer_float R16I []
+EXT_color_buffer_float R32UI []
+EXT_color_buffer_float R32I []
+EXT_color_buffer_float RG8UI []
+EXT_color_buffer_float RG8I []
+EXT_color_buffer_float RG16UI []
+EXT_color_buffer_float RG16I []
+EXT_color_buffer_float RG32UI []
+EXT_color_buffer_float RG32I []
+EXT_color_buffer_float RGBA8UI []
+EXT_color_buffer_float RGBA8I []
+EXT_color_buffer_float RGB10_A2UI []
+EXT_color_buffer_float RGBA16UI []
+EXT_color_buffer_float RGBA16I []
+EXT_color_buffer_float RGBA32UI []
+EXT_color_buffer_float RGBA32I []
+EXT_color_buffer_float DEPTH_COMPONENT16 [8,4,2,1]
+EXT_color_buffer_float DEPTH_COMPONENT24 [8,4,2,1]
+EXT_color_buffer_float DEPTH_COMPONENT32F [8,4,2,1]
+EXT_color_buffer_float DEPTH24_STENCIL8 [8,4,2,1]
+EXT_color_buffer_float DEPTH32F_STENCIL8 [8,4,2,1]
+EXT_color_buffer_float STENCIL_INDEX8 [8,4,2,1]
+EXT_color_buffer_float DEPTH_STENCIL error 1280
+EXT_color_buffer_float R16F [8,4,2,1]
+EXT_color_buffer_float RG16F [8,4,2,1]
+EXT_color_buffer_float RGBA16F [8,4,2,1]
+EXT_color_buffer_float RGB16F error 1280
+EXT_color_buffer_float R32F [8,4,2,1]
+EXT_color_buffer_float RG32F [8,4,2,1]
+EXT_color_buffer_float RGBA32F [8,4,2,1]
+EXT_color_buffer_float R11F_G11F_B10F [8,4,2,1]
+EXT_color_buffer_float RGB9_E5 error 1280
+EXT_color_buffer_float R16_EXT error 1280
+EXT_color_buffer_float RG16_EXT error 1280
+EXT_color_buffer_float RGBA16_EXT error 1280
+EXT_color_buffer_float R8_SNORM error 1280
+EXT_color_buffer_float RG8_SNORM error 1280
+EXT_color_buffer_float RGBA8_SNORM error 1280
+EXT_color_buffer_float R16_SNORM error 1280
+EXT_color_buffer_float RG16_SNORM error 1280
+EXT_color_buffer_float RGBA16_SNORM error 1280
+EXT_texture_norm16 RGB []
+EXT_texture_norm16 RGBA []
+EXT_texture_norm16 R8 [8,4,2,1]
+EXT_texture_norm16 RG8 [8,4,2,1]
+EXT_texture_norm16 RGB8 [8,4,2,1]
+EXT_texture_norm16 RGB565 [8,4,2,1]
+EXT_texture_norm16 RGBA8 [8,4,2,1]
+EXT_texture_norm16 SRGB8_ALPHA8 [8,4,2,1]
+EXT_texture_norm16 RGB5_A1 [8,4,2,1]
+EXT_texture_norm16 RGBA4 [8,4,2,1]
+EXT_texture_norm16 RGB10_A2 [8,4,2,1]
+EXT_texture_norm16 R8UI []
+EXT_texture_norm16 R8I []
+EXT_texture_norm16 R16UI []
+EXT_texture_norm16 R16I []
+EXT_texture_norm16 R32UI []
+EXT_texture_norm16 R32I []
+EXT_texture_norm16 RG8UI []
+EXT_texture_norm16 RG8I []
+EXT_texture_norm16 RG16UI []
+EXT_texture_norm16 RG16I []
+EXT_texture_norm16 RG32UI []
+EXT_texture_norm16 RG32I []
+EXT_texture_norm16 RGBA8UI []
+EXT_texture_norm16 RGBA8I []
+EXT_texture_norm16 RGB10_A2UI []
+EXT_texture_norm16 RGBA16UI []
+EXT_texture_norm16 RGBA16I []
+EXT_texture_norm16 RGBA32UI []
+EXT_texture_norm16 RGBA32I []
+EXT_texture_norm16 DEPTH_COMPONENT16 [8,4,2,1]
+EXT_texture_norm16 DEPTH_COMPONENT24 [8,4,2,1]
+EXT_texture_norm16 DEPTH_COMPONENT32F [8,4,2,1]
+EXT_texture_norm16 DEPTH24_STENCIL8 [8,4,2,1]
+EXT_texture_norm16 DEPTH32F_STENCIL8 [8,4,2,1]
+EXT_texture_norm16 STENCIL_INDEX8 [8,4,2,1]
+EXT_texture_norm16 DEPTH_STENCIL error 1280
+EXT_texture_norm16 R16F [8,4,2,1]
+EXT_texture_norm16 RG16F [8,4,2,1]
+EXT_texture_norm16 RGBA16F [8,4,2,1]
+EXT_texture_norm16 RGB16F error 1280
+EXT_texture_norm16 R32F [8,4,2,1]
+EXT_texture_norm16 RG32F [8,4,2,1]
+EXT_texture_norm16 RGBA32F [8,4,2,1]
+EXT_texture_norm16 R11F_G11F_B10F [8,4,2,1]
+EXT_texture_norm16 RGB9_E5 error 1280
+EXT_texture_norm16 R16_EXT [8,4,2,1]
+EXT_texture_norm16 RG16_EXT [8,4,2,1]
+EXT_texture_norm16 RGBA16_EXT [8,4,2,1]
+EXT_texture_norm16 R8_SNORM error 1280
+EXT_texture_norm16 RG8_SNORM error 1280
+EXT_texture_norm16 RGBA8_SNORM error 1280
+EXT_texture_norm16 R16_SNORM error 1280
+EXT_texture_norm16 RG16_SNORM error 1280
+EXT_texture_norm16 RGBA16_SNORM error 1280
+EXT_render_snorm RGB []
+EXT_render_snorm RGBA []
+EXT_render_snorm R8 [8,4,2,1]
+EXT_render_snorm RG8 [8,4,2,1]
+EXT_render_snorm RGB8 [8,4,2,1]
+EXT_render_snorm RGB565 [8,4,2,1]
+EXT_render_snorm RGBA8 [8,4,2,1]
+EXT_render_snorm SRGB8_ALPHA8 [8,4,2,1]
+EXT_render_snorm RGB5_A1 [8,4,2,1]
+EXT_render_snorm RGBA4 [8,4,2,1]
+EXT_render_snorm RGB10_A2 [8,4,2,1]
+EXT_render_snorm R8UI []
+EXT_render_snorm R8I []
+EXT_render_snorm R16UI []
+EXT_render_snorm R16I []
+EXT_render_snorm R32UI []
+EXT_render_snorm R32I []
+EXT_render_snorm RG8UI []
+EXT_render_snorm RG8I []
+EXT_render_snorm RG16UI []
+EXT_render_snorm RG16I []
+EXT_render_snorm RG32UI []
+EXT_render_snorm RG32I []
+EXT_render_snorm RGBA8UI []
+EXT_render_snorm RGBA8I []
+EXT_render_snorm RGB10_A2UI []
+EXT_render_snorm RGBA16UI []
+EXT_render_snorm RGBA16I []
+EXT_render_snorm RGBA32UI []
+EXT_render_snorm RGBA32I []
+EXT_render_snorm DEPTH_COMPONENT16 [8,4,2,1]
+EXT_render_snorm DEPTH_COMPONENT24 [8,4,2,1]
+EXT_render_snorm DEPTH_COMPONENT32F [8,4,2,1]
+EXT_render_snorm DEPTH24_STENCIL8 [8,4,2,1]
+EXT_render_snorm DEPTH32F_STENCIL8 [8,4,2,1]
+EXT_render_snorm STENCIL_INDEX8 [8,4,2,1]
+EXT_render_snorm DEPTH_STENCIL error 1280
+EXT_render_snorm R16F [8,4,2,1]
+EXT_render_snorm RG16F [8,4,2,1]
+EXT_render_snorm RGBA16F [8,4,2,1]
+EXT_render_snorm RGB16F error 1280
+EXT_render_snorm R32F [8,4,2,1]
+EXT_render_snorm RG32F [8,4,2,1]
+EXT_render_snorm RGBA32F [8,4,2,1]
+EXT_render_snorm R11F_G11F_B10F [8,4,2,1]
+EXT_render_snorm RGB9_E5 error 1280
+EXT_render_snorm R16_EXT [8,4,2,1]
+EXT_render_snorm RG16_EXT [8,4,2,1]
+EXT_render_snorm RGBA16_EXT [8,4,2,1]
+EXT_render_snorm R8_SNORM error 1280
+EXT_render_snorm RG8_SNORM error 1280
+EXT_render_snorm RGBA8_SNORM error 1280
+EXT_render_snorm R16_SNORM error 1280
+EXT_render_snorm RG16_SNORM error 1280
+EXT_render_snorm RGBA16_SNORM error 1280
+WEBGL_render_shared_exponent RGB []
+WEBGL_render_shared_exponent RGBA []
+WEBGL_render_shared_exponent R8 [8,4,2,1]
+WEBGL_render_shared_exponent RG8 [8,4,2,1]
+WEBGL_render_shared_exponent RGB8 [8,4,2,1]
+WEBGL_render_shared_exponent RGB565 [8,4,2,1]
+WEBGL_render_shared_exponent RGBA8 [8,4,2,1]
+WEBGL_render_shared_exponent SRGB8_ALPHA8 [8,4,2,1]
+WEBGL_render_shared_exponent RGB5_A1 [8,4,2,1]
+WEBGL_render_shared_exponent RGBA4 [8,4,2,1]
+WEBGL_render_shared_exponent RGB10_A2 [8,4,2,1]
+WEBGL_render_shared_exponent R8UI []
+WEBGL_render_shared_exponent R8I []
+WEBGL_render_shared_exponent R16UI []
+WEBGL_render_shared_exponent R16I []
+WEBGL_render_shared_exponent R32UI []
+WEBGL_render_shared_exponent R32I []
+WEBGL_render_shared_exponent RG8UI []
+WEBGL_render_shared_exponent RG8I []
+WEBGL_render_shared_exponent RG16UI []
+WEBGL_render_shared_exponent RG16I []
+WEBGL_render_shared_exponent RG32UI []
+WEBGL_render_shared_exponent RG32I []
+WEBGL_render_shared_exponent RGBA8UI []
+WEBGL_render_shared_exponent RGBA8I []
+WEBGL_render_shared_exponent RGB10_A2UI []
+WEBGL_render_shared_exponent RGBA16UI []
+WEBGL_render_shared_exponent RGBA16I []
+WEBGL_render_shared_exponent RGBA32UI []
+WEBGL_render_shared_exponent RGBA32I []
+WEBGL_render_shared_exponent DEPTH_COMPONENT16 [8,4,2,1]
+WEBGL_render_shared_exponent DEPTH_COMPONENT24 [8,4,2,1]
+WEBGL_render_shared_exponent DEPTH_COMPONENT32F [8,4,2,1]
+WEBGL_render_shared_exponent DEPTH24_STENCIL8 [8,4,2,1]
+WEBGL_render_shared_exponent DEPTH32F_STENCIL8 [8,4,2,1]
+WEBGL_render_shared_exponent STENCIL_INDEX8 [8,4,2,1]
+WEBGL_render_shared_exponent DEPTH_STENCIL error 1280
+WEBGL_render_shared_exponent R16F [8,4,2,1]
+WEBGL_render_shared_exponent RG16F [8,4,2,1]
+WEBGL_render_shared_exponent RGBA16F [8,4,2,1]
+WEBGL_render_shared_exponent RGB16F error 1280
+WEBGL_render_shared_exponent R32F [8,4,2,1]
+WEBGL_render_shared_exponent RG32F [8,4,2,1]
+WEBGL_render_shared_exponent RGBA32F [8,4,2,1]
+WEBGL_render_shared_exponent R11F_G11F_B10F [8,4,2,1]
+WEBGL_render_shared_exponent RGB9_E5 error 1280
+WEBGL_render_shared_exponent R16_EXT [8,4,2,1]
+WEBGL_render_shared_exponent RG16_EXT [8,4,2,1]
+WEBGL_render_shared_exponent RGBA16_EXT [8,4,2,1]
+WEBGL_render_shared_exponent R8_SNORM error 1280
+WEBGL_render_shared_exponent RG8_SNORM error 1280
+WEBGL_render_shared_exponent RGBA8_SNORM error 1280
+WEBGL_render_shared_exponent R16_SNORM error 1280
+WEBGL_render_shared_exponent RG16_SNORM error 1280
+WEBGL_render_shared_exponent RGBA16_SNORM error 1280

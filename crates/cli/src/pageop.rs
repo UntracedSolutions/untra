@@ -35,7 +35,7 @@ use untra_profile::types::{Orientation, OrientationType, PermissionState};
 #[cfg(unix)]
 use crate::frame::{Dec, Enc};
 use crate::cdpws::{Effective, SockRec};
-use crate::fullpage::{CastFrame, Committed, Ctx, CtxEv, EmuOp, FrameEv, FrameInfo, FullPage};
+use crate::fullpage::{CastFrame, Committed, Ctx, CtxEv, EmuOp, FrameEv, FrameInfo, FullPage, PageMetrics};
 // CDP `Input.dispatchTouchEvent` (`cdptouch.rs`).
 use crate::cdpbackend::cdptouch::TouchInput;
 #[cfg(unix)]
@@ -47,10 +47,6 @@ use untra_page::{FileChooserMode, PermissionOverride};
 use untra_page::{DomBackendRef, DomDocument, DomRel};
 
 pub(crate) mod capture;
-
-/// Страницы процесса движка сбора не ведут: инструменты отвечают, что нужен `--engine thread`.
-#[cfg(unix)]
-impl untra_mcp::CapturePage for crate::broker::EnginePage {}
 
 #[cfg(unix)]
 /// Значение поля кадра: запись и разбор (разбор порченого — ошибка, не паника).
@@ -504,6 +500,8 @@ wire_struct!(KeyInput { action, key, code, key_code, text, location, repeat, mod
 wire_struct!(Rgba { r, g, b, a });
 #[cfg(unix)]
 wire_struct!(CastFrame { data, hash, width, height, scroll_x, scroll_y });
+#[cfg(unix)]
+wire_struct!(PageMetrics { at, layouts, heap_used, heap_total, navigation_start });
 #[cfg(unix)]
 wire_struct!(ClipRect { x, y, width, height });
 #[cfg(unix)]
@@ -1076,6 +1074,7 @@ impl Wire for EmuOp {
             EmuOp::Focus(on) => on.put(e.u8(4)),
             EmuOp::Scripts(off) => off.put(e.u8(5)),
             EmuOp::Agent(a) => e.u8(6).str(&serde_json::to_string(&a.as_deref()).unwrap_or_default()),
+            EmuOp::Timezone(z) => z.put(e.u8(7)),
         }
     }
     fn get(d: &mut Dec) -> Result<Self, String> {
@@ -1087,6 +1086,7 @@ impl Wire for EmuOp {
             4 => EmuOp::Focus(d.bool()?),
             5 => EmuOp::Scripts(d.bool()?),
             6 => EmuOp::Agent(serde_json::from_str::<Option<AgentOverride>>(&d.str()?).map_err(|_| bad("user agent"))?.map(Arc::new)),
+            7 => EmuOp::Timezone(Wire::get(d)?),
             _ => return Err(bad("emulation")),
         })
     }
@@ -1330,6 +1330,7 @@ ops! {
     Screenshot = 59 { params: ScreenshotParams } -> Result<Bytes, ScreenshotError>, |s, f| f.screenshot(s.params).map(Bytes);
     PrintPdf = 79 { params: PrintParams } -> Result<Bytes, PrintError>, |s, f| f.print_pdf(s.params).map(Bytes);
     Emulate = 60 { op: EmuOp } -> Result<(), String>, |s, f| f.emulate(s.op);
+    SetTimezone = 147 { id: String } -> Result<Option<String>, String>, |s, f| f.set_timezone(s.id);
     SetPermissions = 144 { list: Vec<PermissionOverride> } -> (), |s, f| f.set_permissions(s.list);
     DispatchWheel = 61 { input: WheelInput } -> Result<(), String>, |s, f| f.with_page(|pg| {
         pg.dispatch_wheel(&s.input);
@@ -1374,7 +1375,7 @@ ops! {
     });
     // Снимок инструмента MCP `screenshot`: то же преобразование параметров и съёмка, что на потоке.
     #[cfg(unix)]
-    Shot = 71 { opts: ShotOptions } -> Result<Bytes, String>, |s, f| PageBackend::screenshot(f, s.opts).map(Bytes);
+    Shot = 71 { opts: ShotOptions } -> Result<(Bytes, Vec<(String, String)>), String>, |s, f| PageBackend::screenshot(f, s.opts).map(|x| (Bytes(x.bytes), x.unloaded));
     // Заголовки сессий и журнал сокетов страницы (`cdpws.rs`).
     SetTap = 73 { effective: Effective } -> (), |s, f| f.set_tap(s.effective);
     TakeSockets = 74 { until: Option<SystemTime> } -> (Vec<SockRec>, bool), |s, f| f.take_sockets(s.until);
@@ -1404,6 +1405,9 @@ ops! {
     // Кадр потока `Page.startScreencast` (`cdpscreencast.rs`); виды 140–149.
     ScreencastFrame = 140 { params: ScreenshotParams, max_width: i32, max_height: i32, last: Option<u64>, encode: bool } -> Result<Option<CastFrame>, ScreenshotError>,
         |s, f| f.screencast_frame(s.params, s.max_width, s.max_height, s.last, s.encode);
+    // Домен `Performance` (`cdpmisc.rs`): виды 145–146.
+    SetPerformance = 145 { session: String, on: bool } -> (), |s, f| f.set_performance(&s.session, s.on);
+    Metrics = 146 { session: String } -> Result<PageMetrics, String>, |s, f| f.metrics(&s.session);
     // Кадры (s/cdp-frames): 160-169.
     FrameTree = 160 {} -> Vec<FrameInfo>, |s, f| f.frame_tree();
     FrameOwner = 161 { frame: u64 } -> Result<u32, String>, |s, f| f.frame_owner(s.frame);

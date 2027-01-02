@@ -56,7 +56,7 @@ fn example_passes_schema_load_and_all_rules() {
     assert_eq!(rule_ids(&r), ["screen-refresh-rate"], "{:?}", r.violations);
     assert!(r.profile.is_some());
     assert!(schema_errors(&example_value()).is_empty());
-    assert_eq!(rules::RULES.len(), 45);
+    assert_eq!(rules::RULES.len(), 46);
 }
 
 #[test]
@@ -340,6 +340,7 @@ fn from_ref_requires_fill_for_gaps_and_lists_them() {
             "features.battery",
             "navigator.js_heap_size_limit",
             "theme_colors",
+            "gpu.webgl2.internalformat_samples",
         ],
     );
     assert_eq!(windows["fonts"]["defaults"]["sans_serif"], "Arial");
@@ -2042,6 +2043,140 @@ fn theme_colors_come_from_the_default_windows_theme_only() {
     assert!(built("linux-x64", None).get("theme_colors").is_none());
 }
 
+type Samples = std::collections::BTreeMap<String, Vec<u32>>;
+
+/// Списки `SAMPLES` по ответам съёмки: форматы, которые хоть в одном состоянии ответили без ошибки.
+fn captured_samples() -> Samples {
+    let mut out = Samples::new();
+    for l in include_str!("data/webgl2-samples.txt").lines().filter(|l| !l.starts_with('#')) {
+        let (_, l) = l.split_once(' ').unwrap();
+        let (format, answer) = l.split_once(' ').unwrap();
+        if answer == "error 1280" {
+            continue;
+        }
+        let list: Vec<u32> = serde_json::from_str(answer).unwrap();
+        assert_eq!(out.entry(format.to_string()).or_insert_with(|| list.clone()), &list, "{format}: ответ зависит от состояния");
+    }
+    out
+}
+
+/// Списки есть у профилей с карты съёмки и равны её ответам; у AMD, Linux и профиля без GPU их нет.
+#[test]
+fn internalformat_samples_are_those_of_the_capture() {
+    use untra_profile::from_ref::{build, load_ref};
+    let want = captured_samples();
+    assert_eq!((want.len(), want.values().filter(|l| l.is_empty()).count()), (46, 21));
+    for (format, list) in [("RGBA8", &[8, 4, 2, 1][..]), ("RGBA16F", &[8, 4, 2, 1]), ("R16_EXT", &[8, 4, 2, 1]), ("RGBA8UI", &[]), ("RGBA", &[])] {
+        assert_eq!(want[format], list, "{format}");
+    }
+    assert!(!want.contains_key("RGB16F") && !want.contains_key("DEPTH_STENCIL"));
+
+    let of = |p: &Value| p["gpu"]["webgl2"].get("internalformat_samples").map(|v| serde_json::from_value::<Samples>(v.clone()).unwrap());
+    let built = |os: &str, f: &dyn Fn(&mut Value)| {
+        let mut r = load_ref(&reference_dir(), &format!("{os}/chrome-157.0.8103.78")).unwrap();
+        f(&mut r.values);
+        build(&r, Some(&example_value())).unwrap().profile
+    };
+    assert_eq!(of(&built("windows-x64", &|_| ())), Some(want.clone()));
+    assert_eq!(of(&built("linux-x64", &|_| ())), None);
+    // Другая карта и другая версия Chrome не сняты.
+    assert_eq!(of(&built("windows-x64", &|v| v["webgl2"]["unmasked"]["renderer"] = "ANGLE (Other)".into())), None);
+    let full = |v: &mut Value| v["navigator"]["userAgentData"]["highEntropy"]["uaFullVersion"]["uaFullVersion"] = "158.0.0.1".into();
+    assert_eq!(of(&built("windows-x64", &full)), None);
+
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples");
+    for (file, has) in [
+        ("windows-x64-cft157-ref.json", true),
+        ("windows-x64-cft157-ref-nvidia-graphite.json", true),
+        ("windows-x64-chrome157.json", true),
+        ("windows-x64-cft157-ref-amd-graphite.json", false),
+        ("windows-x64-chrome157-nogpu.json", false),
+        ("linux-x64-cft157-ref.json", false),
+        ("linux-chrome157-draft.json", false),
+    ] {
+        let p = serde_json::from_str(&std::fs::read_to_string(dir.join(file)).unwrap()).unwrap();
+        assert_eq!(of(&p), has.then(|| want.clone()), "{file}");
+    }
+}
+
+/// Поле необязательное: пишется и читается без потерь, профиль без него читается и нарушений не получает, но о
+/// пропаже списков снятой карты говорит пометка.
+#[test]
+fn internalformat_samples_round_trip_and_may_be_absent() {
+    let full = untra_profile::load(WIN_CFT).unwrap();
+    assert_eq!(full.gpu.webgl2.as_ref().unwrap().internalformat_samples, Some(captured_samples()));
+    let again = untra_profile::load(&serde_json::to_string(&full).unwrap()).unwrap();
+    assert_eq!((again.hash(), &again), (full.hash(), &full));
+
+    let r = windows_with(|p| assert!(p["gpu"]["webgl2"].as_object_mut().unwrap().remove("internalformat_samples").is_some()));
+    assert!(r.violations.is_empty(), "{:?}", r.violations);
+    let old = r.profile.unwrap();
+    assert_eq!(old.gpu.webgl2.as_ref().unwrap().internalformat_samples, None);
+    assert!(!serde_json::to_string(&old).unwrap().contains("internalformat_samples"));
+    assert_ne!(old.hash(), full.hash());
+    assert_eq!(rules::gpu_unverified(&full), None);
+    let note = rules::gpu_unverified(&old).unwrap();
+    assert!(note.starts_with("GPU nvidia-rtx-5070: ") && note.contains("gpu.webgl2.internalformat_samples is missing"), "{note}");
+}
+
+/// Правило `webgl-samples`: строгое убывание, числа от 1 до `MAX_SAMPLES`, у WebGL 1 поля нет.
+#[test]
+fn internalformat_samples_rule() {
+    let found = |f: &dyn Fn(&mut Value)| texts(&windows_with(f), "webgl-samples");
+    let list = |v: Value| found(&|p| p["gpu"]["webgl2"]["internalformat_samples"]["RGBA8"] = v.clone());
+    for good in [serde_json::json!([]), serde_json::json!([1]), serde_json::json!([8, 4, 2, 1])] {
+        assert!(list(good.clone()).is_empty(), "{good}");
+    }
+    for (bad, part) in [
+        (serde_json::json!([1, 2, 4, 8]), "go down"),
+        (serde_json::json!([8, 4, 4, 1]), "without repeats"),
+        (serde_json::json!([4, 2, 0]), "start from 1"),
+        (serde_json::json!([16, 8]), "MAX_SAMPLES = 8"),
+    ] {
+        let got = list(bad.clone());
+        assert!(got.len() == 1 && got[0].contains("internalformat_samples.RGBA8") && got[0].contains(part), "{bad}: {got:?}");
+    }
+    let got = found(&|p| assert!(p["gpu"]["webgl2"]["params"].as_object_mut().unwrap().remove("MAX_SAMPLES").is_some()));
+    assert!(got.len() == 1 && got[0].contains("not a number"), "{got:?}");
+    let got = found(&|p| p["gpu"]["webgl"]["internalformat_samples"] = serde_json::json!({}));
+    assert!(got.len() == 1 && got[0].contains("gpu.webgl.internalformat_samples"), "{got:?}");
+    for bad in [serde_json::json!([-1]), serde_json::json!([1.5]), serde_json::json!(["4"]), serde_json::json!(4), Value::Null] {
+        let r = windows_with(|p| p["gpu"]["webgl2"]["internalformat_samples"]["RGBA8"] = bad.clone());
+        assert!(!r.violations.is_empty(), "{bad}");
+    }
+}
+
+/// Сверка с каталогом: свои списки у снятого профиля без образца в каталоге — не расхождение, отличие от снятого — расхождение,
+/// а сгенерированному профилю чужие списки не годятся.
+#[test]
+fn internalformat_samples_against_the_catalog() {
+    use untra_profile::r#gen::{GpuChoice, Opts, generate};
+    let snapshot = |p: &untra_profile::Profile| rules::gpu_snapshot(p).err().unwrap_or_default();
+    let put = |p: &mut untra_profile::Profile| p.gpu.webgl2.as_mut().unwrap().internalformat_samples = Some(captured_samples());
+
+    let mut nvidia = untra_profile::load(WIN_CFT).unwrap();
+    assert_eq!(snapshot(&nvidia), "");
+    nvidia.gpu.webgl2.as_mut().unwrap().internalformat_samples.as_mut().unwrap().insert("RGBA8".into(), vec![4, 2, 1]);
+    assert!(snapshot(&nvidia).contains("internalformat_samples.RGBA8"), "{}", snapshot(&nvidia));
+
+    let mut amd = untra_profile::load(include_str!("../examples/windows-x64-cft157-ref-amd-graphite.json")).unwrap();
+    put(&mut amd);
+    assert_eq!(snapshot(&amd), "");
+    // Своих списков у снятой AMD в каталоге нет: у RX 7600 назван весь `gpu.webgl2`, у снятого iGPU — сами списки.
+    assert!(rules::gpu_unverified(&amd).unwrap().contains("gpu.webgl2, media"));
+    let mut igpu: untra_profile::Profile = serde_json::from_value(amd_as("amd-radeon-graphics-granite-ridge")).unwrap();
+    let note = |p: &untra_profile::Profile| rules::gpu_unverified(p).unwrap();
+    assert!(!note(&igpu).contains("internalformat_samples"), "{}", note(&igpu));
+    put(&mut igpu);
+    assert_eq!(snapshot(&igpu), "");
+    assert!(note(&igpu).contains("gpu.webgl2.internalformat_samples is not verified"), "{}", note(&igpu));
+
+    let mut made = generate(&Opts { seed: 1, gpu: GpuChoice::Amd, lang: None, tz: None, screen: None, class: None }).unwrap();
+    assert_eq!(snapshot(&made), "");
+    put(&mut made);
+    assert!(snapshot(&made).contains("internalformat_samples"), "{}", snapshot(&made));
+}
+
 #[test]
 fn css_hex_channels() {
     use untra_profile::types::css_hex;
@@ -2284,7 +2419,9 @@ fn gpu_answers_of_another_machine_are_rejected() {
             let mut v: Value = serde_json::from_str(text).unwrap();
             edit(&mut v);
             let r = validate(&v.to_string(), None);
-            assert_eq!(rule_ids(&r), ["gpu-snapshot"], "{message}: {:?}", r.violations);
+            // Списки `SAMPLES` карты больше уменьшенного предела: об этом говорит и своё правило.
+            let rules: &[&str] = if message.contains("MAX_SAMPLES") { &["gpu-snapshot", "webgl-samples"] } else { &["gpu-snapshot"] };
+            assert_eq!(rule_ids(&r), rules, "{message}: {:?}", r.violations);
             assert!(r.violations[0].message.contains(message), "{message}: {}", r.violations[0].message);
         }
     }
@@ -2333,10 +2470,13 @@ fn captured_machine_outside_the_catalog_passes_with_a_note() {
         let mut v = example_as(WIN_CFT, model);
         v["media"]["codecs"][0]["can_play"] = "".into();
         v["gpu"]["webgl2"]["params"]["MAX_SAMPLES"] = 4.into();
+        // Списки `SAMPLES` в примере — с RTX 5070, у этой машины их не снимали.
+        let lists = v["gpu"]["webgl2"].as_object_mut().unwrap().remove("internalformat_samples").unwrap();
         let r = validate(&v.to_string(), None);
         assert!(r.violations.is_empty(), "{model}: {:?}", r.violations);
         let note = rules::gpu_unverified(&r.profile.unwrap()).unwrap();
         assert!(note.contains(model) && note.contains("gpu.webgl2") && note.contains("media"), "{note}");
+        v["gpu"]["webgl2"]["internalformat_samples"] = lists;
         v["meta"]["source"] = "generator".into();
         let r = validate(&v.to_string(), None);
         let found = r.violations.iter().find(|x| x.rule == "gpu-snapshot").unwrap_or_else(|| panic!("{model}: {:?}", r.violations));
@@ -2346,6 +2486,7 @@ fn captured_machine_outside_the_catalog_passes_with_a_note() {
     for m in untra_profile::catalog::gpu_models() {
         let captured = ["nvidia-rtx-5070", "amd-radeon-graphics-granite-ridge"].contains(&m.id.as_str());
         assert_eq!(m.unverified_fields.iter().any(|f| f == "gpu.unmasked_renderer"), !captured, "{}", m.id);
+        assert_eq!(m.unverified_fields.iter().any(|f| f == "gpu.webgl2"), !captured, "{}", m.id);
     }
 
     // Пример AMD — съём iGPU 0x13C0 со строкой RX 7600, у которой каталог съёма не знает; у самого iGPU не сняты

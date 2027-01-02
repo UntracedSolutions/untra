@@ -15,15 +15,25 @@ const ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
 
 /// Вычисления страницы и воркера: значения — из массива (не константы), горячий цикл проходит
 /// Ignition, Sparkplug, Maglev и TurboFan; по каждой операции — все различные биты за цикл через `|`.
+/// Биты сверяются на каждом круге числами, строка строится только для сменившегося значения: срок сторожа
+/// (10 с реального времени) должен уходить на операции, а не на строки.
 const PROBE: &str = r#"
 function probe() {
   const f64 = new Float64Array(1), u32 = new Uint32Array(f64.buffer);
   const f32 = new Float32Array(1), u32s = new Uint32Array(f32.buffer);
   const dv = new DataView(new ArrayBuffer(8));
   const h = (x) => (x >>> 0).toString(16).padStart(8, '0');
-  const bits = (x) => { f64[0] = x; return h(u32[1]) + h(u32[0]); };
-  const bits32 = (x) => { f32[0] = x; return h(u32s[0]); };
-  const bitsDv = (x) => { dv.setFloat64(0, x, true); return h(dv.getUint32(4, true)) + h(dv.getUint32(0, true)); };
+  const seen = {}, last = {};
+  const put = (k, s) => { (seen[k] ||= new Set()).add(s); };
+  const flag = (k, b) => { if (last[k] !== b) { last[k] = b; put(k, String(b)); } };
+  const pair = (k, hi, lo) => {
+    const p = last[k] ||= [-1, -1];
+    if (p[0] !== hi || p[1] !== lo) { p[0] = hi; p[1] = lo; put(k, h(hi) + h(lo)); }
+  };
+  const single = (k, w) => { if (last[k] !== w) { last[k] = w; put(k, h(w)); } };
+  const bits = (k, x) => { f64[0] = x; pair(k, u32[1], u32[0]); };
+  const bits32 = (k, x) => { f32[0] = x; single(k, u32s[0]); };
+  const bitsDv = (k, x) => { dv.setFloat64(0, x, true); pair(k, dv.getUint32(4, true), dv.getUint32(0, true)); };
   const div = (a, b) => a / b;
   const sub = (a, b) => a - b;
   const sqrt = (a) => Math.sqrt(a);
@@ -36,22 +46,20 @@ function probe() {
     65, 8, 32, 2, 145, 56, 2, 0, 11]);
   const ex = new WebAssembly.Instance(new WebAssembly.Module(wasm)).exports;
   const mem = new DataView(ex.m.buffer);
-  const seen = {};
-  const put = (k, s) => { (seen[k] ||= new Set()).add(s); };
   for (let i = 0; i < 200000; i++) {
     const z = v[0] * (i & 1), m1 = v[1], one = v[2], inf = one / z;
     const n = div(z, z);
-    put('js_div', bits(n));
-    put('js_div_dv', bitsDv(n));
-    put('js_div_f32', bits32(n));
-    put('js_inf_sub', bits(sub(inf, inf)));
-    put('js_sqrt', bits(sqrt(m1)));
-    put('max_nan', String(Number.isNaN(max(n, one)) && Number.isNaN(max(one, n))));
-    put('min_zero', String(Object.is(min(-z, z), -0) && Object.is(min(z, -z), -0)));
-    put('max_negnan', bits(max(-n, one)));
+    bits('js_div', n);
+    bitsDv('js_div_dv', n);
+    bits32('js_div_f32', n);
+    bits('js_inf_sub', sub(inf, inf));
+    bits('js_sqrt', sqrt(m1));
+    flag('max_nan', Number.isNaN(max(n, one)) && Number.isNaN(max(one, n)));
+    flag('min_zero', Object.is(min(-z, z), -0) && Object.is(min(z, -z), -0));
+    bits('max_negnan', max(-n, one));
     ex.f(z, z, m1);
-    put('wasm_f64_div', h(mem.getUint32(4, true)) + h(mem.getUint32(0, true)));
-    put('wasm_f32_sqrt', h(mem.getUint32(8, true)));
+    pair('wasm_f64_div', mem.getUint32(4, true), mem.getUint32(0, true));
+    single('wasm_f32_sqrt', mem.getUint32(8, true));
   }
   return Object.keys(seen).map((k) => k + '=' + [...seen[k]].join('|')).join(';');
 }

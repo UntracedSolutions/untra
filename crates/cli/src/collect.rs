@@ -1,7 +1,7 @@
 //! Сбор с сессии в файлы: журнал запросов (`--net-log`, NDJSON), HAR 1.2 (`--har`), консоль (`--console-log`, NDJSON) и поля
 //! `requests` и `console` в `--json`. Запись — на своём потоке: страница и сеть её не ждут и о ней не знают.
 //!
-//! Имена полей и смысл `id` — договор форматов «СБОР» (№160): `id` — [`NetRecord::id`], места в консоли — с 1.
+//! Имена полей и смысл `id` — договор форматов «СБОР»: `id` — [`NetRecord::id`], места в консоли — с 1.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::ffi::OsString;
@@ -19,6 +19,7 @@ use untra_page::{
 
 use crate::capture::{Marks, console_items, unread_download};
 use crate::cdpnet::{base64, cdp_type, error_text, header, mime_charset};
+use crate::proxy::scrub_header;
 use crate::when::iso;
 
 /// Куда писать NDJSON.
@@ -219,6 +220,28 @@ struct Run {
     frames: HashMap<u64, (u64, u64)>,
     /// Кадров записанных запросов, вытесненных раньше записи.
     lost_frames: u64,
+    /// Тел, вытесненных раньше записи.
+    lost_bodies: u64,
+    /// Тел, чей файл не записан, и причина первого из них.
+    unsaved: (u64, Option<String>),
+}
+
+impl Run {
+    fn new(number: u64, journal: NetJournal) -> Run {
+        Run { number, journal, revision: 0, done: HashSet::new(), frames: HashMap::new(), lost_frames: 0, lost_bodies: 0, unsaved: (0, None) }
+    }
+
+    /// Считает тело, которого в выводе не будет.
+    fn count_body(&mut self, b: &Body) {
+        match b {
+            Body::Unread(Unread::Evicted) => self.lost_bodies += 1,
+            Body::Unread(Unread::Spill(e)) => {
+                self.unsaved.0 += 1;
+                self.unsaved.1.get_or_insert_with(|| e.clone());
+            }
+            _ => {}
+        }
+    }
 }
 
 /// Байт строк консоли, ждущих записи. Запросы ждут в журнале: он ограничен сам и считает вытесненное.
@@ -236,7 +259,7 @@ struct Queue {
     /// Записей консоли, которых в выводе не будет.
     lost: u64,
     /// Консоль сеансов для `--json`.
-    json: HashMap<u64, Vec<Value>>,
+    json: HashMap<u64, Heard>,
     /// Сеансы без страницы: дописать и забыть.
     closing: Vec<u64>,
     /// Дописать всё и закрыть файлы.
@@ -245,6 +268,17 @@ struct Queue {
     signalled: bool,
     /// Исход сбора; забирает его первый [`Capture::finish`].
     result: Option<Result<(), String>>,
+}
+
+/// Консоль сеанса для поля `console` ответа `--json`.
+#[derive(Default)]
+struct Heard {
+    items: Vec<Value>,
+    bytes: usize,
+    /// Записей, которых в ответе не будет.
+    lost: u64,
+    /// Ответ отдан: дальше (`--show`) копить не для кого.
+    answered: bool,
 }
 
 struct Shared {
@@ -302,6 +336,33 @@ impl Shared {
         journals.iter().any(|j| j.changes_since(0).1.iter().any(|r| uncounted(r)))
     }
 
+    /// Тело, которое назовёт строка `--net-log`: его файл больше не журнала, вытеснение его не удалит, и на выходе он остаётся.
+    /// Ответ — тело взамен: файл вытеснен раньше, чем назван.
+    fn claim(&self, journal: &NetJournal, b: &Body) -> Option<Body> {
+        let Body::File { path, .. } = b else { return None };
+        if !self.bodies {
+            return None;
+        }
+        if !journal.keep_file(path) {
+            return Some(Body::Unread(Unread::Evicted));
+        }
+        // Имя — раньше строки: оборванный сбор названный файл не удалит.
+        locked(&self.named).insert(path.clone());
+        None
+    }
+
+    /// [`Self::claim`] для обоих тел записи.
+    fn claimed(&self, journal: &NetJournal, r: Arc<NetRecord>) -> Arc<NetRecord> {
+        let (request, response) = (self.claim(journal, &r.request_body), self.claim(journal, &r.response_body));
+        if request.is_none() && response.is_none() {
+            return r;
+        }
+        let mut r = (*r).clone();
+        r.request_body = request.unwrap_or(r.request_body);
+        r.response_body = response.unwrap_or(r.response_body);
+        Arc::new(r)
+    }
+
     /// Архив и страница тела уже вобрали; остаётся только названное в журнале.
     fn clear_spill(&self) {
         if let Some(d) = &self.spill {
@@ -334,7 +395,7 @@ impl Output {
             }
             for (&number, journal) in q.live.range(self.started + 1..) {
                 self.started = number;
-                self.runs.push(Run { number, journal: journal.clone(), revision: 0, done: HashSet::new(), frames: HashMap::new(), lost_frames: 0 });
+                self.runs.push(Run::new(number, journal.clone()));
             }
             (std::mem::take(&mut q.console), q.bytes, std::mem::take(&mut q.closing), q.end)
         };
@@ -391,14 +452,6 @@ impl Output {
     fn write_run(&mut self, shared: &Shared, i: usize, end: bool) {
         let Output { net, har, runs, error, .. } = self;
         let run = &mut runs[i];
-        // Имя — раньше строки: оборванный сбор названный файл не удалит.
-        let name = |b: &Body| {
-            if let Body::File { path, .. } = b
-                && shared.bodies
-            {
-                locked(&shared.named).insert(path.clone());
-            }
-        };
         let (revision, records) = run.journal.changes_since(run.revision);
         run.revision = revision;
         // При закрытии — и записи, которые после прочитанного не менялись.
@@ -407,31 +460,42 @@ impl Output {
             if run.done.contains(&r.id) {
                 continue;
             }
+            // Кадры, чьи данные потеряны.
+            let mut bare = Vec::new();
+            let counted = net.is_some();
             if let Some(w) = net {
                 let (from, written) = run.frames.entry(r.id).or_default();
-                for (n, f) in run.journal.frames(r.id, *from) {
+                for (n, mut f) in run.journal.frames(r.id, *from) {
                     (*from, *written) = (n + 1, *written + 1);
-                    name(&f.data);
+                    f.data = shared.claim(&run.journal, &f.data).unwrap_or(f.data);
                     keep(error, line(w, &frame_json(&r, run.number, shared.bodies, &f)));
+                    bare.extend(Some(f.data).filter(|b| shared.bodies && matches!(b, Body::Unread(_))));
                 }
             }
+            bare.iter().for_each(|b| run.count_body(b));
             let closed = end && r.state == NetState::Pending;
             if !end && (r.state == NetState::Pending || uncounted(&r)) {
                 continue;
             }
-            let r = settled(if closed { Arc::new(aborted(&r)) } else { r });
+            let mut r = settled(if closed { Arc::new(aborted(&r)) } else { r });
             if let Some(w) = net {
-                name(&r.request_body);
-                name(&r.response_body);
+                r = shared.claimed(&run.journal, r);
                 keep(error, line(w, &request_json(&r, run.number, shared.bodies)));
             }
             let mut kept = run.frames.remove(&r.id).map(|f| f.1);
             if let Some(h) = har {
                 let frames = run.journal.frames(r.id, 0);
+                if shared.bodies && !counted {
+                    frames.iter().for_each(|(_, f)| run.count_body(&f.data));
+                }
                 keep(error, h.entry(&r, run.number, shared.bodies, &frames));
                 kept = Some(kept.map_or(frames.len() as u64, |n| n.min(frames.len() as u64)));
             }
             run.lost_frames += kept.map_or(0, |n| r.frames.saturating_sub(n));
+            if shared.bodies && (counted || har.is_some()) {
+                run.count_body(&r.request_body);
+                run.count_body(&r.response_body);
+            }
             run.done.insert(r.id);
         }
     }
@@ -680,7 +744,7 @@ impl Drop for Guard {
     }
 }
 
-/// Говорит о запросах и кадрах, вытесненных из журнала раньше записи; ответ — число запросов.
+/// Говорит о запросах, кадрах и телах, которых в выводе нет; ответ — число вытесненных запросов.
 fn warn_lost(r: &Run) -> u64 {
     // Порядок важен: вытесненное между двумя чтениями не сочтётся потерянным.
     let dropped = r.journal.dropped().records;
@@ -691,6 +755,12 @@ fn warn_lost(r: &Run) -> u64 {
     }
     if r.lost_frames > 0 {
         eprintln!("untra: {} WebSocket or EventSource messages were dropped from the network journal before they were written", r.lost_frames);
+    }
+    if r.lost_bodies > 0 {
+        eprintln!("untra: {} bodies were dropped from the network journal before they were written", r.lost_bodies);
+    }
+    if let (n, Some(e)) = &r.unsaved {
+        eprintln!("untra: {n} bodies are missing, their files were not written: {e}");
     }
     lost
 }
@@ -726,33 +796,63 @@ impl Session {
         q.live.remove(&self.number);
     }
 
-    /// Поля `requests` и `console` ответа `--json`. Строки консоли этого ответа в stdout — раньше него.
-    pub fn json(&self) -> (Value, Value) {
-        let mut records = self.journal.changes_since(0).1;
+    /// Кладёт в ответ `--json` поля `requests` и `console`, а если часть записей не уцелела — `requests_dropped` и
+    /// `console_dropped`. Зовут один раз: консоль после ответа не копится. Строки консоли этого ответа в stdout — раньше него.
+    pub fn json(&self, answer: &mut Value) {
+        // Снимок и счёт вытесненного — об одном и том же: страница `--show` ещё работает.
+        let (mut records, dropped) = loop {
+            let before = self.journal.dropped().records;
+            let records = self.journal.changes_since(0).1;
+            if self.journal.dropped().records == before {
+                break (records, before);
+            }
+        };
         records.sort_by_key(|r| r.id);
-        let requests = records.iter().map(|r| summary_json(r)).collect();
+        answer["requests"] = records.iter().map(|r| summary_json(r)).collect();
+        if dropped > 0 {
+            answer["requests_dropped"] = json!(dropped);
+            eprintln!("untra: {dropped} requests are missing from the JSON: they were dropped from the network journal");
+        }
         let mut q = self.shared.lock();
         while self.shared.console_stdout && q.bytes > 0 && q.result.is_none() {
             q = self.shared.wait(q);
         }
-        let console = q.json.get(&self.number).cloned().unwrap_or_default();
-        (requests, Value::Array(console))
+        let heard = q.json.insert(self.number, Heard { answered: true, ..Heard::default() }).unwrap_or_default();
+        drop(q);
+        answer["console"] = Value::Array(heard.items);
+        if heard.lost > 0 {
+            answer["console_dropped"] = json!(heard.lost);
+            eprintln!("untra: {} console messages are missing from the JSON: the page cleared its console or wrote too much", heard.lost);
+        }
     }
 
     /// Ставит записи консоли в очередь; `lost` — сколько до них пропало. Страница вывода не ждёт: сверх [`QUEUE_BYTES`] запись
-    /// теряется и сочтена.
+    /// теряется и сочтена, у строк `--console-log` и у ответа `--json` — порознь.
     fn console(&self, mut items: Vec<Value>, lost: u64) {
         for v in &mut items {
             v["session"] = json!(self.number);
         }
-        let json = if self.shared.json { items.clone() } else { Vec::new() };
+        let answer = self.shared.json && !self.shared.lock().json.get(&self.number).is_some_and(|h| h.answered);
+        let json = if answer { items.clone() } else { Vec::new() };
         let sizes: Vec<usize> = items.iter().map(held).collect();
         let mut q = self.shared.lock();
-        q.lost += lost;
-        if !json.is_empty() {
-            q.json.entry(self.number).or_default().extend(json);
+        if answer {
+            let h = q.json.entry(self.number).or_default();
+            h.lost += lost;
+            for (v, size) in json.into_iter().zip(&sizes) {
+                if h.bytes + size > QUEUE_BYTES {
+                    h.lost += 1;
+                    continue;
+                }
+                h.bytes += size;
+                h.items.push(v);
+            }
         }
-        if !self.shared.console || q.end {
+        if !self.shared.console {
+            return;
+        }
+        q.lost += lost;
+        if q.end {
             return;
         }
         for (v, size) in items.into_iter().zip(sizes) {
@@ -795,7 +895,7 @@ struct Place {
 }
 
 /// Сколько записей пропало между прочитанной `last` и новыми: номера идут подряд с 1, а хранит страница последнюю тысячу.
-fn missed(last: &mut u64, new: impl Iterator<Item = u64>) -> u64 {
+pub(crate) fn missed(last: &mut u64, new: impl Iterator<Item = u64>) -> u64 {
     let mut lost = 0;
     for n in new {
         lost += n.saturating_sub(*last + 1);
@@ -816,7 +916,7 @@ impl Tap {
             *place = Place { document, ..Place::default() };
         }
         let (messages, thrown) = place.marks.unread(page);
-        let lost = missed(&mut place.message, messages.iter().map(|m| m.seq)) + missed(&mut place.exception, thrown.iter().map(|t| t.order));
+        let lost = missed(&mut place.message, messages.iter().map(|m| m.seq)) + missed(&mut place.exception, thrown.iter().map(|t| t.nth));
         let items = console_lines(&messages, &thrown);
         if !items.is_empty() {
             self.session.console(items, lost);
@@ -884,8 +984,9 @@ pub(crate) fn initiator_json(i: &Initiator) -> Value {
     v
 }
 
+/// Заголовки записи; в адресах нет имени и пароля ([`scrub_header`]).
 pub(crate) fn headers_json(h: &[(String, String)]) -> Value {
-    h.iter().map(|(name, value)| json!({"name": name, "value": value})).collect()
+    h.iter().map(|(name, value)| json!({"name": name, "value": scrub_header(name, value)})).collect()
 }
 
 /// Этапы HAR; `-1` — этапа не было или он не замерен.
@@ -933,7 +1034,7 @@ pub(crate) fn body_json(b: &Body, size: Option<u64>, mime: &str, bodies: bool, e
         Body::Mem(d) => put_text(&mut v, d),
         Body::File { path, .. } if embed => match std::fs::read(path) {
             Ok(d) => put_text(&mut v, &d),
-            Err(_) => v["truncated"] = json!(true),
+            Err(e) => (v["truncated"], v["comment"]) = (json!(true), json!(format!("the body is missing: its file cannot be read: {e}"))),
         },
         Body::File { path, .. } => {
             v["file"] = json!(path.to_string_lossy());
@@ -945,9 +1046,20 @@ pub(crate) fn body_json(b: &Body, size: Option<u64>, mime: &str, bodies: bool, e
         }
         Body::None => v["text"] = json!(""),
         Body::Unread(Unread::Redirect) | Body::Off => {}
-        Body::Unread(_) => v["truncated"] = json!(true),
+        Body::Unread(u) => put_unread(&mut v, u),
     }
     v
+}
+
+/// Тела нет: `truncated`, а если оно потеряно сбором — и причина.
+fn put_unread(v: &mut Value, u: &Unread) {
+    v["truncated"] = json!(true);
+    let why = match u {
+        Unread::Pending | Unread::Redirect => return,
+        Unread::Evicted => "it was dropped from the network journal before it was written".to_string(),
+        Unread::Spill(e) => format!("its file was not written: {e}"),
+    };
+    v["comment"] = json!(format!("the body is missing: {why}"));
 }
 
 pub(crate) fn mime(headers: &[(String, String)]) -> &str {
@@ -1045,7 +1157,7 @@ fn frame_json(r: &NetRecord, session: u64, bodies: bool, f: &WsFrame) -> Value {
         "opcode": f.opcode,
         "time": iso(f.time),
     });
-    put_data(&mut v, f, bodies);
+    put_data(&mut v, f, bodies, false);
     if r.resource_type == "websocket" {
         let data: &[u8] = match &f.data {
             Body::Mem(d) if bodies => d,
@@ -1078,8 +1190,8 @@ pub(crate) fn direction(d: Direction) -> &'static str {
     }
 }
 
-/// Данные кадра: имя события EventSource в `event`, `data` и `encoding` двоичных; без `--net-bodies` — `data: null`, у непрочитанных ещё и `truncated`.
-pub(crate) fn put_data(v: &mut Value, f: &WsFrame, bodies: bool) {
+/// Данные кадра: имя события EventSource в `event`, `data` и `encoding` двоичных; без `--net-bodies` — `data: null`, у непрочитанных ещё и `truncated`, у потерянных — `comment`. `embed` — файл вложить, а не назвать.
+pub(crate) fn put_data(v: &mut Value, f: &WsFrame, bodies: bool, embed: bool) {
     if let Some(name) = &f.event {
         v["event"] = json!(name);
     }
@@ -1093,14 +1205,21 @@ pub(crate) fn put_data(v: &mut Value, f: &WsFrame, bodies: bool) {
             v["truncated"] = json!(true);
             Some(kept.to_vec())
         }
+        Body::File { path, .. } if embed => match std::fs::read(path) {
+            Ok(d) => Some(d),
+            Err(e) => {
+                (v["truncated"], v["comment"]) = (json!(true), json!(format!("the body is missing: its file cannot be read: {e}")));
+                None
+            }
+        },
         Body::File { path, .. } => {
             v["file"] = json!(path.to_string_lossy());
             None
         }
         Body::None => Some(Vec::new()),
         Body::Off => None,
-        Body::Unread(_) => {
-            v["truncated"] = json!(true);
+        Body::Unread(u) => {
+            put_unread(v, u);
             None
         }
     };
@@ -1193,13 +1312,21 @@ pub(crate) mod tests {
         assert_eq!(b(Body::Mem(Arc::new(vec![0xff, 0])), false), json!({"size": 2, "mimeType": "m", "text": "/wA=", "encoding": "base64"}));
         assert_eq!(b(Body::Truncated { kept: Arc::new(b"ab".to_vec()), total: 5 }, false), json!({"size": 5, "mimeType": "m", "text": "ab", "truncated": true}));
         assert_eq!(b(Body::None, false), json!({"size": 9, "mimeType": "m", "text": ""}));
-        assert_eq!(b(Body::Unread(Unread::Evicted), false), json!({"size": 9, "mimeType": "m", "truncated": true}));
+        assert_eq!(b(Body::Unread(Unread::Pending), false), json!({"size": 9, "mimeType": "m", "truncated": true}));
+        for (why, words) in [(Unread::Evicted, "dropped from the network journal"), (Unread::Spill("no space".into()), "its file was not written: no space")] {
+            let v = b(Body::Unread(why.clone()), false);
+            assert!(v["truncated"] == true && v["comment"].as_str().unwrap().contains(words), "{v}");
+            let e = crate::har::entry_json(&NetRecord { response_body: Body::Unread(why), ..record() }, 1, true, &[]);
+            assert_eq!(e["response"]["content"]["comment"], v["comment"]);
+        }
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("7");
         std::fs::write(&path, "big").unwrap();
         let file = Body::File { path: path.clone(), len: 3 };
         assert_eq!(b(file.clone(), false), json!({"size": 3, "mimeType": "m", "file": path.to_str().unwrap(), "truncated": false}));
         assert_eq!(b(file, true), json!({"size": 3, "mimeType": "m", "text": "big"}));
+        let v = b(Body::File { path: dir.path().join("gone"), len: 3 }, true);
+        assert!(v["truncated"] == true && v["comment"].as_str().unwrap().contains("cannot be read"), "{v}");
     }
 
     #[test]
@@ -1275,6 +1402,7 @@ pub(crate) mod tests {
             stack: Vec::new(),
             after,
             order,
+            nth: order,
         };
         let got = console_lines(&[message(1, "warn", None), message(2, "log", Some("table")), message(3, "info", None)], &[thrown(1, 1), thrown(3, 2)]);
         let seen: Vec<_> = got.iter().map(|v| (v["level"].as_str().unwrap(), v["time"].as_str().unwrap()[20..23].parse::<u64>().unwrap())).collect();
@@ -1457,6 +1585,29 @@ pub(crate) mod tests {
         assert!(stream["comment"].as_str().unwrap().starts_with(&format!("{} messages are missing", 8 - left)), "{}", stream["comment"]);
     }
 
+    /// Без `--net-bodies` данных кадра вывод не обещает (тела собираются для `--save-page`): о незаписанном файле говорить не о чем.
+    #[test]
+    fn a_frame_is_missed_only_where_bodies_are_written() {
+        for (bodies, har) in [(false, false), (false, true), (true, false), (true, true)] {
+            let dir = tempfile::tempdir().unwrap();
+            let path = |n: &str| dir.path().join(n);
+            let opts = Opts { net_log: (!har).then(|| Out::File(path("n"))), har: har.then(|| path("h")), save_page: Some(path("p")), bodies, ..Default::default() };
+            let (c, mut output, _woken) = Capture::open(&opts, false).unwrap();
+            // На месте каталога файл: данные длиннее предела не запишутся.
+            std::fs::write(path("none"), b"").unwrap();
+            let limits = BodyLimits { max_body: 1024, spill_dir: Some(path("none")), ..BodyLimits::default() };
+            let journal = c.watch(NetJournal::new(BodyCapture::On(limits))).journal;
+            let opts = untra_page::LoadOptions { loader: Some(Arc::new(Bulky)), net_journal: Some(journal), ..untra_page::LoadOptions::DEFAULT };
+            let mut page = untra_page::Page::load_url(untra_page::Url::parse("http://a.test/events").unwrap(), opts).unwrap();
+            page.run_until_idle(untra_page::RunLimits { max_time: Duration::from_millis(500), ..Default::default() });
+            drop(page);
+            assert!(output.turn(&c.shared));
+            output.write_run(&c.shared, 0, true);
+            assert_eq!(output.runs[0].unsaved.0 >= 8, bodies, "{bodies} {har}: {:?}", output.runs[0].unsaved);
+            assert!(bodies || output.runs[0].unsaved.0 == 0, "{har}: {:?}", output.runs[0].unsaved);
+        }
+    }
+
     /// Уход страницы закрывает запись раньше, чем загрузчик отдаёт счёт тела: строка ждёт счёта и у потока записи, и у закрытия
     /// сеанса, и у конца сбора.
     #[test]
@@ -1601,7 +1752,8 @@ pub(crate) mod tests {
         let kept = c.shared.lock().console.len() as u64;
         assert!((60..64).contains(&kept), "{kept}");
         assert_eq!(c.shared.lock().lost, 70 - kept);
-        assert_eq!(session.json().1.as_array().unwrap().len(), 70, "у --json своя память");
+        let answer = fields(&session);
+        assert_eq!((answer["console"].as_array().unwrap().len() as u64, &answer["console_dropped"]), (kept, &json!(70 - kept)), "у --json своя память, но тот же предел");
         assert!(output.turn(&c.shared));
         assert_eq!(c.shared.lock().bytes, 0);
         session.console(vec![json!({"n": 70})], 0);
@@ -1609,6 +1761,66 @@ pub(crate) mod tests {
         assert!(!output.turn(&c.shared));
         let got: Vec<u64> = std::fs::read_to_string(&log).unwrap().lines().map(|l| serde_json::from_str::<Value>(l).unwrap()["n"].as_u64().unwrap()).collect();
         assert_eq!(got, (0..kept).chain([70]).collect::<Vec<_>>());
+    }
+
+    fn fields(s: &Session) -> Value {
+        let mut v = json!({});
+        s.json(&mut v);
+        v
+    }
+
+    /// Ответ `--json` отдан — консоль больше не копится (`--show`), а строки `--console-log` идут дальше. Пропавшее до чтения сочтено
+    /// в обоих.
+    #[test]
+    fn an_answered_session_collects_no_more() {
+        for log in [false, true] {
+            let dir = tempfile::tempdir().unwrap();
+            let (c, _output, _woken) = Capture::open(&Opts { console_log: log.then(|| Out::File(dir.path().join("c"))), ..Default::default() }, true).unwrap();
+            let session = c.session();
+            session.console(vec![json!({"n": 1})], 3);
+            let v = fields(&session);
+            assert_eq!((&v["console"][0]["n"], &v["console_dropped"]), (&json!(1), &json!(3)));
+            session.console(vec![json!({"n": 2})], 5);
+            let q = c.shared.lock();
+            let kept = &q.json[&session.number];
+            assert_eq!((kept.items.len(), kept.bytes, kept.lost), (0, 0, 0), "{log}");
+            assert_eq!((q.console.len(), q.lost), if log { (2, 8) } else { (0, 0) });
+        }
+    }
+
+    /// Запросы, вытесненные до ответа `--json`, названы в нём числом.
+    #[test]
+    fn json_tells_the_requests_it_lacks() {
+        let c = Capture::start(&Opts::default(), true).unwrap();
+        let session = c.session();
+        let opts = untra_page::LoadOptions { loader: Some(Arc::new(Bulky)), net_journal: Some(session.journal.clone()), ..untra_page::LoadOptions::DEFAULT };
+        let mut page = untra_page::Page::load_url(untra_page::Url::parse("http://a.test/many").unwrap(), opts).unwrap();
+        page.run_until_idle(untra_page::RunLimits { max_time: Duration::from_millis(500), ..Default::default() });
+        drop(page);
+        let v = fields(&session);
+        let (kept, lost) = (v["requests"].as_array().unwrap().len() as u64, v["requests_dropped"].as_u64().unwrap_or(0));
+        assert!(lost > 0 && lost == session.journal.dropped().records && kept + lost == 42, "{kept} и {lost}");
+    }
+
+    /// Строка называет только то, что есть: файл, вытесненный раньше записи, — потеря с причиной, названный вытеснению не достаётся.
+    #[test]
+    fn a_named_body_file_is_there() {
+        let dir = tempfile::tempdir().unwrap();
+        let (c, _output, _woken) = Capture::open(&Opts { net_log: Some(Out::File(dir.path().join("n"))), bodies: true, ..Default::default() }, false).unwrap();
+        let journal = c.session().journal;
+        let path = dir.path().join("7");
+        let r = Arc::new(NetRecord { response_body: Body::File { path: path.clone(), len: 3 }, ..record() });
+        let gone = c.shared.claimed(&journal, r.clone());
+        assert_eq!((&gone.response_body, &gone.request_body), (&Body::Unread(Unread::Evicted), &r.request_body));
+        assert!(locked(&c.shared.named).is_empty());
+        std::fs::write(&path, "big").unwrap();
+        assert!(Arc::ptr_eq(&c.shared.claimed(&journal, r.clone()), &r));
+        assert!(locked(&c.shared.named).contains(&path));
+        let mut run = Run::new(1, journal);
+        for b in [&gone.response_body, &r.response_body, &Body::Unread(Unread::Spill("no space".into())), &Body::Unread(Unread::Spill("later".into()))] {
+            run.count_body(b);
+        }
+        assert_eq!((run.lost_bodies, run.unsaved), (1, (2, Some("no space".to_string()))));
     }
 
     /// `--json` без файлов: счёта отменённых загрузок не ждут ни закрытие сеанса, ни конец, а поля на месте.
@@ -1622,9 +1834,10 @@ pub(crate) mod tests {
             page.run_until_idle(untra_page::RunLimits { max_time: Duration::from_millis(50), ..Default::default() });
             session.console(vec![json!({"text": last})], 0);
             drop(page);
-            let (requests, console) = session.json();
-            assert!(requests.as_array().unwrap().iter().any(|r| r["url"] == "http://a.test/slow"), "{requests}");
-            assert_eq!(console, json!([{"text": last, "session": session.number}]));
+            let v = fields(&session);
+            assert!(v["requests"].as_array().unwrap().iter().any(|r| r["url"] == "http://a.test/slow"), "{v}");
+            assert_eq!(v["console"], json!([{"text": last, "session": session.number}]));
+            assert!(v.get("requests_dropped").is_none() && v.get("console_dropped").is_none(), "{v}");
             let journal = session.journal.clone();
             match last {
                 "close" => session.close(),

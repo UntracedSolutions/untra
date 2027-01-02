@@ -16,8 +16,7 @@ use std::{
 use untra_profile::{Profile, agent::AgentOverride, derive};
 use wreq::{
     header::{
-        ACCEPT, CACHE_CONTROL, CONNECTION, HeaderMap, HeaderName, HeaderValue, IF_MODIFIED_SINCE, IF_NONE_MATCH,
-        PRAGMA, PROXY_AUTHORIZATION, RANGE,
+        ACCEPT, AUTHORIZATION, CACHE_CONTROL, CONNECTION, HeaderMap, HeaderName, HeaderValue, PRAGMA, PROXY_AUTHORIZATION, RANGE,
     },
     http2::{PriorityHandle, StreamPriority},
 };
@@ -409,9 +408,10 @@ impl NavHeaders {
                 stream,
                 priority: None,
                 map: Arc::new(HashMap::new()),
-                author_conditional: false,
+                page: Arc::default(),
                 raw: Arc::default(),
                 names: Arc::default(),
+                own_auth: false,
                 observer: None,
             })
         };
@@ -751,9 +751,10 @@ fn browser_wire(p: &BrowserRequest, nav: &Navigation, streams: Option<&StreamPri
         stream: stream_priority(streams, p.urgency)?,
         priority: None,
         map: Arc::default(),
-        author_conditional: false,
+        page: Arc::default(),
         raw: Arc::default(),
         names: Arc::default(),
+        own_auth: false,
         observer: None,
     })
 }
@@ -1026,9 +1027,10 @@ impl SubresourceHeaders {
                 stream: stream_priority(self.streams, urgency)?,
                 priority,
                 map: Arc::new(map),
-                author_conditional: hop.author.iter().any(|(n, _)| n == "if-none-match" || n == "if-modified-since"),
+                page: Arc::new(page_names(sub, hop, stack)),
                 raw: Arc::new(raw),
                 names: Arc::default(),
+                own_auth: false,
                 observer: None,
             },
         ))
@@ -1061,9 +1063,10 @@ impl SubresourceHeaders {
                 stream: stream_priority(self.streams, fill.urgency)?,
                 priority: None,
                 map: Arc::new(HashMap::new()),
-                author_conditional: false,
+                page: Arc::default(),
                 raw: Arc::default(),
                 names: Arc::default(),
+                own_auth: false,
                 observer: None,
             },
         ))
@@ -1163,9 +1166,10 @@ impl SubresourceHeaders {
                 stream: stream_priority(self.streams, urgency)?,
                 priority: None,
                 map: Arc::new(HashMap::new()),
-                author_conditional: false,
+                page: Arc::default(),
                 raw: Arc::default(),
                 names: Arc::default(),
+                own_auth: false,
                 observer: None,
             },
         ))
@@ -1408,6 +1412,7 @@ impl WireOrder {
         extra: &[(HeaderName, HeaderValue)],
         map: &HashMap<HeaderName, usize>,
         names: &[(HeaderName, String)],
+        own_auth: bool,
     ) -> Vec<(HeaderName, HeaderValue)> {
         let proxied = headers.contains_key(PROXY_CONNECTION);
         for (n, v) in extra {
@@ -1428,7 +1433,11 @@ impl WireOrder {
         // Заголовки сессии отладчика стоят перед `Accept` (после `User-Agent`), если он в таблице; иначе — на месте
         // заголовков вне таблицы.
         let before = self.rank.get(&ACCEPT).copied();
+        // `Authorization` сетевого стека — сразу за `Proxy-Authorization`, до заголовков запроса
+        // (`BuildRequestHeaders`, http_network_transaction.cc:1489-1496).
+        let auth = self.place(&PROXY_AUTHORIZATION);
         list.sort_by_key(|(n, _)| match map.get(n) {
+            _ if own_auth && *n == AUTHORIZATION => (auth, 2, 0),
             Some(&i) => (self.map, 1, i),
             None => match names.iter().position(|(m, _)| m == n) {
                 Some(p) => match before {
@@ -1480,6 +1489,21 @@ pub(crate) fn stream_priority(
     Ok(Some(StreamPriority::new(urgency, w, t.exclusive)))
 }
 
+/// Имена заголовков страницы в её написании: в HTTP/1.1 Blink отдаёт сети ключи `HTTPHeaderMap` как есть
+/// (`request_conversion.cc:308-312`), у одноимённых остаётся первое. Без тех, что на этом шаге ставит сетевой стек:
+/// по флагам кэша (`stack`) и `Range` после кэша — у них его написание (`HttpRequestHeaders::SetHeader` имя не меняет).
+fn page_names(sub: &Subresource, hop: &Hop, stack: &[(HeaderName, HeaderValue)]) -> HashMap<HeaderName, String> {
+    let mut out = HashMap::new();
+    for (n, _) in &sub.headers {
+        let Ok(name) = HeaderName::from_bytes(n.as_bytes()) else { continue };
+        let network = (hop.range_tail && name == RANGE) || stack.iter().any(|(s, _)| *s == name);
+        if !network && hop.author.iter().any(|(m, _)| name == m.as_str()) {
+            out.entry(name).or_insert_with(|| n.clone());
+        }
+    }
+    out
+}
+
 /// Порядок одного запроса, его заголовки только HTTP/2 (`priority`) и
 /// приоритет потока HTTP/2. Подресурс кладёт его в расширения запроса; без
 /// него — навигация.
@@ -1492,14 +1516,16 @@ pub(crate) struct Wire {
     pub(crate) priority: Option<PriorityHandle>,
     /// Заголовки `HTTPHeaderMap` Blink и их места в обходе его хэш-таблицы.
     pub(crate) map: Arc<HashMap<HeaderName, usize>>,
-    /// Условные заголовки — автора: написание HTTP/1.1 его, а не кэша.
-    pub(crate) author_conditional: bool,
+    /// Имена заголовков страницы в её написании — для HTTP/1.1 ([`page_names`]).
+    pub(crate) page: Arc<HashMap<HeaderName, String>>,
     /// Значения автора с управляющими байтами: подстановка в `HeaderMap` →
     /// байты для провода HTTP/1.1 (см. `author_header`).
     pub(crate) raw: Arc<HashMap<Vec<u8>, Vec<u8>>>,
     /// Заголовки сессии отладчика вне карты Blink, в порядке [`crate::agent`] и заданном написании: стоят перед `Accept` и в
     /// HTTP/1.1, и в HTTP/2 (там — строчные). Пусто — запрос прежний.
     pub(crate) names: Arc<Vec<(HeaderName, String)>>,
+    /// `Authorization` поставил движок (логин адреса, 401, кэш области), а не страница и не клиент.
+    pub(crate) own_auth: bool,
     /// Кому отдать заголовки, как они ушли.
     pub(crate) observer: crate::observe::Observed,
 }
@@ -1541,13 +1567,11 @@ impl Wire {
     }
 
     /// Отдаёт наблюдателю отправленные поля. У `Proxy-Authorization` остаются имя, место, регистр и схема; учётные
-    /// данные закрыты здесь, до всех выходов сбора. На провод уходит настоящее значение.
+    /// данные закрыты здесь, до всех выходов. `Authorization` движка — с признаком: его закрывает сбор, CDP отдаёт. На провод уходит настоящее значение.
     fn report(&self, mut fields: Vec<(String, String)>) {
         let Some(o) = &self.observer else { return };
-        for (_, v) in fields.iter_mut().filter(|(n, _)| n.eq_ignore_ascii_case(PROXY_AUTHORIZATION.as_str())) {
-            *v = v.split_once(' ').map_or_else(|| "***".into(), |(scheme, _)| format!("{scheme} ***"));
-        }
-        o.sent(fields);
+        crate::observe::hide_credentials(&mut fields, &PROXY_AUTHORIZATION);
+        o.sent(fields, self.own_auth);
     }
 }
 
@@ -1578,7 +1602,7 @@ impl OnPreserveHeaderCallback for Callback {
                 }
             }
         }
-        for (n, v) in self.wire.order.sorted(headers, &self.wire.http2_extra, &self.wire.map, &self.wire.names) {
+        for (n, v) in self.wire.order.sorted(headers, &self.wire.http2_extra, &self.wire.map, &self.wire.names, self.wire.own_auth) {
             headers.append(n, v);
         }
         if self.wire.observer.is_some() {
@@ -1600,13 +1624,17 @@ impl OnPreserveHeaderCallback for Callback {
             }
             dst(n, v);
         };
-        for (n, v) in order.sorted(headers, &order.http1_extra, &self.wire.map, &self.wire.names) {
-            let own = self.wire.author_conditional && (n == IF_NONE_MATCH || n == IF_MODIFIED_SINCE);
+        for (n, v) in order.sorted(headers, &order.http1_extra, &self.wire.map, &self.wire.names, self.wire.own_auth) {
             let value = self.wire.raw_of(&v).unwrap_or(v.as_bytes());
-            match (self.wire.names.iter().find(|(m, _)| *m == n), order.case.get(&n).filter(|_| !own)) {
-                (Some((_, c)), _) => dst(c, value),
-                (None, Some(c)) => dst(c, value),
-                (None, None) => dst(&n, value),
+            let written = match self.wire.names.iter().find(|(m, _)| *m == n) {
+                Some((_, c)) => Some(c.as_str()),
+                // `HttpRequestHeaders::kAuthorization`; написание страницы — её.
+                None if self.wire.own_auth && n == AUTHORIZATION => Some("Authorization"),
+                None => self.wire.page.get(&n).map(String::as_str).or(order.case.get(&n).copied()),
+            };
+            match written {
+                Some(c) => dst(&c, value),
+                None => dst(&n, value),
             }
         }
         if let Some(s) = seen {
@@ -1776,7 +1804,7 @@ mod tests {
 
     impl crate::observe::Observer for Sent {
         fn hop(&self, _: &str, _: &str, _: bool) {}
-        fn sent(&self, headers: Fields) {
+        fn sent(&self, headers: Fields, _: bool) {
             self.0.lock().unwrap().push(headers);
         }
         fn received(&self, _: crate::observe::Received<'_>) {}
@@ -1798,9 +1826,10 @@ mod tests {
                 stream: None,
                 priority: None,
                 map: Arc::default(),
-                author_conditional: false,
+                page: Arc::default(),
                 raw: Arc::default(),
                 names: Arc::default(),
+                own_auth: false,
                 observer: Some(sent.clone()),
             };
             let cb = Callback { wire, pseudo: Vec::new() };
@@ -1818,6 +1847,45 @@ mod tests {
             }
             assert_eq!(*sent.0.lock().unwrap(), wires);
         }
+    }
+
+    /// `Authorization` клиента — за `Proxy-Authorization`, до прочих заголовков, в HTTP/1.1 с написанием сетевого
+    /// стека; у страницы — на месте её заголовков.
+    #[test]
+    fn own_authorization_goes_where_the_network_stack_puts_it() {
+        let nav = &chrome::lookup("chrome157").unwrap().navigation;
+        let wires = |own_auth: bool| {
+            let wire = Wire {
+                order: Arc::new(WireOrder::new(["accept"], nav, &[], &[]).unwrap()),
+                http2_extra: Arc::default(),
+                stream: None,
+                priority: None,
+                map: Arc::default(),
+                page: Arc::default(),
+                raw: Arc::default(),
+                names: Arc::default(),
+                own_auth,
+                observer: None,
+            };
+            let cb = Callback { wire, pseudo: Vec::new() };
+            let mut one = HeaderMap::new();
+            for (n, v) in [(ACCEPT, "*/*"), (AUTHORIZATION, "Basic eDp5"), (PROXY_AUTHORIZATION, "Basic eDp6"), (CACHE_CONTROL, "max-age=0")] {
+                one.insert(n, HeaderValue::from_static(v));
+            }
+            let mut two = one.clone();
+            let mut h1: Vec<String> = Vec::new();
+            cb.call_visit(&mut one, &mut |n, _| h1.push(latin1(n.as_ref())));
+            cb.call(&mut two);
+            h1.retain(|n| !cb.wire.order.http1_extra.iter().any(|(e, _)| e.as_str().eq_ignore_ascii_case(n)));
+            (h1, two.keys().map(|n| n.as_str().to_string()).collect::<Vec<_>>())
+        };
+        let (h1, h2) = wires(true);
+        assert_eq!(h1[1..3], ["Proxy-Authorization", "Authorization"], "{h1:?}");
+        assert!(h1[0].eq_ignore_ascii_case("cache-control") && h1[3].eq_ignore_ascii_case("accept"), "{h1:?}");
+        assert_eq!(h2, ["cache-control", "proxy-authorization", "authorization", "accept"]);
+        let (h1, h2) = wires(false);
+        assert_eq!(h1.iter().position(|n| n.eq_ignore_ascii_case("authorization")), Some(3), "{h1:?}");
+        assert_eq!(h2, ["cache-control", "proxy-authorization", "accept", "authorization"]);
     }
 
     /// Срочность навигации — та же, что в её заголовке `priority`.

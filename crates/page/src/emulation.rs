@@ -137,6 +137,10 @@ pub struct Emulation {
     pub touch_points: Option<u32>,
     /// `setScriptExecutionDisabled`: скрипты страницы выключены.
     pub script_disabled: bool,
+    /// `setGeolocationOverride` (до `clearGeolocationOverride`).
+    pub geolocation: Option<untra_dom::GeolocationOverride>,
+    /// `setTimezoneOverride`: ID пояса; `None` — пояс профиля.
+    pub timezone: Option<String>,
     /// `setUserAgentOverride` (ADR 161); `None` — значения профиля.
     pub agent: Option<std::sync::Arc<untra_profile::agent::AgentOverride>>,
 }
@@ -150,6 +154,8 @@ impl Emulation {
         focus: false,
         touch_points: None,
         script_disabled: false,
+        geolocation: None,
+        timezone: None,
         agent: None,
     };
 
@@ -186,6 +192,32 @@ impl crate::Page {
     pub fn set_script_execution_disabled(&mut self, disabled: bool) {
         self.emulation.script_disabled = disabled;
         self.apply_emulation();
+    }
+
+    /// CDP `Emulation.setGeolocationOverride` и `clearGeolocationOverride` (`None`): координаты
+    /// `navigator.geolocation` вместо профиля у всех кадров. Каждый вызов — новое значение, и прежнее тоже:
+    /// ждущий запрос получает ошибку 2, `watchPosition` — затем и новые координаты (Chrome
+    /// `GeolocationImpl::SetOverride`). Годность координат проверяет вызывающий
+    /// ([`untra_dom::GeolocationFix::is_valid`]). Переживает навигации (через
+    /// [`crate::LoadOptions::emulation`]).
+    pub fn set_geolocation_override(&mut self, geolocation: Option<untra_dom::GeolocationOverride>) {
+        self.emulation.geolocation = geolocation;
+        self.with_scope(|scope, window| {
+            let cx = untra_js_core::glue::cx(scope);
+            let w = window.get(cx);
+            untra_dom::set_geolocation_override(cx, Some(w), geolocation);
+        });
+    }
+
+    /// CDP `Emulation.setTimezoneOverride` (`None` — снять): пояс `Date` и `Intl` страницы, её кадров
+    /// и воркеров вместо пояса профиля. Открытый документ видит его сразу, воркер — следующей задачей
+    /// (Blink `TimeZoneController::SetIcuTimeZoneAndNotifyV8`); другие страницы — никогда. Ошибка — ICU
+    /// пояса не знает, прежний остаётся. Переживает навигации (через [`crate::LoadOptions::emulation`]).
+    pub fn set_timezone_override(&mut self, timezone: Option<&str>) -> Result<(), String> {
+        let group = self.time_zone.clone();
+        self.with_scope(|scope, _| group.set(untra_js_core::glue::cx(scope), timezone))?;
+        self.emulation.timezone = self.time_zone.zone_override();
+        Ok(())
     }
 }
 

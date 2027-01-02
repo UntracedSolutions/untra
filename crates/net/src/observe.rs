@@ -25,7 +25,9 @@ pub trait Observer: Send + Sync {
 
     /// Заголовки запроса, как они записаны в соединение: порядок и регистр провода; HTTP/2 —
     /// с псевдозаголовками впереди, `cookie` — одним полем (на крошки его режет HPACK, RFC 9113, 8.2.3). Повтор того же звена (401, 407, 421) — ещё один вызов. Значение `Proxy-Authorization` закрыто: `Basic ***`.
-    fn sent(&self, headers: Vec<(String, String)>);
+    /// `own_auth` — `Authorization` среди них поставил сам клиент (логин адреса, ответ на 401, кэш области): значение
+    /// настоящее, перед записью в журнал его закрывает [`hide_authorization`].
+    fn sent(&self, headers: Vec<(String, String)>, own_auth: bool);
 
     fn received(&self, r: Received<'_>);
 
@@ -35,6 +37,17 @@ pub trait Observer: Send + Sync {
 
     /// Исход предварительного запроса; `error` — ответа нет.
     fn end(&self, error: Option<&str>);
+}
+
+/// Закрывает учётные данные `Authorization`: остаются имя, место, регистр и схема (`Basic ***`).
+pub fn hide_authorization(headers: &mut [(String, String)]) {
+    hide_credentials(headers, &http::header::AUTHORIZATION);
+}
+
+pub(crate) fn hide_credentials(headers: &mut [(String, String)], name: &http::HeaderName) {
+    for (_, v) in headers.iter_mut().filter(|(n, _)| n.eq_ignore_ascii_case(name.as_str())) {
+        *v = v.split_once(' ').map_or_else(|| "***".into(), |(scheme, _)| format!("{scheme} ***"));
+    }
 }
 
 pub(crate) type Observed = Option<Arc<dyn Observer>>;

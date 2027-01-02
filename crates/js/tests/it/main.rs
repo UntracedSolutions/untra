@@ -24,5 +24,6 @@ mod snapshot;
 mod transfer;
 mod values;
 mod wasm_streaming;
+mod time_zone;
 mod workers;
 mod worlds;

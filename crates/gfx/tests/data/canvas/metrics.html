@@ -2,7 +2,7 @@
 <!--
 Эталон measureText (TextMetrics) Chrome 157 для tests/canvas_text.rs. Получен локально, без сети, тем же
 Chrome эталона, что сцены (scenes.html):
-  LD_LIBRARY_PATH=/Volumes/Untra/tools/chrome-libs/root/usr/lib/x86_64-linux-gnu \
+  LD_LIBRARY_PATH="$UNTRA_CHROME_LIBS" \
   chrome --headless --disable-gpu --no-sandbox --enable-blink-features=ExtendedTextMetrics --user-data-dir=<tmp> --dump-dom file://<этот файл> \
     | python3 -I crates/gfx/tests/data/canvas/pre.py > crates/gfx/tests/data/canvas/metrics.json
 Ключ: шрифт|текст|textAlign|textBaseline|direction; значение — поля TextMetrics в порядке FIELDS.

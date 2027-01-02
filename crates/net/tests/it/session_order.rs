@@ -346,9 +346,10 @@ async fn worker_requests_order() {
                 ("SharedWorker", of(Destination::SharedWorker, RequestMode::SameOrigin), main),
             ];
             if !save {
-                let typed = vec![("content-type".to_string(), "text/plain;charset=UTF-8".to_string())];
+                // Имена ставит Blink: `Content-Type` по телу-строке (съёмка `ncx/fhc`, `post-body`), `Accept` — `event_source.cc:153`.
+                let typed = vec![("Content-Type".to_string(), "text/plain;charset=UTF-8".to_string())];
                 let post = fetch(Subresource { headers: typed, ..fetch_from(origin) });
-                let stream = vec![("accept".to_string(), "text/event-stream".to_string())];
+                let stream = vec![("Accept".to_string(), "text/event-stream".to_string())];
                 let events = fetch(Subresource { headers: stream, ..fetch_from(origin) });
                 runs.extend([
                     ("import Worker", of(Destination::Worker, RequestMode::Cors), MODULE),

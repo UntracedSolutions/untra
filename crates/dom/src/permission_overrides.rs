@@ -458,6 +458,7 @@ pub fn permission_overrides_changed<'s>(cx: &mut Scope<'s, '_>, top: Gc<'s, Wind
     while let Some(w) = docs.v.get(cx, i) {
         i += 1;
         refresh(cx, w);
+        crate::geolocation::permission_changed(cx, w);
     }
 }
 

@@ -465,20 +465,12 @@ fn printable(m: &UaData) -> Result<(), CdpError> {
     Ok(())
 }
 
-/// `Emulation.setLocaleOverride {locale?}`: пусто — снятие; иначе язык профиля.
+/// `Emulation.setLocaleOverride {locale?}`: пусто — снятие; иначе язык, который у `Intl` уже есть, — `locale.ui`
+/// (ADR 117), не `languages[0]`: `ru-RU` поверх `ru` Chrome показал бы в `resolvedOptions().locale`.
 pub fn check_locale(profile: &Profile, p: &Value) -> Result<(), CdpError> {
     let Some(l) = string(p, "locale")?.filter(|s| !s.is_empty()) else { return Ok(()) };
     let norm = |s: &str| s.replace('_', "-").to_ascii_lowercase();
-    match profile.locale.languages.first() {
-        Some(own) if norm(own) == norm(l) => Ok(()),
-        _ => Err(differs("Locale")),
-    }
-}
-
-/// `Emulation.setTimezoneOverride {timezoneId}`: пусто — снятие; иначе пояс профиля.
-pub fn check_timezone(profile: &Profile, p: &Value) -> Result<(), CdpError> {
-    let tz = string(p, "timezoneId")?.ok_or_else(|| CdpError::invalid_params("Failed to deserialize params.timezoneId - BINDINGS: string value expected"))?;
-    if tz.is_empty() || tz == profile.locale.timezone { Ok(()) } else { Err(differs("Time zone")) }
+    if norm(&profile.locale.ui) == norm(l) { Ok(()) } else { Err(differs("Locale")) }
 }
 
 /// `Emulation.setGeolocationOverride`: без параметров — «положения нет» (снятие); координаты в профиле не заданы.

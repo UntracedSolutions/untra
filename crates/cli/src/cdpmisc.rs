@@ -1,11 +1,11 @@
 //! Малые команды CDP, которыми клиенты (Playwright `newContext`/`newPage`, Puppeteer `newPage`) начинают сессию:
 //! `Security.setIgnoreCertificateErrors`, `Page.setBypassCSP`, `Page.setFontFamilies`, `Page.bringToFront`,
-//! `Page.stopLoading`, `Page.setInterceptFileChooserDialog`, `Performance.enable/disable`, `Audits.enable/disable`, `Network.clearBrowserCache`,
+//! `Page.stopLoading`, `Page.setInterceptFileChooserDialog`, `Performance.enable/disable/getMetrics`, `Audits.enable/disable`, `Network.clearBrowserCache`,
 //! `Network.setBypassServiceWorker`, `Network.emulateNetworkConditions`, часть `Emulation.*` и права
 //! `Browser.grantPermissions/setPermission/resetPermissions`.
 //!
 //! Порядок и тексты ошибок — по Chromium 157: `security_handler.cc:168`, `page_handler.cc:1825,2044,2112`,
-//! `inspector_page_agent.cc:898,1774-1852`, `inspector_performance_agent.cc:83-176`, `inspector_audits_agent.cc:140-169`, `network_handler.cc:2320,2635,2717`,
+//! `inspector_page_agent.cc:898,1774-1852`, `inspector_performance_agent.cc:83-276`, `inspector_audits_agent.cc:140-169`, `network_handler.cc:2320,2635,2717`,
 //! `emulation_handler.cc:574-660,910`, `browser_handler.cc:60-530`, `permission_overrides.cc:89-221`.
 //! Команда либо исполняется, либо хранит значение сессии и честно отвечает; чего движок не умеет (дросселирование),
 //! отклоняется явной ошибкой. Хранимое, но ещё не проведённое в загрузку/страницу, перечислено в SPEC.
@@ -24,6 +24,7 @@ use untra_profile::types::PermissionState;
 use untra_url::{Origin, Url};
 
 use super::{CdpBackend, EVAL_WAIT, de_error, default_context_id, op, unsupported};
+use crate::fullpage::{EmuOp, NO_PAGE};
 use crate::netloader::{DownloadPiece, NetLoader};
 
 /// Имена `Browser.PermissionType` (`browser_protocol.pdl`): те же, что у `FromProtocolPermissionType`. `midiSysex` раньше
@@ -72,14 +73,27 @@ struct Inner {
     closed: bool,
 }
 
+/// Действующее переопределение пояса цели (`TimeZoneController::override_timezone_id_`) и сессия, что им владеет
+/// (`InspectorEmulationAgent::timezone_override_`).
+struct TimezoneOverride {
+    session: String,
+    id: String,
+}
+
 #[derive(Default)]
 pub(super) struct Misc {
     inner: Mutex<Inner>,
+    /// По целям. Под этим замком ставится в очередь страницы снятие, поэтому он берётся раньше `CdpBackend::lock`.
+    timezones: Mutex<HashMap<String, TimezoneOverride>>,
 }
 
 impl Misc {
     fn lock(&self) -> std::sync::MutexGuard<'_, Inner> {
         self.inner.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn timezones(&self) -> std::sync::MutexGuard<'_, HashMap<String, TimezoneOverride>> {
+        self.timezones.lock().unwrap_or_else(|e| e.into_inner())
     }
 }
 
@@ -621,6 +635,64 @@ impl CdpBackend {
         let mut g = self.misc.lock();
         g.sessions.remove(session);
         g.downloads.retain(|_, d| !matches!(&d.owner, DownloadOwner::Session(s) if s == session));
+        drop(g);
+        self.release_timezone(session);
+    }
+
+    /// `InspectorEmulationAgent::disable`: сессия отсоединилась, её пояс снимается; страницу не ждёт.
+    fn release_timezone(&self, session: &str) {
+        self.misc.timezones().retain(|target, z| {
+            let own = z.session == session;
+            if own {
+                self.post(target, op::Emulate { op: EmuOp::Timezone(None) });
+            }
+            !own
+        });
+    }
+
+    /// `InspectorEmulationAgent::setTimezoneOverride` (`inspector_emulation_agent.cc:1068-1099`) и
+    /// `TimeZoneController::SetTimeZoneOverride`. Команды цели идут по одной (`Entry::gate`), вклиниться может только
+    /// отсоединение сессии.
+    fn set_timezone(&self, session: &str, target: &str, p: &Value) -> Result<(), CdpError> {
+        let id = p.get("timezoneId").and_then(Value::as_str).ok_or_else(|| de_error("timezoneId", "string value expected"))?;
+        let (other, changes) = {
+            let mut zones = self.misc.timezones();
+            let other = zones.get(target).filter(|z| z.session != session).map(|z| z.id.clone());
+            if id.is_empty() {
+                if other.is_some() || zones.remove(target).is_none() {
+                    return Ok(());
+                }
+                drop(zones);
+                return self.emulate(target, EmuOp::Timezone(None));
+            }
+            (other, zones.contains_key(target))
+        };
+        match other {
+            // Тот же пояс — успех, но владельцем сессия не становится.
+            Some(z) if z == id => return Ok(()),
+            Some(_) => return Err(CdpError::server("Timezone override is already in effect")),
+            None => {}
+        }
+        let current = match self.call(target, EVAL_WAIT, op::SetTimezone { id: id.to_string() }) {
+            Ok(Ok(current)) => current.unwrap_or_else(|| id.to_string()),
+            Ok(Err(e)) if e.starts_with(NO_PAGE) => return Err(CdpError::server(e)),
+            // `TimeZoneOverride::change` об ошибке не сообщает: остаётся прежний пояс.
+            Ok(Err(_)) if changes => return Ok(()),
+            Ok(Err(_)) => return Err(CdpError::new(-32602, "Invalid timezone id")),
+            Err(e) => {
+                // Ответа нет, но команда могла остаться в очереди страницы: за ней встаёт прежнее значение.
+                let zones = self.misc.timezones();
+                let before = zones.get(target).map(|z| z.id.clone());
+                self.post(target, op::Emulate { op: EmuOp::Timezone(before) });
+                return Err(e);
+            }
+        };
+        self.misc.timezones().insert(target.to_string(), TimezoneOverride { session: session.to_string(), id: current });
+        // `session_closed` снимает сессию с учёта до своей уборки: убирает либо она, либо эта проверка.
+        if !self.prints.is_open(session, target) {
+            self.release_timezone(session);
+        }
+        Ok(())
     }
 
     /// Команда сессии страницы; `None` — не из этого модуля.
@@ -655,11 +727,12 @@ impl CdpBackend {
             "Page.getResourceTree" | "Page.getResourceContent" => return Some(self.resources_command(session, target, method, p)),
             "Network.emulateNetworkConditions" => self.misc_network_conditions(p),
             "Page.setFontFamilies" => self.misc_fonts(session, p),
-            "Performance.enable" => self.misc_performance_enable(session, p),
+            "Performance.enable" => self.misc_performance_enable(session, target, p),
             "Performance.disable" => {
-                with(&mut |s| s.performance = None);
+                self.misc_performance_disable(session, target);
                 Ok(())
             }
+            "Performance.getMetrics" => return Some(self.misc_metrics(session, target)),
             // `InspectorAuditsAgent::enable/disable` (`inspector_audits_agent.cc:140-169`): повтор — успех. Замечаний движок не
             // собирает, поэтому `Audits.issueAdded` не приходит (долг в SPEC).
             "Audits.enable" | "Audits.disable" => Ok(()),
@@ -677,6 +750,7 @@ impl CdpBackend {
                 Ok(())
             }
             "Emulation.clearGeolocationOverride" => Ok(()),
+            "Emulation.setTimezoneOverride" => self.set_timezone(session, target, p),
             // Дросселирования ЦП нет: единица («без дросселирования») принимается, прочее — явный отказ.
             "Emulation.setCPUThrottlingRate" => number(p, "rate").and_then(|r| if r == 1.0 { Ok(()) } else { Err(unsupported("CPU throttling")) }),
             "Emulation.setVisibleSize" => integer(p, "width").and_then(|w| {
@@ -705,22 +779,49 @@ impl CdpBackend {
         Ok(())
     }
 
-    /// `InspectorPerformanceAgent::enable` (`inspector_performance_agent.cc:83`): повторный вызов с другим доменом времени — ошибка.
-    fn misc_performance_enable(&self, session: &str, p: &Value) -> Result<(), CdpError> {
-        let thread = match p.get("timeDomain").and_then(Value::as_str) {
-            None | Some("timeTicks") => false,
-            Some("threadTicks") => true,
-            Some(_) => return Err(CdpError::server("Invalid time domain specification.")),
-        };
+    /// `InspectorPerformanceAgent::enable` (`inspector_performance_agent.cc:83`): при включённом домене имя домена времени не
+    /// проверяется, а сверяется с действующим. Операция странице — под замком `misc`: порядок включений и выключений один.
+    fn misc_performance_enable(&self, session: &str, target: &str, p: &Value) -> Result<(), CdpError> {
+        let domain = p.get("timeDomain").and_then(Value::as_str).unwrap_or("timeTicks");
         let mut g = self.misc.lock();
         let s = g.sessions.entry(session.to_string()).or_default();
-        match s.performance {
-            Some(cur) if cur != thread => Err(CdpError::server("Cannot change time domain while performance metrics collection is enabled.")),
-            _ => {
-                s.performance = Some(thread);
-                Ok(())
+        if let Some(thread) = s.performance {
+            let same = domain == if thread { "threadTicks" } else { "timeTicks" };
+            return same.then_some(()).ok_or_else(|| CdpError::server("Cannot change time domain while performance metrics collection is enabled."));
+        }
+        s.performance = Some(match domain {
+            "timeTicks" => false,
+            "threadTicks" => true,
+            _ => return Err(CdpError::server("Invalid time domain specification.")),
+        });
+        self.post(target, op::SetPerformance { session: session.to_string(), on: true });
+        Ok(())
+    }
+
+    fn misc_performance_disable(&self, session: &str, target: &str) {
+        let mut g = self.misc.lock();
+        if g.sessions.get_mut(session).and_then(|s| s.performance.take()).is_some() {
+            self.post(target, op::SetPerformance { session: session.to_string(), on: false });
+        }
+    }
+
+    /// `InspectorPerformanceAgent::getMetrics` (`inspector_performance_agent.cc:178-276`): без `enable` список пуст. Порядок —
+    /// Chrome; имён, которых движок не считает, в ответе нет (перечень — SPEC). Времена — секунды часов `timestamp` событий.
+    fn misc_metrics(&self, session: &str, target: &str) -> Result<PageReply, CdpError> {
+        let on = self.misc.lock().sessions.get(session).is_some_and(|s| s.performance.is_some());
+        let mut metrics = Vec::new();
+        if on {
+            let m = self.call(target, EVAL_WAIT, op::Metrics { session: session.to_string() })?.map_err(CdpError::server)?;
+            let mut add = |name: &str, value: Value| metrics.push(json!({"name": name, "value": value}));
+            add("Timestamp", json!(self.ts(m.at)));
+            add("LayoutCount", json!(m.layouts));
+            add("JSHeapUsedSize", json!(m.heap_used));
+            add("JSHeapTotalSize", json!(m.heap_total));
+            if let Some(at) = m.navigation_start {
+                add("NavigationStart", json!(self.ts(at)));
             }
         }
+        Ok(PageReply { result: json!({"metrics": metrics}), ..Default::default() })
     }
 
     /// `InspectorPageAgent::setFontFamilies` (`inspector_page_agent.cc:1774-1852`): один раз за сессию; имя письма проверяется.

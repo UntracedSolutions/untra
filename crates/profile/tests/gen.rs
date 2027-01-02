@@ -282,15 +282,15 @@ fn fixed_seeds_give_reference_file_hashes() {
     let want = [
         (
             1,
-            "47772ab4d0abae82faa8048ac9bbfa53e09ca8bd0929710e92d89003123944c3",
+            "ef051d594ac911e4e2dc3f3a4e3de6c37d0869ec60be1741351ce50cebf0a2a1",
         ),
         (
             42,
-            "7f62969b3a945ceaef1cc242cdbecd5eb85922e9630a83c6f0afb5e2b868f722",
+            "d1159d574bbea538eb011e135af1086d636c40eea93e94caf5eda0fff0b15e48",
         ),
         (
             0x5EED_0157,
-            "7db35c9c8b081018f0284b0d635830de7d4a3b76572b1d51c8721f7cda370c81",
+            "154758786984186ca9a27bc8e81b630548caa3324ff8370cce72d32b2d8e5be8",
         ),
     ];
     let got: Vec<(u64, String)> = want

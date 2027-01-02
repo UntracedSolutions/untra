@@ -3,9 +3,9 @@
 //! Chromium: пояс ICU процесса рендерера — пояс ОС (`TimeZoneController`,
 //! `third_party/blink/renderer/core/timezone/timezone_controller.cc:97-101,216-240`: `icu::TimeZone::adoptDefault`
 //! и `Isolate::DateTimeConfigurationChangeNotification` всем изолятам, окна и воркеров); язык ICU — язык интерфейса
-//! (`ui/base/l10n/l10n_util.cc:244-255` `GetApplicationLocale` → `base::i18n::SetDefaultIcuLocale`). Состояние ICU
-//! общее на процесс, как у рендерера Chrome: изоляты страницы, её кадров и воркеров, созданные после вызова, видят
-//! пояс и язык профиля.
+//! (`ui/base/l10n/l10n_util.cc:244-255` `GetApplicationLocale` → `base::i18n::SetDefaultIcuLocale`). Язык ICU
+//! общий на процесс, как у рендерера Chrome: его видят изоляты, созданные после вызова. Пояс — свой у страницы
+//! с её кадрами и воркерами ([`time_zone`]).
 
 use untra_profile::Profile;
 
@@ -21,4 +21,13 @@ pub(crate) fn apply(profile: Option<&Profile>) -> Result<(), String> {
         return Err(format!("profile {}: locale.languages is empty", p.meta.id));
     }
     untra_js::set_intl_defaults(&p.locale.ui, &p.locale.timezone).map_err(|e| format!("profile {}: {e}", p.meta.id))
+}
+
+/// Часовой пояс страницы и её воркеров: пояс профиля (без профиля — общий пояс процесса) и переопределение
+/// `setTimezoneOverride`, пережившее навигацию. Профиль другой страницы процесса его не меняет.
+pub(crate) fn time_zone(profile: Option<&Profile>, emulation: Option<&crate::Emulation>) -> Result<untra_js::TimeZoneGroup, String> {
+    untra_js::TimeZoneGroup::new(
+        profile.map(|p| p.locale.timezone.as_str()),
+        emulation.and_then(|e| e.timezone.as_deref()),
+    )
 }

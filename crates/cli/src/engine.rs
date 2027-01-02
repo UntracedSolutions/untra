@@ -11,7 +11,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
-use untra_mcp::PageBackend;
+use untra_mcp::{CapturePage, PageBackend};
 use untra_page::{
     BodySink, CookieChange, CookieStore, LoadError, Reply, Request, ResourceLoader, ScriptCookie, ScriptCookies, ScriptSetCookie,
     StorageNamespace, Url, WebSocketCommand, WebSocketCommands, WebSocketEvent, WebSocketEvents, WebSocketRequest,
@@ -21,9 +21,10 @@ use untra_profile::Profile;
 
 use crate::broker::storage_kind;
 use crate::frame::{self, Dec, Enc, Frame, NetFact, kind, read_frame};
-use crate::fullpage::FullPage;
+use crate::fullpage::{FullPage, INTERNAL_WORLD};
 use crate::link::Link;
 use crate::netloader::{NameRedirect, Stop, unless};
+use crate::pageop::capture::AGENT_WORLD;
 
 /// Срок ответа брокера на `document.cookie`.
 const COOKIE_WAIT: Duration = Duration::from_secs(10);
@@ -218,7 +219,7 @@ fn run(sock: UnixStream) -> Result<(), String> {
                             }
                         }
                         if tx.send(f).is_err() {
-                            e.link.reply(id, Err("page thread stopped".into()));
+                            e.link.reply(id, Err(PAGE_STOPPED.into()));
                         }
                     }
                     None => e.link.reply(id, Err("no such page".into())),
@@ -555,6 +556,10 @@ impl Engine {
     }
 }
 
+/// Отказы команде страницы, чей поток в движке кончился: страницы с этим номером больше нет.
+pub(crate) const PAGE_PANICKED: &str = "page thread panicked";
+pub(crate) const PAGE_STOPPED: &str = "page thread stopped";
+
 /// Ответ на команду страницы; брошенный без ответа (паника потока) — ошибка брокеру.
 struct Answer(Arc<Link>, u32);
 
@@ -566,7 +571,7 @@ impl Answer {
 
 impl Drop for Answer {
     fn drop(&mut self) {
-        self.0.reply(self.1, Err("page thread panicked".into()));
+        self.0.reply(self.1, Err(PAGE_PANICKED.into()));
     }
 }
 
@@ -580,10 +585,12 @@ fn command(fp: &mut FullPage, k: u16, d: &mut Dec) -> Result<Vec<u8>, String> {
         }
         kind::EVALUATE => {
             let (world, source, await_promise) = (d.str()?, d.str()?, d.bool()?);
-            if !world.is_empty() {
-                return Err(format!("world {world:?}: only the main world is served by the engine yet"));
-            }
-            frame::enc_evaluated(&fp.evaluate(&source, await_promise)?)
+            frame::enc_evaluated(&match world.as_str() {
+                "" => fp.evaluate(&source, await_promise)?,
+                AGENT_WORLD => fp.evaluate_isolated(&source, await_promise)?,
+                INTERNAL_WORLD => fp.read_page(&source)?,
+                _ => return Err(format!("world {world:?} is not served by the engine")),
+            })
         }
         kind::SNAPSHOT => {
             let tree = if d.bool()? { fp.snapshot_refs()? } else { fp.snapshot()? };

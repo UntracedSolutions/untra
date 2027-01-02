@@ -47,7 +47,7 @@ fn current_script_is_set_only_while_a_classic_script_runs() {
     );
 }
 
-/// Аудит 10: после исполнения `currentScript` документа, взятого до исполнения, — прежнее
+/// После исполнения `currentScript` документа, взятого до исполнения, — прежнее
 /// значение, даже если скрипт перенёс свой элемент в другой документ.
 #[test]
 fn current_script_is_restored_in_the_document_of_execution_start() {

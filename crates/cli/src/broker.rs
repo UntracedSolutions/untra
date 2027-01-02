@@ -12,16 +12,18 @@ use std::sync::mpsc::SyncSender;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use untra_mcp::{Clicked, ConsoleEntry, ConsoleLog, ElementState, Evaluated, InputMode, Navigated, NetRecord, PageBackend, Scrolled, ShotOptions, SnapshotTree, TabRequest};
+use untra_mcp::{CapturePage, Clicked, ConsoleEntry, ConsoleLog, ElementState, Evaluated, InputMode, Navigated, NetRecord, PageBackend, Scrolled, Shot, ShotOptions, SnapshotTree, TabRequest};
 use untra_net::DocumentScope;
 use untra_net::cookies::{CookiePartitionKey, CookieSubscription};
 use untra_page::{Destination, LoadError, LoadResult, Response, Url, WebSocketCommand, WebSocketEvent};
 use untra_web::{MemoryBackend, StorageBackend};
 
+use crate::engine::{PAGE_PANICKED, PAGE_STOPPED};
 use crate::frame::{self, Dec, Enc, Frame, NetFact, kind, read_frame};
-use crate::link::{CallError, Gauge, Link, Ticket};
+use crate::link::{CallError, ENGINE_STOPPED, Gauge, Link, Ticket};
 use crate::netloader::{NameSlot, NetLoader, RemoteReply, Stop, WebSocketOut};
-use crate::pageop::{self as op, Wire};
+use crate::fullpage::INTERNAL_WORLD;
+use crate::pageop::{self as op, Wire, capture::AGENT_WORLD};
 use crate::scriptcookies;
 
 /// Срок команд самого движка (`INIT`, `OPEN`). Команды страницы срока у брокера не имеют —
@@ -700,7 +702,10 @@ impl untra_net::Observer for Facts {
         self.send(&NetFact::Hop { method: method.into(), url: url.into(), has_body });
     }
 
-    fn sent(&self, headers: Vec<(String, String)>) {
+    fn sent(&self, mut headers: Vec<(String, String)>, own_auth: bool) {
+        if own_auth {
+            untra_net::hide_authorization(&mut headers);
+        }
         self.send(&NetFact::Sent(headers));
     }
 
@@ -836,6 +841,36 @@ impl EnginePage {
     }
 }
 
+impl EnginePage {
+    /// Выражение в мире `world` главного кадра; пустое имя — мир страницы.
+    fn evaluate_in(&mut self, world: &str, expression: &str, await_promise: bool) -> Result<Evaluated, String> {
+        let b = self.call(kind::EVALUATE, Enc::new().str(world).str(expression).bool(await_promise))?;
+        frame::dec_evaluated(&mut Dec::new(&b))
+    }
+}
+
+impl CapturePage for EnginePage {
+    fn evaluate_isolated(&mut self, expression: &str, await_promise: bool) -> Result<Evaluated, String> {
+        self.evaluate_in(AGENT_WORLD, expression, await_promise)
+    }
+
+    fn read_page(&mut self, expression: &str) -> Result<Evaluated, String> {
+        self.evaluate_in(INTERNAL_WORLD, expression, false)
+    }
+
+    fn add_init_script(&mut self, source: &str, isolated: bool) -> Result<u64, String> {
+        self.op(op::AddScript { source: source.to_string(), world: isolated.then(|| AGENT_WORLD.to_string()), immediately: false })?
+    }
+
+    fn remove_init_script(&mut self, id: u64) -> Result<bool, String> {
+        match self.op(op::RemoveScript { id }) {
+            // Страницы в движке больше нет — скрипт кончился вместе с ней.
+            Err(e) if [PAGE_PANICKED, PAGE_STOPPED, ENGINE_STOPPED].contains(&e.as_str()) => Ok(true),
+            r => Ok(r?.is_ok()),
+        }
+    }
+}
+
 impl PageBackend for EnginePage {
     /// Только печать (`pdf`): окна просмотра у процесса движка нет.
     fn remote_command(&mut self, method: &str, params: &serde_json::Value) -> Result<serde_json::Value, String> {
@@ -872,8 +907,7 @@ impl PageBackend for EnginePage {
     }
 
     fn evaluate(&mut self, expression: &str, await_promise: bool) -> Result<Evaluated, String> {
-        let b = self.call(kind::EVALUATE, Enc::new().str("").str(expression).bool(await_promise))?;
-        frame::dec_evaluated(&mut Dec::new(&b))
+        self.evaluate_in("", expression, await_promise)
     }
 
     fn console(&mut self) -> Result<ConsoleLog, String> {
@@ -934,8 +968,8 @@ impl PageBackend for EnginePage {
         self.op(op::Scroll { ref_id, dx, dy, mode })?
     }
 
-    fn screenshot(&mut self, opts: ShotOptions) -> Result<Vec<u8>, String> {
-        self.op(op::Shot { opts })?.map(|b| b.0)
+    fn screenshot(&mut self, opts: ShotOptions) -> Result<Shot, String> {
+        self.op(op::Shot { opts })?.map(|(b, unloaded)| Shot { bytes: b.0, unloaded })
     }
 
     fn pump(&mut self, wait: Duration) {
@@ -999,6 +1033,38 @@ pub(crate) mod tests {
     /// Конец движка у такого брокера — для тестов движка.
     pub(crate) fn engine_end() -> UnixStream {
         broker(MAX_IN_FLIGHT).1
+    }
+
+    /// Страница процесса движка упала — снятие постоянного скрипта успешно; прочий отказ доходит до агента.
+    #[test]
+    fn a_dead_engine_page_holds_no_script() {
+        for (said, gone) in [(PAGE_PANICKED, true), (PAGE_STOPPED, true), (ENGINE_STOPPED, true), ("boom", false)] {
+            let (side, theirs) = broker(MAX_IN_FLIGHT);
+            let mut frames = theirs.try_clone().unwrap();
+            let answers = Link::new(theirs).unwrap();
+            std::thread::spawn(move || {
+                while let Ok(Some(f)) = read_frame(&mut frames) {
+                    let reply = match f.kind {
+                        <op::AddScript as op::Call>::KIND => Ok(Ok::<u64, String>(7).put(Enc::new()).done()),
+                        <op::RemoveScript as op::Call>::KIND => Err(said.to_string()),
+                        _ => Ok(Vec::new()),
+                    };
+                    if f.id != 0 {
+                        answers.reply(f.id, reply);
+                    }
+                }
+            });
+            let engine = Arc::new(EngineProc { link: side.link.clone(), side, child: Arc::default(), pages: AtomicU32::new(1) });
+            let mut t = crate::tabs::wrap(Box::new(move || Box::new(engine.page())), Default::default())();
+            assert_eq!(t.add_init_script("1", false), Ok(1));
+            // Первый вызов заводит вкладке поток и страницу движка, та получает скрипт.
+            let _ = t.evaluate("1", false);
+            let removed = t.remove_init_script(1);
+            match gone {
+                true => assert_eq!(removed, Ok(true), "{said}"),
+                false => assert!(removed.as_ref().is_err_and(|e| e.contains("did not drop it") && e.ends_with(said)), "{removed:?}"),
+            }
+        }
     }
 
     /// Соединение WebSocket движка у брокера: события — кадрами `WS_EVENT` с номером `WS_OPEN`,

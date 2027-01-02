@@ -105,7 +105,7 @@ fn open_message_and_named_events() {
     // Запрос: из заголовков автора только `Accept` (иначе preflight); режим кэша `no-store` (сеть ставит
     // `Cache-Control`/`Pragma`); `Last-Event-ID` при первом подключении нет.
     let h = &loader.headers("/ok")[0];
-    assert_eq!(h, &[("accept".to_string(), "text/event-stream".to_string())]);
+    assert_eq!(h, &[("Accept".to_string(), "text/event-stream".to_string())]);
     assert_eq!(loader.requests("/ok")[0].cache, CacheMode::NoStore);
     assert!(loader.requests("/ok")[0].exempt_headers.is_empty());
     ev(&mut p, "es.close()");
@@ -132,8 +132,8 @@ fn reconnects_with_last_event_id_and_retry() {
     assert_eq!(loader.count("/ok"), 2);
     // `Last-Event-ID` — cors-exempt: не в заголовках автора (не вызывает preflight), режим кэша тот же.
     let r = &loader.requests("/ok")[1];
-    assert_eq!(r.exempt_headers, [("last-event-id".to_string(), "5".to_string())]);
-    assert_eq!(r.headers, [("accept".to_string(), "text/event-stream".to_string())]);
+    assert_eq!(r.exempt_headers, [("Last-Event-ID".to_string(), "5".to_string())]);
+    assert_eq!(r.headers, [("Accept".to_string(), "text/event-stream".to_string())]);
     assert_eq!(r.cache, CacheMode::NoStore);
     assert_eq!(ev(&mut p, "es.readyState"), "1");
     // `close()` в `error` не даёт подключиться снова.

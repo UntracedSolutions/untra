@@ -16,7 +16,7 @@ fn found(l: &Layout, t: &Tree, s: &ScrollState) -> Vec<PaintScrollbars> {
         .collect()
 }
 
-/// `scrollbar-color` значением: `css` свойство ещё не разбирает (ветка g/custom-scrollbar).
+/// `scrollbar-color` значением: `css` свойство ещё не разбирает.
 fn bar_color(t: &mut Tree, el: u32, thumb: ValueId, track: ValueId) {
     let list = Value::List(Sep::Space, vec![Value::Ident(thumb), Value::Ident(track)]);
     t.nodes[el as usize].style.set_value(PropertyId::ScrollbarColor, list);

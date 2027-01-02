@@ -22,8 +22,8 @@ help: untra <command> --help, untra help <command>, untra --help-all; untra --ve
 const FETCH: &str = "usage: untra fetch <url|file> | --file <list|-> [--concurrency <n>] [--profile <file> | --identity <name>] [--user-agent <string>] [--dnt] [--gpc] [--ca-file <pem>]
              [--resolve host:port:addr]... [--allow-private] [--proxy <url> [--proxy-auth-file <file>] [--proxy-bypass <rules>]]
              [--session <dir>] [-o <file>] [--headers] [--json] [--dump html|text|markdown|links|original|cookies|assets]
-             [--no-js] [--wait-until domcontentloaded|load|networkidle2|networkidle0] [--selector <css>] [--eval <js>]
-             [--screenshot <file> [--full-page] [--format png|jpeg|webp]]
+             [--no-js] [--wait-until domcontentloaded|load|networkidle2|networkidle0] [--selector <css>] [--eval <js> [--world page|isolated]]
+             [--init-script <file>]... [--screenshot <file> [--full-page] [--format png|jpeg|webp]]
              [--timeout <time>] [--connect-timeout <time>] [--max-body-bytes <bytes>] [--show]
              [--timezone <zone>] [--lang <list>] [--geo <lat,lon[,meters]>]
              [--net-log <file|-> [--net-bodies]] [--har <file>] [--console-log <file|->] [--save-page <dir>]
@@ -59,8 +59,13 @@ const FETCH: &str = "usage: untra fetch <url|file> | --file <list|-> [--concurre
                               (at most 2 requests for 500 ms), networkidle0 (none for 500 ms)
          --selector <css>     page: wait for the element, then limit the output (--dump) to it
          --eval <js>          page: evaluate the expression in the page after the waits; the JSON value goes to stdout
+         --world <world>      where --eval runs: page (default), the page's own globals, or isolated, separate globals over
+                              the same DOM (the page does not see them; changes to the DOM it does)
+         --init-script <file>  page: run the file in the page's world in every document and frame before its own scripts;
+                              repeatable, in the order given
          --screenshot <file>  page: save a screenshot; format by --format or the extension (png, jpg/jpeg), default png;
-                              webp is refused (the engine cannot encode it); --full-page captures the whole document
+                              webp is refused (the engine cannot encode it); --full-page captures the whole document;
+                              pictures and fonts of the page not loaded by then are named on stderr (--json: unloaded)
          --save-page <dir>    page: save the page to the directory: the document as received and as it is after the scripts
                               (document.original.html, document.rendered.html), its resources with their bodies
                               (resources/), manifest.json maps URLs to files; --save-page page/
@@ -70,7 +75,8 @@ const FETCH: &str = "usage: untra fetch <url|file> | --file <list|-> [--concurre
          --max-body-bytes     response body limit after decompression (default 67108864)
          exit code            0 done; 1 the load failed, the wait expired or the status is 400 or more; 2 usage error";
 
-const RUN: &str = "usage: untra run <file.html | http(s)-URL> [--url <url>] [--profile <file>] [--user-agent <string>] [--dnt] [--gpc] [--eval <expression>]
+const RUN: &str = "usage: untra run <file.html | http(s)-URL> [--url <url>] [--profile <file>] [--user-agent <string>] [--dnt] [--gpc]
+             [--eval <expression> [--world page|isolated]] [--init-script <file>]...
              [--idle-ms <ms>] [--idle-from parsed|load] [--after-eval-ms <ms>] [--script-timeout-ms <ms>]
              [--allow-net] [--proxy <url> [--proxy-auth-file <file>] [--proxy-bypass <rules>]] [--ca-file <pem>] [--resolve host:port:addr]... [--allow-private]
              [--timeout <time>] [--connect-timeout <time>] [--max-body-bytes <bytes>] [--show]
@@ -79,6 +85,7 @@ const RUN: &str = "usage: untra run <file.html | http(s)-URL> [--url <url>] [--p
          URL instead of a file  document and subresources over the network (untra-net)
          --allow-net          subresources of a file over the network; without it a load error
          --url                URL of the file document (location, origin, secure context); without it about:blank
+         --world, --init-script  as in untra fetch
          --idle-ms            event loop limit after load (default 1000);
                               --eval waits for its own promise up to its own limits (30 s) independently of it
          --idle-from <event>  where the --idle-ms window starts: parsed (default), the end of parsing, or load, the
@@ -100,7 +107,7 @@ const MCP: &str = "usage: untra mcp [--profile <file> | --identity <name>] [--us
              [--timezone <zone>] [--lang <list>] [--geo <lat,lon[,meters]>]
          --upload-dir <dir>   the only directory the upload tool takes files from (default: the working directory, unless it is / or the home)
          --print-config       print the client configuration block for these flags and exit
-         --handoff            a view window for a human (captcha, login)
+         --handoff            a view window where a human takes over a step (for example, signs in)
          --engine process     pages in a child engine process";
 
 const CDP: &str = "usage: untra cdp [--profile <file> | --identity <name>] [--user-agent <string>] [--dnt] [--gpc] [--port <N>] [--bind <ip>] [--session <dir>] [--proxy <url> [--proxy-auth-file <file>] [--proxy-bypass <rules>]] [--allow-private]
@@ -186,7 +193,8 @@ const COMMON: &str = "common options:
                               Error.stackTraceLimit (10); a stack of exactly that many may be cut; --json has the same
                               The logs, the archive and a saved page hold cookies, authorization headers and bodies with
                               secrets in them. They stay on your disk: Untra sends them nowhere, and the files are readable
-                              by you only. Look through them before you share them.
+                              by you only. Look through them before you share them. The logs and the archive show the password
+                              Untra itself sends (of the proxy, of a login in the URL) as Basic ***.
                               In fetch not with --no-js (exit 2).
          --show               watch the page in a window: the picture and the mouse of Untra;
                               view only. Windows only for now (elsewhere exit 2); not with --engine process,

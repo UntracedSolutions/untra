@@ -44,7 +44,7 @@ pub const TOOL_DESCRIPTION: &str = "Fetch one web page over HTTP(S) with a Chrom
 pub const NAVIGATE_DESCRIPTION: &str = "Open an http(s) URL in a full browser page (its JavaScript runs) and wait for load and an idle event loop. Replaces the current page. Returns final url, status, title and the script error count. Then use snapshot, evaluate, console_messages. If the result has an obstacle, stop or call a human; retry only after retry_after_s.";
 pub const WAIT_FOR_HUMAN_DESCRIPTION: &str = "Wait while the owner passes a human check (handoff_url from a response with needs_human) in a browser window, then return the page snapshot. resolved=false: time ran out or the check is still there. Cookies are kept with --session and saved when the check is done (cookies_saved). Nothing is solved automatically.";
 pub const SNAPSHOT_DESCRIPTION: &str = "Content of the current page as compact markdown (or text), including changes made by scripts: headings, links, images, tables, form controls. [ref=N] after links and buttons, ref=N inside a field line, is what click, fill and the other input tools take. ref\\=N is page text. Cut at max_chars; next_cursor reads on. find returns only short excerpts around a text.";
-pub const EVALUATE_DESCRIPTION: &str = "Run a JavaScript expression in the current page and return the result as JSON; values that are not JSON (function, undefined, NaN, ...) are described by type. A script exception is a tool error. Time-limited. The answer is exact: ref=N in it is page text, not an element.";
+pub const EVALUATE_DESCRIPTION: &str = "Run a JavaScript expression in the current page and return the result as JSON; values that are not JSON (function, undefined, NaN, ...) are described by type. A script exception is a tool error. Time-limited. The answer is exact: ref=N in it is page text, not an element. It can also run hidden from the page (world) or in every document opened later (persist; replies name unconfirmed tabs).";
 pub const CONSOLE_DESCRIPTION: &str = "Console of the current page since navigation, all levels: console.* calls, uncaught exceptions, unhandled rejections and browser messages, each with a number, source place and stack (console.* keeps the top 10 frames, console.trace 200; deeper ones are dropped). Filter by text or level; since returns only newer messages. The answer is exact: ref=N in it is page text, not an element.";
 pub const WAIT_FOR_DESCRIPTION: &str = "Wait until a text appears, or (network_idle) no requests are in flight, or (dom_change) the DOM changes, or (selector + state) an element matches, or (expression) is truthy, or (response_url) a request of any tab is answered, failed or cancelled: returns its number for network_request. Returns found or timeout; an error may quote the page: ref=N in it is page text.";
 pub const CLICK_DESCRIPTION: &str = "Click an element by its ref from the last snapshot ([ref=N]) with trusted input. An element keeps its ref while its role and name stay the same. Returns whether the click navigated and which new tab it opened (that tab becomes current); an error says why a click is not possible.";
@@ -59,7 +59,7 @@ pub const UPLOAD_DESCRIPTION: &str = "Choose local files in a file input by its 
 pub const SCROLL_DESCRIPTION: &str = "Scroll with the mouse wheel under the pointer: by dx/dy pixels (stops at the edge), or with ref until that element is visible. Returns the page scroll position, what moved and whether the end is reached. mode=human (default, wheel steps with pauses) or fast.";
 pub const HISTORY_DESCRIPTION: &str = "action: back or forward in this tab's history like the browser buttons (without such an entry it stays, navigated: false), or reload. If the result has an obstacle, stop or call a human; retry only after retry_after_s.";
 pub const TABS_DESCRIPTION: &str = "action: new (url optional; becomes current), list, select (id), close (id, default current: the page is unloaded). Cookies and storage are shared. If the result has an obstacle, stop or call a human; retry only after retry_after_s.";
-pub const SCREENSHOT_DESCRIPTION: &str = "Screenshot of the current page as an image: format png (default) or jpeg (with quality 1-100); full_page captures the whole document instead of the viewport.";
+pub const SCREENSHOT_DESCRIPTION: &str = "Screenshot of the current page as an image: format png (default) or jpeg (with quality 1-100); full_page captures the whole document instead of the viewport. Images and fonts still loading are listed.";
 pub const NETWORK_REQUEST_DESCRIPTION: &str = "One request by its number from network_requests or wait_for: status, timing, headers and bodies, also after the page has navigated away. A binary body or one longer than max_chars is saved to a file and the answer gives path and size. Says apart: there was no body, and the body is not collected. The answer is exact: ref=N in it is page text.";
 pub const PAGE_SOURCE_DESCRIPTION: &str = "HTML of the current page. part=original: the document body as it came from the server; rendered: the HTML after scripts ran; resources: its stylesheets and scripts with request numbers for network_request. Long text is paged by next_cursor or saved with save_to. The answer is exact: ref=N in it is page text, not an element.";
 const PDF_DESCRIPTION: &str = "Print the current page to a PDF file (same as Chrome Page.printToPDF); returns the path, page count and size, not the content.";
@@ -241,7 +241,9 @@ impl Untra {
     }
 
     /// Ответ на навигацию: адрес, статус, заголовок, ошибки скриптов и препятствие главного документа.
-    async fn navigated(&self, n: Navigated, tab: u32) -> Result<CallToolResult, ErrorData> {
+    async fn navigated(&self, mut n: Navigated, tab: u32) -> Result<CallToolResult, ErrorData> {
+        n.url = without_login(&n.url);
+        n.obstacle = n.obstacle.map(obstacle_without_login);
         let mut text = format!("url: {}\n", page_url(&n.url));
         let mut meta = json!({"url": n.url, "title": n.title, "script_errors": n.errors, "settled": n.settled});
         if let Some(st) = n.status {
@@ -440,7 +442,7 @@ impl Untra {
         };
         let _turn = self.turn.lock().await;
         let tab = *lock(&self.tab);
-        (tab, self.page_call_on(p, tab, op, deadline).await)
+        (tab, self.page_call_on(p, tab, op, deadline).await.map(without_logins).map_err(left_without_login))
     }
 
     async fn page_call_on(&self, p: &Pages, tab: u32, op: Op, deadline: Duration) -> Result<Out, String> {
@@ -783,8 +785,14 @@ pub struct CookiesParams {
 
 #[derive(Deserialize, schemars::JsonSchema)]
 pub struct EvaluateParams {
-    /// JavaScript expression or script; its last value is returned.
-    expression: String,
+    /// JavaScript expression or script; its last value is returned. Required unless remove is given.
+    expression: Option<String>,
+    /// "page" (default): the page's own globals, changes to them are visible to the page. "isolated": separate globals kept until the document goes; DOM changes are still visible to the page.
+    world: Option<String>,
+    /// Do not run now: run in every document opened from now on (all tabs, frames, popups) before the page's scripts, until removed. Returns its number. The code is not checked now: a syntax or run-time error shows up only in console_messages of each document. A tab busy with a long call gets it after that call; tabs that have not confirmed are listed in unconfirmed.
+    persist: Option<bool>,
+    /// Take off the persistent script with this number; open documents stay as they are.
+    remove: Option<u64>,
     /// Wait for a returned promise (default false).
     await_promise: Option<bool>,
     /// Max characters of the result returned (default 20000, at most 100000).
@@ -814,9 +822,15 @@ fn describe(e: &NetError) -> String {
         ),
         NetError::Timeout => "timed out waiting for the server".to_string(),
         NetError::Connect(m) => format!("connection failed (DNS, TCP or TLS): {m}"),
-        NetError::InvalidUrl(_) | NetError::UnsupportedScheme(_) => {
+        NetError::InvalidUrl(m) => format!("bad URL, an absolute http(s) URL is required (invalid URL: {})", untra_url::without_userinfo(m)),
+        NetError::UnsupportedScheme(_) => {
             format!("bad URL, an absolute http(s) URL is required ({e})")
         }
+        // Адрес не разобрался: где в нём имя и пароль, известно только по последней `@`.
+        NetError::InvalidRedirect(m) => match m.rfind('@').or_else(|| m.rfind("%40")) {
+            Some(at) => format!("invalid redirect: Location ***{}", &m[at..]),
+            None => e.to_string(),
+        },
         _ => e.to_string(),
     }
 }
@@ -845,6 +859,51 @@ fn input_error(what: &str, e: &str, tail: &str) -> String {
         e.push('…');
     }
     page_text(&format!("{what}{e}{tail}{hint}"))
+}
+
+fn without_login(url: &str) -> String {
+    untra_url::without_userinfo(url).into_owned()
+}
+
+fn obstacle_without_login(o: untra_net::obstacle::Obstacle) -> untra_net::obstacle::Obstacle {
+    untra_net::obstacle::Obstacle { url: without_login(&o.url), ..o }
+}
+
+fn tab_without_login(t: TabInfo) -> TabInfo {
+    TabInfo { url: without_login(&t.url), obstacle: t.obstacle.map(obstacle_without_login), ..t }
+}
+
+fn new_tab_without_login(t: crate::NewTab) -> crate::NewTab {
+    use crate::NewTab::{Blocked, Failed, Opened};
+    match t {
+        Opened { id, url, active } => Opened { id, url: without_login(&url), active },
+        Blocked { url } => Blocked { url: without_login(&url) },
+        // Причина начинается с того же адреса.
+        Failed { url, error } => Failed { error: error.replace(&url, &without_login(&url)), url: without_login(&url) },
+        t => t,
+    }
+}
+
+/// Ответ страницы для клиента: адреса документов — без имени и пароля (они приходят и из `Location`). Итоги перехода и одной
+/// вкладки — как есть: настоящий адрес нужен журналу «назад», чистят их [`Untra::navigated`] и [`tab_result`].
+fn without_logins(out: Out) -> Out {
+    match out {
+        Out::Snapshot(t) => Out::Snapshot(crate::SnapshotTree { url: without_login(&t.url), ..t }),
+        Out::Clicked(c) => {
+            let tabs = c.tabs.into_iter().map(new_tab_without_login).collect();
+            Out::Clicked(crate::Clicked { url: without_login(&c.url), tabs, navigated: c.navigated, dialogs: c.dialogs })
+        }
+        Out::Tabs(t) => Out::Tabs(t.into_iter().map(tab_without_login).collect()),
+        out => out,
+    }
+}
+
+/// То же для ошибки действия, которое прервал уход страницы ([`crate::snapref::left`]).
+fn left_without_login(e: String) -> String {
+    match crate::snapref::left(&e) {
+        Some((url, rest)) => format!("{}{}\n{rest}", crate::snapref::LEFT, without_login(url)),
+        None => e,
+    }
 }
 
 /// Форма не дошла до конца: страница сменилась.
@@ -972,6 +1031,7 @@ fn tab_json(t: &TabInfo) -> serde_json::Value {
 }
 
 fn tab_result(verb: &str, t: &TabInfo) -> CallToolResult {
+    let t = &tab_without_login(t.clone());
     let mut text = format!("{verb} tab {}\nurl: {}\ntitle: {}", t.id, page_url(&t.url), page_text(&one_line(&t.title)));
     let mut meta = tab_json(t);
     if let Some(o) = &t.obstacle {
@@ -1169,10 +1229,12 @@ impl Untra {
             let is_html = mt == "text/html"
                 || mt == "application/xhtml+xml"
                 || (mt.is_empty() && looks_like_html(&resp.body));
+            // В `Location` бывают имя и пароль: агенту их не отдаёт ни адрес, ни ссылки от него.
+            let url = untra_url::without_userinfo(&resp.url).into_owned();
             let mut entry = Cached {
                 at: Instant::now(),
                 status: resp.status,
-                final_url: resp.url.clone(),
+                final_url: url.clone(),
                 redirects: resp.redirects.len(),
                 content_type: ct.clone(),
                 bytes: resp.body.len(),
@@ -1182,12 +1244,12 @@ impl Untra {
                 obstacle: {
                     let urls: Vec<&str> = resp.redirects.iter().map(|r| r.url.as_str()).collect();
                     let head = &resp.body[..resp.body.len().min(OBSTACLE_BODY_HEAD)];
-                    untra_net::obstacle::classify_chain(resp.status, &resp.headers, head, &resp.url, &urls)
+                    untra_net::obstacle::classify_chain(resp.status, &resp.headers, head, &resp.url, &urls).map(|o| untra_net::obstacle::Obstacle { url: url.clone(), ..o })
                 },
             };
             if is_html {
                 let html = convert::decode(&resp.body, Some(&ct), true);
-                let base = parse_url(&resp.url)
+                let base = parse_url(&url)
                     .unwrap_or_else(|_| Url::parse("about:blank").expect("постоянный URL"));
                 let c = convert::convert(&html, &base, format);
                 entry.title = c.title;
@@ -1427,8 +1489,48 @@ impl Untra {
 
     #[tool(name = "evaluate", description = EVALUATE_DESCRIPTION)]
     async fn evaluate(&self, Parameters(p): Parameters<EvaluateParams>) -> Result<CallToolResult, ErrorData> {
-        if p.expression.trim().is_empty() {
+        if let Some(id) = p.remove {
+            let reading = p.await_promise.is_some() || p.max_chars.is_some() || p.cursor.is_some();
+            if reading || p.expression.is_some() || p.world.is_some() || p.persist.is_some() {
+                return fail("remove goes alone, without any other parameter");
+            }
+            return match self.page_call(Op::RemoveInitScript(id), QUICK_DEADLINE).await {
+                Ok(Out::InitScript(Some(_), unconfirmed)) => {
+                    let text = match unconfirmed.is_empty() {
+                        true => format!("persistent script #{id} removed: documents opened from now on run without it"),
+                        false => format!("persistent script #{id} removed from the list"),
+                    };
+                    Ok(script_reply(text, json!({"removed": id}), &unconfirmed))
+                }
+                Ok(Out::InitScript(None, _)) => fail(format!("no persistent script #{id}")),
+                Ok(_) => fail("internal error: unexpected page reply"),
+                Err(e) => fail(e),
+            };
+        }
+        let Some(expression) = p.expression else {
+            return fail("failed to deserialize parameters: missing field `expression`");
+        };
+        if expression.trim().is_empty() {
             return fail("expression must not be empty");
+        }
+        let isolated = match p.world.as_deref() {
+            None | Some("page") => false,
+            Some("isolated") => true,
+            Some(o) => return fail(format!("unknown world {o:?}: use page or isolated")),
+        };
+        if p.persist == Some(true) {
+            if p.await_promise.is_some() || p.max_chars.is_some() || p.cursor.is_some() {
+                return fail("a persistent script returns no value: call it without await_promise, max_chars and cursor");
+            }
+            return match self.page_call(Op::AddInitScript(expression, isolated), QUICK_DEADLINE).await {
+                Ok(Out::InitScript(Some(id), unconfirmed)) => {
+                    let runs = if unconfirmed.is_empty() { "runs in every document" } else { "set for documents" };
+                    let text = format!("persistent script #{id}: {runs} opened from now on, not in the open ones; take it off with remove={id}");
+                    Ok(script_reply(text, json!({"persist": id}), &unconfirmed))
+                }
+                Ok(_) => fail("internal error: unexpected page reply"),
+                Err(e) => fail(e),
+            };
         }
         let max = p.max_chars.unwrap_or(DEFAULT_MAX_CHARS);
         if max == 0 {
@@ -1436,7 +1538,8 @@ impl Untra {
         }
         let max = max.min(MAX_CHARS_LIMIT);
         let cursor = p.cursor.unwrap_or(0);
-        let op = Op::Evaluate(p.expression, p.await_promise.unwrap_or(false));
+        let wait = p.await_promise.unwrap_or(false);
+        let op = if isolated { Op::EvaluateIsolated(expression, wait) } else { Op::Evaluate(expression, wait) };
         match self.page_call(op, EVALUATE_DEADLINE).await {
             Ok(Out::Evaluated(Evaluated::Json(j))) => {
                 let total = j.chars().count();
@@ -1480,19 +1583,19 @@ impl Untra {
             }
         }
         match self.page_call(Op::ConsoleItems(p.since), QUICK_DEADLINE).await {
-            Ok(Out::ConsoleItems(Some(items))) => {
+            Ok(Out::ConsoleItems(Some((items, lost)))) => {
                 let limit = p.limit.unwrap_or(DEFAULT_CONSOLE_LIMIT).clamp(1, MAX_CONSOLE_LIMIT);
                 // Документ ещё молчит: отметка — по всей книге, иначе следующий `since` вернул бы прежние страницы.
                 let mark = match p.since {
                     Some(n) => n,
                     None if !items.is_empty() => 0,
                     None => match self.page_call(Op::ConsoleItems(Some(0)), QUICK_DEADLINE).await {
-                        Ok(Out::ConsoleItems(Some(book))) => book.last().map_or(0, |m| m.id),
+                        Ok(Out::ConsoleItems(Some((book, _)))) => book.last().map_or(0, |m| m.id),
                         Ok(_) => return fail("internal error: unexpected page reply"),
                         Err(e) => return fail(e),
                     },
                 };
-                return Ok(report::console(&items, p.filter.as_deref(), p.level.as_deref(), limit, p.cursor.unwrap_or(0), mark));
+                return Ok(report::console((&items, lost), p.filter.as_deref(), p.level.as_deref(), limit, p.cursor.unwrap_or(0), mark));
             }
             Ok(Out::ConsoleItems(None)) if p.since.is_some() => return fail(format!("since: the console log with numbers {}", crate::capture::NO_CAPTURE)),
             Ok(Out::ConsoleItems(None)) => {}
@@ -1714,7 +1817,7 @@ impl Untra {
                 Ok((html, id)) => (html, Some(id)),
                 Err(e) => return fail(e),
             },
-            "rendered" => match self.page_call(Op::EvaluateIsolated(RENDERED_HTML.into(), false), EVALUATE_DEADLINE).await {
+            "rendered" => match self.page_call(Op::ReadPage(RENDERED_HTML.into()), EVALUATE_DEADLINE).await {
                 Ok(Out::Evaluated(Evaluated::Json(j))) => match serde_json::from_str::<String>(&j) {
                     Ok(t) => (t, None),
                     Err(_) => return fail("the document has no HTML"),
@@ -2087,10 +2190,15 @@ impl Untra {
         }
         let full_page = p.full_page.unwrap_or(false);
         match self.page_call(Op::Screenshot(ShotOptions { format, quality: p.quality, full_page }), EVALUATE_DEADLINE).await {
-            Ok(Out::Shot(bytes)) => {
-                let text = format!("screenshot: {} bytes, {}{}", bytes.len(), format.mime(), if full_page { ", full page" } else { "" });
+            Ok(Out::Shot(crate::Shot { bytes, unloaded })) => {
+                let mut text = format!("screenshot: {} bytes, {}{}", bytes.len(), format.mime(), if full_page { ", full page" } else { "" });
+                let mut meta = json!({"mime_type": format.mime(), "bytes": bytes.len(), "full_page": full_page});
+                if let Some(line) = unloaded_line(&unloaded) {
+                    text.push_str(&format!("\n{line}"));
+                    meta["unloaded"] = unloaded_json(&unloaded);
+                }
                 let mut r = CallToolResult::success(vec![ContentBlock::image(base64(&bytes), format.mime()), ContentBlock::text(text)]);
-                r.structured_content = Some(json!({"mime_type": format.mime(), "bytes": bytes.len(), "full_page": full_page}));
+                r.structured_content = Some(meta);
                 Ok(r)
             }
             Ok(_) => fail("internal error: unexpected page reply"),
@@ -2124,6 +2232,57 @@ impl Untra {
         r.structured_content = Some(json!({"path": p.path, "pages": pages, "bytes": bytes}));
         Ok(r)
     }
+}
+
+/// Ответ о постоянном скрипте; вкладки, не подтвердившие перемену, названы в тексте и в `unconfirmed`.
+fn script_reply(mut text: String, mut meta: serde_json::Value, unconfirmed: &[(u32, String)]) -> CallToolResult {
+    if !unconfirmed.is_empty() {
+        // Причину отказа даёт страница — она ограничена, как строка.
+        let tabs: Vec<(u32, String)> = unconfirmed.iter().map(|(tab, state)| (*tab, report::cut(state, report::LINE_CHARS))).collect();
+        let named: Vec<String> = tabs.iter().map(|(tab, state)| format!("tab {tab} ({state})")).collect();
+        text.push_str(&format!(
+            "\nnot confirmed by {}: a busy or silent tab gets the change after its current call, one without a page when it starts one, \
+             one that refused retries before its next call",
+            named.join(", ")
+        ));
+        meta["unconfirmed"] = tabs.iter().map(|(tab, state)| json!({"tab": tab, "state": state})).collect();
+    }
+    report::result(text, meta)
+}
+
+/// Сколько адресов незагруженного идёт в строку; все — в JSON.
+const UNLOADED_SHOWN: usize = 10;
+
+/// Адрес незагруженного в пределе строки и, если он обрезан, полная длина.
+fn unloaded_url(url: &str) -> (String, Option<u64>) {
+    let size = crate::capture::cut_url(url);
+    match url.chars().nth(report::LINE_CHARS) {
+        Some(_) => (report::cut(url, report::LINE_CHARS), size.or(Some(url.len() as u64))),
+        None => (url.to_string(), size),
+    }
+}
+
+/// Строка о том, чего к снимку не дождались на всей странице; нечего назвать — `None`.
+pub fn unloaded_line(list: &[(String, String)]) -> Option<String> {
+    let name = |(kind, url): &(String, String)| match unloaded_url(url) {
+        (url, Some(n)) => format!("{kind} {url} (cut: the URL is {n} bytes)"),
+        (url, None) => format!("{kind} {url}"),
+    };
+    let names: Vec<String> = list.iter().take(UNLOADED_SHOWN).map(name).collect();
+    let more = if list.len() > UNLOADED_SHOWN { format!(", and {} more", list.len() - UNLOADED_SHOWN) } else { String::new() };
+    (!list.is_empty()).then(|| format!("not loaded anywhere on the page, not only in this shot ({}): {}{more}", list.len(), names.join(", ")))
+}
+
+pub fn unloaded_json(list: &[(String, String)]) -> serde_json::Value {
+    let entry = |(kind, url): &(String, String)| {
+        let (url, size) = unloaded_url(url);
+        let mut v = json!({"kind": kind, "url": url});
+        if let Some(n) = size {
+            v["urlSize"] = json!(n);
+        }
+        v
+    };
+    list.iter().map(entry).collect()
 }
 
 /// HTML документа после скриптов; считается в изолированном мире.
@@ -2369,7 +2528,7 @@ impl Untra {
 
     /// Стили и скрипты документа: сначала из дерева, затем загруженные сверх него (`@import`, снятые элементы, `import()`).
     async fn page_resources(&self) -> Result<CallToolResult, ErrorData> {
-        let tree: Vec<Resource> = match self.page_call(Op::EvaluateIsolated(RESOURCES.into(), false), EVALUATE_DEADLINE).await {
+        let tree: Vec<Resource> = match self.page_call(Op::ReadPage(RESOURCES.into()), EVALUATE_DEADLINE).await {
             Ok(Out::Evaluated(Evaluated::Json(j))) => match serde_json::from_str(&j) {
                 Ok(v) => v,
                 Err(_) => return fail("internal error: unexpected page reply"),
@@ -2690,7 +2849,8 @@ mod tests {
         };
         assert_eq!(req("fetch"), ["url"]);
         assert_eq!(req("navigate"), ["url"]);
-        assert_eq!(req("evaluate"), ["expression"]);
+        // Без `expression` — только `remove`.
+        assert!(req("evaluate").is_empty());
         assert!(req("page_source").is_empty() && req("console_messages").is_empty());
         assert_eq!(req("network_request"), ["id"]);
         assert!(req("wait_for").is_empty());
@@ -3291,6 +3451,89 @@ mod tests {
         });
     }
 
+    /// У `evaluate` ровно одно из `expression` и `remove`; без обоих — отказ разбора параметров, прежним текстом.
+    #[test]
+    fn evaluate_takes_an_expression_or_a_number_to_remove() {
+        let s = faulty("t", Ok(vec![]), "");
+        let refused = |v: serde_json::Value| {
+            let r = block(s.evaluate(args(v.clone()))).unwrap();
+            assert_eq!(r.is_error, Some(true), "{v}");
+            text_of(&r)
+        };
+        assert_eq!(refused(json!({})), "failed to deserialize parameters: missing field `expression`");
+        assert_eq!(refused(json!({"await_promise": true})), "failed to deserialize parameters: missing field `expression`");
+        for other in [json!({"expression": "1"}), json!({"world": "page"}), json!({"persist": false}), json!({"await_promise": false}), json!({"max_chars": 9}), json!({"cursor": 0})] {
+            let mut v = other;
+            v["remove"] = json!(1);
+            assert_eq!(refused(v), "remove goes alone, without any other parameter");
+        }
+        assert!(refused(json!({"remove": 1})).contains("no persistent script #1"));
+        assert!(refused(json!({"expression": " "})).contains("must not be empty"));
+        assert!(refused(json!({"expression": "1", "persist": true, "cursor": 1})).contains("returns no value"));
+        assert!(refused(json!({"expression": "1", "world": "main"})).contains("page or isolated"));
+    }
+
+    /// Вкладки, не подтвердившие постоянный скрипт, названы в ответе; все подтвердили — ответ без оговорок.
+    #[test]
+    fn a_persistent_script_reply_names_unconfirmed_tabs() {
+        struct Scripted;
+        impl crate::CapturePage for Scripted {
+            fn add_init_script(&mut self, source: &str, _: bool) -> Result<u64, String> {
+                Ok(if source == "all" { 1 } else { 2 })
+            }
+            fn remove_init_script(&mut self, _: u64) -> Result<bool, String> {
+                Ok(true)
+            }
+            fn script_unconfirmed(&mut self, id: u64) -> Vec<(u32, String)> {
+                if id == 1 { Vec::new() } else { vec![(1, "busy".into()), (3, "refused: nope".into())] }
+            }
+        }
+        impl crate::PageBackend for Scripted {
+            fn navigate(&mut self, _: &Url, _: Duration) -> Result<Navigated, String> {
+                Err("no pages".into())
+            }
+            fn snapshot(&mut self) -> Result<crate::SnapshotTree, String> {
+                Err("no pages".into())
+            }
+            fn evaluate(&mut self, _: &str, _: bool) -> Result<Evaluated, String> {
+                Err("no pages".into())
+            }
+            fn console(&mut self) -> Result<crate::ConsoleLog, String> {
+                Err("no pages".into())
+            }
+            fn close(&mut self) -> bool {
+                true
+            }
+        }
+        let profile = untra_profile::load(include_str!("../../profile/examples/linux-x64-cft157-ref.json")).unwrap();
+        let client = crate::build_client(crate::Config { profile, ca_pem: None, resolve: vec![], allow_private: true, proxy: None, session: None }).unwrap();
+        let s = Untra::with_pages(Arc::new(client), Box::new(|| Box::new(Scripted)));
+        let call = |v: serde_json::Value| {
+            let r = block(s.evaluate(args(v))).unwrap();
+            (text_of(&r), r.structured_content.unwrap())
+        };
+        let (text, v) = call(json!({"expression": "all", "persist": true}));
+        assert!(text.contains("runs in every document") && !text.contains("not confirmed"), "{text}");
+        assert_eq!(v, json!({"persist": 1}));
+        let (text, v) = call(json!({"expression": "some", "persist": true}));
+        assert!(!text.contains("runs in every document") && text.contains("not confirmed by tab 1 (busy), tab 3 (refused: nope):"), "{text}");
+        assert_eq!(v, json!({"persist": 2, "unconfirmed": [{"tab": 1, "state": "busy"}, {"tab": 3, "state": "refused: nope"}]}));
+        let (text, v) = call(json!({"remove": 2}));
+        assert!(text.contains("removed from the list\nnot confirmed by tab 1 (busy)"), "{text}");
+        assert_eq!(v["unconfirmed"].as_array().map(Vec::len), Some(2));
+    }
+
+    /// Длинный адрес незагруженного обрезан с пометкой и полной длиной, прочие — целиком.
+    #[test]
+    fn long_unloaded_urls_are_cut_and_marked() {
+        let long = format!("http://h.test/{}", "a".repeat(600));
+        let list = [("image".to_string(), long.clone()), ("font".to_string(), "http://h.test/f".to_string())];
+        let short = format!("{}…", &long[..500]);
+        let line = unloaded_line(&list).unwrap();
+        assert!(line.ends_with(&format!("image {short} (cut: the URL is {} bytes), font http://h.test/f", long.len())), "{line}");
+        assert_eq!(unloaded_json(&list), json!([{"kind": "image", "url": short, "urlSize": long.len()}, {"kind": "font", "url": "http://h.test/f"}]));
+    }
+
     /// Совет исправить выражение — только к исключению скрипта.
     #[test]
     fn silent_page_is_not_a_script_error() {
@@ -3798,7 +4041,7 @@ mod tests {
         fn request(&mut self, id: u64) -> Result<(NetRequest, Vec<crate::SocketFrame>), String> {
             lock(&self.log).iter().find(|r| r.id == id).map(|r| (r.clone(), Vec::new())).ok_or(format!("no request #{id}: call network_requests"))
         }
-        fn evaluate_isolated(&mut self, e: &str, _: bool) -> Result<Evaluated, String> {
+        fn read_page(&mut self, e: &str) -> Result<Evaluated, String> {
             Ok(Evaluated::Json(if e == RESOURCES {
                 r#"[{"kind":"script","url":"http://h.test/old.js#x","chars":null},{"kind":"stylesheet","url":null,"chars":7},{"kind":"script","url":"http://h.test/none.js","chars":null}]"#.into()
             } else if e == RENDERED_HTML {
@@ -4014,8 +4257,10 @@ mod tests {
             refused(s.network_requests(args(json!({"since": 0}))).await.unwrap(), "--engine thread");
             refused(s.console_messages(args(json!({"since": 0}))).await.unwrap(), "--engine thread");
             refused(s.wait_for(args(json!({"response_url": "a", "timeout_ms": 0}))).await.unwrap(), "--engine thread");
-            for part in ["original", "rendered", "resources"] {
-                refused(s.page_source(args(json!({"part": part}))).await.unwrap(), "--engine thread");
+            refused(s.page_source(args(json!({"part": "original"}))).await.unwrap(), "--engine thread");
+            // Дерево читается при обоих движках: совет сменить движок был бы неправдой.
+            for part in ["rendered", "resources"] {
+                refused(s.page_source(args(json!({"part": part}))).await.unwrap(), "isolated worlds are not supported by this page backend");
             }
         });
     }

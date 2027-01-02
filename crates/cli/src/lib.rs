@@ -182,7 +182,7 @@ const COMMANDS: &[&str] = &["run", "fetch", "mcp", "cdp", "profile", "identity",
 
 /// Ключи `run`.
 const RUN_FLAGS: &[&str] = &[
-    "--url", "--profile", "--user-agent", "--dnt", "--gpc", "--eval", "--idle-ms", "--idle-from", "--after-eval-ms", "--script-timeout-ms", "--virtual-time", "--stats",
+    "--url", "--profile", "--user-agent", "--dnt", "--gpc", "--eval", "--init-script", "--world", "--idle-ms", "--idle-from", "--after-eval-ms", "--script-timeout-ms", "--virtual-time", "--stats",
     "--unimplemented", "--stress-gc", "--allow-net", "--proxy", "--proxy-auth-file", "--proxy-bypass", "--ca-file",
     "--resolve", "--allow-private", "--timeout", "--connect-timeout", "--timeout-ms", "--connect-timeout-ms", "--max-body-bytes", "--fonts-dir",
     "--show", "--net-log", "--net-bodies", "--har", "--console-log", "--save-page",
@@ -386,13 +386,27 @@ fn note_navigation(opts: &untra_page::LoadOptions, url: &untra_page::Url) {
     }
 }
 
+/// Файл ключа `--init-script`.
+fn read_script(path: &str) -> Result<String, String> {
+    std::fs::read_to_string(path).map_err(|e| format!("--init-script: {}: {e}", shown(path)))
+}
+
+/// Значение ключа `--world`: просят ли изолированный мир.
+fn isolated_world(value: &str) -> Result<bool, String> {
+    match value {
+        "page" => Ok(false),
+        "isolated" => Ok(true),
+        _ => Err(format!("--world: page or isolated, not \"{}\"", shown(value))),
+    }
+}
+
 /// Навигация `url` запуска `run` не удалась (`failed`): отказ по имени в сертификате повторяется на соседнем имени `www`
 /// (`FullPage::follow` — то же у вкладок MCP), прочее — `failed`.
-fn retry_name(url: &untra_page::Url, failed: String, names: Option<&netloader::TabLoader>, opts: &untra_page::LoadOptions) -> Result<untra_page::Page, String> {
+fn retry_name(url: &untra_page::Url, failed: String, names: Option<&netloader::TabLoader>, opts: &untra_page::LoadOptions, automation: untra_page::Automation) -> Result<untra_page::Page, String> {
     match names.and_then(|n| netloader::NameRedirect::name_redirect(n, url, &failed)) {
         Some(to) => {
             note_navigation(opts, &to);
-            untra_page::Page::load_url(to, opts.clone())
+            untra_page::Page::load_url_with_automation(to, opts.clone(), automation)
         }
         None => Err(failed),
     }
@@ -418,6 +432,7 @@ fn follow_navigations(
         }
         note_navigation(opts, &nav.url);
         let automation = page.automation();
+        let again = automation.clone();
         let load = |opts| fullpage::request_document(&nav, opts, automation);
         // Консоль уходящего документа читается, пока он жив.
         let reader = tap.cloned();
@@ -435,7 +450,7 @@ fn follow_navigations(
             window.settle(&mut page);
             continue;
         }
-        page = match passed.result.or_else(|e| retry_name(&nav.url, e, names, opts)) {
+        page = match passed.result.or_else(|e| retry_name(&nav.url, e, names, opts, again)) {
             Ok(p) => p,
             Err(e) => {
                 eprintln!("untra: {e}");
@@ -494,6 +509,7 @@ fn takes_value(key: &str) -> bool {
             | "--identity"
             | "--idle-ms"
             | "--idle-from"
+            | "--init-script"
             | "--lang"
             | "--max-body-bytes"
             | "--max-connections"
@@ -521,6 +537,7 @@ fn takes_value(key: &str) -> bool {
             | "--url"
             | "--user-agent"
             | "--wait-until"
+            | "--world"
     )
 }
 
@@ -706,6 +723,8 @@ fn run_command(mut args: Vec<String>) -> ExitCode {
         .filter(|u| matches!(u.scheme(), "http" | "https" | "about"));
     let mut net = NetFlags::default();
     let mut eval = None;
+    let mut automation = untra_page::Automation::default();
+    let mut world = None;
     let mut stats = false;
     let mut unimplemented = false;
     let mut stress_gc = false;
@@ -726,6 +745,18 @@ fn run_command(mut args: Vec<String>) -> ExitCode {
         match args[i].as_str() {
             "--eval" if i + 1 < args.len() => {
                 eval = Some(args[i + 1].clone());
+                i += 2;
+            }
+            flag @ ("--init-script" | "--world") if i + 1 < args.len() => {
+                let value = &args[i + 1];
+                let taken = match flag {
+                    "--world" => isolated_world(value).map(|w| world = Some(w)),
+                    _ => read_script(value).map(|s| _ = automation.add_script(&s, None)),
+                };
+                if let Err(e) = taken {
+                    eprintln!("untra run: {e}");
+                    return usage_error("run");
+                }
                 i += 2;
             }
             "--idle-ms" if i + 1 < args.len() => {
@@ -874,6 +905,10 @@ fn run_command(mut args: Vec<String>) -> ExitCode {
         eprintln!("untra run: {e}");
         return ExitCode::from(2);
     }
+    if world.is_some() && eval.is_none() {
+        eprintln!("untra run: --world needs --eval");
+        return usage_error("run");
+    }
     let stdout_taken = wanted.to_stdout() && (eval.is_some() || stats);
     if let Err(e) = wanted.check(Some(std::path::Path::new(path)), &[]).and_then(|()| if stdout_taken { Err("--net-log - and --console-log - share stdout with --eval and --stats: write the log to a file".to_string()) } else { Ok(()) }) {
         eprintln!("untra run: {e}");
@@ -998,11 +1033,11 @@ fn run_command(mut args: Vec<String>) -> ExitCode {
         note_navigation(&opts, u);
     }
     let loaded = match target_url {
-        Some(u) => fullpage::about_document(&u, &opts, &untra_page::Automation::default())
-            .unwrap_or_else(|| untra_page::Page::load_url(u.clone(), opts.clone()))
-            .or_else(|e| retry_name(&u, e, names.as_deref(), &opts))
+        Some(u) => fullpage::about_document(&u, &opts, &automation)
+            .unwrap_or_else(|| untra_page::Page::load_url_with_automation(u.clone(), opts.clone(), automation.clone()))
+            .or_else(|e| retry_name(&u, e, names.as_deref(), &opts, automation))
             .map_err(|e| (e, ExitCode::FAILURE)),
-        None => untra_page::Page::load_with(&html, opts.clone()).map_err(|e| (e, ExitCode::from(2))),
+        None => untra_page::Page::load_with_automation(&html, opts.clone(), automation).map_err(|e| (e, ExitCode::from(2))),
     };
     let mut page = match loaded {
         Ok(p) => p,
@@ -1047,7 +1082,12 @@ fn run_command(mut args: Vec<String>) -> ExitCode {
         Err(c) => return c,
     }
     if let Some(src) = eval {
-        match page.evaluate(&src) {
+        let result = if world == Some(true) {
+            page.create_isolated_world(page.main_frame(), pageop::capture::AGENT_WORLD, false).and_then(|w| page.evaluate_in_world(w, &src))
+        } else {
+            page.evaluate(&src)
+        };
+        match result {
             Ok(v) => println!("{v}"),
             Err(e) => {
                 eprintln!("{e}");

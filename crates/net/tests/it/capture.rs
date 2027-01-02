@@ -20,7 +20,7 @@ struct Seen(Mutex<Vec<(u16, bool, Lines)>>);
 
 impl Observer for Seen {
     fn hop(&self, _: &str, _: &str, _: bool) {}
-    fn sent(&self, _: Lines) {}
+    fn sent(&self, _: Lines, _: bool) {}
     fn received(&self, r: Received<'_>) {
         self.0.lock().unwrap().push((r.status, r.from_cache, r.headers.to_vec()));
     }

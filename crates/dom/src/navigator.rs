@@ -51,7 +51,7 @@ pub struct Navigator {
     /// Blink `NavigatorLanguage::languages_dirty_`: список языков не читался с последней смены
     /// (`[CachedAttribute=IsLanguagesDirty]` `languages`; Blink `SetLanguagesDirty` — по смене `AcceptLanguages`).
     languages_dirty: GcCell<bool>,
-    modules: crate::navigator_modules::NavigatorModules,
+    pub(crate) modules: crate::navigator_modules::NavigatorModules,
 }
 
 impl Navigator {
@@ -124,6 +124,9 @@ impl Wrappable for Navigator {
 }
 
 impl NavigatorMethods<Dom> for Navigator {
+    fn geolocation<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>) -> Gc<'s, crate::geolocation::Geolocation> {
+        this.modules.geolocation(cx, this.window.get(cx))
+    }
     fn connection<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>) -> Gc<'s, crate::NetworkInformation> {
         this.modules.connection(cx, &this.profile, this.window.get(cx))
     }

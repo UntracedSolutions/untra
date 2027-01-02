@@ -276,13 +276,13 @@ impl Request {
             new_stream = Some(st);
         } else if let Some(Source::Unread(u)) = body {
             if let Some(t) = &u.content_type {
-                Headers::append_if_absent(headers, cx, "content-type", t);
+                Headers::append_if_absent(headers, cx, "Content-Type", t);
             }
             s.body = Body::from_stream();
             new_stream = Some(body::unread_stream(cx));
         } else if let Some(Source::Bytes(b, size)) = body {
             if let Some(t) = &b.content_type {
-                Headers::append_if_absent(headers, cx, "content-type", t);
+                Headers::append_if_absent(headers, cx, "Content-Type", t);
             }
             s.body = Body::from_bytes(b.bytes);
             s.body_size = size;

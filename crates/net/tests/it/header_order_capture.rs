@@ -99,7 +99,8 @@ fn sub(origin: &str, destination: Destination, mode: RequestMode, source: Reques
 fn fetch(origin: &str, method: &str, body: Option<&str>, cache: CacheMode, source: RequestSource) -> FetchRequest {
     let mut s = sub(origin, Destination::Empty, RequestMode::Cors, source);
     if body.is_some() {
-        s.headers.push(("content-type".into(), "text/plain;charset=UTF-8".into()));
+        // Имя ставит Blink: страница писала только тело (съёмка `ncx/fhc`, `post-body`).
+        s.headers.push(("Content-Type".into(), "text/plain;charset=UTF-8".into()));
     }
     let mut req = FetchRequest::subresource(format!("{origin}/echo"), s);
     req.method = method.into();

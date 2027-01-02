@@ -330,9 +330,10 @@ impl WsHeaders {
             stream: None,
             priority: None,
             map: Arc::new(session.iter().enumerate().map(|(i, (n, _))| (n.clone(), i)).collect()),
-            author_conditional: false,
+            page: Arc::default(),
             raw: Arc::default(),
             names: session_names(extra),
+            own_auth: false,
             observer: None,
         }
     }

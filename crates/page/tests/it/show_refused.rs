@@ -18,10 +18,14 @@ fn load(watch: &Arc<Watch>) -> Page {
 
 fn page(watch: &Arc<Watch>) -> Page {
     let mut p = load(watch);
-    // Осталась одна работа — таймер; съёму годна только раскладка, которую страница посчитала сама.
-    // Готовые задачи загрузки кончаются, простой сети наступает через 0,5 с.
-    p.run_until_idle(RunLimits { max_tasks: 10_000, max_time: Duration::from_secs(1) });
     p.evaluate("p.offsetWidth").unwrap();
+    // Остаётся одна работа — таймер: задачи загрузки, кадр, заказанный раскладкой, и окно тишины сети проходят,
+    // сколько бы ни заняли на этой машине. Съёму годна только раскладка, которую страница посчитала сама.
+    let end = Instant::now() + Duration::from_secs(60);
+    while p.next_work().is_none_or(|due| due < Duration::from_secs(100)) {
+        assert!(Instant::now() < end, "страница не затихла: работа через {:?}", p.next_work());
+        p.run_until_idle(RunLimits { max_tasks: 10_000, max_time: Duration::from_millis(50) });
+    }
     p
 }
 

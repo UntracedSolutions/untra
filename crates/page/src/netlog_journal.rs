@@ -8,8 +8,8 @@ use crate::loader::{BodyTotals, PhaseTimes, Request, Response, StepTiming};
 use crate::netlog::{Notify, resource_type};
 use crate::netlog_body::{Collector, Stored};
 use crate::netlog_origin::NetOrigin;
-use std::collections::VecDeque;
-use std::path::PathBuf;
+use std::collections::{HashSet, VecDeque};
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Instant, SystemTime};
@@ -280,6 +280,8 @@ struct State {
     stored: u64,
     /// Очередь вытеснения; части ушедших записей снимаются из неё пачкой ([`State::drop_oldest`]).
     kept: VecDeque<(u64, Part, u64)>,
+    /// Файлы тел, отданные читателю ([`NetJournal::keep_file`]).
+    given: HashSet<PathBuf>,
     /// Сколько частей в `kept` принадлежат живым записям.
     parts: usize,
     /// Байты адресов и заголовков записей; предел — [`NET_JOURNAL_HEADS`].
@@ -331,28 +333,37 @@ impl State {
         let heir = self.slots.iter().find(|s| s.record.chain == old.record.chain && s.record.request_body == *body).map(|s| s.record.id);
         match heir {
             Some(id) => self.count(id, Part::Request, body.held()),
-            None => body.remove_file(),
+            None => self.discard(body),
         }
-        old.record.response_body.remove_file();
-        old.frames.iter().for_each(|(_, f)| f.data.remove_file());
+        self.discard(&old.record.response_body);
+        old.frames.iter().for_each(|(_, f)| self.discard(&f.data));
         if self.kept.len() > 2 * self.parts + 1024 {
             let slots = &self.slots;
             self.kept.retain(|k| slots.binary_search_by_key(&k.0, |s| s.record.id).is_ok());
         }
     }
 
+    /// Вытесненное тело: файл удаляется, если его не забрал читатель.
+    fn discard(&self, body: &Body) {
+        if !matches!(body, Body::File { path, .. } if self.given.contains(path)) {
+            body.remove_file();
+        }
+    }
+
     /// Вытеснение — после вставки: тело запроса, которое новое звено делит с уходящим, остаётся за ним.
     fn push(&mut self, make: impl FnOnce(u64) -> NetRecord) -> u64 {
+        // Начало по настенным часам и отсчёт длительности — подряд: иначе `started` + `time_ms` кончается раньше самого запроса.
+        let (started, begun) = (SystemTime::now(), Instant::now());
         let id = self.next;
         self.next += 1;
         self.revision += 1;
-        let record = make(id);
+        let record = NetRecord { started, ..make(id) };
         let head = record.head_bytes();
         self.heads += head;
         self.slots.push_back(Slot {
             record: Arc::new(record),
             changed: self.revision,
-            begun: Instant::now(),
+            begun,
             frames: VecDeque::new(),
             charged: 0,
             parts: 0,
@@ -411,12 +422,13 @@ impl State {
                 if let Some(i) = s.frames.iter().position(|f| f.0 == n)
                     && let Some((_, f)) = s.frames.remove(i)
                 {
-                    f.data.remove_file();
+                    self.discard(&f.data);
                 }
                 self.dropped.frames += 1;
             }
             Part::Response => {
-                std::mem::replace(&mut Arc::make_mut(&mut s.record).response_body, gone()).remove_file();
+                let body = std::mem::replace(&mut Arc::make_mut(&mut s.record).response_body, gone());
+                self.discard(&body);
                 self.dropped.bodies += 1;
             }
             Part::Request => {
@@ -426,7 +438,7 @@ impl State {
                     s.changed = revision;
                     Arc::make_mut(&mut s.record).request_body = gone();
                 }
-                body.remove_file();
+                self.discard(&body);
                 self.dropped.bodies += 1;
             }
         }
@@ -454,6 +466,7 @@ impl NetJournal {
             notify: None,
             stored: 0,
             kept: VecDeque::new(),
+            given: HashSet::new(),
             parts: 0,
             heads: 0,
         };
@@ -530,6 +543,19 @@ impl NetJournal {
     /// их число — [`Dropped::frames`].
     pub fn frames(&self, id: u64, from: u64) -> Vec<(u64, WsFrame)> {
         self.state().slot(id).map_or_else(Vec::new, |s| s.frames.iter().filter(|f| f.0 >= from).cloned().collect())
+    }
+
+    /// Отдаёт файл тела читателю: вытеснение тела из журнала его уже не удалит, место на диске — дело читателя.
+    /// `false` — файла нет: тело вытеснено раньше.
+    #[must_use]
+    pub fn keep_file(&self, path: &Path) -> bool {
+        // Под замком: файлы удаляет только он.
+        let mut s = self.state();
+        let there = path.exists();
+        if there {
+            s.given.insert(path.to_path_buf());
+        }
+        there
     }
 
     pub fn dropped(&self) -> Dropped {
@@ -621,7 +647,8 @@ impl NetRecord {
             request_body: Body::None,
             response: None,
             response_body: Body::Unread(Unread::Pending),
-            started: SystemTime::now(),
+            // Ставит `State::push` вместе с началом отсчёта.
+            started: SystemTime::UNIX_EPOCH,
             time_ms: None,
             timings: NetTimings::default(),
             from_cache: false,
@@ -1217,5 +1244,35 @@ impl Track {
 impl Drop for Track {
     fn drop(&mut self) {
         self.close(NetState::Failed("loader dropped the request".into()));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::Duration;
+
+    /// Начало записи по настенным часам и отсчёт её длительности — один миг: сколько бы ни собиралась запись,
+    /// `started` + `time_ms` — это её конец.
+    #[test]
+    fn start_and_duration_share_one_moment() {
+        let journal = NetJournal::new(BodyCapture::default());
+        let before = SystemTime::now();
+        let id = journal.write(|s| {
+            s.push(|id| {
+                let record = NetRecord::new(id, "GET", "http://a.test/".into(), "fetch");
+                std::thread::sleep(Duration::from_millis(50));
+                record
+            })
+        });
+        let closing = SystemTime::now();
+        journal.write(|s| s.edit(id, |r, begun| r.close(begun, NetState::Finished)));
+        let after = SystemTime::now();
+        let record = journal.state().slot(id).unwrap().record.clone();
+        let end = record.started + Duration::from_secs_f64(record.time_ms.unwrap() / 1000.0);
+        let slack = Duration::from_millis(2);
+        assert!(record.started >= before, "начата раньше вызова");
+        assert!(end + slack >= closing, "конец по записи раньше настоящего на {:?}", closing.duration_since(end));
+        assert!(end <= after + slack, "конец по записи позже настоящего на {:?}", end.duration_since(after));
     }
 }

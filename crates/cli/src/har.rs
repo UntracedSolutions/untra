@@ -195,7 +195,7 @@ pub(crate) fn entry_json(r: &NetRecord, session: u64, bodies: bool, frames: &[(u
     let none = untra_page::NetReply::default();
     let a = r.response.as_ref().unwrap_or(&none);
     let mut content = content_json(r, &a.headers, bodies && r.response.is_some(), true);
-    if content["truncated"] == true {
+    if content["truncated"] == true && content.get("comment").is_none() {
         content["comment"] = json!("the body is incomplete");
     }
     if let Some(why) = unread_download(r) {
@@ -216,7 +216,7 @@ pub(crate) fn entry_json(r: &NetRecord, session: u64, bodies: bool, frames: &[(u
             "cookies": response_cookies(&a.headers),
             "headers": headers_json(&a.headers),
             "content": content,
-            "redirectURL": location,
+            "redirectURL": crate::proxy::scrub_header("location", location),
             "headersSize": -1,
             "bodySize": crate::collect::encoded_size(r).map_or(json!(-1), |n| json!(n)),
         },
@@ -250,7 +250,7 @@ pub(crate) fn entry_json(r: &NetRecord, session: u64, bodies: bool, frames: &[(u
         .map(|(_, f)| {
             let time = f.time.duration_since(std::time::UNIX_EPOCH).map_or(0.0, |d| d.as_secs_f64());
             let mut v = json!({"type": direction(f.direction), "time": time, "opcode": f.opcode});
-            put_data(&mut v, f, bodies);
+            put_data(&mut v, f, bodies, true);
             v
         })
         .collect();

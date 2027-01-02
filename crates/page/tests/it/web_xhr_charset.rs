@@ -10,8 +10,13 @@ struct Loader;
 
 impl ResourceLoader for Loader {
     fn start(&self, request: Request, reply: Reply) {
+        let name = match request.url.path() {
+            "/cp1251-lower" => "content-type",
+            "/cp1251-upper" => "CONTENT-TYPE",
+            _ => "Content-Type",
+        };
         let (ct, body): (&str, Vec<u8>) = match request.url.path() {
-            "/cp1251" => ("text/plain; charset=windows-1251", vec![0xCF, 0xF0, 0xE8, 0xE2, 0xE5, 0xF2]),
+            "/cp1251" | "/cp1251-lower" | "/cp1251-upper" => ("text/plain; charset=windows-1251", vec![0xCF, 0xF0, 0xE8, 0xE2, 0xE5, 0xF2]),
             "/sjis" => ("text/plain;charset=\"Shift_JIS\"", vec![0x82, 0xB1, 0x82, 0xF1]),
             "/none" => ("text/plain", vec![0xCF, 0xF0, b'a']),
             "/utf8" => ("text/plain", "Привет".as_bytes().to_vec()),
@@ -38,7 +43,7 @@ impl ResourceLoader for Loader {
             status_text: "OK".into(),
             headers: ct
                 .split('\n')
-                .map(|v| ("Content-Type".to_string(), v.to_string()))
+                .map(|v| (name.to_string(), v.to_string()))
                 .chain([("Content-Length".to_string(), body.len().to_string())])
                 .collect(),
             body,
@@ -66,6 +71,15 @@ fn get(path: &str, response_type: &str, read: &str) -> String {
     .expect("запрос");
     run(&mut p);
     p.evaluate("globalThis.r").expect("итог")
+}
+
+/// Имя заголовка ответа — в любом регистре: `charset` и тип из него берутся одинаково.
+#[test]
+fn response_content_type_name_in_any_case() {
+    for path in ["/cp1251-lower", "/cp1251-upper"] {
+        assert_eq!(get(path, "", "x.responseText"), "\"Привет\"", "{path}");
+        assert_eq!(get(path, "blob", "x.response.type"), "\"text/plain\"", "{path}");
+    }
 }
 
 #[test]

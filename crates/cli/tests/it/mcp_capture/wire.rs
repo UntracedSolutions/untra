@@ -27,10 +27,24 @@ struct Hit {
     plain: Vec<u8>,
     /// Когда прочитан, мкс от эпохи.
     at: u64,
+    /// Сдвиг настенных часов от монотонных в тот же миг, мкс: меняется — часы подвели посреди теста.
+    skew: i64,
 }
 
 fn now() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_micros() as u64
+}
+
+fn skew() -> i64 {
+    static ZERO: std::sync::OnceLock<(Instant, u64)> = std::sync::OnceLock::new();
+    let (t, wall) = ZERO.get_or_init(|| (Instant::now(), now()));
+    // Поток могли вытеснить между двумя часами: из восьми замеров берётся самый узкий.
+    let one = || {
+        let from = t.elapsed().as_micros() as i64;
+        let wall_now = now() as i64;
+        (t.elapsed().as_micros() as i64 - from, wall_now - *wall as i64 - from)
+    };
+    (0..8).map(|_| one()).min().unwrap().1
 }
 
 /// Кадр WebSocket: от страницы ли, вид, данные.
@@ -132,7 +146,7 @@ fn read_hit(s: &mut TcpStream) -> Option<Hit> {
             Ok(n) => body.extend_from_slice(&b[..n]),
         }
     }
-    Some(Hit { method, path, headers, body, at: now(), ..Hit::default() })
+    Some(Hit { method, path, headers, body, at: now(), skew: skew(), ..Hit::default() })
 }
 
 impl Site {
@@ -390,7 +404,7 @@ fn websocket_handshake_has_its_status_text() {
 #[test]
 fn full_record_matches_the_server_without_the_list() {
     let site = Site::start();
-    let before = now();
+    let (before, skew_before) = (now(), skew());
     let mut m = open(&site.base, "/bare");
     let got = run(
         &mut m,
@@ -420,7 +434,7 @@ fn full_record_matches_the_server_without_the_list() {
         assert!(Instant::now() < until, "не завершились: {all:?}");
         std::thread::sleep(Duration::from_millis(50));
     };
-    let after = now();
+    let (after, skew_after) = (now(), skew());
     let e = super::refusal(&mut m, "network_request", json!({"id": hits.len() + 1}));
     assert!(e.contains("no request #11"), "{e}");
     let mut bad: Vec<String> = Vec::new();
@@ -473,7 +487,14 @@ fn full_record_matches_the_server_without_the_list() {
         let start = millis(r["startedDateTime"].as_str().unwrap_or(""));
         let took = r["time"].as_f64().unwrap_or(-1.0);
         same("startedDateTime", json!(start >= last && start <= ms(h.at)), json!(true));
-        same("time", json!(took >= 0.0 && start as f64 + took + 2.0 >= ms(h.at) as f64 && start as f64 + took <= ms(after) as f64 + 2.0), json!(true));
+        let timely = took >= 0.0 && start as f64 + took + 2.0 >= ms(h.at) as f64 && start as f64 + took <= ms(after) as f64 + 2.0;
+        // Числа, мс от начала теста: конец по записи раньше чтения сервером при ровном сдвиге часов — вина записи, а не часов.
+        let from = |t: f64| t - before as f64 / 1000.0;
+        let seen = format!(
+            "начат {:.3}, длился {took:.3}, сервер прочёл {:.3}, конец теста {:.3}; сдвиг часов, мкс: {skew_before}, {}, {skew_after}",
+            from(start as f64), from(h.at as f64 / 1000.0), from(after as f64 / 1000.0), h.skew
+        );
+        same("time", if timely { json!(true) } else { json!(seen) }, json!(true));
         last = start;
         let steps = r["timings"].as_object().unwrap();
         let sum: f64 = steps.values().filter_map(Value::as_f64).filter(|t| *t >= 0.0).sum();

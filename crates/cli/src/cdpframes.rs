@@ -1,4 +1,4 @@
-//! Вложенные кадры в CDP (s/cdp-frames): дерево кадров (`Page.getFrameTree` с `childFrames`), события
+//! Вложенные кадры в CDP: дерево кадров (`Page.getFrameTree` с `childFrames`), события
 //! `Page.frameAttached`/`frameStartedLoading`/`frameNavigated`/`frameDetached` подкадров, `DOM.getFrameOwner`,
 //! `Page.createIsolatedWorld` в подкадре. Контексты подкадров объявляются `Runtime.executionContextCreated`
 //! с `auxData.frameId` кадра (`CdpBackend::context_event`), их удалённые объекты — общим путём `Runtime.*`.

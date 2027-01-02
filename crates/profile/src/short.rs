@@ -14,19 +14,21 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::OnceLock;
 
 /// Версия каталога, с которой создаются новые профили.
-pub const CATALOG_VERSION: u32 = 5;
+pub const CATALOG_VERSION: u32 = 6;
 
 /// Все версии каталога развёртки в программе: файл читается своей версией. Версия 2 — ответы Chrome о
 /// HEVC Main 10 и RExt, Dolby Vision, xHE-AAC (`media.codecs`, `media.media_source_types`); прочее — как в 1. Версия 3 — `input.keyboard_layout`
 /// и `features.battery` настольных машин, `navigator.js_heap_size_limit` при `device_memory` от 16; прочее — как в 2.
 /// Версия 4 — предел кучи при `device_memory` 16 назван неподтверждённым, а правка памяти выводит его всегда
 /// (`HEAP_FOLLOWS_MEMORY`); прочее — как в 3. Версия 5 — `theme_colors`; прочее — как в 4.
+/// Версия 6 — `gpu.webgl2.internalformat_samples` у моделей NVIDIA; прочее — как в 5.
 const CATALOGS: &[(u32, &str)] = &[
     (1, include_str!("../catalog/expand-v1.json")),
     (2, include_str!("../catalog/expand-v2.json")),
     (3, include_str!("../catalog/expand-v3.json")),
     (4, include_str!("../catalog/expand-v4.json")),
     (5, include_str!("../catalog/expand-v5.json")),
+    (6, include_str!("../catalog/expand-v6.json")),
 ];
 
 /// С этой версии каталога предел кучи выводится сразу после правки памяти: появляется, если его не было, и уступает

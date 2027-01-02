@@ -981,6 +981,7 @@ impl Client {
                     let auth_key = AuthKey::of(&url, req.top_frame.as_deref());
                     let may_auth = credentials && !headers.contains_key(http::header::AUTHORIZATION);
                     let mut first = headers.clone();
+                    let own_auth = |on: bool| wire.clone().map(|w| Wire { own_auth: on, ..w });
                     // Упреждающая подстановка — только без имени в URL (`SelectPreemptiveAuth`).
                     let cached = (may_auth && url.user().is_empty())
                         .then(|| self.auth.lookup(&auth_key))
@@ -988,7 +989,7 @@ impl Client {
                     if let Some((_, v)) = &cached {
                         first.insert(http::header::AUTHORIZATION, v.clone());
                     }
-                    let mut resp = self.send(method.clone(), &url, first, wire.clone(), body.clone(), &conn).await?;
+                    let mut resp = self.send(method.clone(), &url, first, own_auth(cached.is_some()), body.clone(), &conn).await?;
                     if may_auth
                         && resp.status().as_u16() == 401
                         && let Some(realm) = basic_realm(resp.headers())
@@ -1038,7 +1039,7 @@ impl Client {
                             }
                             let mut again = headers.clone();
                             again.insert(http::header::AUTHORIZATION, auth.clone());
-                            resp = self.send(method.clone(), &url, again, wire.clone(), body.clone(), &conn).await?;
+                            resp = self.send(method.clone(), &url, again, own_auth(true), body.clone(), &conn).await?;
                             sent = Some(auth.clone());
                             if resp.status().as_u16() != 401 {
                                 self.auth.add(&auth_key, realm, auth);

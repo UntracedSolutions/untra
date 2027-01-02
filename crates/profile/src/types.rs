@@ -529,7 +529,7 @@ pub fn css_hex(text: &str) -> Option<[u8; 4]> {
     Some([channel(0)?, channel(2)?, channel(4)?, channel(6)?])
 }
 
-/// Класс GPU (ADR 112, решение №50): чем рисует canvas Chrome этой конфигурации — бэкенд
+/// Класс GPU (ADR 112): чем рисует canvas Chrome этой конфигурации — бэкенд
 /// Skia и правила арифметики карты. Каждое правило — из исходников Skia/Dawn, спецификации D3D11
 /// или измеренной микросцены, не таблица значений.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -599,6 +599,10 @@ pub struct WebglContext {
     pub extensions: Vec<String>,
     pub shader_precisions: ShaderPrecisions,
     pub context_attributes: ContextAttributes,
+    /// Только WebGL 2: имя формата → `getInternalformatParameter(RENDERBUFFER, формат, SAMPLES)`, по убыванию.
+    /// Формат есть, если Chrome отвечает на него хотя бы с каким-то расширением. Нет поля — у карты не снято.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub internalformat_samples: Option<std::collections::BTreeMap<String, Vec<u32>>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

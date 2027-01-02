@@ -1,10 +1,10 @@
 //! Рукописные типы CDP для реализованных методов (долг: генерация из `.pdl`, ADR 055 п. 6).
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 /// Цель, как её отдаёт `Backend`.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct TargetInfo {
     pub id: String,
     /// `page`, `service_worker`, …
@@ -17,6 +17,17 @@ pub struct TargetInfo {
     pub can_access_opener: bool,
     /// Контекст цели; `None` — умолчательный из `Config`.
     pub browser_context_id: Option<String>,
+}
+
+/// Метод события [`TargetInfo::changed`].
+pub(crate) const TARGET_INFO_CHANGED: &str = "Target.targetInfoChanged";
+
+impl TargetInfo {
+    /// Смена адреса или заголовка цели как событие для [`PageReply::after`] и [`crate::Hub::page`]: на своём месте среди
+    /// событий страницы. `attached` ставит шина.
+    pub fn changed(&self) -> (String, Value) {
+        (TARGET_INFO_CHANGED.into(), json!(self))
+    }
 }
 
 /// Значения `/json/version` и `Browser.getVersion`: из профиля, у крейта своих нет.

@@ -21,7 +21,7 @@ if [ -n "$UNTRA_GATE_PLATFORM" ]; then
   export UNTRA_ALLOW_ARCH_MISMATCH=1
 fi
 # lint читает исходники и сам зовёт clippy: браузер ему не нужен, а harness в dev с признаком `testing`
-# берёт те же сборки js, bindings, dom и page, что и тесты (решение №103).
+# берёт те же сборки js, bindings, dom и page, что и тесты.
 # capture и show-score с готовым UNTRA_BIN движка тоже не собирают; show-score считает картинки — с оптимизацией.
 if [ "$1" = "show-score" ] && [ -n "$UNTRA_BIN" ]; then
   prof=debug build=(--config 'profile.dev.package.untra-harness.opt-level=2' -p untra-harness --features untra-harness/testing)

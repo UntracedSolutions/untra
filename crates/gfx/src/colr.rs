@@ -1456,7 +1456,7 @@ mod tests {
         Color4f::new(v[0] / 255.0, v[1] / 255.0, v[2] / 255.0, v[3])
     }
 
-    /// Сверка с пикселями Chrome 157 Windows (проба на мосту, briefs/g-dw-colr-probe.md):
+    /// Сверка с пикселями Chrome 157 Windows:
     /// для каждой сцены из одного цветного глифа — образ `draw_glyph` в той же точке на
     /// прозрачном холсте против `getImageData`, границы `ink_bounds` против
     /// `actualBoundingBox*`. Позиция — `SkGlyphPositionRoundingSpec` для субпикселя по x:

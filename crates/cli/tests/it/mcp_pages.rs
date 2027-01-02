@@ -153,6 +153,10 @@ impl Mcp {
     }
 
     /// Вызов инструмента: `(isError, текст, _meta.untra)`.
+    pub(super) fn stderr(&self) -> String {
+        self.err.lock().unwrap().clone()
+    }
+
     pub(super) fn call(&mut self, name: &str, args: Value) -> (bool, String, Value) {
         let r = self.request("tools/call", json!({"name": name, "arguments": args}));
         let res = &r["result"];

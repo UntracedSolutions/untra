@@ -150,6 +150,8 @@ pub(crate) struct Inner {
     calls: Calls,
     /// Исключения: (номер, номер записи консоли, исключение).
     thrown: VecDeque<(u64, u64, Uncaught)>,
+    /// Всего исключений, с вытесненными.
+    thrown_total: u64,
     /// Хранилище → (число записей, сумма `Stored::size`).
     storages: HashMap<Storage, (usize, usize)>,
     /// Записи воркеров, ещё не перенесённые в журнал.
@@ -268,7 +270,7 @@ impl ConsoleLog {
     }
 
     pub(crate) fn new(workers: WorkerConsole, net: Option<SharedLog>) -> Self {
-        ConsoleLog(Rc::new(Log(RefCell::new(Inner { last: 0, entries: VecDeque::new(), side_last: 0, calls: Vec::new(), thrown: VecDeque::new(), storages: HashMap::new(), workers, net }))))
+        ConsoleLog(Rc::new(Log(RefCell::new(Inner { last: 0, entries: VecDeque::new(), side_last: 0, calls: Vec::new(), thrown: VecDeque::new(), thrown_total: 0, storages: HashMap::new(), workers, net }))))
     }
 
     /// Консоль сообщений браузера для `dom` (CSP): тот же журнал, без выделения (`dom` держит
@@ -397,6 +399,7 @@ impl Log {
                 Side::Thrown(t) => {
                     let evicted = if l.thrown.len() >= THROWN_ENTRIES { l.thrown.pop_front() } else { None };
                     l.thrown.push_back((order, after, t));
+                    l.thrown_total += 1;
                     evicted
                 }
             }
@@ -424,6 +427,10 @@ impl Log {
     pub(crate) fn thrown_after(&self, after: u64) -> Vec<(u64, u64, Uncaught)> {
         let l = self.0.borrow();
         l.thrown.iter().filter(|t| t.0 > after).map(|(o, a, t)| (*o, *a, t.clone())).collect()
+    }
+
+    pub(crate) fn thrown_total(&self) -> u64 {
+        self.0.borrow().thrown_total
     }
 
     /// Переносит в журнал записи воркеров и сетевые сообщения страницы, пришедшие с чужих

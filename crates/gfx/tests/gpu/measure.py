@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Измеритель растра canvas против Chrome 157 Windows (решение №49, вариант D).
+# Измеритель растра canvas против Chrome 157 Windows.
 # Сцены — canvas-часть harness/collect/fp.js (только чтение: в копию вставляется сбор data-URL).
 # Эталоны — crates/gfx/tests/data/gpu/<класс GPU>/*.png (toDataURL Chrome 157 Windows): классы
 # nvidia-graphite (Graphite/Dawn D3D11, NVIDIA), amd-graphite (то же, AMD, --force_low_power_gpu),

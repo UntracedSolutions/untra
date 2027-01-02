@@ -48,6 +48,7 @@ pub const RULES: &[(&str, RuleFn)] = &[
     ("gpu-custom", crate::gpu_custom::lint_strings),
     ("gpu-class", crate::gpu_custom::lint_class),
     ("heap-limit", heap_limit),
+    ("webgl-samples", webgl_samples),
     ("media-source-refused", media_source_refused),
     ("geolocation-permission", geolocation_permission),
     ("geolocation-timezone", geolocation_timezone),
@@ -449,6 +450,32 @@ pub fn webgl_snapshot(p: &Profile) -> Result<(), String> {
         (r, None) => r,
         (Ok(()), Some(c)) => Err(c),
     }
+}
+
+/// Списки `SAMPLES` форматов: только у WebGL 2, каждый строго убывает, числа от 1 до `MAX_SAMPLES` того же контекста.
+pub fn webgl_samples(p: &Profile) -> Result<(), String> {
+    if p.gpu.webgl.as_ref().is_some_and(|c| c.internalformat_samples.is_some()) {
+        return Err("gpu.webgl.internalformat_samples: WebGL 1 has no getInternalformatParameter, only gpu.webgl2 may have it".into());
+    }
+    let Some(ctx) = &p.gpu.webgl2 else { return Ok(()) };
+    let max = ctx.params.get("MAX_SAMPLES").and_then(serde_json::Value::as_u64);
+    for (format, list) in ctx.internalformat_samples.iter().flatten() {
+        let bad = |why: String| Err(format!("gpu.webgl2.internalformat_samples.{format} = {list:?}: {why}"));
+        if list.contains(&0) {
+            return bad("sample counts start from 1".into());
+        }
+        if !list.is_sorted_by(|a, b| a > b) {
+            return bad("sample counts must go down without repeats".into());
+        }
+        if let Some(&top) = list.first() {
+            match max {
+                Some(max) if u64::from(top) <= max => {}
+                Some(max) => return bad(format!("more than gpu.webgl2.params.MAX_SAMPLES = {max}")),
+                None => return bad("gpu.webgl2.params.MAX_SAMPLES is not a number".into()),
+            }
+        }
+    }
+    Ok(())
 }
 
 /// Поля `gpu`, которых страница не видит и которые разошлись с действующими: строки, расширения и точности она
@@ -1916,10 +1943,28 @@ pub fn gpu_unverified(p: &Profile) -> Option<String> {
         None => Some(format!(
             "GPU `{renderer}` is not in the catalog: WebGL, WebGPU, codecs, cores, memory and screen are not verified against the model"
         )),
-        Some(Ok(s)) if !s.unverified.is_empty() => {
-            Some(format!("GPU {}: the catalog has no capture of {}: these fields are not verified", s.model, not_captured(&s).join(", ")))
+        Some(Ok(s)) => {
+            let fields = not_captured(&s);
+            let fields = (!fields.is_empty()).then(|| format!("the catalog has no capture of {}: these fields are not verified", fields.join(", ")));
+            let notes: Vec<String> = fields.into_iter().chain(samples_unverified(p, &s)).collect();
+            (!notes.is_empty()).then(|| format!("GPU {}: {}", s.model, notes.join("; ")))
         }
-        Some(_) => None,
+        Some(Err(_)) => None,
+    }
+}
+
+/// Списки `SAMPLES` снятого профиля, которые [`gpu_snapshot`] не сверяет: они есть только в профиле или только в
+/// каталоге. Модель, у которой не снят весь `gpu.webgl2`, уже названа.
+fn samples_unverified(p: &Profile, s: &short::ModelSnapshot) -> Option<String> {
+    const FIELD: &str = "gpu.webgl2.internalformat_samples";
+    if not_captured(s).iter().any(|f| covers(f, FIELD)) {
+        return None;
+    }
+    let has = |p: &Profile| p.gpu.webgl2.as_ref().map(|c| c.internalformat_samples.is_some());
+    match (has(p)?, has(&s.profile)?) {
+        (false, true) => Some(format!("{FIELD} is missing, catalog {} has it for this model", s.catalog)),
+        (true, false) => Some(format!("{FIELD} is not verified, the catalog has no capture of it for this model")),
+        _ => None,
     }
 }
 
@@ -1991,12 +2036,21 @@ fn model_diff(
         ])
     };
     let names = ["gpu.webgl", "gpu.webgl2", "gpu.webgpu", "media.codecs", "media.media_source_types"];
-    for ((name, mut got), want) in names.into_iter().zip(sections(p)?).zip(sections(model)?) {
+    for ((name, mut got), mut want) in names.into_iter().zip(sections(p)?).zip(sections(model)?) {
         if got.is_null() {
             continue;
         }
         if let (false, true, Value::Object(g), Value::Object(w)) = (extra_types, name.starts_with("media."), &mut got, &want) {
             g.retain(|k, _| w.contains_key(k));
+        }
+        // Списки SAMPLES снимают отдельно: в снятом профиле или у модели каталога их может не быть — сверять не с чем,
+        // об этом говорит `samples_unverified`.
+        if let (false, "gpu.webgl2", Value::Object(g), Value::Object(w)) = (extra_types, name, &mut got, &mut want) {
+            const KEY: &str = "internalformat_samples";
+            if !(g.contains_key(KEY) && w.contains_key(KEY)) {
+                g.remove(KEY);
+                w.remove(KEY);
+            }
         }
         if let Some(d) = first_diff(name, Some(&got), Some(&want), skip) {
             return Ok(Some(d));

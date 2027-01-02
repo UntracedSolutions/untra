@@ -549,16 +549,19 @@ fn headers_are_printed_without_userinfo() {
             let mut chunk = [0u8; 4096];
             let n = s.read(&mut chunk).unwrap_or(0);
             let head = String::from_utf8_lossy(&chunk[..n]).into_owned();
-            let secret = format!("http://Zq7name:Zq7Secret@{addr}/end");
-            let answer = match head.split_whitespace().nth(1).unwrap_or("/") {
-                "/moved" => format!("302 Found\r\nLocation: {secret}"),
+            let path = head.split_whitespace().nth(1).unwrap_or("/");
+            // Сырой пробел в пароле: адрес длится и за ним.
+            let space = if path.ends_with("-spaced") { " " } else { "" };
+            let secret = format!("http://Zq7name:Pa{space}Zq7Secret@{addr}/end");
+            let answer = match path {
+                "/moved" | "/moved-spaced" => format!("302 Found\r\nLocation: {secret}"),
                 _ => format!("200 OK\r\nContent-Location: {secret}\r\nX-Token: http://Zq7Secret@h.test/\r\nContent-Type: text/plain"),
             };
             let _ = write!(s, "HTTP/1.1 {answer}\r\nContent-Length: 4\r\nConnection: close\r\n\r\nbody");
         }
     });
     let dir = tempfile::tempdir().unwrap();
-    for path in ["end", "moved"] {
+    for path in ["end", "moved", "end-spaced", "moved-spaced"] {
         let o = fetch(dir.path(), &[&format!("http://{addr}/{path}")], &["--headers", "--no-js", "--dump", "original"]);
         let e = err(&o);
         assert!(!e.to_lowercase().contains("zq7"), "{path}: {e}");

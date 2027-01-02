@@ -10,7 +10,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use untra_mcp::{Navigated, PageBackend};
+use untra_mcp::{CapturePage, Navigated, PageBackend};
 use untra_page::{
     Destination, FaviconHistory, FrameId, Lifecycle, NetWatch, PrintParams, Remote, RemoteError, RemoteOptions, Reply, Request, ResourceLoader, Response, SNAPSHOT_MAX_DEPTH, SNAPSHOT_MAX_NODES, ScreenshotFormat,
     ScreenshotParams, StorageNamespace, Tainting, Url, WebSocketCommands, WebSocketEvents, WebSocketRequest,
@@ -103,6 +103,10 @@ pub struct Want {
     pub wait_until: WaitUntil,
     pub selector: Option<String>,
     pub eval: Option<String>,
+    /// Scripts run in every document of the page before its own.
+    pub init: Vec<String>,
+    /// `--eval` in the isolated world instead of the page's.
+    pub isolated: bool,
     pub shot: Option<Shot>,
     /// Print the page to this file, as `Page.printToPDF` with its defaults.
     pub pdf: Option<PathBuf>,
@@ -143,6 +147,8 @@ pub struct Loaded {
     pub warnings: Vec<String>,
     /// `--eval` value as JSON text.
     pub eval: Option<String>,
+    /// What the screenshot did not wait for: kind and URL.
+    pub unloaded: Vec<(String, String)>,
     /// Cookie jar as a JSON array.
     pub cookies: Option<String>,
     /// Subresource URLs the page requested, in order, without repeats.
@@ -480,6 +486,9 @@ fn run(loader: NetLoader, profile: Arc<Profile>, url: &str, local: LocalFile, mu
     if let Some(t) = &want.capture {
         page.capture_to(t.clone());
     }
+    for source in &want.init {
+        page.add_init_script(source, false)?;
+    }
     let deadline = Instant::now() + want.timeout;
     let nav = page.navigate(&target, Duration::from_millis(50)).map_err(|e| {
         let headers = match local_type {
@@ -494,7 +503,7 @@ fn run(loader: NetLoader, profile: Arc<Profile>, url: &str, local: LocalFile, mu
     let (mut late, mut iso) = settle(&mut page, &mut at, &loader, &want, deadline)?;
     let eval = match want.eval.clone() {
         Some(src) => {
-            let result = page.evaluate(&src, true);
+            let result = if want.isolated { page.evaluate_isolated(&src, true) } else { page.evaluate(&src, true) };
             read_console(&mut page, want.capture.as_ref());
             let value = match result {
                 Ok(untra_mcp::Evaluated::Json(j)) => Ok(j),
@@ -529,6 +538,7 @@ fn run(loader: NetLoader, profile: Arc<Profile>, url: &str, local: LocalFile, mu
     let selector_literal = want.selector.as_ref().map(|s| serde_json::to_string(s).unwrap_or_default());
     let Visit { nav, stays: mut warnings, .. } = at;
 
+    let mut unloaded = Vec::new();
     if let Some(s) = &want.shot {
         let format = match s.format {
             ShotFormat::Png => ScreenshotFormat::Png,
@@ -537,6 +547,7 @@ fn run(loader: NetLoader, profile: Arc<Profile>, url: &str, local: LocalFile, mu
         };
         let params = ScreenshotParams { format, capture_beyond_viewport: s.full_page, ..ScreenshotParams::default() };
         let bytes = page.screenshot(params).map_err(|e| format!("--screenshot: {e}"))?;
+        unloaded = page.unloaded();
         std::fs::write(&s.path, bytes).map_err(|e| format!("{}: {e}", s.path.display()))?;
     }
 
@@ -619,6 +630,7 @@ fn run(loader: NetLoader, profile: Arc<Profile>, url: &str, local: LocalFile, mu
         timed_out: late,
         warnings,
         eval,
+        unloaded,
         cookies,
         assets,
         obstacle: nav.obstacle,

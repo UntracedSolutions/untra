@@ -45,6 +45,9 @@ fn route(path: &str) -> (&'static str, Vec<u8>, &'static str, u64) {
         "/anchors" => html("<!doctype html><title>A</title><body><a href=/a>Ne<b>xt</b></a><a href=/b>one<br>two</a>"),
         "/shell" => html("<!doctype html><title>Shell</title><body><div id=root></div><script>document.getElementById('root').textContent='rendered by script'</script>"),
         "/tall" => html("<!doctype html><title>Tall</title><body style=\"margin:0\"><div style=\"height:3000px;background:red\">tall</div>"),
+        "/first" => html("<!doctype html><title>First</title><script>window.first = String(window.seen)</script><p>x</p>"),
+        "/hanging" => html("<!doctype html><title>H</title><body><script>addEventListener('load', () => document.body.append(Object.assign(new Image(), { src: '/slow.png' })))</script>"),
+        "/slow.png" => ("image/png", Vec::new(), "", 20_000),
         _ => ("text/plain", b"nf".to_vec(), "", 0),
     }
 }
@@ -142,6 +145,63 @@ fn eval_prints_json_value() {
     assert!(String::from_utf8_lossy(&out.stderr).contains("boom"));
     let v: serde_json::Value = serde_json::from_str(&ok_text(fetch(addr, "/", &["--eval", "40+2", "--json"]))).unwrap();
     assert_eq!(v["eval"], 42);
+}
+
+#[test]
+fn init_scripts_and_the_world_of_eval() {
+    let addr = server();
+    let dir = tempfile::tempdir().unwrap();
+    let file = |name: &str, text: &str| {
+        let p = dir.path().join(name);
+        std::fs::write(&p, text).unwrap();
+        p.to_str().unwrap().to_string()
+    };
+    let (a, b) = (file("a.js", "window.seen = ['a']"), file("b.js", "seen.push('b')"));
+    let both = ["--init-script", &a, "--init-script", &b];
+    let see = |world: &[&str], js: &str| ok_text(fetch(addr, "/first", &[&both[..], world, &["--eval", js]].concat()));
+    assert_eq!(see(&[], "first"), "\"a,b\"\n");
+    assert_eq!(see(&["--world", "page"], "first"), "\"a,b\"\n");
+    assert_eq!(see(&["--world", "isolated"], "typeof first + typeof seen + document.title"), "\"undefinedundefinedFirst\"\n");
+    // An init script alone asks for the page too: there is nothing to run it in otherwise.
+    assert!(ok_text(fetch(addr, "/first", &["--init-script", &a, "--dump", "text"])).contains('x'));
+    let url = format!("http://{addr}/first");
+    let run = |more: &[&str]| {
+        let out = untra().args(["run", &url, "--allow-private", "--profile", PROFILE]).args(both).args(more).output().unwrap();
+        ok_text(out)
+    };
+    assert_eq!(run(&["--eval", "first"]), "a,b\n");
+    assert_eq!(run(&["--world", "isolated", "--eval", "typeof first + document.title"]), "undefinedFirst\n");
+    let page = file("p.html", "<!doctype html><title>F</title><script>window.first = String(window.seen)</script>");
+    let out = untra().args(["run", &page]).args(both).args(["--eval", "first"]).output().unwrap();
+    assert_eq!(ok_text(out), "a,b\n");
+    for args in [
+        &["--world", "isolated"][..],
+        &["--world", "main", "--eval", "1"],
+        &["--init-script", "/no/such.js"],
+        &["--no-js", "--init-script", &a],
+    ] {
+        assert_eq!(fetch(addr, "/first", args).status.code(), Some(2), "{args:?}");
+    }
+    let out = untra().args(["run", &page, "--world", "isolated"]).output().unwrap();
+    assert_eq!(out.status.code(), Some(2));
+}
+
+#[test]
+fn screenshot_names_what_is_not_loaded() {
+    let addr = server();
+    let dir = tempfile::tempdir().unwrap();
+    let png = dir.path().join("a.png");
+    let shot = |path: &str, more: &[&str]| {
+        let out = fetch(addr, path, &[&["--screenshot", png.to_str().unwrap()], more].concat());
+        let err = String::from_utf8_lossy(&out.stderr).to_string();
+        (ok_text(out), err)
+    };
+    let (out, err) = shot("/hanging", &[]);
+    assert!(out.is_empty() && err.contains(&format!("not loaded anywhere on the page, not only in this shot (1): image http://{addr}/slow.png")), "{err}");
+    let json = |path: &str| serde_json::from_str::<serde_json::Value>(&shot(path, &["--json"]).0).unwrap();
+    assert_eq!(json("/hanging")["unloaded"], serde_json::json!([{"kind": "image", "url": format!("http://{addr}/slow.png")}]));
+    assert!(json("/tall").get("unloaded").is_none());
+    assert!(!shot("/tall", &[]).1.contains("not loaded"));
 }
 
 #[test]

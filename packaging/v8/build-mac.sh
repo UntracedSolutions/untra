@@ -2,10 +2,10 @@
 # Архив V8 (rusty_v8 v152.2.0) с патчем arm64-ah-safe-fp.patch для хоста Mac ARM64
 # (ADR 143): FP-кодогенерация arm64 — при FPCR.AH=1 биты V8 x64, при AH=0 — родные arm64.
 # Использование: packaging/v8/build-mac.sh [каталог исходников]
-#   каталог — по умолчанию /Volumes/Untra/tools/v8-src (там rusty_v8/, pybin/, target/).
+#   каталог — по умолчанию из src ниже (там rusty_v8/, pybin/, target/).
 # Нет rusty_v8/ — клонирует метку v152.2.0 с подмодулями (сеть). Патч накладывается, если
 # ещё не наложен (`git -C v8 apply --check`); сборка — `V8_FROM_SOURCE=1 cargo build --release`
-# через очередь /Volumes/Untra/tmp/slot. Итог — /Volumes/Untra/tools/v8-cache/librusty_v8.afp.a
+# через очередь сборок (slot). Итог — librusty_v8.afp.a в out_dir
 # (готовый librusty_v8.a не трогается). Холодная сборка ~40 мин, повторная — инкрементальная.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)

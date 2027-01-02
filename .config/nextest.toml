@@ -15,7 +15,7 @@ filter = "(package(untra-page) & (binary(gc) | binary(stress))) | (package(untra
 test-group = "serial-stress"
 
 # Запись сайта настоящим Chrome (несколько сеансов подряд, сроки ответа CDP 20 с): вперемежку с полной загрузкой
-# потоков Chrome голодает (поезд 512: нет ответа на Network.enable). По одному и с запасом потоков; сроки прежние.
+# потоков Chrome голодает (наблюдалось: нет ответа на Network.enable). По одному и с запасом потоков; сроки прежние.
 [[profile.default.overrides]]
 filter = "package(untra-harness) & test(/^sites::tests::(aborted_error_response_is_recorded_not_a_miss|pending_worker_script_and_media_are_recorded_ranges_replayed|dedicated_worker_fetch_is_recorded|aborted_media_is_recorded_whole|verification_replay_proves_optional_pair|full_version_list_comes_from_profile)$/)"
 test-group = "chrome-record"

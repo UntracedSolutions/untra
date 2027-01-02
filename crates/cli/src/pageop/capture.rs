@@ -8,10 +8,22 @@ use untra_mcp::{Body, CapturePage, ConsoleItem, Evaluated, Frame, Initiator, Net
 use untra_page::{ConsoleMessage, Direction, NetSource, NetState, Page, Unread, WsFrame};
 
 use crate::capture::Marks;
-use crate::fullpage::FullPage;
+use crate::collect::missed;
+use crate::fullpage::{FullPage, INTERNAL_WORLD};
 
-/// Мир чтения страницы инструментами.
-const AGENT_WORLD: &str = "untra-agent";
+/// Мир агента: `evaluate` с `world=isolated` и его постоянные скрипты. Чтение самого сервера — в [`INTERNAL_WORLD`].
+pub(crate) const AGENT_WORLD: &str = "untra-agent";
+
+fn evaluate_in(page: &mut FullPage, world: &str, expression: &str, await_promise: bool) -> Result<Evaluated, String> {
+    let r = page.with_page(|p| {
+        let world = p.create_isolated_world(p.main_frame(), world, false)?;
+        p.evaluate_json_in_world(world, expression, await_promise)
+    })??;
+    Ok(match r {
+        untra_page::Evaluated::Json(j) => Evaluated::Json(j),
+        untra_page::Evaluated::Opaque(d) => Evaluated::Opaque(d),
+    })
+}
 
 fn micros(t: SystemTime) -> u64 {
     t.duration_since(UNIX_EPOCH).map_or(0, |d| u64::try_from(d.as_micros()).unwrap_or(u64::MAX))
@@ -30,6 +42,11 @@ fn body(b: &untra_page::Body) -> Body {
         untra_page::Body::Unread(Unread::Spill(e)) => Body::NotCollected(format!("its file was not written: {e}")),
         untra_page::Body::Unread(Unread::Redirect) => lost("the browser does not read the body of a redirect"),
     }
+}
+
+/// Заголовки для инструментов: в адресах нет имени и пароля.
+fn headers(h: &[(String, String)]) -> Vec<(String, String)> {
+    h.iter().map(|(n, v)| (n.clone(), crate::proxy::scrub_header(n, v).into_owned())).collect()
 }
 
 /// Запись журнала сессии для инструментов.
@@ -54,10 +71,10 @@ pub(crate) fn net_request(r: &untra_page::NetRecord) -> NetRequest {
         method: r.method.clone(),
         url: r.url.clone(),
         resource_type: r.resource_type.into(),
-        request_headers: r.request_headers.clone(),
+        request_headers: headers(&r.request_headers),
         headers_sent: r.headers_sent,
         request_body: body(&r.request_body),
-        response: r.response.as_ref().map(|a| Reply { status: a.status, status_text: a.status_text.clone(), headers: a.headers.clone() }),
+        response: r.response.as_ref().map(|a| Reply { status: a.status, status_text: a.status_text.clone(), headers: headers(&a.headers) }),
         // Тело ответа на preflight браузер не читает: журнал пишет «нет», хотя сервер мог его послать.
         response_body: match &r.response_body {
             untra_page::Body::None if r.resource_type == "preflight" && r.response.as_ref().is_some_and(|a| a.status != 204) => {
@@ -100,6 +117,8 @@ pub(crate) fn socket_frame((index, f): (u64, WsFrame)) -> SocketFrame {
 pub(crate) struct ConsoleTap {
     document: u64,
     read: Marks,
+    /// Последние прочитанные запись и исключение по счёту: разрыв до следующего — пропавшие.
+    last: (u64, u64),
     /// Учтено ошибок страницы ([`Page::errors`]).
     errors: usize,
     items: Vec<ConsoleItem>,
@@ -137,6 +156,7 @@ fn console_item(document: u64, m: Option<&ConsoleMessage>, v: &Value) -> Console
         at: Some(frame(v)).filter(|f| !f.url.is_empty() || f.line > 0),
         stack: v["stack"].as_array().into_iter().flatten().map(frame).collect(),
         time_us: None,
+        missed: 0,
     }
 }
 
@@ -152,10 +172,15 @@ impl ConsoleTap {
         let new = errors.total.saturating_sub(self.errors).min(errors.messages.len());
         self.errors = errors.total;
         let (messages, thrown) = self.read.unread(page);
+        let lost = missed(&mut self.last.0, messages.iter().map(|m| m.seq)) + missed(&mut self.last.1, thrown.iter().map(|t| t.nth));
+        let first = self.items.len();
         let mut times = thrown.iter().map(|t| t.time);
         for (m, v) in crate::capture::console_items(&messages, &thrown) {
             let time = m.map(|m| m.time).or_else(|| times.next());
             self.items.push(ConsoleItem { time_us: time.map(micros), ..console_item(document, m, &v) });
+        }
+        if let Some(m) = self.items.get_mut(first) {
+            m.missed = lost;
         }
         for text in &errors.messages[errors.messages.len() - new..] {
             // Необработанное исключение уже есть среди записей.
@@ -199,13 +224,18 @@ impl CapturePage for FullPage {
     }
 
     fn evaluate_isolated(&mut self, expression: &str, await_promise: bool) -> Result<Evaluated, String> {
-        let r = self.with_page(|p| {
-            let world = p.create_isolated_world(p.main_frame(), AGENT_WORLD, false)?;
-            p.evaluate_json_in_world(world, expression, await_promise)
-        })??;
-        Ok(match r {
-            untra_page::Evaluated::Json(j) => Evaluated::Json(j),
-            untra_page::Evaluated::Opaque(d) => Evaluated::Opaque(d),
-        })
+        evaluate_in(self, AGENT_WORLD, expression, await_promise)
+    }
+
+    fn read_page(&mut self, expression: &str) -> Result<Evaluated, String> {
+        evaluate_in(self, INTERNAL_WORLD, expression, false)
+    }
+
+    fn add_init_script(&mut self, source: &str, isolated: bool) -> Result<u64, String> {
+        self.add_script(source, isolated.then_some(AGENT_WORLD), false)
+    }
+
+    fn remove_init_script(&mut self, id: u64) -> Result<bool, String> {
+        Ok(self.remove_script(id).is_ok())
     }
 }

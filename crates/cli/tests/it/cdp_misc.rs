@@ -182,6 +182,8 @@ fn puppeteer_init(engine: &str) {
     // Тот же домен времени — успех, другой — ошибка Chromium; после `disable` — снова можно.
     ok(&mut s, 30, &sid, "Performance.enable", json!({"timeDomain": "timeTicks"}));
     assert_eq!(err(&mut s, 31, &sid, "Performance.enable", json!({"timeDomain": "threadTicks"})), "Cannot change time domain while performance metrics collection is enabled.");
+    // При включённом домене имя не проверяется, только сверяется (`inspector_performance_agent.cc:86-91`).
+    assert_eq!(err(&mut s, 29, &sid, "Performance.enable", json!({"timeDomain": "wall"})), "Cannot change time domain while performance metrics collection is enabled.");
     ok(&mut s, 32, &sid, "Performance.disable", json!({}));
     ok(&mut s, 33, &sid, "Performance.enable", json!({"timeDomain": "threadTicks"}));
     ok(&mut s, 34, &sid, "Performance.disable", json!({}));
@@ -190,6 +192,100 @@ fn puppeteer_init(engine: &str) {
     ok(&mut s, 37, &sid, "Page.stopLoading", json!({}));
     // Очистки кэша у клиента сети нет (заявка `Client::clear_cache`): явная ошибка, не успех.
     assert!(err(&mut s, 38, &sid, "Network.clearBrowserCache", json!({})).contains("not supported"));
+}
+
+/// `Performance.getMetrics`: имена по порядку ответа и значения.
+fn metrics(s: &mut TcpStream, id: i64, sid: &str) -> Vec<(String, f64)> {
+    let (_, r) = ok(s, id, sid, "Performance.getMetrics", json!({}));
+    r["metrics"].as_array().unwrap_or_else(|| panic!("{r}")).iter().map(|m| (m["name"].as_str().unwrap().to_string(), m["value"].as_f64().unwrap())).collect()
+}
+
+fn metric(m: &[(String, f64)], name: &str) -> f64 {
+    m.iter().find(|(n, _)| n == name).unwrap_or_else(|| panic!("{name}: {m:?}")).1
+}
+
+fn names(m: &[(String, f64)]) -> Vec<&str> {
+    m.iter().map(|(n, _)| n.as_str()).collect()
+}
+
+/// `n` раскладок, вынужденных чтением геометрии после правки.
+fn force_layouts(s: &mut TcpStream, id: i64, sid: &str, n: u32) {
+    let e = format!("for (let i = 0; i < {n}; i++) {{ document.body.append(document.createElement('p')); document.body.offsetHeight }}");
+    let (_, r) = ok(s, id, sid, "Runtime.evaluate", json!({"expression": e}));
+    assert!(r["exceptionDetails"].is_null(), "{r}");
+}
+
+/// Вторая сессия вкладки.
+fn attach(s: &mut TcpStream, id: i64, tid: &str) -> String {
+    ok_root(s, id, "Target.attachToTarget", json!({"targetId": tid, "flatten": true}))["sessionId"].as_str().unwrap().to_string()
+}
+
+/// `Performance.getMetrics` (`inspector_performance_agent.cc:178-276`): без `enable` — пустой список; порядок имён; значения
+/// меняются от действий страницы; времена — по часам `timestamp` событий.
+fn performance_metrics(engine: &str) {
+    let cdp = start(engine);
+    let mut s = connect(&cdp);
+    let (_, sid) = open(&mut s, None);
+    assert!(metrics(&mut s, 10, &sid).is_empty());
+    ok(&mut s, 11, &sid, "Performance.enable", json!({}));
+    // Документ без запроса: начала навигации у движка нет.
+    assert_eq!(names(&metrics(&mut s, 12, &sid)), ["Timestamp", "LayoutCount", "JSHeapUsedSize", "JSHeapTotalSize"]);
+    ok(&mut s, 13, &sid, "Page.enable", json!({}));
+    let asked = metric(&metrics(&mut s, 14, &sid), "Timestamp");
+    let (mut evs, r) = ok(&mut s, 15, &sid, "Page.navigate", json!({"url": "data:text/html,<!DOCTYPE html><body><p>a</p></body>"}));
+    assert!(r["errorText"].is_null(), "{r}");
+    let load = loop {
+        if let Some(e) = evs.iter().find(|e| e["method"] == "Page.loadEventFired") {
+            break e["params"]["timestamp"].as_f64().unwrap();
+        }
+        evs.push(recv(&mut s));
+    };
+    let a = metrics(&mut s, 16, &sid);
+    assert_eq!(names(&a), ["Timestamp", "LayoutCount", "JSHeapUsedSize", "JSHeapTotalSize", "NavigationStart"]);
+    let times = [asked, metric(&a, "NavigationStart"), load, metric(&a, "Timestamp")];
+    assert!(times.is_sorted(), "{times:?}");
+    force_layouts(&mut s, 17, &sid, 50);
+    let b = metrics(&mut s, 18, &sid);
+    assert!(metric(&b, "LayoutCount") >= metric(&a, "LayoutCount") + 50.0, "{a:?} {b:?}");
+    // Чтение геометрии без правок раскладку не повторяет.
+    ok(&mut s, 19, &sid, "Runtime.evaluate", json!({"expression": "for (let i = 0; i < 100; i++) document.body.offsetHeight"}));
+    let c = metrics(&mut s, 20, &sid);
+    assert!(metric(&c, "LayoutCount") < metric(&b, "LayoutCount") + 50.0, "{b:?} {c:?}");
+    ok(&mut s, 21, &sid, "Runtime.evaluate", json!({"expression": "window.keep = Array.from({length: 300000}, (_, i) => ({i})); 0"}));
+    let d = metrics(&mut s, 22, &sid);
+    assert!(metric(&d, "JSHeapUsedSize") > metric(&c, "JSHeapUsedSize") + 2e6, "{c:?} {d:?}");
+    for m in [&a, &b, &c, &d] {
+        assert!(metric(m, "JSHeapUsedSize") > 0.0 && metric(m, "JSHeapUsedSize") <= metric(m, "JSHeapTotalSize"), "{m:?}");
+    }
+    assert!(metric(&d, "Timestamp") > metric(&a, "Timestamp"));
+    assert_eq!(metric(&d, "NavigationStart"), metric(&a, "NavigationStart"));
+}
+
+/// `LayoutCount` — счёт сессии за время, пока домен включён: выключение его не обнуляет (`InnerEnable` сбрасывает только
+/// начала замеров), сделанное при выключенном в него не входит, у другой сессии счёт свой.
+fn performance_layout_count_is_per_session(engine: &str) {
+    let cdp = start(engine);
+    let mut s = connect(&cdp);
+    let (tid, sid) = open(&mut s, None);
+    ok(&mut s, 10, &sid, "Performance.enable", json!({}));
+    force_layouts(&mut s, 11, &sid, 50);
+    // Повторное включение счёт не начинает заново.
+    ok(&mut s, 12, &sid, "Performance.enable", json!({}));
+    let a = metric(&metrics(&mut s, 13, &sid), "LayoutCount");
+    assert!(a >= 50.0, "{a}");
+    let other = attach(&mut s, 14, &tid);
+    assert!(metrics(&mut s, 15, &other).is_empty());
+    ok(&mut s, 16, &other, "Performance.enable", json!({}));
+    let b = metric(&metrics(&mut s, 17, &other), "LayoutCount");
+    assert!(b < 50.0, "{b}");
+    ok(&mut s, 18, &sid, "Performance.disable", json!({}));
+    assert!(metrics(&mut s, 19, &sid).is_empty());
+    force_layouts(&mut s, 20, &sid, 200);
+    ok(&mut s, 21, &sid, "Performance.enable", json!({"timeDomain": "threadTicks"}));
+    let c = metric(&metrics(&mut s, 22, &sid), "LayoutCount");
+    assert!(c >= a && c < a + 200.0, "{a} {c}");
+    let d = metric(&metrics(&mut s, 23, &other), "LayoutCount");
+    assert!(d >= b + 200.0, "{b} {d}");
 }
 
 /// Последовательность `CRPage.initialize` Playwright с параметрами контекста (`bypassCSP`, `ignoreHTTPSErrors`, `hasTouch`,
@@ -336,4 +432,4 @@ macro_rules! both_engines {
     };
 }
 
-both_engines!(puppeteer_init, playwright_context, permissions_checks, activate_and_close);
+both_engines!(puppeteer_init, performance_metrics, performance_layout_count_is_per_session, playwright_context, permissions_checks, activate_and_close);

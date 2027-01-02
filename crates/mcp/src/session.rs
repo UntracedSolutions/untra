@@ -206,6 +206,13 @@ pub struct ShotOptions {
     pub full_page: bool,
 }
 
+/// Снимок: байты и то, чего к нему не дождались на всей странице, — вид (`image`, `font`) и адрес.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Shot {
+    pub bytes: Vec<u8>,
+    pub unloaded: Vec<(String, String)>,
+}
+
 /// Запись журнала консоли: `level` — `log`, `info`, `warn`, `error`, `debug`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ConsoleEntry {
@@ -375,8 +382,8 @@ pub trait PageBackend: CapturePage {
     fn tab_close(&mut self, _id: Option<u32>) -> Result<Vec<TabInfo>, String> {
         unsupported("tabs")
     }
-    /// Снимок экрана текущей страницы: байты PNG или JPEG.
-    fn screenshot(&mut self, _opts: ShotOptions) -> Result<Vec<u8>, String> {
+    /// Снимок экрана текущей страницы, PNG или JPEG.
+    fn screenshot(&mut self, _opts: ShotOptions) -> Result<Shot, String> {
         unsupported("screenshot")
     }
     /// Журнал `console.*` и ошибок страницы с навигации; `None` — страница его не ведёт
@@ -472,6 +479,9 @@ pub(crate) enum Op {
     Request(u64),
     ConsoleItems(Option<u64>),
     EvaluateIsolated(String, bool),
+    ReadPage(String),
+    AddInitScript(String, bool),
+    RemoveInitScript(u64),
     /// Задание над вкладкой `id` (не текущей): `PageBackend::on_tab`.
     OnTab(u32, Box<Op>),
 }
@@ -502,13 +512,15 @@ pub(crate) enum Out {
     Scrolled(Scrolled),
     Tab(TabInfo),
     Tabs(Vec<TabInfo>),
-    Shot(Vec<u8>),
+    Shot(Shot),
+    /// Номер постоянного скрипта (у снятия `None` — такого нет) и вкладки, не подтвердившие перемену.
+    InitScript(Option<u64>, Vec<(u32, String)>),
     ConsoleEntries(Option<Vec<ConsoleEntry>>),
     Value(serde_json::Value),
     LocalStorage(LocalStorage),
     Requests(Option<Requests>),
     Request(Box<NetRequest>, Vec<SocketFrame>),
-    ConsoleItems(Option<Vec<ConsoleItem>>),
+    ConsoleItems(Option<(Vec<ConsoleItem>, u64)>),
     Done,
 }
 
@@ -612,6 +624,12 @@ fn handle(page: &mut dyn PageBackend, op: Op) -> Result<Out, String> {
         Op::Request(id) => page.request(id).map(|(r, f)| Out::Request(Box::new(r), f)),
         Op::ConsoleItems(s) => page.console_items(s).map(Out::ConsoleItems),
         Op::EvaluateIsolated(e, a) => page.evaluate_isolated(&e, a).map(Out::Evaluated),
+        Op::ReadPage(e) => page.read_page(&e).map(Out::Evaluated),
+        Op::AddInitScript(s, i) => page.add_init_script(&s, i).map(|id| Out::InitScript(Some(id), page.script_unconfirmed(id))),
+        Op::RemoveInitScript(id) => page.remove_init_script(id).map(|had| {
+            let unconfirmed = if had { page.script_unconfirmed(id) } else { Vec::new() };
+            Out::InitScript(had.then_some(id), unconfirmed)
+        }),
         Op::SetLocalStorage(d) => page.set_local_storage(&d).map(|()| Out::Done),
         Op::OnTab(id, op) => on_tab(page, id, *op),
     }

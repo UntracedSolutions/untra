@@ -139,14 +139,16 @@ impl Idleness {
 
     /// Когда тишина дойдёт до конца окна (для хозяина потока страницы: у Chrome задачу к этому
     /// времени даёт поток рендерера, в крайнем случае сторож `kNetworkQuietWatchdog`).
-    /// Необработанный исход — сразу: задачи цикла у него может и не быть (запрос отменён).
+    /// Необработанный исход — сразу: задачи цикла у него может и не быть (запрос отменён). Ноль — как у готовой
+    /// задачи: хозяин, который качает цикл только по готовой работе, до [`Self::check`] иначе не дойдёт.
     pub(crate) fn due(&self, now: Instant) -> Option<Duration> {
         if self.arrived > 0 && self.parsed && (self.in_0 || self.in_2) {
-            return Some(Duration::from_millis(1));
+            return Some(Duration::ZERO);
         }
-        let end = |on: bool, q: Option<Instant>| q.filter(|_| on).map(|q| (q + QUIET_WINDOW).saturating_duration_since(now));
         // Условие строгое (`> окна`): на самой границе — ещё миллисекунда.
-        [end(self.in_2, self.quiet_2), end(self.in_0, self.quiet_0)].into_iter().flatten().min().map(|d| d.max(Duration::from_millis(1)))
+        let left = |end: Instant| if now > end { Duration::ZERO } else { (end - now).max(Duration::from_millis(1)) };
+        let end = |on: bool, q: Option<Instant>| q.filter(|_| on).map(|q| left(q + QUIET_WINDOW));
+        [end(self.in_2, self.quiet_2), end(self.in_0, self.quiet_0)].into_iter().flatten().min()
     }
 
     /// `GetNetworkAlmostIdleTime`/`GetNetworkIdleTime` (повтор событий при включении): начало последней тишины,
@@ -216,7 +218,7 @@ mod tests {
         d.will_send();
         d.finished();
         d.task_done(t0 + ms(100), t0 + ms(5000));
-        assert_eq!(d.due(t0 + ms(5000)), Some(ms(1)), "исход ждёт обработки");
+        assert_eq!(d.due(t0 + ms(5000)), Some(Duration::ZERO), "исход ждёт обработки");
         assert!(d.check(t0 + ms(5000)).is_empty());
         assert!(d.check(t0 + ms(5500)).iter().all(|(almost, _)| *almost));
         assert_eq!(d.check(t0 + ms(5501)).last(), Some(&(false, t0 + ms(5000))));
@@ -229,6 +231,44 @@ mod tests {
         assert!(d.check(t0 + ms(1601)).is_empty());
         let at = t0 + ms(400);
         assert_eq!(d.check(t0 + ms(1602)), vec![(true, at), (false, at)]);
+    }
+
+    /// Истёкшее окно — готовая работа, пока её не исполнят; на самой границе — ещё не истёкшее.
+    #[test]
+    fn expired_window_is_ready_work() {
+        let (t0, ms) = (Instant::now(), Duration::from_millis);
+        let mut d = Idleness::default();
+        d.start(t0);
+        assert_eq!(d.due(t0 + ms(400)), Some(ms(100)));
+        assert_eq!(d.due(t0 + QUIET_WINDOW), Some(ms(1)));
+        assert!(d.check(t0 + QUIET_WINDOW).is_empty());
+        assert_eq!(d.due(t0 + ms(501)), Some(Duration::ZERO));
+        assert_eq!(d.check(t0 + ms(501)).len(), 2);
+        assert_eq!(d.due(t0 + ms(501)), None);
+    }
+
+    /// Тихая страница, просьба кадра позже окна тишины: хозяин, который качает цикл только по готовой работе, кадр получает.
+    #[test]
+    fn late_frame_request_is_served_when_only_ready_work_is_pumped() {
+        let ms = Duration::from_millis;
+        let watch = crate::Watch::new();
+        let profile = untra_profile::load(include_str!("../../profile/examples/windows-x64-cft157-ref.json")).expect("пример профиля");
+        let opts = crate::LoadOptions { profile: Some(std::sync::Arc::new(profile)), watch: Some(watch.clone()), ..crate::LoadOptions::DEFAULT };
+        let mut p = crate::Page::load_with(b"<!DOCTYPE html><div id=d>text</div>", opts).unwrap();
+        p.evaluate("d.offsetWidth").unwrap();
+        // Готового у страницы не осталось: дальше только срок тишины.
+        p.run_until_idle(crate::RunLimits { max_tasks: 1_000, max_time: ms(100) });
+        p.expect_capture_cost_for_testing(ms(20));
+        std::thread::sleep(QUIET_WINDOW + ms(100));
+        let served = (0..3).any(|_| {
+            if p.next_work().is_some_and(|due| due.is_zero()) {
+                p.run_until_idle(crate::RunLimits { max_tasks: 1_000, max_time: ms(10) });
+            }
+            watch.request_frame(640, 480);
+            p.serve_watch();
+            watch.take_frame().is_some()
+        });
+        assert!(served, "кадра нет; работа через {:?}", p.next_work());
     }
 
     #[test]

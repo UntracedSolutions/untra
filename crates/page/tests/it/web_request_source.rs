@@ -70,7 +70,72 @@ fn fetch_is_fetch_with_author_headers() {
     assert_eq!(got.len(), 1);
     assert_eq!(summary(&got[0]), ("/f".into(), RequestSource::Fetch, false));
     let names: Vec<&str> = got[0].headers.iter().map(|(n, _)| n.as_str()).collect();
-    assert_eq!(names, ["x-csrf-token", "authorization"]);
+    assert_eq!(names, ["X-CSRF-Token", "Authorization"]);
+}
+
+/// Заголовки первого запроса выражения: `Имя: значение`.
+fn sent(expr: &str) -> Vec<String> {
+    requests(expr).first().map(|r| r.headers.iter().map(|(n, v)| format!("{n}: {v}")).collect()).unwrap_or_default()
+}
+
+/// Написание имён страницы доходит до загрузчика, у одноимённых — первое (`FetchHeaderList::Append` и `Set`,
+/// `fetch_header_list.cc:26-59`); объект `Headers` в `init` читается перебором, то есть строчными. Съёмка Chrome for
+/// Testing 157 `ncx/fhc`: `f-uu`, `h-app-ul`, `arr`, `req`, `req-hdr`, `post-body`, `post-CT`, `xhr-ul`, `xhr-post`,
+/// `xhr-post-ct`; `clone()`, `set` и `delete` — по исходникам.
+#[test]
+fn author_names_keep_page_spelling() {
+    let cases: &[(&str, &[&str])] = &[
+        ("fetch('/f', {headers: {'X-B': '1'}})", &["X-B: 1"]),
+        ("(h => (h.append('X-B', '1'), h.append('x-b', '2'), fetch('/f', {headers: h})))(new Headers())", &["x-b: 1, 2"]),
+        ("fetch('/f', {headers: [['X-B', '1'], ['x-b', '2'], ['X-C', '3']]})", &["X-B: 1", "X-B: 2", "X-C: 3"]),
+        ("fetch(new Request(new Request('/f', {headers: {'X-B': '1'}})))", &["X-B: 1"]),
+        ("fetch(new Request('/f', {headers: {'X-B': '1'}}).clone())", &["X-B: 1"]),
+        ("(r => (r.headers.append('X-B', '1'), r.headers.append('x-b', '2'), fetch(r)))(new Request('/f'))", &["X-B: 1", "X-B: 2"]),
+        ("(r => (r.headers.append('X-B', '1'), r.headers.set('x-b', '2'), fetch(r)))(new Request('/f'))", &["X-B: 2"]),
+        ("(r => (r.headers.append('X-B', '1'), r.headers.delete('x-B'), r.headers.append('x-b', '2'), fetch(r)))(new Request('/f'))", &["x-b: 2"]),
+        ("fetch('/f', {method: 'POST', body: 'a'})", &["Content-Type: text/plain;charset=UTF-8"]),
+        ("fetch('/f', {method: 'POST', body: 'a', headers: {'CONTENT-TYPE': 'text/plain'}})", &["CONTENT-TYPE: text/plain"]),
+        ("(x => (x.open('GET', '/f'), x.setRequestHeader('X-B', '1'), x.setRequestHeader('x-b', '2'), x.send()))(new XMLHttpRequest())", &["X-B: 1, 2"]),
+        ("(x => (x.open('POST', '/f'), x.send('a')))(new XMLHttpRequest())", &["Content-Type: text/plain;charset=UTF-8"]),
+        (
+            "(x => (x.open('POST', '/f'), x.setRequestHeader('CONTENT-type', 'text/plain'), x.send('a')))(new XMLHttpRequest())",
+            &["CONTENT-type: text/plain"],
+        ),
+    ];
+    for (expr, want) in cases {
+        assert_eq!(sent(&format!("{expr}; 0")), *want, "{expr}");
+    }
+}
+
+/// `Content-Type` страницы в любом написании — один в запросе, имя её, `charset` у тела-строки исправлен на UTF-8:
+/// `UpdateContentTypeAndCharset` берёт и ставит значение без учёта регистра имени (`xml_http_request.cc:1603-1616`).
+/// Написание — съёмка `ncx/fhc`, `post-CT`; замена `charset` — по исходнику.
+#[test]
+fn xhr_content_type_is_single_in_any_case() {
+    for name in ["content-type", "Content-Type", "CONTENT-type"] {
+        let expr = format!(
+            "(x => (x.open('POST', '/f'), x.setRequestHeader('{name}', 'text/plain;charset=windows-1251'), x.send('a')))(new XMLHttpRequest()); 0"
+        );
+        assert_eq!(sent(&expr), [format!("{name}: text/plain;charset=UTF-8")]);
+    }
+}
+
+/// Охранники сравнивают имя без учёта регистра: запрещённые имена страницы не доходят до сети в любом написании.
+#[test]
+fn guards_ignore_name_case() {
+    let names = "[['CoOkIe', 'a=1'], ['Set-Cookie', 'b=1'], ['X-HTTP-Method-Override', 'TRACE'], ['Sec-Foo', '1'], ['PROXY-X', '1'], ['X-Ok', '1']]";
+    assert_eq!(sent(&format!("fetch('/f', {{headers: {names}}}); 0")), ["X-Ok: 1"]);
+    assert_eq!(sent(&format!("(r => {{ for (const [n, v] of {names}) {{ r.headers.append(n, v); r.headers.set(n, v); }} fetch(r); }})(new Request('/f')); 0")), ["X-Ok: 1"]);
+    assert_eq!(
+        sent(&format!("(x => {{ x.open('GET', '/f'); for (const [n, v] of {names}) x.setRequestHeader(n, v); x.send(); }})(new XMLHttpRequest()); 0")),
+        ["X-Ok: 1"]
+    );
+    assert_eq!(sent("fetch('/f', {mode: 'no-cors', headers: [['ACCEPT', 'a/b'], ['X-A', '1']]}); 0"), ["ACCEPT: a/b"]);
+    let (_, r) = run(
+        "const h = new Response(null, {headers: [['Set-Cookie', 'a'], ['SET-COOKIE2', 'b'], ['X-A', '1']]}).headers;
+         h.append('sEt-cookie', 'c'); globalThis.r = JSON.stringify([...h]) + h.has('x-A') + h.get('X-a'); 0",
+    );
+    assert_eq!(r, "[[\"x-a\",\"1\"]]true1");
 }
 
 #[test]

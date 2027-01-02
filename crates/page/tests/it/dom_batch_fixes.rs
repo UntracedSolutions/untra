@@ -1,5 +1,5 @@
 #![forbid(unsafe_code)]
-//! Правки аудитов 19 и 30: `template.content` в XHTML, удаление в `Range` при узлах, уведённых
+//! Исправления DOM: `template.content` в XHTML, удаление в `Range` при узлах, уведённых
 //! обработчиком (Blink `ProcessAncestorsAndTheirSiblings`).
 
 use untra_page::Page;

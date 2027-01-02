@@ -231,7 +231,17 @@ fn script_address_keeps_the_page(engine: &str) {
     let sid = open_page(&mut s);
     call(&mut s, 10, &sid, "Page.enable", json!({}));
     call(&mut s, 11, &sid, "Network.enable", json!({}));
-    visit(&mut s, 12, &sid, &format!("http://127.0.0.1:{port}/plain"));
+    let mut evs = visit(&mut s, 12, &sid, &format!("http://127.0.0.1:{port}/plain"));
+    // Значок сайта грузится независимо от `load`: его события — до проверяемых адресов.
+    let icon = |evs: &[Value]| {
+        let of = |e: &&Value| e["method"] == "Network.requestWillBeSent" && e["params"]["request"]["url"].as_str().unwrap().ends_with("/favicon.ico");
+        let id = &evs.iter().find(of)?["params"]["requestId"];
+        let end = |e: &&Value| e["method"] == "Network.loadingFinished" || e["method"] == "Network.loadingFailed";
+        evs.iter().filter(end).find(|e| &e["params"]["requestId"] == id).map(|_| ())
+    };
+    while icon(&evs).is_none() {
+        evs.push(recv(&mut s));
+    }
     let (_, before) = call(&mut s, 13, &sid, "Page.getNavigationHistory", json!({}));
     let (_, tree) = call(&mut s, 14, &sid, "Page.getFrameTree", json!({}));
     let frame = &tree["result"]["frameTree"]["frame"];

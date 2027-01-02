@@ -30,6 +30,11 @@ struct Routes {
     /// Исполняемые команды, меняющие маршруты: ключ сессии и [`switched`]. Их события уже могут быть нужны: команда
     /// подействовала раньше, чем соединение узнало её итог.
     changing: Vec<(String, String)>,
+    /// Сессии с `setDiscoverTargets` и цели, о которых они знают: (ключ, targetId).
+    known: BTreeSet<(String, String)>,
+    discover: bool,
+    /// Исполняется `setDiscoverTargets`.
+    discovering: bool,
 }
 
 impl Routes {
@@ -128,6 +133,9 @@ fn locked<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 }
 
 pub(crate) struct LiveRoutes {
+    cfg: Arc<Config>,
+    /// [`Routes::known`] до команды.
+    known: BTreeSet<(String, String)>,
     /// Общий с соединением список: обновляется по окончании каждой команды (включая `*.disable`, `detachFromTarget`),
     /// так что отключённой и отсоединённой сессии события не пишутся.
     routes: Arc<Mutex<Routes>>,
@@ -143,8 +151,27 @@ impl LiveRoutes {
         locked(&self.open).answer(ev)
     }
 
+    /// Цели, о которых браузерным сессиям сообщила сама команда: `targetCreated` — среди её сообщений, и события этих целей
+    /// идут за ними.
+    pub(crate) fn announced(&self) -> BTreeSet<String> {
+        locked(&self.routes).known.difference(&self.known).map(|(_, id)| id.clone()).collect()
+    }
+
     /// `Some(сообщения)` — писать сразу; `None` — отложить до ответа на команду.
     pub(crate) fn route(&mut self, ev: &TargetEvent) -> Option<Vec<String>> {
+        if let TargetEvent::Changed(t, attached) = ev {
+            let routes = locked(&self.routes);
+            // О незнакомой до команды цели сообщает, быть может, она сама (`createTarget`): её сообщения ещё не записаны.
+            let of = |known: &BTreeSet<(String, String)>| known.iter().filter(|(_, id)| *id == t.id).cloned().collect::<Vec<_>>();
+            let before = of(&self.known);
+            let unknown = routes.discover && (before.is_empty() || before != of(&routes.known));
+            if routes.discovering || unknown || self.held.contains(&t.id) {
+                drop(routes);
+                self.held.insert(t.id.clone());
+                return None;
+            }
+            return Some(routes.known.iter().filter(|(_, id)| *id == t.id).map(|(key, _)| changed_message(&self.cfg, t, *attached, key).to_string()).collect());
+        }
         let TargetEvent::Page { target, method, params } = ev else {
             match ev {
                 TargetEvent::Created(t) => self.held.insert(t.id.clone()),
@@ -294,7 +321,7 @@ impl PageCall {
     /// Итог команды, кончившейся после обрыва соединения: событиям страницы ответ не нужен.
     pub(crate) fn ended_unanswered(&self, r: Result<PageReply, CdpError>, hub: &Hub) {
         for (method, params) in r.map(|r| r.after).unwrap_or_default() {
-            hub.publish(None, TargetEvent::Page { target: self.target.clone(), method, params });
+            hub.page(&self.target, method, params);
         }
     }
 
@@ -374,11 +401,15 @@ impl Drop for Connection {
             closed.push((std::mem::take(&mut self.page_key), target));
         }
         let conn = self.conn_id();
+        let hub = self.hub.take().map(|(h, _)| h);
         // `session_closed` может ждать поток страницы: в задаче tokio это блокировка рабочего потока (и взаимная с событиями).
         let backend = self.backend.clone();
         let run = move || {
             for (sid, target) in closed {
                 backend.session_closed(&sid, &target);
+                if let Some(h) = &hub {
+                    h.detached(conn, &target, backend.targets().iter().find(|t| t.id == target));
+                }
             }
             backend.connection_closed(conn);
         };
@@ -417,7 +448,7 @@ pub struct Connection {
     /// (`TargetHandler::reported_hosts_`, `target_handler.cc:1489-1509`).
     reported: BTreeSet<(String, String)>,
     /// События `PageReply::after`: публикуются после записи ответа.
-    deferred: Vec<TargetEvent>,
+    deferred: Vec<(String, String, Value)>,
     /// `PageReply::until_sent`: отпускаются после записи ответа.
     until_sent: Vec<Arc<dyn std::any::Any + Send + Sync>>,
     /// Человекоподобный `Input.dispatchMouseEvent` (флаг сервера); `None` — как у Chrome.
@@ -426,6 +457,31 @@ pub struct Connection {
     live: Arc<Mutex<Routes>>,
     /// Начатые команды сессий целей и ждущие отложенного ответа.
     open: Arc<Mutex<OpenCalls>>,
+}
+
+fn wire(cfg: &Config, t: &TargetInfo, attached: bool) -> target::TargetInfo {
+    target::TargetInfo {
+        target_id: t.id.clone(),
+        r#type: t.kind.clone(),
+        title: t.title.clone(),
+        url: t.url.clone(),
+        attached,
+        parent_id: None,
+        can_access_opener: t.can_access_opener,
+        opener_id: t.opener_id.clone(),
+        opener_frame_id: None,
+        parent_frame_id: None,
+        browser_context_id: Some(t.browser_context_id.clone().unwrap_or_else(|| cfg.browser_context_id.clone())),
+        subtype: None,
+        embedder_data: None,
+    }
+}
+
+/// `Target.targetInfoChanged` браузерной сессии `key`.
+fn changed_message(cfg: &Config, t: &TargetInfo, attached: bool, key: &str) -> Value {
+    let mut m = json!({"method": TARGET_INFO_CHANGED, "params": {"targetInfo": wire(cfg, t, attached)}});
+    tag(&mut m, key);
+    m
 }
 
 /// Событие браузерной сессии `key` помечается её `sessionId` (корневая сессия — без него).
@@ -505,8 +561,16 @@ impl Connection {
         hub.only(id, move |ev| match ev {
             TargetEvent::Reply { token, .. } | TargetEvent::Enabled { token, .. } => locked(&open).calls.contains_key(token),
             TargetEvent::Page { target, method, params } => locked(&live).may_reach(target, method, params),
+            TargetEvent::Changed(..) => {
+                let live = locked(&live);
+                live.discover || live.discovering
+            }
             _ => true,
         });
+        // Сессия страничной точки — такая же сессия цели.
+        if let Some(t) = self.page.as_deref().and_then(|id| self.find(id)) {
+            hub.attached(id, &t);
+        }
         self.hub = Some((hub, id));
         self
     }
@@ -526,8 +590,8 @@ impl Connection {
     pub(crate) fn flush_deferred(&mut self) {
         let evs = std::mem::take(&mut self.deferred);
         if let Some((h, _)) = &self.hub {
-            for ev in evs {
-                h.publish(None, ev);
+            for (target, method, params) in evs {
+                h.page(&target, method, params);
             }
         }
         self.until_sent.clear();
@@ -543,7 +607,7 @@ impl Connection {
     /// `held` — цели, у которых уже есть отложенные события (их следующие события идут за ними).
     pub(crate) fn live_routes(&self, held: BTreeSet<String>) -> LiveRoutes {
         self.sync_live();
-        LiveRoutes { routes: self.live.clone(), held, open: self.open.clone() }
+        LiveRoutes { cfg: self.cfg.clone(), known: locked(&self.live).known.clone(), routes: self.live.clone(), held, open: self.open.clone() }
     }
 
     fn sync_live(&self) {
@@ -558,7 +622,10 @@ impl Connection {
         }
         // Отсоединённой сессии отложенных ответов не будет (`DevToolsSession` уничтожается вместе с `pending_messages_`).
         locked(&self.open).calls.retain(|_, c| routes.iter().any(|(k, ..)| *k == c.key));
-        locked(&self.live).list = routes;
+        let discover = |key: &String| self.browser_flags.get(key).is_some_and(|f| f.0);
+        let known = self.reported.union(&self.auto_attached).filter(|(key, _)| discover(key)).cloned().collect();
+        let mut live = locked(&self.live);
+        (live.list, live.known, live.discover) = (routes, known, self.browser_flags.values().any(|f| f.0));
     }
 
     /// Событие другого соединения или страницы → сообщения для отправки.
@@ -571,6 +638,7 @@ impl Connection {
             // присоединённую сессию никто бы не отсоединил.
             TargetEvent::Created(t) if self.backend.targets().iter().any(|x| x.id == t.id) => self.created(t, &mut out),
             TargetEvent::Created(_) => {}
+            TargetEvent::Changed(t, attached) => self.changed(t, *attached, &mut out),
             TargetEvent::Destroyed(id) => {
                 self.destroyed(id, &mut out);
                 // `DevToolsAgentHostClientImpl::AgentHostClosed` (`devtools_http_handler.cc:360-374`): домен `Inspector`
@@ -654,11 +722,21 @@ impl Connection {
         (always_on(domain) || st.enabled.contains(domain)) && (method != LIFECYCLE || st.lifecycle)
     }
 
+    /// `TargetHandler::TargetInfoChanged`: сессиям с `setDiscoverTargets`, уже знающим о цели.
+    fn changed(&self, t: &TargetInfo, attached: bool, out: &mut Vec<Value>) {
+        for (key, _) in self.browser_flags.iter().filter(|(_, f)| f.0) {
+            let of = (key.clone(), t.id.clone());
+            if self.reported.contains(&of) || self.auto_attached.contains(&of) {
+                out.push(changed_message(&self.cfg, t, attached, key));
+            }
+        }
+    }
+
     fn created(&mut self, t: &TargetInfo, out: &mut Vec<Value>) {
         let keys: Vec<(String, (bool, bool, bool))> = self.browser_flags.iter().map(|(k, f)| (k.clone(), *f)).collect();
         for (key, (discover, auto_attach, wait)) in keys {
             if discover && self.reported.insert((key.clone(), t.id.clone())) {
-                let mut m = json!({"method": "Target.targetCreated", "params": target::TargetCreatedEvent { target_info: self.wire(t) }});
+                let mut m = json!({"method": "Target.targetCreated", "params": target::TargetCreatedEvent { target_info: wire(&self.cfg, t, self.own_session(&t.id)) }});
                 tag(&mut m, &key);
                 out.push(m);
             }
@@ -670,10 +748,15 @@ impl Connection {
 
     /// Цель закрыла команда этого соединения. С шиной отсоединение её сессий — по событию, как у закрытой другим
     /// клиентом: готовое у них уходит до него.
-    fn closed(&mut self, id: String, out: &mut Vec<Value>) {
+    fn closed(&mut self, t: TargetInfo, out: &mut Vec<Value>) {
         match &self.hub {
-            Some((h, _)) => h.publish(None, TargetEvent::Destroyed(id)),
-            None => self.destroyed(&id, out),
+            Some((h, _)) => h.close_target(t),
+            None => {
+                if self.own_session(&t.id) {
+                    self.changed(&t, false, out);
+                }
+                self.destroyed(&t.id, out);
+            }
         }
     }
 
@@ -712,18 +795,29 @@ impl Connection {
                 out.push(m);
             }
         }
-        self.close_sessions(closed);
+        self.close_sessions(closed, out);
     }
 
     /// Сессии уже сняты с учёта: маршруты обновляются до вызова бэкенда (он может ждать поток страницы),
     /// и события, пришедшие за это время, закрытым сессиям не пишутся.
-    fn close_sessions(&self, closed: Vec<(String, String)>) {
+    fn close_sessions(&self, closed: Vec<(String, String)>, out: &mut Vec<Value>) {
         if closed.is_empty() {
             return;
         }
         self.sync_live();
         for (s, t) in closed {
             self.backend.session_closed(&s, &t);
+            if t == self.cfg.browser_id {
+                continue;
+            }
+            let info = self.find(&t);
+            let last = match &self.hub {
+                Some((h, id)) => h.detached(*id, &t, info.as_ref()),
+                None => !self.own_session(&t),
+            };
+            if let Some(info) = info.filter(|_| last) {
+                self.changed(&info, false, out);
+            }
         }
     }
 
@@ -781,23 +875,18 @@ impl Connection {
         crate::random_target_id().expect("OS random source")
     }
 
+    /// Цель с `attached` на сейчас: сессии любого соединения, а у браузерной цели и без шины — свои.
     fn wire(&self, t: &TargetInfo) -> target::TargetInfo {
-        let attached = self.sessions.values().any(|s| *s == t.id);
-        target::TargetInfo {
-            target_id: t.id.clone(),
-            r#type: t.kind.clone(),
-            title: t.title.clone(),
-            url: t.url.clone(),
-            attached,
-            parent_id: None,
-            can_access_opener: t.can_access_opener,
-            opener_id: t.opener_id.clone(),
-            opener_frame_id: None,
-            parent_frame_id: None,
-            browser_context_id: Some(t.browser_context_id.clone().unwrap_or_else(|| self.cfg.browser_context_id.clone())),
-            subtype: None,
-            embedder_data: None,
-        }
+        let attached = match &self.hub {
+            Some((h, _)) if t.id != self.cfg.browser_id => h.is_attached(&t.id),
+            _ => self.own_session(&t.id),
+        };
+        wire(&self.cfg, t, attached)
+    }
+
+    /// Есть ли у цели сессия этого соединения.
+    fn own_session(&self, id: &str) -> bool {
+        self.page.as_deref() == Some(id) || self.sessions.values().any(|s| s == id)
     }
 
     fn find(&self, id: &str) -> Option<TargetInfo> {
@@ -816,6 +905,7 @@ impl Connection {
     /// `TargetHandler::Session::Attach`: `attachedToTarget` уходит только браузерной сессии `key`, что присоединяет (пустой ключ — корневая).
     fn attach(&mut self, t: &TargetInfo, wait: bool, key: &str, out: &mut Vec<Value>) -> String {
         let sid = self.session_id();
+        let alone = !self.own_session(&t.id);
         self.sessions.insert(sid.clone(), t.id.clone());
         self.owners.insert(sid.clone(), key.to_string());
         self.state.insert(sid.clone(), SessionState { waiting: wait, ..Default::default() });
@@ -824,8 +914,11 @@ impl Connection {
         if wait {
             self.backend.session_paused(&sid, &t.id);
         }
-        let mut info = self.wire(t);
-        info.attached = true;
+        // `DevToolsAgentHostImpl::AttachInternal`: о первой сессии цели `NotifyAttached` сообщает раньше `attachedToTarget`.
+        if self.hub.as_ref().map_or(alone, |(h, id)| h.attached(*id, t)) {
+            self.changed(t, true, out);
+        }
+        let info = wire(&self.cfg, t, true);
         let mut m = json!({"method": "Target.attachedToTarget", "params": target::AttachedToTargetEvent {
             session_id: sid.clone(), target_info: info, waiting_for_debugger: wait}});
         tag(&mut m, key);
@@ -968,7 +1061,7 @@ impl Connection {
                     out.push(Value::Object(msg).to_string());
                 }
                 for (m, params) in reply.after {
-                    self.deferred.push(TargetEvent::Page { target: call.target.clone(), method: m, params });
+                    self.deferred.push((call.target.clone(), m, params));
                 }
                 if let Some(st) = self.state.get_mut(&call.key) {
                     match call.method.split_once('.') {
@@ -1014,8 +1107,10 @@ impl Connection {
         let (Some(id), Some(method)) = (req.id, req.method.as_deref()) else { return Vec::new() };
         let key = req.session_id.as_deref().unwrap_or("");
         let first = self.closes(&req).is_some();
+        locked(&self.live).discovering = method == target::SetDiscoverTargetsParams::METHOD;
         let result = self.browser_command(key, method, &req.params, &mut out);
         self.sync_live();
+        locked(&self.live).discovering = false;
         let mut v: Vec<String> = out.into_iter().map(|m| m.to_string()).collect();
         let reply = reply_text(id, &result, req.session_id.as_deref());
         v.insert(if first { 0 } else { v.len() }, reply);
@@ -1144,24 +1239,22 @@ impl Connection {
                 let mut m = json!({"method": "Target.detachedFromTarget", "params": {"sessionId": session_id, "targetId": target}});
                 tag(&mut m, key);
                 out.push(m);
-                self.close_sessions(closed);
+                self.close_sessions(closed, out);
                 Ok(json!({}))
             }
             target::CreateTargetParams::METHOD => {
                 let a: target::CreateTargetParams = params(p)?;
                 let t = self.backend.create_page(&a.url, a.browser_context_id.as_deref()).map_err(CdpError::server)?;
-                self.created(&t, out);
                 self.publish(TargetEvent::Created(t.clone()));
+                self.created(&t, out);
                 Ok(json!(target::CreateTargetReturns { target_id: t.id }))
             }
             target::CloseTargetParams::METHOD => {
                 let a: target::CloseTargetParams = params(p)?;
-                if self.find(&a.target_id).is_none() {
-                    return Err(CdpError::invalid_params("No target with given id found"));
-                }
+                let t = self.find(&a.target_id).ok_or_else(|| CdpError::invalid_params("No target with given id found"))?;
                 let ok = self.backend.close_page(&a.target_id);
                 if ok {
-                    self.closed(a.target_id, out);
+                    self.closed(t, out);
                 }
                 Ok(json!(target::CloseTargetReturns { success: ok }))
             }
@@ -1169,10 +1262,10 @@ impl Connection {
             // у цели нет, закрытие — как `Target.closeTarget`: отсоединение и уничтожение уходят и без `Hub`.
             "Page.close" => {
                 let target = if key.is_empty() { self.page.clone() } else { self.sessions.get(key).cloned() };
-                let Some(target) = target.filter(|t| self.backend.close_page(t)) else {
+                let Some(t) = target.and_then(|t| self.find(&t)).filter(|t| self.backend.close_page(&t.id)) else {
                     return Err(CdpError::server("Not attached to an active page"));
                 };
-                self.closed(target, out);
+                self.closed(t, out);
                 Ok(json!({}))
             }
             // `TargetHandler::ActivateTarget` (`target_handler.cc:1283`): неизвестная цель — InvalidParams; окон нет, активировать нечего.

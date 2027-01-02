@@ -151,7 +151,7 @@ impl Window {
         self.update(|st| st.title = Some(title));
     }
 
-    /// Клиентская область принимает пропорции `width:height` при ширине, которую задал `open` или владелец; не
+    /// Клиентская область принимает пропорции `width:height` при ширине, которую задал `open` или пользователь; не
     /// помещается в рабочую область — меньше, но сама ширина запоминается.
     /// Свёрнутое окно примет их при восстановлении. Те же пропорции или нулевая сторона — ничего.
     pub fn set_aspect(&self, width: u32, height: u32) {
@@ -242,7 +242,7 @@ fn create(title: &[u16], want: (u32, u32)) -> Result<HWND, String> {
         || Error::last_os_error().raw_os_error() == Some(ERROR_CLASS_ALREADY_EXISTS as i32);
     check("RegisterClassExW", known)?;
 
-    // Монитор, на котором сейчас работает владелец; при отказе GetCursorPos — основной.
+    // Монитор, на котором сейчас работает пользователь; при отказе GetCursorPos — основной.
     let mut at = POINT::default();
     let (mut dpi, mut dpi_y) = (96, 96);
     // SAFETY: все указатели — на живые локальные переменные; DEFAULTTOPRIMARY не даёт NULL.
@@ -309,7 +309,7 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRES
     handled.unwrap_or_else(|| unsafe { DefWindowProcW(hwnd, msg, wp, lp) })
 }
 
-/// `None` — обработка по умолчанию. Ввод владельца сюда не входит: он достаётся DefWindowProcW и дальше не идёт.
+/// `None` — обработка по умолчанию. Ввод пользователя сюда не входит: он достаётся DefWindowProcW и дальше не идёт.
 fn handle(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> Option<LRESULT> {
     let shared = SHARED.try_with(|s| s.get().cloned()).ok().flatten()?;
     match msg {

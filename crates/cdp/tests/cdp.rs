@@ -96,13 +96,13 @@ fn target_flow_flatten() {
     call(&mut c, json!({"id": 1, "method": "Target.setDiscoverTargets", "params": {"discover": true}}));
     call(&mut c, json!({"id": 2, "method": "Target.setAutoAttach", "params": {"autoAttach": true, "waitForDebuggerOnStart": true, "flatten": true}}));
     let r = call(&mut c, json!({"id": 3, "method": "Target.createTarget", "params": {"url": "about:blank"}}));
-    assert_eq!(r.len(), 3);
-    assert_eq!(r[0]["method"], "Target.targetCreated");
-    assert_eq!(r[1]["method"], "Target.attachedToTarget");
-    let sid = r[1]["params"]["sessionId"].as_str().unwrap().to_string();
-    assert_eq!(sid.len(), 32);
+    // О первой сессии цели — раньше `attachedToTarget` (съёмка 157).
+    assert_eq!(methods(&r), ["Target.targetCreated", "Target.targetInfoChanged", "Target.attachedToTarget", "ответ"]);
     assert_eq!(r[1]["params"]["targetInfo"]["attached"], true);
-    assert_eq!(r[2]["result"]["targetId"], "T1");
+    let sid = r[2]["params"]["sessionId"].as_str().unwrap().to_string();
+    assert_eq!(sid.len(), 32);
+    assert_eq!(r[2]["params"]["targetInfo"]["attached"], true);
+    assert_eq!(r[3]["result"]["targetId"], "T1");
 
     let r = call(&mut c, json!({"id": 4, "method": "Target.getTargets"}));
     let ti = &r[0]["result"]["targetInfos"][0];
@@ -115,8 +115,8 @@ fn target_flow_flatten() {
     assert_eq!(r[0]["error"]["code"], -32001);
 
     let r = call(&mut c, json!({"id": 7, "method": "Target.closeTarget", "params": {"targetId": "T1"}}));
-    assert_eq!(r.iter().map(|m| m["method"].as_str().unwrap_or("-")).collect::<Vec<_>>(), ["-", "Target.detachedFromTarget", "Target.targetDestroyed"]);
-    assert_eq!(r[0]["result"]["success"], true);
+    assert_eq!(methods(&r), ["ответ", "Target.targetInfoChanged", "Target.detachedFromTarget", "Target.targetDestroyed"]);
+    assert_eq!((&r[0]["result"]["success"], &r[1]["params"]["targetInfo"]["attached"]), (&json!(true), &json!(false)));
 }
 
 #[test]
@@ -264,8 +264,9 @@ fn hub_events_reach_other_connection() {
     call(&mut o, json!({"id": 2, "method": "Target.setAutoAttach", "params": {"autoAttach": true, "waitForDebuggerOnStart": false, "flatten": true}}));
     let t = b.create_page("about:blank", None).unwrap();
     let ev: Vec<Value> = o.on_event(&TargetEvent::Created(t)).iter().map(|s| serde_json::from_str(s).unwrap()).collect();
-    assert_eq!((ev[0]["method"].as_str(), ev[1]["method"].as_str()), (Some("Target.targetCreated"), Some("Target.attachedToTarget")));
-    let sid = ev[1]["params"]["sessionId"].as_str().unwrap().to_string();
+    assert_eq!(methods(&ev), ["Target.targetCreated", "Target.targetInfoChanged", "Target.attachedToTarget"]);
+    assert_eq!(ev[1]["params"]["targetInfo"]["attached"], true);
+    let sid = ev[2]["params"]["sessionId"].as_str().unwrap().to_string();
     let lc = || TargetEvent::Page { target: "T1".into(), method: "Page.lifecycleEvent".into(), params: json!({"name": "load"}) };
     // без Page.enable и setLifecycleEventsEnabled события сессии не идут
     assert!(o.on_event(&lc()).is_empty());
@@ -275,8 +276,8 @@ fn hub_events_reach_other_connection() {
     let ev = o.on_event(&lc());
     let v: Value = serde_json::from_str(&ev[0]).unwrap();
     assert_eq!((v["sessionId"].as_str(), v["params"]["name"].as_str()), (Some(sid.as_str()), Some("load")));
-    let ev = o.on_event(&TargetEvent::Destroyed("T1".into()));
-    assert_eq!(ev.len(), 2);
+    let ev: Vec<Value> = o.on_event(&TargetEvent::Destroyed("T1".into())).iter().map(|s| serde_json::from_str(s).unwrap()).collect();
+    assert_eq!(methods(&ev), ["Target.detachedFromTarget", "Target.targetDestroyed"]);
     assert!(a.on_event(&TargetEvent::Destroyed("T1".into())).is_empty());
 }
 
@@ -558,7 +559,9 @@ fn created_after_destroyed_attaches_nobody() {
     assert!(c.on_event(&TargetEvent::Created(t)).is_empty());
     // живая цель объявлена и присоединена
     let t = b.create_page("about:blank", None).unwrap();
-    assert_eq!(c.on_event(&TargetEvent::Created(t)).len(), 2);
+    let ev: Vec<Value> = c.on_event(&TargetEvent::Created(t)).iter().map(|s| serde_json::from_str(s).unwrap()).collect();
+    assert_eq!(methods(&ev), ["Target.targetCreated", "Target.targetInfoChanged", "Target.attachedToTarget"]);
+    assert_eq!(ev[1]["params"]["targetInfo"]["attached"], true);
 }
 
 #[test]
@@ -958,4 +961,106 @@ fn page_close_without_hub_detaches() {
     assert_eq!(methods, ["-", "Target.detachedFromTarget"], "{r:?}");
     assert_eq!((&r[0]["id"], &r[0]["result"]), (&json!(2), &json!({})));
     assert!(b.targets().is_empty());
+}
+
+fn methods(msgs: &[Value]) -> Vec<&str> {
+    msgs.iter().map(|m| m["method"].as_str().unwrap_or("ответ")).collect()
+}
+
+fn on_event(c: &mut Connection, ev: TargetEvent) -> Vec<Value> {
+    c.on_event(&ev).iter().map(|s| serde_json::from_str(s).unwrap()).collect()
+}
+
+/// `Target.targetInfoChanged` идёт каждой сессии с `setDiscoverTargets`, которой уже ушло `targetCreated` этой цели
+/// (`target_handler.cc:1007-1014`).
+#[test]
+fn target_info_changed_goes_to_discovering_sessions_that_know_the_target() {
+    let (mut c, b) = conn();
+    let mut t = b.create_page("about:blank", None).unwrap();
+    let discover = |c: &mut Connection, session: Option<&str>, on: bool| {
+        let mut m = json!({"id": 1, "method": "Target.setDiscoverTargets", "params": {"discover": on}});
+        if let Some(s) = session {
+            m["sessionId"] = json!(s);
+        }
+        methods(&call(c, m)).len()
+    };
+    let r = call(&mut c, json!({"id": 1, "method": "Target.attachToBrowserTarget"}));
+    let bs = r.last().unwrap()["result"]["sessionId"].as_str().unwrap().to_string();
+    (t.url, t.title) = ("http://a.test/x".into(), "a.test/x".into());
+    let changed = |c: &mut Connection, t: &TargetInfo| on_event(c, TargetEvent::Changed(t.clone(), true));
+    assert!(changed(&mut c, &t).is_empty(), "без discover события нет");
+    assert_eq!((discover(&mut c, None, true), discover(&mut c, Some(&bs), true)), (2, 2));
+    let ev = changed(&mut c, &t);
+    assert_eq!(methods(&ev), ["Target.targetInfoChanged"; 2]);
+    let mut keys: Vec<Option<&str>> = ev.iter().map(|e| e["sessionId"].as_str()).collect();
+    keys.sort_unstable();
+    assert_eq!(keys, [None, Some(bs.as_str())]);
+    let info = json!({"targetId": "T1", "type": "page", "title": "a.test/x", "url": "http://a.test/x", "attached": true, "canAccessOpener": false, "browserContextId": "CTX"});
+    assert!(ev.iter().all(|e| e["params"] == json!({"targetInfo": info})), "{ev:?}");
+    // цель, о которой сессиям не сообщали
+    let t2 = b.create_page("about:blank", None).unwrap();
+    assert!(changed(&mut c, &t2).is_empty());
+    // повторное включение молчит и ничего не снимает; выключенной сессии событий нет; включённая заново узнаёт о целях снова
+    assert_eq!((discover(&mut c, Some(&bs), true), discover(&mut c, None, false)), (2, 1));
+    let ev = changed(&mut c, &t);
+    assert_eq!((ev.len(), ev[0]["sessionId"].as_str()), (1, Some(bs.as_str())), "{ev:?}");
+    assert_eq!(discover(&mut c, None, true), 3);
+    assert_eq!(changed(&mut c, &t).len(), 2);
+}
+
+/// Присоединение без `setDiscoverTargets` — ручное и автоматическое — событий о цели не даёт (`target_handler.cc:926-932`).
+#[test]
+fn attached_session_without_discover_gets_no_target_info_changed() {
+    for auto in [false, true] {
+        let (mut c, b) = conn();
+        let t = b.create_page("about:blank", None).unwrap();
+        let r = match auto {
+            false => call(&mut c, json!({"id": 1, "method": "Target.attachToTarget", "params": {"targetId": "T1", "flatten": true}})),
+            true => call(&mut c, json!({"id": 1, "method": "Target.setAutoAttach", "params": {"autoAttach": true, "waitForDebuggerOnStart": false, "flatten": true}})),
+        };
+        assert_eq!(methods(&r), ["Target.attachedToTarget", "ответ"], "auto {auto}");
+        assert!(on_event(&mut c, TargetEvent::Changed(t, true)).is_empty(), "auto {auto}");
+    }
+}
+
+/// `attached` меняют первая сессия цели и последняя: событие раньше `attachedToTarget`, но позже `detachedFromTarget`.
+#[test]
+fn first_attach_and_last_detach_report_target_info_changed() {
+    let (mut c, b) = conn();
+    b.create_page("about:blank", None).unwrap();
+    call(&mut c, json!({"id": 1, "method": "Target.setDiscoverTargets", "params": {"discover": true}}));
+    let attach = |c: &mut Connection| {
+        let r = call(c, json!({"id": 2, "method": "Target.attachToTarget", "params": {"targetId": "T1", "flatten": true}}));
+        (r.last().unwrap()["result"]["sessionId"].clone(), r)
+    };
+    let detach = |c: &mut Connection, sid: Value| call(c, json!({"id": 3, "method": "Target.detachFromTarget", "params": {"sessionId": sid}}));
+    let (s1, r) = attach(&mut c);
+    assert_eq!(methods(&r), ["Target.targetInfoChanged", "Target.attachedToTarget", "ответ"]);
+    assert_eq!(r[0]["params"]["targetInfo"]["attached"], true);
+    let (s2, r) = attach(&mut c);
+    assert_eq!(methods(&r), ["Target.attachedToTarget", "ответ"]);
+    assert_eq!(methods(&detach(&mut c, s1)), ["Target.detachedFromTarget", "ответ"]);
+    let r = detach(&mut c, s2);
+    assert_eq!(methods(&r), ["Target.detachedFromTarget", "Target.targetInfoChanged", "ответ"]);
+    assert_eq!(r[1]["params"]["targetInfo"]["attached"], false);
+}
+
+/// Закрытие цели — не отсоединение: `attached: false` раньше `detachedFromTarget`; у цели без сессий события нет.
+#[test]
+fn closing_target_reports_detached_state_before_detach() {
+    for attached in [true, false] {
+        let (mut c, b) = conn();
+        b.create_page("about:blank", None).unwrap();
+        call(&mut c, json!({"id": 1, "method": "Target.setDiscoverTargets", "params": {"discover": true}}));
+        if attached {
+            call(&mut c, json!({"id": 2, "method": "Target.attachToTarget", "params": {"targetId": "T1", "flatten": true}}));
+        }
+        let r = call(&mut c, json!({"id": 3, "method": "Target.closeTarget", "params": {"targetId": "T1"}}));
+        if attached {
+            assert_eq!(methods(&r), ["ответ", "Target.targetInfoChanged", "Target.detachedFromTarget", "Target.targetDestroyed"]);
+            assert_eq!(r[1]["params"]["targetInfo"]["attached"], false);
+        } else {
+            assert_eq!(methods(&r), ["ответ", "Target.targetDestroyed"]);
+        }
+    }
 }

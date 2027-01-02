@@ -277,7 +277,7 @@ fn deep_blocks_do_not_overflow_the_stack() {
     let _ = parse_stylesheet(&text, &CTX);
 }
 
-/// Вход сайта не должен давать падения и квадратичного разбора (аудит: вложенность, `@supports`,
+/// Вход сайта не должен давать падения и квадратичного разбора (вложенность, `@supports`,
 /// объявления во вложенных правилах).
 #[test]
 fn hostile_input_is_bounded() {

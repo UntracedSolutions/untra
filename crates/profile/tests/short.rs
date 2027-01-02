@@ -19,6 +19,8 @@ const V2_SHA256: &str = "066445d8219be1c90f7d4908194528b4e3520aa150fbeee2df2fe35
 const V3_SHA256: &str = "924b2cb1cbe10b3c11c986d33463fbf35ab60d35e4546180dae7f5d7c9183310";
 /// SHA-256 выпущенного каталога версии 4.
 const V4_SHA256: &str = "d34f56673c9c02276cee1f6a777fb59a6547aa4faa2ff903b294c636294e786e";
+/// SHA-256 выпущенного каталога версии 5.
+const V5_SHA256: &str = "046d00b52cead1ec7a03d9b58a4a458d4f711d9dfa4dc91731708d8f3bee74f3";
 /// `performance.memory.jsHeapSizeLimit`, снятый на CfT 157 (Windows, `deviceMemory` 32).
 const HEAP_LIMIT: u64 = 4_395_630_592;
 
@@ -51,6 +53,24 @@ fn without_theme(v: &mut Value) {
         "dark": { "button_face": "#6b6b6b", "gray_text": "#808080", "link_text": "#9e9eff", "active_text": "#ff0000", "visited_text": "#d0adf0" },
     });
     assert_eq!(v.as_object_mut().unwrap().remove("theme_colors"), Some(want));
+}
+
+/// Убирает списки `SAMPLES`, которые каталог 6 добавил к каталогу 5 картам NVIDIA; у прочих карт их нет.
+fn without_samples(v: &mut Value, nvidia: bool) {
+    let was = v["gpu"]["webgl2"].as_object_mut().unwrap().remove("internalformat_samples");
+    assert_eq!(was.is_some(), nvidia);
+}
+
+/// Каталог 6 назвал `gpu.webgl2` неподтверждённым и у моделей NVIDIA и Intel без своей съёмки; у AMD так было всегда.
+fn webgl2_named_since_v6(id: &str) -> bool {
+    !id.starts_with("amd-") && id != "nvidia-rtx-5070"
+}
+
+/// Убирает эту пометку; `named` — должна ли она быть.
+fn without_webgl2_note(v: &mut Value, named: bool) {
+    let list = v["meta"]["generator"]["unverified"].as_array_mut().unwrap();
+    assert_eq!(list.iter().filter(|f| *f == "gpu.webgl2").count(), usize::from(named));
+    list.retain(|f| f != "gpu.webgl2");
 }
 
 /// Правка памяти 8 → 32 даёт предел кучи, который у машины с 32 ГБ и есть, — в полном файле и в коротком; файл
@@ -285,16 +305,18 @@ fn cases() -> Vec<(Opts, &'static str)> {
 /// Файл `f` данными каталога версии 1.
 fn as_v1(f: &ShortFile) -> String {
     let mut f = ShortFile { catalog: 1, ..f.clone() };
-    // Список, записанный правкой, несёт и пометку каталога 4.
+    // Список, записанный правкой, несёт и пометки каталогов 4 и 6.
+    let webgl2 = webgl2_named_since_v6(&f.gpu);
     if let Some(list) = f.edits.get_mut("meta.generator.unverified") {
-        list.as_array_mut().unwrap().retain(|x| x != "navigator.js_heap_size_limit");
+        list.as_array_mut().unwrap().retain(|x| x != "navigator.js_heap_size_limit" && !(webgl2 && x == "gpu.webgl2"));
     }
     f.to_text().unwrap()
 }
 
 /// Выбор генератора и развёртка — те же, что до короткого формата: факты нового профиля, развёрнутые
 /// каталогом версии 1, дают прежнюю сумму, а нынешний каталог отличается от него только ответами о кодеках,
-/// раскладкой, пределом кучи, цветами темы и батареей настольных машин.
+/// раскладкой, пределом кучи, цветами темы, батареей настольных машин, списками `SAMPLES` у NVIDIA и пометкой
+/// `gpu.webgl2` у моделей без съёмки.
 #[test]
 fn expanded_values_equal_the_output_before_the_short_format() {
     let cases = cases();
@@ -312,6 +334,10 @@ fn expanded_values_equal_the_output_before_the_short_format() {
         let mut now = serde_json::to_value(&p).unwrap();
         without_heap_note(&mut now);
         without_theme(&mut now);
+        without_samples(&mut now, file.gpu.starts_with("nvidia-"));
+        if !file.gpu.starts_with("amd-") {
+            without_webgl2_note(&mut now, webgl2_named_since_v6(&file.gpu));
+        }
         without_v3(&mut now, true, p.meta.generator.as_ref().unwrap().machine_class == MachineClass::Desktop);
         let old = serde_json::to_value(&old).unwrap();
         for k in ["codecs", "media_source_types"] {
@@ -336,12 +362,12 @@ fn frozen() -> Vec<(&'static str, &'static str)> {
     frozen_in(include_str!("data/short-v1.txt"))
 }
 
-/// Файлы, созданные с каталогом версий 2–5: то же правило, что у версии 1. Пустой файл новой версии заполняет
+/// Файлы, созданные с каталогом версий 2–6: то же правило, что у версии 1. Пустой файл новой версии заполняет
 /// `UNTRA_WRITE_FROZEN=1` — строками версии 1 с новым номером каталога; заполненный не переписывается.
 #[test]
 fn frozen_files_of_later_versions_keep_their_values() {
     let sum = |text: &str| sha(&to_text(&load(text).unwrap()).unwrap());
-    for version in [2, 3, 4, 5] {
+    for version in [2, 3, 4, 5, 6] {
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("tests/data/short-v{version}.txt"));
         let mut data = std::fs::read_to_string(&path).unwrap();
         if data.is_empty() && std::env::var_os("UNTRA_WRITE_FROZEN").is_some() {
@@ -475,6 +501,11 @@ fn gpu_edit_equals_the_output_before_the_short_format() {
             let got = edit::set_gpu(text, f[3]).map(|t| {
                 let mut v = serde_json::to_value(load(&t).unwrap()).unwrap();
                 without_v3(&mut v, false, is_full && f[2] == "laptop" && desktop(f[3]));
+                // Карту того же вендора полный файл сохраняет прежней, карту другого берёт из нынешнего каталога.
+                without_samples(&mut v, is_full && f[1] != "nvidia" && f[3].starts_with("nvidia-"));
+                if f[1] != "amd" {
+                    without_webgl2_note(&mut v, is_full && webgl2_named_since_v6(f[3]));
+                }
                 sha(&to_text(&serde_json::from_value(v).unwrap()).unwrap())
             });
             // Отказ прежнего `set_gpu` — теперь отказ или совет: память и экран с моделью не сходятся.
@@ -506,7 +537,7 @@ fn full_examples_load_as_before() {
     assert_eq!(files.count(), want.len());
 }
 
-/// Пересъём кодеков, раскладка, батарея, предел кучи и цвета темы меняют в примерах Windows только `media` и эти поля:
+/// Пересъём кодеков, раскладка, батарея, предел кучи, цвета темы и списки `SAMPLES` меняют в примерах Windows только `media` и эти поля:
 /// `Profile::hash` каждого с `media` черновика Linux и без них — как у файлов до правок (pc/main 5481f612a).
 #[test]
 fn examples_differ_from_the_previous_ones_only_in_media_and_the_new_fields() {
@@ -522,13 +553,15 @@ fn examples_differ_from_the_previous_ones_only_in_media_and_the_new_fields() {
         assert!(p.features.battery.take().is_some(), "{file}");
         assert_eq!(p.navigator.js_heap_size_limit.take(), Some(HEAP_LIMIT), "{file}");
         assert!(p.theme_colors.take().is_some(), "{file}");
+        let samples = p.gpu.webgl2.as_mut().and_then(|c| c.internalformat_samples.take());
+        assert_eq!(samples.is_some(), !file.contains("amd") && !file.contains("nogpu"), "{file}");
         format!("{file} {}", p.hash())
     });
     assert_eq!(got.collect::<Vec<_>>(), want);
 }
 
-/// `catalog/expand-v5.json` — ровно сборка из основы, снимка AMD и `catalog/*.json`. Пересобрать:
-/// `UNTRA_WRITE_CATALOG=1` (только новую версию: выпущенные не изменяются, версии 1–4 держат их суммы).
+/// `catalog/expand-v6.json` — ровно сборка из основы, снимка AMD и `catalog/*.json`. Пересобрать:
+/// `UNTRA_WRITE_CATALOG=1` (только новую версию: выпущенные не изменяются, версии 1–5 держат их суммы).
 #[test]
 fn catalog_file_is_built_from_its_sources() {
     const AMD: &str = "reference/windows-x64/chrome-157.0.8103.78/gpu/amd-graphite/values.json";
@@ -536,16 +569,17 @@ fn catalog_file_is_built_from_its_sources() {
     let read = |p: &Path| std::fs::read_to_string(p).unwrap();
     let base = read(&root.join("examples/windows-x64-chrome157.json"));
     let amd = read(&root.join("../..").join(AMD));
-    let built = untra_profile::pack::build_catalog(5, &base, &[(AMD, &amd)]).unwrap();
-    let file = root.join("catalog/expand-v5.json");
+    let built = untra_profile::pack::build_catalog(6, &base, &[(AMD, &amd)]).unwrap();
+    let file = root.join("catalog/expand-v6.json");
     if std::env::var_os("UNTRA_WRITE_CATALOG").is_some() {
         std::fs::write(&file, &built).unwrap();
     }
-    assert!(read(&file) == built, "catalog/expand-v5.json не совпадает со своими источниками");
+    assert!(read(&file) == built, "catalog/expand-v6.json не совпадает со своими источниками");
     assert_eq!(sha(&read(&root.join("catalog/expand-v1.json"))), V1_SHA256);
     assert_eq!(sha(&read(&root.join("catalog/expand-v2.json"))), V2_SHA256);
     assert_eq!(sha(&read(&root.join("catalog/expand-v3.json"))), V3_SHA256);
     assert_eq!(sha(&read(&root.join("catalog/expand-v4.json"))), V4_SHA256);
+    assert_eq!(sha(&read(&root.join("catalog/expand-v5.json"))), V5_SHA256);
 }
 
 #[test]
@@ -650,10 +684,10 @@ fn broken_short_files_are_refused_with_the_reason() {
     let text = short(&any(3));
     let v: Value = serde_json::from_str(&text).unwrap();
     for (key, value, part) in [
-        ("catalog", json!(99), "catalog 99 is not in this program (it has 1, 2, 3, 4, 5)"),
-        ("chrome", json!("158.0.1.2"), "catalog 5 describes Chrome 157.0.8103.79"),
+        ("catalog", json!(99), "catalog 99 is not in this program (it has 1, 2, 3, 4, 5, 6)"),
+        ("chrome", json!("158.0.1.2"), "catalog 6 describes Chrome 157.0.8103.79"),
         ("schema", json!(3), "schema = 3"),
-        ("gpu", json!("intel-uhd-620"), "is not in catalog 5"),
+        ("gpu", json!("intel-uhd-620"), "is not in catalog 6"),
         ("languages", json!([]), "empty language list"),
         ("extra", json!(1), "unknown field"),
         ("screen", json!({ "width": 10, "height": 10, "device_pixel_ratio": 1.0, "refresh_rate": 60.0 }), "too small"),

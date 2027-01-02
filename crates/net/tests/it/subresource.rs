@@ -562,6 +562,60 @@ async fn author_priority_over_http1() {
     }
 }
 
+/// HTTP/1.1: имена заголовков страницы — в её написании и на своих местах карты Blink, у одноимённых — первое;
+/// `Cache-Control` флагов кэша и `Range` после кэша — в написании сетевого стека. Съёмка Chrome for Testing 157
+/// `ncx/fhc` (`f-uu`, `arr`, `post-CT`, `acc-U`, `al-l`, `prio-U`, `inm`, `range`, `cc`, `xhr-ul`, `mix`, `mix-x`).
+#[tokio::test]
+async fn author_names_keep_their_spelling_over_http1() {
+    let raw = raw_server().await;
+    let c = Client::builder(profile()).allow_private(true).build().unwrap();
+    let doc = format!("http://127.0.0.1:{}/doc", raw.port());
+    const P: &str = "sec-ch-ua-platform";
+    const UA: &str = "User-Agent";
+    const C: &str = "sec-ch-ua";
+    const M: &str = "sec-ch-ua-mobile";
+    type Case<'a> = (&'a str, &'a [(&'a str, &'a str)], &'a [&'a str]);
+    let cases: [Case; 12] = [
+        ("GET", &[("X-B", "1")], &[P, UA, C, M, "X-B", "Accept"]),
+        ("GET", &[("X-B", "1"), ("x-b", "2"), ("X-C", "3")], &[P, "X-C", UA, C, M, "X-B", "Accept"]),
+        ("POST", &[("CONTENT-TYPE", "text/plain")], &["Content-Length", P, UA, C, "CONTENT-TYPE", M, "Accept"]),
+        ("GET", &[("ACCEPT", "a/b")], &[P, UA, "ACCEPT", C, M]),
+        ("GET", &[("accept-language", "xx")], &[P, "accept-language", C, UA, M, "Accept"]),
+        ("GET", &[("PRIORITY", "u=2, i")], &[P, UA, C, M, "PRIORITY", "Accept"]),
+        (
+            "GET",
+            &[("IF-NONE-MATCH", "\"e\""), ("If-Modified-Since", "Tue, 01 Jan 2030 00:00:00 GMT")],
+            &["Cache-Control", "IF-NONE-MATCH", P, UA, "If-Modified-Since", C, M, "Accept"],
+        ),
+        ("GET", &[("RANGE", "bytes=0-1")], &[P, UA, C, M, "Accept", "Range"]),
+        ("GET", &[("CACHE-CONTROL", "no-cache"), ("pragma", "x")], &[P, "CACHE-CONTROL", UA, "pragma", C, M, "Accept"]),
+        ("XHR", &[("X-B", "1"), ("x-b", "2")], &[P, UA, C, M, "X-B", "Accept"]),
+        ("GET", &[("Priority", "u=7"), ("Accept-Language", "xx"), ("Accept", "a/b")], &[P, "Accept-Language", "Accept", C, UA, M, "Priority"]),
+        ("GET", &[("X-B", "1"), ("priority", "u=7"), ("x-a", "2")], &[M, P, UA, C, "x-a", "priority", "X-B", "Accept"]),
+    ];
+    for (method, list, want) in cases {
+        let mut s = sub(&doc, Destination::Empty, RequestMode::Cors, Credentials::SameOrigin);
+        s.headers = pairs(list);
+        if method == "XHR" {
+            s.source = RequestSource::Xhr;
+        }
+        let mut req = FetchRequest::subresource(format!("http://127.0.0.1:{}/raw", raw.port()), s);
+        if method == "POST" {
+            req.method = "POST".into();
+            req.body = Some(b"abc".to_vec());
+        }
+        let text = text(&c.fetch(req).await.unwrap());
+        let lines: Vec<(&str, &str)> = text.split("\r\n").skip(1).filter_map(|l| l.split_once(": ")).collect();
+        let page = |n: &str| list.iter().any(|(m, _)| n.eq_ignore_ascii_case(m));
+        let tail = ["Origin", "Sec-Fetch-Site", "Sec-Fetch-Mode", "Sec-Fetch-Dest", "Referer", "Accept-Encoding", "Accept-Language"];
+        let got: Vec<&str> = lines.iter().skip(2).map(|(n, _)| *n).filter(|n| page(n) || !tail.contains(n)).collect();
+        assert_eq!(got, want, "{list:?}");
+        if list.len() > 1 && list[1].0 == "x-b" {
+            assert!(lines.contains(&("X-B", "1, 2")), "{text}");
+        }
+    }
+}
+
 /// Проверка CORS (Fetch «CORS check»): чужое происхождение без
 /// `Access-Control-Allow-Origin` — сетевая ошибка, `*` — ответ `cors`, но не с
 /// `include`; с `include` — точное происхождение и `Access-Control-Allow-Credentials`.

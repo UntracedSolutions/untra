@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 
 use untra_mcp::{
     Book, CapturePage, Clicked, ConsoleEntry, ConsoleItem, ConsoleLog, ElementState, Evaluated, InputMode, Navigated, NetRecord,
-    NetRequest, NewTab, PageBackend, PageFactory, LocalStorage, PageLink, RequestScope, Requests, Scrolled, ShotOptions, SnapshotTree,
+    NetRequest, NewTab, PageBackend, PageFactory, LocalStorage, PageLink, RequestScope, Requests, Scrolled, Shot, ShotOptions, SnapshotTree,
     SocketFrame, TabInfo, TabJob, TabRequest,
 };
 use untra_page::{NetJournal, StorageNamespace, Url};
@@ -37,6 +37,9 @@ const CRASHED: &str = "the page in this tab crashed (internal error); call navig
 /// срока — прочим вкладкам.
 const BUSY_WAIT: Duration = Duration::from_secs(5);
 
+/// Наименьшее ожидание ответа вкладки о постоянном скрипте, когда общий срок потратили молчащие до неё.
+const PROBE_MIN: Duration = Duration::from_millis(100);
+
 /// Потолок брошенных страниц, чьи потоки ещё не кончились (каждая держит память), для запуска новой.
 const MAX_ABANDONED: usize = 2;
 
@@ -57,10 +60,30 @@ type Job = Box<dyn FnOnce(&mut dyn PageBackend) -> bool + Send>;
 /// Страница вкладки; окно `--show` — своё у каждой вкладки.
 pub(crate) type TabFactory = Box<dyn Fn(Option<Sight>) -> Box<dyn PageBackend> + Send + Sync>;
 
-/// Сбор сессии, общий для всех её вкладок.
+/// Постоянные скрипты сессии по порядку постановки.
+#[derive(Default)]
+struct InitScripts {
+    list: Vec<InitScript>,
+    /// Последний выданный номер.
+    last: u64,
+    /// Сколько раз список менялся.
+    changes: u64,
+    /// Отказы страниц: вкладка, номер скрипта, причина. Вкладка пробует снова перед каждым заданием.
+    refused: Vec<(u32, u64, String)>,
+}
+
+#[derive(Clone)]
+struct InitScript {
+    id: u64,
+    source: Arc<str>,
+    isolated: bool,
+}
+
+/// Сбор и постоянные скрипты сессии, общие для всех её вкладок.
 #[derive(Clone, Default)]
 struct Capture {
     book: Arc<Mutex<Book>>,
+    scripts: Arc<Mutex<InitScripts>>,
     /// `None` — страницы сбора не ведут (`--engine process`).
     journal: Option<NetJournal>,
 }
@@ -70,19 +93,77 @@ impl Capture {
         self.book.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    fn scripts(&self) -> std::sync::MutexGuard<'_, InitScripts> {
+        self.scripts.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Скрипт `id` вон из списка; `false` — такого нет.
+    fn drop_script(&self, id: u64) -> bool {
+        let mut s = self.scripts();
+        let gone = s.list.extract_if(.., |x| x.id == id).count();
+        s.changes += gone as u64;
+        gone > 0
+    }
+
     fn journal(&self, what: &str) -> Result<&NetJournal, String> {
         self.journal.as_ref().ok_or_else(|| format!("{what} {}", untra_mcp::NO_CAPTURE))
     }
 }
 
-/// Сбор на потоке вкладки: перед каждым заданием страница отдаёт консоль в книгу.
+/// Общее сессии на потоке вкладки: перед каждым заданием страница отдаёт консоль в книгу и получает постоянные скрипты.
 struct Side {
     tab: u32,
     capture: Capture,
+    /// Поставленные странице скрипты: номер сессии и номер у страницы.
+    placed: Vec<(u64, u64)>,
+    /// [`InitScripts::changes`], до которого `placed` верен.
+    changes: u64,
 }
 
 impl Side {
-    fn sync(&self, page: &mut dyn PageBackend) {
+    fn new(tab: u32, capture: Capture) -> Side {
+        Side { tab, capture, placed: Vec::new(), changes: 0 }
+    }
+
+    fn sync(&mut self, page: &mut dyn PageBackend) {
+        self.read_console(page);
+        self.place_scripts(page);
+    }
+
+    /// Отказ по одному скрипту остальных не держит: он записан в [`InitScripts::refused`], следующее задание повторит.
+    fn place_scripts(&mut self, page: &mut dyn PageBackend) {
+        let (changes, list) = {
+            let s = self.capture.scripts();
+            if s.changes == self.changes {
+                return;
+            }
+            (s.changes, s.list.clone())
+        };
+        let mut refused = Vec::new();
+        self.placed.retain(|&(id, own)| {
+            if list.iter().any(|s| s.id == id) {
+                return true;
+            }
+            page.remove_init_script(own).map_err(|e| refused.push((self.tab, id, e))).is_err()
+        });
+        for s in list {
+            if self.placed.iter().any(|(id, _)| *id == s.id) {
+                continue;
+            }
+            match page.add_init_script(&s.source, s.isolated) {
+                Ok(own) => self.placed.push((s.id, own)),
+                Err(e) => refused.push((self.tab, s.id, e)),
+            }
+        }
+        if refused.is_empty() {
+            self.changes = changes;
+        }
+        let mut s = self.capture.scripts();
+        s.refused.retain(|(tab, ..)| *tab != self.tab);
+        s.refused.append(&mut refused);
+    }
+
+    fn read_console(&self, page: &mut dyn PageBackend) {
         if self.capture.journal.is_none() {
             return;
         }
@@ -117,7 +198,7 @@ impl Ended {
 }
 
 impl Worker {
-    fn spawn(factory: Arc<TabFactory>, sight: Option<Sight>, side: Side) -> Result<Worker, String> {
+    fn spawn(factory: Arc<TabFactory>, sight: Option<Sight>, mut side: Side) -> Result<Worker, String> {
         let (tx, rx) = mpsc::channel::<Job>();
         if let Some(s) = &sight {
             let tx = tx.clone();
@@ -350,7 +431,7 @@ impl Tabs {
                 ));
             }
             let sight = self.tabs[i].shown.as_ref().map(crate::show::Tab::sight);
-            let side = Side { tab: self.tabs[i].id, capture: self.capture.clone() };
+            let side = Side::new(self.tabs[i].id, self.capture.clone());
             self.tabs[i].worker = Some(Worker::spawn(self.factory.clone(), sight, side)?);
         }
         let left = [self.left(), limit].into_iter().flatten().min();
@@ -413,6 +494,30 @@ impl Tabs {
         let i = self.active;
         self.touch(i);
         self.run(i, f)
+    }
+
+    /// Пустое задание каждой живой вкладке: общее сессии ([`Side::sync`]) доходит и до фоновой, которая переходит сама.
+    /// Занятая долгим вызовом получит его после.
+    fn wake_all(&self) {
+        for w in self.tabs.iter().filter_map(|t| t.worker.as_ref()) {
+            let _ = w.tx.send(Box::new(|_| true));
+        }
+    }
+
+    /// Приняла ли текущая вкладка перемену скрипта `id`: отказ страницы или её падение. Вкладка без страницы и занятая
+    /// сверят список перед своим следующим заданием, их не ждём.
+    fn script_settled(&mut self, id: u64) -> Result<(), String> {
+        let i = self.active;
+        if self.tabs.get(i).is_none_or(|t| t.worker.is_none()) || self.busy(i, Duration::ZERO) {
+            return Ok(());
+        }
+        let done = self.run_within(i, Some(BUSY_WAIT), |_| ());
+        let t = &self.tabs[i];
+        if t.worker.is_none() {
+            return done;
+        }
+        let s = self.capture.scripts();
+        s.refused.iter().find(|r| (r.0, r.1) == (t.id, id)).map_or(Ok(()), |r| Err(r.2.clone()))
     }
 
     /// Команда клиента вкладке `i`: окно `--show` показывает её.
@@ -558,6 +663,72 @@ impl CapturePage for Tabs {
         self.on_active(move |p| p.evaluate_isolated(&e, await_promise))?
     }
 
+    fn read_page(&mut self, expression: &str) -> Result<Evaluated, String> {
+        let e = expression.to_string();
+        self.on_active(move |p| p.read_page(&e))?
+    }
+
+    fn add_init_script(&mut self, source: &str, isolated: bool) -> Result<u64, String> {
+        let id = {
+            let mut s = self.capture.scripts();
+            s.last += 1;
+            s.changes += 1;
+            let id = s.last;
+            s.list.push(InitScript { id, source: source.into(), isolated });
+            id
+        };
+        self.wake_all();
+        if let Err(e) = self.script_settled(id) {
+            // Номера агент не получил: скрипт не остаётся нигде.
+            self.capture.drop_script(id);
+            self.wake_all();
+            return Err(format!("the persistent script was not set: {e}"));
+        }
+        Ok(id)
+    }
+
+    fn remove_init_script(&mut self, id: u64) -> Result<bool, String> {
+        if !self.capture.drop_script(id) {
+            return Ok(false);
+        }
+        self.wake_all();
+        match self.script_settled(id) {
+            // Страница упала — снимать не с чего: новая получит список уже без скрипта.
+            Err(e) if self.tabs[self.active].worker.is_some() => {
+                Err(format!("persistent script #{id} is off the list, but this tab did not drop it (tried again before its next call): {e}"))
+            }
+            _ => Ok(true),
+        }
+    }
+
+    fn script_unconfirmed(&mut self, id: u64) -> Vec<(u32, String)> {
+        // Половина остатка срока: ответ должен успеть до него.
+        let end = Instant::now() + self.left().map_or(BUSY_WAIT, |l| BUSY_WAIT.min(l / 2));
+        // Скрипта в списке нет — это снятие.
+        let removed = !self.capture.scripts().list.iter().any(|s| s.id == id);
+        let mut out = Vec::new();
+        for i in 0..self.tabs.len() {
+            let tab = self.tabs[i].id;
+            let state = if self.tabs[i].worker.is_none() {
+                "no page".into()
+            } else if self.busy(i, Duration::ZERO) {
+                "busy".into()
+            } else if self.run_within(i, Some(end.saturating_duration_since(Instant::now()).max(PROBE_MIN)), |_| ()).is_err() {
+                if self.tabs[i].worker.is_none() { "crashed".into() } else { "no answer".into() }
+            } else {
+                let s = self.capture.scripts();
+                let Some(r) = s.refused.iter().find(|r| (r.0, r.1) == (tab, id)) else { continue };
+                format!("refused: {}", r.2)
+            };
+            // Без страницы (не заводилась или упала) снимать нечего.
+            if removed && self.tabs[i].worker.is_none() {
+                continue;
+            }
+            out.push((tab, state));
+        }
+        out
+    }
+
     fn requests(&mut self, scope: RequestScope) -> Result<Option<Requests>, String> {
         let Some(journal) = self.capture.journal.clone() else { return Ok(None) };
         let of = |list: Vec<Arc<untra_page::NetRecord>>| list.iter().map(|r| net_request(r)).collect();
@@ -589,7 +760,7 @@ impl CapturePage for Tabs {
         Ok((net_request(&r), journal.frames(id, 0).into_iter().map(socket_frame).collect()))
     }
 
-    fn console_items(&mut self, since: Option<u64>) -> Result<Option<Vec<ConsoleItem>>, String> {
+    fn console_items(&mut self, since: Option<u64>) -> Result<Option<(Vec<ConsoleItem>, u64)>, String> {
         if self.capture.journal.is_none() {
             return Ok(None);
         }
@@ -816,7 +987,7 @@ impl PageBackend for Tabs {
         Ok(self.list())
     }
 
-    fn screenshot(&mut self, opts: ShotOptions) -> Result<Vec<u8>, String> {
+    fn screenshot(&mut self, opts: ShotOptions) -> Result<Shot, String> {
         self.on_active(move |p| p.screenshot(opts))?
     }
 
@@ -879,6 +1050,7 @@ mod tests {
         url: Option<String>,
         thread: std::thread::ThreadId,
         asked: u32,
+        scripts: Vec<(u64, String)>,
     }
 
     impl PageBackend for Fake {
@@ -940,7 +1112,7 @@ mod tests {
         wrap(
             Box::new(move || {
                 created.fetch_add(1, Ordering::SeqCst);
-                Box::new(Fake { url: None, thread: std::thread::current().id(), asked: 0 })
+                Box::new(Fake { url: None, thread: std::thread::current().id(), asked: 0, scripts: Vec::new() })
             }),
             on_close,
         )()
@@ -952,6 +1124,52 @@ mod tests {
 
     fn ids(t: &[TabInfo]) -> Vec<(u32, bool)> {
         t.iter().map(|x| (x.id, x.active)).collect()
+    }
+
+    /// Отказ страницы получает агент, прочим скриптам он не мешает; новая страница после упавшей получает весь список.
+    #[test]
+    fn a_refused_script_reaches_the_agent_and_holds_no_other() {
+        let mut t = tabs(Arc::default());
+        let placed = |t: &mut Box<dyn PageBackend>| if let Ok(Evaluated::Json(j)) = t.read_page("") { j } else { String::new() };
+        // Страницы ещё нет — отказать некому.
+        assert_eq!((t.add_init_script("no", false), t.add_init_script("a", false)), (Ok(1), Ok(2)));
+        t.navigate(&u("/a"), Duration::ZERO).unwrap();
+        assert_eq!(placed(&mut t), "a");
+        assert_eq!(t.add_init_script("no", false), Err("the persistent script was not set: refused by the page".into()));
+        assert_eq!(t.remove_init_script(3), Ok(false));
+        assert_eq!((t.add_init_script("stay", false), t.add_init_script("b", false)), (Ok(4), Ok(5)));
+        let e = t.remove_init_script(4).unwrap_err();
+        assert!(e.contains("#4 is off the list") && e.ends_with("kept by the page"), "{e}");
+        assert_eq!(t.remove_init_script(2), Ok(true));
+        assert_eq!(placed(&mut t), "stay b");
+        let e = t.add_init_script("panic", false).unwrap_err();
+        assert!(e.contains("was not set") && e.contains("crashed"), "{e}");
+        assert_eq!(placed(&mut t), "b");
+        // Упала при снятии — скрипта нет, это успех.
+        assert_eq!((t.add_init_script("fall", false), t.remove_init_script(7)), (Ok(7), Ok(true)));
+        assert_eq!(placed(&mut t), "b");
+        assert!(t.navigate(&u("/panic"), Duration::ZERO).unwrap_err().contains("crashed"));
+        t.tab_new(Some(&u("/b")), Duration::ZERO).unwrap();
+        assert_eq!(placed(&mut t), "b");
+    }
+
+    /// Вкладка без страницы и отказавшая фоновая вкладка названы; принявшие — нет.
+    #[test]
+    fn unconfirmed_tabs_are_named() {
+        let mut t = tabs(Arc::default());
+        t.navigate(&u("/a"), Duration::ZERO).unwrap();
+        t.tab_new(None, Duration::ZERO).unwrap();
+        assert_eq!(t.add_init_script("a", false), Ok(1));
+        assert_eq!(t.script_unconfirmed(1), [(1, "no page".to_string())]);
+        assert_eq!(t.add_init_script("no", false), Ok(2));
+        assert_eq!(t.script_unconfirmed(2), [(0, "refused: refused by the page".to_string()), (1, "no page".to_string())]);
+        t.navigate(&u("/b"), Duration::ZERO).unwrap();
+        assert_eq!(t.remove_init_script(2), Ok(true));
+        assert_eq!(t.script_unconfirmed(2), []);
+        // При снятии вкладка без страницы не называется.
+        t.tab_new(None, Duration::ZERO).unwrap();
+        assert_eq!(t.remove_init_script(1), Ok(true));
+        assert_eq!(t.script_unconfirmed(1), []);
     }
 
     #[test]
@@ -984,7 +1202,7 @@ mod tests {
         assert!(t.on_tab(7, Box::new(|_| ())).is_err());
         assert_eq!(ids(&t.tab_list().unwrap()), [(0, false), (1, true)]);
         // Отказ страницы в обходе доходит до сервера как есть: тогда он идёт по своему журналу.
-        assert_eq!(t.traverse(-1, Duration::ZERO).unwrap_err(), Fake { url: None, thread: std::thread::current().id(), asked: 0 }.traverse(-1, Duration::ZERO).unwrap_err());
+        assert_eq!(t.traverse(-1, Duration::ZERO).unwrap_err(), Fake { url: None, thread: std::thread::current().id(), asked: 0, scripts: Vec::new() }.traverse(-1, Duration::ZERO).unwrap_err());
     }
 
     #[test]
@@ -1089,8 +1307,41 @@ mod tests {
         assert!(missing(&empty, 1).starts_with("no request #1"));
     }
 
-    impl CapturePage for Fake {}
-    impl CapturePage for Mute {}
+    /// Скрипт `no` страница не принимает, `stay` не снимает, от `panic` падает, от снятия `fall` — тоже; `read_page` отдаёт поставленные.
+    impl CapturePage for Fake {
+        fn read_page(&mut self, _: &str) -> Result<Evaluated, String> {
+            Ok(Evaluated::Json(self.scripts.iter().map(|s| s.1.as_str()).collect::<Vec<_>>().join(" ")))
+        }
+        fn add_init_script(&mut self, source: &str, _: bool) -> Result<u64, String> {
+            assert_ne!(source, "panic");
+            if source == "no" {
+                return Err("refused by the page".into());
+            }
+            let own = self.scripts.last().map_or(1, |s| s.0 + 1);
+            self.scripts.push((own, source.into()));
+            Ok(own)
+        }
+        fn remove_init_script(&mut self, own: u64) -> Result<bool, String> {
+            if self.scripts.iter().any(|s| s.0 == own && s.1 == "stay") {
+                return Err("kept by the page".into());
+            }
+            assert!(!self.scripts.iter().any(|s| s.0 == own && s.1 == "fall"));
+            self.scripts.retain(|s| s.0 != own);
+            Ok(true)
+        }
+    }
+    /// Скрипт `hold` молчащая страница принимает после затвора.
+    impl CapturePage for Mute {
+        fn add_init_script(&mut self, source: &str, isolated: bool) -> Result<u64, String> {
+            if source == "hold" {
+                self.hold();
+            }
+            self.page.add_init_script(source, isolated)
+        }
+        fn remove_init_script(&mut self, own: u64) -> Result<bool, String> {
+            self.page.remove_init_script(own)
+        }
+    }
 
     /// Страница, чей щелчок 1 молчит, пока тест не отпустит затвор, и просит вкладку `/pop`; `/hold` так же не открывается.
     struct Mute {
@@ -1146,7 +1397,7 @@ mod tests {
     fn mute() -> (Box<dyn PageBackend>, mpsc::Sender<()>) {
         let (go, gate) = mpsc::channel();
         let gate = Arc::new(std::sync::Mutex::new(gate));
-        let make = move || Mute { page: Fake { url: None, thread: std::thread::current().id(), asked: 0 }, gate: gate.clone() };
+        let make = move || Mute { page: Fake { url: None, thread: std::thread::current().id(), asked: 0, scripts: Vec::new() }, gate: gate.clone() };
         let mut t = wrap(Box::new(move || Box::new(make())), OnClose::default())();
         assert!(t.set_deadline(Duration::from_secs(20)));
         t.navigate(&u("/a"), Duration::ZERO).unwrap();
@@ -1156,6 +1407,25 @@ mod tests {
     /// Вызов со своим сроком, как у сервера.
     const SHORT: Duration = Duration::from_millis(300);
     const LONG: Duration = Duration::from_secs(20);
+
+    /// Молчащая, занятая и упавшая фоновые вкладки названы; занятая названа и при снятии.
+    #[test]
+    fn silent_busy_and_crashed_tabs_are_named() {
+        let named = |list: &[(u32, &str)]| list.iter().map(|(tab, state)| (*tab, state.to_string())).collect::<Vec<_>>();
+        let (mut t, _go) = mute();
+        t.tab_new(None, Duration::ZERO).unwrap();
+        t.set_deadline(SHORT);
+        assert_eq!(t.add_init_script("hold", false), Ok(1));
+        assert_eq!(t.script_unconfirmed(1), named(&[(0, "no answer"), (1, "no page")]));
+        assert_eq!(t.script_unconfirmed(1), named(&[(0, "busy"), (1, "no page")]));
+        assert_eq!(t.remove_init_script(1), Ok(true));
+        assert_eq!(t.script_unconfirmed(1), named(&[(0, "busy")]));
+
+        let (mut t, _go) = mute();
+        t.tab_new(None, Duration::ZERO).unwrap();
+        assert_eq!(t.add_init_script("panic", false), Ok(1));
+        assert_eq!(t.script_unconfirmed(1), named(&[(0, "crashed"), (1, "no page")]));
+    }
 
     #[test]
     fn a_silent_tab_does_not_hold_the_others() {
@@ -1327,7 +1597,7 @@ mod tests {
         let hub = Hub::new();
         let tab = hub.register();
         let watch = tab.sight().watch;
-        let w = Worker::spawn(Arc::new(factory), Some(tab.sight()), Side { tab: 0, capture: Capture::default() }).unwrap();
+        let w = Worker::spawn(Arc::new(factory), Some(tab.sight()), Side::new(0, Capture::default())).unwrap();
         let (go, gate) = mpsc::channel::<()>();
         let (seen, early) = mpsc::channel();
         let (theirs, opened) = (watch.clone(), seen.clone());

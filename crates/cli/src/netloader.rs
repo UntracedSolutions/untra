@@ -848,7 +848,10 @@ impl untra_net::Observer for Journal {
         self.0.hop(method, url, has_body);
     }
 
-    fn sent(&self, headers: Vec<(String, String)>) {
+    fn sent(&self, mut headers: Vec<(String, String)>, own_auth: bool) {
+        if own_auth {
+            untra_net::hide_authorization(&mut headers);
+        }
         self.0.sent(headers);
     }
 

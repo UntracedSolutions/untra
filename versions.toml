@@ -63,7 +63,7 @@ target_profile = "chrome157"
 revision = "5b83e5d1abf0ae0033ae52ab579d906b67633b2c"
 source = "third_party/boringssl"
 
-# Инструменты на томе (ADR 011): /Volumes/Untra/tools/, архивы — рядом с каталогами Chrome или в tools/dl/.
+# Инструменты на томе разработки (ADR 011): каталог tools/, архивы — рядом с каталогами Chrome или в tools/dl/.
 [tools.chrome_for_testing]
 version = "157.0.8103.78"
 dir = "/Volumes/Untra/tools/chrome/157.0.8103.78"   # chrome-mac-arm64/, chrome-linux64/

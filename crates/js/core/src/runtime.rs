@@ -82,7 +82,8 @@ pub fn init(opts: InitOptions) {
 /// `"GMT+05:00"`. Состояние ICU общее на процесс: вызов — после [`init`] и до
 /// создания `Runtime`, чьи страницы его увидят (кэш поясов изолята строится при
 /// первом обращении). Ошибка — V8 не запущен, тег пуст или пояс ICU не знает
-/// (прежний пояс остаётся).
+/// (прежний пояс остаётся). Поток, вошедший в [`crate::TimeZoneGroup`], видит пояс
+/// группы, а не этот.
 pub fn set_intl_defaults(locale: &str, time_zone: &str) -> Result<(), String> {
     if PLATFORM.get().is_none() {
         return Err("untra_js::init was not called".into());
@@ -90,9 +91,7 @@ pub fn set_intl_defaults(locale: &str, time_zone: &str) -> Result<(), String> {
     if locale.is_empty() || locale.contains('\0') {
         return Err(format!("ICU locale {locale:?}: empty or contains NUL"));
     }
-    if !v8::icu::set_default_time_zone(time_zone) {
-        return Err(format!("time zone {time_zone:?} is unknown to ICU"));
-    }
+    crate::time_zone::set_shared(time_zone)?;
     v8::icu::set_default_locale(locale);
     Ok(())
 }
@@ -285,6 +284,7 @@ impl Runtime {
         if self.isolate.remove_slot::<Registry>().is_some_and(|r| r.console_sink.is_some()) {
             crate::console_sink::detach(&self.isolate);
         }
+        crate::time_zone::leave_thread();
         roots::install(std::ptr::null());
         // SAFETY: поле больше не используется; куча ещё жива.
         unsafe { ManuallyDrop::drop(&mut self.roots) };

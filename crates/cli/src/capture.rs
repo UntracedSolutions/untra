@@ -29,11 +29,11 @@ pub(crate) fn console_items<'a>(messages: &'a [ConsoleMessage], thrown: &'a [Log
     let mut out = Vec::new();
     for m in messages {
         while let Some(t) = thrown.next_if(|t| t.after < m.seq) {
-            out.push((None, exception_json(t)));
+            out.push((None, thrown_json(t)));
         }
         out.push((Some(m), message_json(m)));
     }
-    out.extend(thrown.map(|t| (None, exception_json(t))));
+    out.extend(thrown.map(|t| (None, thrown_json(t))));
     out
 }
 
@@ -66,6 +66,16 @@ fn exception_json(t: &LoggedException) -> Value {
         "column": column + 1,
         "stack": stack_json(&t.stack),
     })
+}
+
+/// [`exception_json`]; у отклонения без кадров (`Promise.reject(1)` из скрипта без стека) места нет вовсе, и оно `null`, а не
+/// строка 1 пустого адреса.
+fn thrown_json(t: &LoggedException) -> Value {
+    let mut v = exception_json(t);
+    if t.rejection && t.stack.is_empty() && t.url.is_empty() {
+        (v["url"], v["line"], v["column"]) = (Value::Null, Value::Null, Value::Null);
+    }
+    v
 }
 
 /// Почему тела загрузки (`Content-Disposition: attachment`) нет: загрузки не разрешены, и загрузчик его не читал. Журнал пишет такой
@@ -111,6 +121,7 @@ mod tests {
             stack: Vec::new(),
             after,
             order,
+            nth: order,
         };
         let out = console_items(&[message(1, "one", None), message(2, "console.groupEnd", Some("endGroup")), message(3, "two", None)], &[thrown(1, 1, "Uncaught"), thrown(3, 2, "Uncaught (in promise)")]).into_iter().map(|i| i.1).collect::<Vec<_>>();
         let seen: Vec<_> = out.iter().map(|v| (v["type"].as_str().unwrap(), v["text"].as_str().unwrap())).collect();
@@ -124,5 +135,12 @@ mod tests {
         assert_eq!(place(LoggedException { stack: vec![own], ..thrown(1, 1, "Uncaught") }), (json!("http://h/b.js"), json!(2), json!(5)), "верхний кадр");
         assert_eq!(place(LoggedException { stack: vec![at.clone()], ..thrown(1, 1, "Uncaught") }), (json!("http://h/b.js"), json!(7), json!(1)), "кадр чужого скрипта");
         assert_eq!(place(LoggedException { stack: vec![at.clone()], url: String::new(), line: 0, ..thrown(1, 1, "Uncaught (in promise)") }), (json!("http://h/a.js"), json!(2), json!(5)), "отклонение");
+
+        // Без кадров места нет только у отклонения: безымянный скрипт с известной строкой её сохраняет.
+        let bare = |text: &str, line| console_items(&[], &[LoggedException { url: String::new(), line, ..thrown(1, 1, text) }]).remove(0).1;
+        let v = bare("Uncaught (in promise) 1", 0);
+        assert_eq!((&v["url"], &v["line"], &v["column"], &v["stack"]), (&Value::Null, &Value::Null, &Value::Null, &json!([])));
+        let v = bare("Uncaught 1", 6);
+        assert_eq!((&v["url"], &v["line"], &v["column"]), (&json!(""), &json!(7), &json!(1)));
     }
 }

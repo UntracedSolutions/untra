@@ -1,7 +1,7 @@
 //! `untra_cdp::Backend` поверх `FullPage` (`untra cdp`): цель — страница на своём потоке (изолят V8 не `Send`),
 //! команды идут ей по каналу. Домены: `Page` (navigate, getFrameTree, enable), `Runtime` (evaluate в мире
 //! страницы или изолированного мира — только по команде клиента, enable), `Network`/`Log` (enable), изолированные
-//! миры и init-скрипты нового документа. Прочего `Emulation.*` (кроме метрик, медиа, касаний, фокуса) нет: честная ошибка (`-32000`), не молчаливый ответ.
+//! миры и init-скрипты нового документа. Прочего `Emulation.*` (кроме метрик, медиа, касаний, фокуса, пояса) нет: честная ошибка (`-32000`), не молчаливый ответ.
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
@@ -40,6 +40,8 @@ pub(crate) mod cdpax;
 mod cdpdom;
 #[path = "cdpmisc.rs"]
 mod cdpmisc;
+#[path = "cdptitle.rs"]
+mod cdptitle;
 #[path = "cdptouch.rs"]
 pub mod cdptouch;
 #[path = "cdpdialog.rs"]
@@ -278,6 +280,12 @@ struct Starting {
     interrupted: Arc<AtomicBool>,
 }
 
+/// Первая загрузка окна, открытого страницей.
+struct Opening {
+    url: String,
+    nav: ClientNav,
+}
+
 struct Entry {
     /// Место в окне `--show`: снимается вместе с целью.
     shown: Option<crate::show::Tab>,
@@ -289,6 +297,10 @@ struct Entry {
     /// событиям кадров, поэтому читается без страницы ([`CdpBackend::cookie_urls`]).
     frames: BTreeMap<u64, (u64, String)>,
     title: String,
+    /// Окно открыто страницей, и документа в нём ещё не было: адреса у цели нет.
+    uncommitted: bool,
+    /// Ждёт рассылки цели: открыватель загрузку окна не ждёт. Любая навигация окна её отменяет.
+    opening: Option<Opening>,
     /// Номер текущего документа (его `loaderId`) или документа идущей навигации.
     loaders: u64,
     /// Последний выданный номер: навигация, оставившая документ прежним, свой номер занимает.
@@ -482,7 +494,7 @@ impl Entry {
 
     fn info(&self, id: &str) -> TargetInfo {
         let (opener_id, can_access_opener) = self.opener.clone().map_or((None, false), |(o, c)| (Some(o), c));
-        TargetInfo { id: id.into(), kind: "page".into(), title: self.title.clone(), url: self.url.clone(), opener_id, can_access_opener, browser_context_id: self.context.clone() }
+        TargetInfo { id: id.into(), kind: "page".into(), title: self.title.clone(), url: if self.uncommitted { String::new() } else { self.url.clone() }, opener_id, can_access_opener, browser_context_id: self.context.clone() }
     }
 
     /// Запись истории после фиксации навигации: первая навигация заменяет начальный `about:blank`, переход на
@@ -696,7 +708,15 @@ impl CdpBackend {
 
     /// Событие шины: если это очередное ожидаемое событие `after` цели — снять его.
     fn observe(&self, ev: &TargetEvent) {
-        let TargetEvent::Page { target, method, params } = ev else { return };
+        let changed;
+        let (target, method, params) = match ev {
+            TargetEvent::Page { target, method, params } => (target, method, params),
+            TargetEvent::Changed(t, _) => {
+                changed = t.changed();
+                (&t.id, &changed.0, &changed.1)
+            }
+            _ => return,
+        };
         let mut s = self.lock();
         let Some(e) = s.pages.get_mut(target) else { return };
         if e.owed.front().is_some_and(|(m, p)| m == method && p == params) {
@@ -756,8 +776,10 @@ impl CdpBackend {
             // Страница в процессе движка: её журналы — только заданием её потока (долг, SPEC).
             let _g = gate.lock().unwrap_or_else(|e| e.into_inner());
             self.wait_owed(target);
-            self.follow_name(target);
-            self.after_script(target);
+            if self.load_window(target) {
+                self.follow_name(target);
+                self.after_script(target);
+            }
             return;
         }
         self.net_background(target, true);
@@ -769,6 +791,9 @@ impl CdpBackend {
         };
         link.deferred.store(false, SeqCst);
         self.wait_owed(target);
+        if !self.load_window(target) {
+            return;
+        }
         self.follow_name(target);
         // Поток страницы не начнёт отрезок цикла, пока рассылка держит `hold`; начатый шаг виден по `busy`.
         link.hold.store(true, SeqCst);
@@ -963,7 +988,7 @@ impl CdpBackend {
         for (tid, e) in gone_targets {
             e.close();
             if let Some(h) = self.hub.get() {
-                h.publish(None, TargetEvent::Destroyed(tid));
+                h.close_target(e.info(&tid));
             }
         }
         #[cfg(unix)]
@@ -1190,7 +1215,7 @@ impl CdpBackend {
 
     fn emit(&self, target: &str, method: &str, params: Value) {
         if let Some(h) = self.hub.get() {
-            h.publish(None, TargetEvent::Page { target: target.into(), method: method.into(), params });
+            h.page(target, method.into(), params);
         }
     }
 
@@ -1339,7 +1364,7 @@ impl CdpBackend {
     /// добавление, замена текущей записи или переход к другой. Тип в событии: фрагмент — `fragment`
     /// (меняется только фрагмент при добавлении или обходе), иначе `historyApi`.
     fn sync_document(&self, target: &str, (now, (urls, idx)): (String, (Vec<String>, usize))) {
-        let kind = {
+        let (kind, (changed, info)) = {
             let mut s = self.lock();
             let Some(e) = s.pages.get_mut(target) else { return };
             if (e.url == now && e.dom == (urls.clone(), idx)) || e.url.is_empty() {
@@ -1351,8 +1376,9 @@ impl CdpBackend {
             let kind = if fragment_only && !replaced { "fragment" } else { "historyApi" };
             e.apply_dom(urls, idx);
             e.url = now.clone();
-            kind
+            (kind, e.info(target).changed())
         };
+        self.emit(target, &changed, info);
         self.emit(target, "Page.navigatedWithinDocument", json!({"frameId": target, "url": now, "navigationType": kind}));
     }
 
@@ -1801,7 +1827,7 @@ impl CdpBackend {
         }
     }
 
-    /// Исполняет один запрос страницы; `true` — документ вкладки заменён (могли появиться новые запросы).
+    /// Исполняет один запрос страницы; `true` — документ вкладки заменён или открыто окно (могли остаться новые запросы).
     fn client_navigation(&self, target: &str, req: RequestedNavigation) -> bool {
         let url = req.url.to_string();
         self.emit(
@@ -1811,7 +1837,7 @@ impl CdpBackend {
         );
         if req.disposition != NavigationDisposition::CurrentTab {
             self.open_popup(target, &url, &req);
-            return false;
+            return true;
         }
         self.replace_document(target, req)
     }
@@ -1869,7 +1895,7 @@ impl CdpBackend {
             let me = self.me.clone();
             let t = id.clone();
             cache.fetch.bind(&id, Box::new(move || me.upgrade().and_then(|b| b.fetch_net_ids(&t))));
-            s.pages.insert(id.clone(), Entry { shown, seq, host, url: "about:blank".into(), frames: BTreeMap::new(), title: String::new(), loaders: 0, issued: 0, left: 0, left_requested: false, unrequested: Some("about:blank".into()), history: vec![HistEntry { id: 1, url: "about:blank".into(), ..HistEntry::default() }], current: 0, entry_ids: 1, doc_start: 0, dom: (vec!["about:blank".into()], 0), page_enabled: false, net: NetCursor::default(), watch: None, staged: None, net_quiet: false, navigating: false, net_order: Arc::new(Mutex::new(())), link: link.clone(), turns: Arc::default(), enabled: BTreeMap::new(), buttons: 0, touched: Default::default(), nav_initiator: None, nav_post: None, opener: None, context, cache, gate: gate.clone(), loading: false, owed: VecDeque::new(), owed_session: String::new(), owed_loss: 0, life: Vec::new(), name_retry: None, name_probe: None, interrupted: Arc::default(), starting: Vec::new(), running: None, interrupted_now: false, name_note: None });
+            s.pages.insert(id.clone(), Entry { shown, seq, host, url: "about:blank".into(), frames: BTreeMap::new(), title: String::new(), uncommitted: !by_client, opening: None, loaders: 0, issued: 0, left: 0, left_requested: false, unrequested: Some("about:blank".into()), history: vec![HistEntry { id: 1, url: "about:blank".into(), ..HistEntry::default() }], current: 0, entry_ids: 1, doc_start: 0, dom: (vec!["about:blank".into()], 0), page_enabled: false, net: NetCursor::default(), watch: None, staged: None, net_quiet: false, navigating: false, net_order: Arc::new(Mutex::new(())), link: link.clone(), turns: Arc::default(), enabled: BTreeMap::new(), buttons: 0, touched: Default::default(), nav_initiator: None, nav_post: None, opener: None, context, cache, gate: gate.clone(), loading: false, owed: VecDeque::new(), owed_session: String::new(), owed_loss: 0, life: Vec::new(), name_retry: None, name_probe: None, interrupted: Arc::default(), starting: Vec::new(), running: None, interrupted_now: false, name_note: None });
             let _ = link.target.set(id.clone());
             id
         };
@@ -1879,11 +1905,7 @@ impl CdpBackend {
             let r = self.navigate(&id, url).map_err(|e| e.message)?;
             if let Some(err) = r.get("errorText").and_then(Value::as_str) {
                 // Цель уже видна в `targets()`: к ней могли присоединиться.
-                if self.close_page(&id)
-                    && let Some(h) = self.hub.get()
-                {
-                    h.publish(None, TargetEvent::Destroyed(id));
-                }
+                self.discard(&id);
                 return Err(err.to_string());
             }
         }
@@ -1892,6 +1914,16 @@ impl CdpBackend {
         let s = self.lock();
         let e = s.pages.get(&id).ok_or("No target with given id found")?;
         Ok(e.info(&id))
+    }
+
+    /// Закрывает цель сам бэкенд, без команды клиента.
+    fn discard(&self, id: &str) {
+        let info = self.lock().pages.get(id).map(|e| e.info(id));
+        if self.close_page(id)
+            && let (Some(h), Some(info)) = (self.hub.get(), info)
+        {
+            h.close_target(info);
+        }
     }
 
     /// `target=_blank`, `window.open`: новая цель-вкладка с адресом и `openerId`. Долг: `window.opener` в странице
@@ -1909,16 +1941,35 @@ impl CdpBackend {
             h.publish(None, TargetEvent::Created(info.clone()));
         }
         // Инициатор — открывший документ (`Referer`, `Sec-Fetch-Site`), активация — жест страницы.
-        let Some((gate, link)) = self.lock().pages.get(&info.id).map(|e| (e.gate.clone(), e.link.clone())) else { return };
-        let g = gate.lock().unwrap_or_else(|e| e.into_inner());
-        if let Ok(r) = self.load_document_as(&info.id, url, None, Some(client_nav(req.clone()))) {
-            for (m, p) in r.1 {
-                self.emit(&info.id, &m, p);
-            }
+        let Some((gate, link)) = self.lock().pages.get_mut(&info.id).map(|e| {
+            e.opening = Some(Opening { url: url.into(), nav: client_nav(req.clone()) });
+            (e.gate.clone(), e.link.clone())
+        }) else { return };
+        // Пустому окну ждать нечего: оно готово до ответа открывателю.
+        if !url.starts_with("about:") {
+            return link.wake();
         }
-        self.adopt_net_of(&info.id);
+        let g = gate.lock().unwrap_or_else(|e| e.into_inner());
+        self.load_window(&info.id);
         drop(g);
         link.released();
+    }
+
+    /// Первая загрузка окна, открытого страницей, если она ещё впереди (замок цели — у вызвавшего). `false` — окна больше
+    /// нет: вместо документа пришёл файл, и такое окно браузер закрывает сам.
+    fn load_window(&self, target: &str) -> bool {
+        let Some(o) = self.lock().pages.get_mut(target).and_then(|e| e.opening.take()) else { return true };
+        if let Ok((reply, after)) = self.load_document_as(target, &o.url, None, Some(o.nav)) {
+            for (m, p) in after {
+                self.emit(target, &m, p);
+            }
+            if reply["isDownload"] == true {
+                self.discard(target);
+                return false;
+            }
+        }
+        self.adopt_net_of(target);
+        true
     }
 
     fn context_event(target: &str, c: &Ctx) -> Value {
@@ -2110,7 +2161,7 @@ impl CdpBackend {
             let _o = order.lock().unwrap_or_else(|e| e.into_inner());
             let mut s = self.lock();
             let e = s.pages.get_mut(target).ok_or_else(gone)?;
-            e.staged = None;
+            (e.staged, e.opening) = (None, None);
             e.navigating = true;
             prior = PriorDocument {
                 loaders: e.loaders,
@@ -2240,16 +2291,20 @@ impl CdpBackend {
                 return Ok((json!({"frameId": target, "loaderId": loader_id, "errorText": text, "isDownload": false}), after));
             }
         };
-        {
+        let (changed, info) = {
             let mut s = self.lock();
             let e = s.pages.get_mut(target).ok_or_else(gone)?;
-            e.url = nav.url.clone();
+            (e.url, e.uncommitted) = (nav.url.clone(), false);
             e.frames = committed.frames.iter().map(|f| (f.id, (f.parent, f.url.clone()))).collect();
             e.title = nav.title.clone();
             // Запись хранит метод фиксации, а не запроса: `POST`, переведённый редиректом в `GET`, даёт запись `GET`
             // без тела (`navigation_request.cc:4029`, `navigation_controller_impl.cc:2489`, `:4954`). Метод
             // считается по статусам редиректов цепочки (`Page::redirect_statuses`), не по смене адреса.
             let entry_url = crate::fullpage::history_url(&nav.url).to_string();
+            // Заголовок цели при фиксации: перезагрузка и переход по истории оставляют заголовок записи, у новой записи своего
+            // ещё нет — его заменяет адрес (`NavigationEntryImpl::GetTitleForDisplay`).
+            let kept = traverse.filter(|_| reloading || client.is_none()).and_then(|i| e.history.get(i)).map(|h| h.title.clone()).filter(|t| !t.is_empty());
+            let title = kept.unwrap_or_else(|| cdptitle::display_title(&nav.url));
             let post_meta = sent.filter(|_| method_after(&statuses) == "POST").map(|(p, i, _)| (p, i));
             match traverse {
                 // Перезагрузка и переход по истории: запись остаётся, у неё новые адрес, заголовок и метод фиксации.
@@ -2273,7 +2328,8 @@ impl CdpBackend {
             e.net.adopt(&loader_id);
             // Журнал нового документа (создан загрузкой на потоке страницы до её возврата) — пока только команде.
             e.staged = e.link.fresh.lock().unwrap_or_else(|e| e.into_inner()).take();
-        }
+            untra_cdp::TargetInfo { title, ..e.info(target) }.changed()
+        };
         // Запрос и ответ документа — до ответа и до `frameNavigated`: Playwright сопоставляет фиксацию с запросом по
         // `loaderId`. Ответ на `Page.navigate` Chrome шлёт, когда браузер передаёт навигацию на фиксацию
         // (`FrameTreeNode::TransferNavigationRequestOwnership` → `PageHandler::NavigationReset`); всё, что шлёт
@@ -2286,6 +2342,7 @@ impl CdpBackend {
         )];
         let frame = Self::main_frame_json(target, &loader_id, &nav.url);
         after.push(("Page.frameNavigated".to_string(), json!({"frame": frame, "type": "Navigation"})));
+        after.push((changed, info));
         after.extend(self.document_frames(target, &committed));
         let net = {
             let order = self.net_order(target).ok_or_else(gone)?;
@@ -3665,7 +3722,6 @@ impl Backend for CdpBackend {
             "Network.deleteCookies" => cdpctx::delete(self.jar_of(target)?.client().cookies(), p)?,
             "Network.clearBrowserCookies" => self.jar_of(target)?.client().cookies().clear(),
             "Emulation.setLocaleOverride" => cdpctx::check_locale(&self.profile, p)?,
-            "Emulation.setTimezoneOverride" => cdpctx::check_timezone(&self.profile, p)?,
             "Emulation.setGeolocationOverride" => cdpctx::check_geolocation(p)?,
             m if m.starts_with("Emulation.") => return Err(unsupported(m)),
             m => return Err(CdpError::not_found(m)),

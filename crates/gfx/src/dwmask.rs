@@ -37,7 +37,7 @@
 //! `SkGlyph.h`:69, 184-205), таблица (`SkTMaskGamma_build_correcting_lut`) и яркость краски
 //! (`SkPaintPriv::ComputeLuminanceColor`, `SkScalerContext::PreprocessRec`, :77-87).
 //! Растеризацию DirectWrite исходников нет: выборки восстановлены по пикселям Chrome Windows
-//! (`DW_*` ниже, вывод — в отчёте задачи g/dw-glyph-mask).
+//! (`DW_*` ниже).
 
 use std::collections::HashMap;
 use std::rc::Rc;

@@ -447,7 +447,23 @@ pub fn put_gpu(p: &mut Value, v: &Value) {
 
     put(p, "gpu.webgl", webgl_context(at(v, "webgl")));
     put(p, "gpu.webgl2", webgl_context(at(v, "webgl2")));
+    if at(p, "gpu.webgl2").is_some_and(Value::is_object) {
+        put(p, WEBGL2_SAMPLES, internalformat_samples(v));
+    }
     put(p, "gpu.webgpu", webgpu(v));
+}
+
+/// Списки `SAMPLES` форматов WebGL 2: в `values.json` их нет, снимаются отдельно (`catalog/webgl2-samples.json`).
+const WEBGL2_SAMPLES: &str = "gpu.webgl2.internalformat_samples";
+
+/// Списки той же карты и той же версии Chrome, что в снимке `v`; у другой карты они свои, поэтому `None`.
+fn internalformat_samples(v: &Value) -> Option<Value> {
+    let renderer = at(v, "webgl2.unmasked.renderer")?;
+    let chrome = at(v, "navigator.userAgentData.highEntropy.uaFullVersion.uaFullVersion")?;
+    // Файл вшит в крейт; разбор проверяет тест `internalformat_samples_are_those_of_the_capture`.
+    let file: Value = serde_json::from_str(include_str!("../catalog/webgl2-samples.json")).expect("catalog/webgl2-samples.json");
+    let captures = file.get("captures")?.as_array()?;
+    captures.iter().find(|c| c.get("renderer") == Some(renderer) && c.get("chrome") == Some(chrome))?.get("samples").cloned()
 }
 
 fn derive_from_ref(r: &RefData) -> Result<Value, String> {
@@ -1126,7 +1142,7 @@ pub fn build(r: &RefData, fill: Option<&Value>) -> Result<Built, String> {
         .iter()
         .copied()
         .chain(WINDOWS_RASTER_RULE)
-        .chain([WINDOWS_DESKTOP_BATTERY, JS_HEAP_LIMIT, WINDOWS_THEME_COLORS])
+        .chain([WINDOWS_DESKTOP_BATTERY, JS_HEAP_LIMIT, WINDOWS_THEME_COLORS, WEBGL2_SAMPLES])
         .filter(|a| at(&profile, a).is_some())
         .map(str::to_string)
         .collect();
@@ -1342,6 +1358,9 @@ pub fn gap_source(path: &str) -> &'static str {
         }
         "theme_colors" => {
             "Windows theme defaults: rule in from_ref.rs (WINDOWS_THEME_COLORS: content/child/webthemeengine_impl_default_browsertest.cc:125-135 and core/layout/layout_theme.cc:644-752 of Chromium 157), confirmed by a separate capture of 31.12.2026 (CfT 157.0.8103.78, one machine); not in the reference files: the collector should read `getComputedStyle` of these system color words in both color schemes"
+        }
+        "gpu.webgl2.internalformat_samples" => {
+            "separate capture of 01.01.2027 on the same card (catalog/webgl2-samples.json: CfT 157.0.8103.78, 2 runs); not in the reference files: the collector should read `gl.getInternalformatParameter(gl.RENDERBUFFER, format, gl.SAMPLES)` with all extensions enabled"
         }
         "fonts.antialiasing" => {
             "OS settings and rasterization mode (neither the page nor CDP reports them); measure from a text rendering snapshot"

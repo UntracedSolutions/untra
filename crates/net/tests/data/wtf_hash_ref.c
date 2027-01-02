@@ -1,5 +1,5 @@
 /* Независимый расчёт ожиданий для crates/net (wtf_hash.rs и шум rtt/downlink подресурса).
- * rapidhash_internal — из /Volumes/Untra/refs/rapidhash/ref.c (Chromium 157.0.8103.78
+ * rapidhash_internal — из rapidhash/ref.c (Chromium 157.0.8103.78
  * third_party/rapidhash/rapidhash.h, BSD-2, Nicolas De Carli). Хост — 8-битная строка:
  * StringImpl::GetHash = HashString24 (младшие 24 бита, ноль -> 0x800000).
  * Шум — network_state_notifier.cc:381-443 (GetRandomMultiplier, RoundRtt, RoundMbps).

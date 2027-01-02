@@ -10,6 +10,7 @@ use tokio::net::TcpStream;
 use untra_cdp::{Backend, CdpError, Config, Connection, Hub, Server, TargetEvent, TargetInfo};
 
 struct Rec {
+    targets: Mutex<Vec<TargetInfo>>,
     closed: Mutex<Vec<String>>,
     gate: Mutex<Receiver<()>>,
     started: Mutex<Sender<()>>,
@@ -19,13 +20,16 @@ struct Rec {
 
 impl Backend for Rec {
     fn targets(&self) -> Vec<TargetInfo> {
-        vec![target("A")]
+        self.targets.lock().unwrap().clone()
     }
     fn create_page(&self, _: &str, _: Option<&str>) -> Result<TargetInfo, String> {
         Err("нет".into())
     }
-    fn close_page(&self, _: &str) -> bool {
-        false
+    fn close_page(&self, id: &str) -> bool {
+        let mut g = self.targets.lock().unwrap();
+        let n = g.len();
+        g.retain(|t| t.id != id);
+        g.len() != n
     }
     fn page_command(&self, target: &str, method: &str, _: &Value) -> Result<Value, CdpError> {
         if method == "Network.disable" {
@@ -63,7 +67,7 @@ fn cfg() -> Config {
 fn backend() -> (Arc<Rec>, Sender<()>, Receiver<()>) {
     let (gate_tx, gate_rx) = channel();
     let (st_tx, st_rx) = channel();
-    (Arc::new(Rec { closed: Mutex::new(Vec::new()), gate: Mutex::new(gate_rx), started: Mutex::new(st_tx), block_close: AtomicBool::new(false) }), gate_tx, st_rx)
+    (Arc::new(Rec { targets: Mutex::new(vec![target("A")]), closed: Mutex::new(Vec::new()), gate: Mutex::new(gate_rx), started: Mutex::new(st_tx), block_close: AtomicBool::new(false) }), gate_tx, st_rx)
 }
 
 fn call(c: &mut Connection, v: Value) -> Vec<Value> {
@@ -325,4 +329,57 @@ fn playwright_new_cdp_session_gets_new_session_for_already_attached_page() {
     assert_eq!(r[0]["method"], "Target.detachedFromTarget");
     let r = call(&mut c, json!({"id": 7, "sessionId": root_page, "method": "Page.getFrameTree"}));
     assert!(r[0].get("result").is_some(), "{r:?}");
+}
+
+/// Метод сообщения (`ответ` — без метода) и `attached` его цели.
+fn seen(m: &Value) -> (&str, Option<bool>) {
+    (m["method"].as_str().unwrap_or("ответ"), m["params"]["targetInfo"]["attached"].as_bool())
+}
+
+async fn expect(s: &mut TcpStream, want: &[(&str, Option<bool>)]) -> Value {
+    let mut last = Value::Null;
+    for w in want {
+        last = read_text(s).await;
+        assert_eq!(seen(&last), *w, "{last}");
+    }
+    last
+}
+
+/// Сессии цели считаются по всем соединениям: первая и последняя видны обоим, промежуточные — никому.
+#[tokio::test]
+async fn attached_state_is_shared_between_connections() {
+    const CHANGED: &str = "Target.targetInfoChanged";
+    tokio::time::timeout(std::time::Duration::from_secs(60), async {
+        let (b, ..) = backend();
+        let (addr, hub) = start(b).await;
+        let (mut one, mut two) = (connect(addr).await, connect(addr).await);
+        for s in [&mut one, &mut two] {
+            reply(s, json!({"id": 1, "method": "Target.setDiscoverTargets", "params": {"discover": true}})).await;
+        }
+        let attach = json!({"id": 2, "method": "Target.attachToTarget", "params": {"targetId": "A", "flatten": true}});
+        send(&mut one, attach.clone()).await;
+        expect(&mut one, &[(CHANGED, Some(true)), ("Target.attachedToTarget", Some(true)), ("ответ", None)]).await;
+        expect(&mut two, &[(CHANGED, Some(true))]).await;
+        // вторая сессия — на другом соединении
+        send(&mut two, attach.clone()).await;
+        let sid = expect(&mut two, &[("Target.attachedToTarget", Some(true)), ("ответ", None)]).await["result"]["sessionId"].clone();
+        send(&mut two, json!({"id": 3, "method": "Target.detachFromTarget", "params": {"sessionId": sid}})).await;
+        expect(&mut two, &[("Target.detachedFromTarget", None), ("ответ", None)]).await;
+        // смена адреса — обоим, `attached` по чужой сессии
+        let (method, params) = TargetInfo { url: "http://a.test/".into(), ..target("A") }.changed();
+        hub.page("A", method, params);
+        for s in [&mut one, &mut two] {
+            assert_eq!(expect(s, &[(CHANGED, Some(true))]).await["params"]["targetInfo"]["url"], "http://a.test/");
+        }
+        // оборвано соединение с последней сессией
+        drop(one);
+        expect(&mut two, &[(CHANGED, Some(false))]).await;
+        // закрытие цели командой: ответ, отсоединение, уничтожение
+        send(&mut two, attach).await;
+        expect(&mut two, &[(CHANGED, Some(true)), ("Target.attachedToTarget", Some(true)), ("ответ", None)]).await;
+        send(&mut two, json!({"id": 4, "method": "Target.closeTarget", "params": {"targetId": "A"}})).await;
+        expect(&mut two, &[("ответ", None), (CHANGED, Some(false)), ("Target.detachedFromTarget", None), ("Target.targetDestroyed", None)]).await;
+    })
+    .await
+    .expect("тест завис");
 }

@@ -551,6 +551,20 @@ fn response_object(scope: &NetScope, ty: &str, url: &str, (status, status_text):
     v
 }
 
+/// Строки ответа в написании провода: у журнала они — для страницы, имена строчные (`FetchResponse::headers`), а Chrome отдаёт
+/// инспектору имена HTTP/1.1 как пришли (`web_url_response.cc:251-253`; съёмка 157). Звена с теми же строками нет (ответ подменён) —
+/// строки журнала.
+fn wire_lines<'a>(facts: Option<&'a Facts>, status: u16, shown: &'a [(String, String)]) -> &'a [(String, String)] {
+    let key = |h: &'a [(String, String)]| {
+        let mut k: Vec<_> = h.iter().map(|(n, v)| (n.to_ascii_lowercase(), v.as_str())).collect();
+        k.sort_by(|a, b| a.0.cmp(&b.0));
+        k
+    };
+    let want = key(shown);
+    let replies = facts.into_iter().flat_map(|f| f.wire.iter().rev()).filter_map(|w| w.reply.as_ref());
+    replies.map(|r| (r.status, r.headers.as_slice())).find(|(s, h)| *s == status && key(h) == want).map_or(shown, |(_, h)| h)
+}
+
 fn response_received(scope: &NetScope, e: &NetEntry, id: &str, facts: Option<&Facts>, extra: bool) -> Option<Value> {
     let r = e.response.as_ref()?;
     // Момент прихода заголовков, не конец загрузки.
@@ -558,7 +572,8 @@ fn response_received(scope: &NetScope, e: &NetEntry, id: &str, facts: Option<&Fa
     let answer = facts.and_then(|f| f.answer.as_deref());
     let encoded = answer.and_then(|a| if a.from_cache { Some(0) } else { a.head_bytes }).unwrap_or(e.bytes);
     let step = answer.map(|a| Step { version: &a.version, from_cache: a.from_cache, transfer: &a.transfer });
-    let response = response_object(scope, e.resource_type, &r.url, (r.status, &r.status_text), &r.headers, encoded, step);
+    let headers = wire_lines(facts, r.status, &r.headers);
+    let response = response_object(scope, e.resource_type, &r.url, (r.status, &r.status_text), headers, encoded, step);
     Some(json!({"requestId": id, "loaderId": scope.loader_id, "timestamp": ts, "type": cdp_type(e.resource_type),
         "response": response,
         "hasExtraInfo": extra, "frameId": scope.frame_id}))
@@ -1269,6 +1284,30 @@ mod tests {
         assert_eq!((&doc[0].1["request"]["headers"], &doc[1].1["request"]["headers"]), (&kept, &kept));
         assert!(!trustworthy("http://h/") && !trustworthy("http://localhost.h/") && trustworthy("http://a.localhost/") && trustworthy("http://[::1]:1/"));
         assert_eq!((&out[1].1["redirectResponse"]["status"], &out[1].1["redirectResponse"]["url"]), (&json!(303), &json!("http://h/b")));
+    }
+
+    /// Имена в `responseReceived` — как на проводе, и у ответа из кэша; подменённый ответ — свой.
+    #[test]
+    fn response_names_keep_wire_spelling() {
+        use crate::netloader::facts::WireReply;
+        let pairs = |h: &[(&str, &str)]| -> Vec<(String, String)> { h.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect() };
+        let mut e = entry(3, "fetch", "http://h/b", true);
+        e.response.as_mut().unwrap().headers = pairs(&[("link", "l"), ("x-a", "1"), ("x-a", "2"), ("set-cookie", "c")]);
+        let mut f = answer(false, Default::default(), vec![]);
+        let headers = pairs(&[("Link", "l"), ("X-A", "1"), ("Set-Cookie", "c"), ("x-a", "2")]);
+        for from_cache in [false, true] {
+            let reply = WireReply { status: 200, status_text: String::new(), version: "HTTP/1.1".into(), headers: headers.clone(), from_cache, transfer: Default::default() };
+            f.wire = Arc::new(vec![Wire { url: "http://h/b".into(), sent: vec![], reply: Some(reply) }]);
+            let get = |e: &NetEntry| response_received(&scope(e.started), e, "L.3", Some(&f), false).unwrap()["response"]["headers"].clone();
+            e.resource_type = "fetch";
+            assert_eq!(get(&e), json!({"Link": "l", "X-A": "1, 2"}));
+            e.resource_type = "document";
+            assert_eq!(get(&e), json!({"Link": "l", "X-A": "1", "x-a": "2"}));
+        }
+        e.resource_type = "fetch";
+        e.response.as_mut().unwrap().headers = pairs(&[("link", "own")]);
+        let p = response_received(&scope(e.started), &e, "L.3", Some(&f), false).unwrap();
+        assert_eq!(p["response"]["headers"], json!({"link": "own"}));
     }
 
     /// `ExtraInfo` — перед событием, которое на него ссылается; у ответа из кэша и внутреннего редиректа его нет (съёмка 157).

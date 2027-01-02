@@ -1498,9 +1498,23 @@ members = [
     "deviceMemory", "maxTouchPoints", "cookieEnabled", "webdriver", "pdfViewerEnabled",
     "doNotTrack", "globalPrivacyControl", "javaEnabled", "userAgentData", "userActivation", "plugins", "mimeTypes", "sendBeacon",
     "permissions", "gpu", "bluetooth", "connection", "scheduling", "storage", "webkitTemporaryStorage",
+    "geolocation",
     "webkitPersistentStorage", "clipboard", "serviceWorker", "mediaDevices", "getBattery",
 ]
 pending = ["getBattery"]
+
+# Geolocation API (`untra-dom` `geolocation.rs`).
+[Geolocation]
+members = ["getCurrentPosition", "watchPosition", "clearWatch"]
+
+[GeolocationPosition]
+members = ["coords", "timestamp", "toJSON"]
+
+[GeolocationCoordinates]
+members = ["latitude", "longitude", "altitude", "accuracy", "altitudeAccuracy", "heading", "speed", "toJSON"]
+
+[GeolocationPositionError]
+members = ["code", "message"]
 
 # Service Worker (`untra-dom` `service_worker.rs`): воркеры не запускаются, регистраций нет.
 [ServiceWorkerContainer]

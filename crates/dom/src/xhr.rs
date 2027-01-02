@@ -1004,10 +1004,10 @@ impl XMLHttpRequestMethods<Dom> for Xhr {
                 unread = true;
                 Extracted { bytes: Vec::new(), content_type: u.content_type }
             });
-            match list.iter_mut().find(|(n, _)| n == "content-type") {
+            match list.iter_mut().find(|(n, _)| n.eq_ignore_ascii_case("content-type")) {
                 Some((_, v)) if text => *v = utf8_charset(v),
                 Some(_) => {}
-                None => list.extend(ty.map(|t| ("content-type".to_string(), t))),
+                None => list.extend(ty.map(|t| ("Content-Type".to_string(), t))),
             }
             bytes
         });

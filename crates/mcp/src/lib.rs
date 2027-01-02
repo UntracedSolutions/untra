@@ -22,7 +22,7 @@ pub use server::{
     CLICK_DESCRIPTION, CONSOLE_DESCRIPTION, COOKIES_DESCRIPTION, DEFAULT_MAX_CHARS, DEFAULT_WAIT_MS, DESCRIPTION_MAX_CHARS, EVALUATE_DESCRIPTION, FILL_DESCRIPTION,
     HISTORY_DESCRIPTION, HOVER_DESCRIPTION, MAX_CHARS_LIMIT, MAX_WAIT_MS, NAVIGATE_DESCRIPTION, NETWORK_DESCRIPTION, PRESS_KEY_DESCRIPTION, SCREENSHOT_DESCRIPTION,
     SCROLL_DESCRIPTION, SNAPSHOT_DESCRIPTION, TABS_DESCRIPTION, TOOL_DESCRIPTION, TYPE_DESCRIPTION, UPLOAD_DESCRIPTION, Untra, WAIT_FOR_DESCRIPTION, WAIT_FOR_HUMAN_DESCRIPTION,
-    obstacle_json, obstacle_line,
+    obstacle_json, obstacle_line, unloaded_json, unloaded_line,
 };
 pub use capture::{
     Body, Book, CapturePage, ConsoleItem, Frame, Initiator, NO_CAPTURE, NetRequest, Reply, RequestScope, RequestState, Requests, SocketFrame, SpillDir,
@@ -32,7 +32,7 @@ pub use upload::UploadDir;
 pub use handoff::{DOCUMENT_OBSTACLE, Handoff, HandoffLink, PageLink};
 pub use session::{
     Clicked, ConsoleEntry, ConsoleLog, Dialog, ElementState, Evaluated, InputMode, LocalStorage, Navigated, NetRecord, NewTab, PAGE_KEPT, PageBackend, PageFactory, REF_ATTR, next_job,
-    Scrolled, ShotFormat, ShotOptions, SnapNode, SnapshotTree, TabInfo, TabJob, TabRequest, busy_text, silent_text, stuck_text,
+    Scrolled, Shot, ShotFormat, ShotOptions, SnapNode, SnapshotTree, TabInfo, TabJob, TabRequest, busy_text, silent_text, stuck_text,
 };
 
 /// Предел тела ответа после распаковки (64 МиБ, как у `untra run`): защита от бомбы распаковки

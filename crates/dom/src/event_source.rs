@@ -123,8 +123,8 @@ impl EventSource {
         };
         // Автор-заголовок только `Accept`; режим кэша `kNoStore` (сеть ставит `Cache-Control`/`Pragma`);
         // `Last-Event-ID` (`SetEventSourceLastEventId`) — cors-exempt: вне решения о preflight.
-        let headers = vec![("accept".to_string(), "text/event-stream".to_string())];
-        let exempt_headers: Vec<(String, String)> = last_id.map(|id| ("last-event-id".to_string(), id)).into_iter().collect();
+        let headers = vec![("Accept".to_string(), "text/event-stream".to_string())];
+        let exempt_headers: Vec<(String, String)> = last_id.map(|id| ("Last-Event-ID".to_string(), id)).into_iter().collect();
         let request = NetRequest {
             url,
             method: "GET".into(),

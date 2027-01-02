@@ -2301,7 +2301,7 @@ fn small_stack(f: impl FnOnce() + Send + 'static) {
         .unwrap();
 }
 
-/// Аудит 074 п.2: цепочка `--v0: var(--v1) … --v99999: 1px` разрешается итеративно (в Blink
+/// Цепочка `--v0: var(--v1) … --v99999: 1px` разрешается итеративно (в Blink
 /// предела глубины нет), не роняя процесс и независимо от порядка объявлений; циклы остаются
 /// недействительными.
 #[test]
@@ -2329,7 +2329,7 @@ fn custom_property_chain_is_resolved_iteratively() {
     });
 }
 
-/// Аудит 074 п.3: слоёв больше 65535 не паникуют, неслойные правила остаются сверху; длинное
+/// Слоёв больше 65535 не паникуют, неслойные правила остаются сверху; длинное
 /// имя `a.a.….a` не рекурсивно.
 #[test]
 fn many_layers_do_not_overflow() {
@@ -2364,7 +2364,7 @@ fn nested_var_fallbacks_do_not_overflow_stack() {
     });
 }
 
-/// Аудит 023 п.1: презентационные подсказки — между user и author; `revert` автора их сбрасывает.
+/// Презентационные подсказки — между user и author; `revert` автора их сбрасывает.
 #[test]
 fn presentational_hints_level() {
     let mut t = tree();
@@ -2408,7 +2408,7 @@ fn presentational_hints_level() {
     assert_eq!(text(&st.resolve(&t, 1), "margin-top"), "4px");
 }
 
-/// Аудит 006 п.1: процент `line-height` — от неусечённого размера шрифта (`ComputedSize()`).
+/// Процент `line-height` — от неусечённого размера шрифта (`ComputedSize()`).
 #[test]
 fn line_height_percent_uses_float_font_size() {
     let t = Tree::new(vec![node(None, "html", "", "")]);
@@ -2419,7 +2419,7 @@ fn line_height_percent_uses_float_font_size() {
     assert_eq!(text(&st.resolve(&t, 0), "line-height"), "20px");
 }
 
-/// Аудит 006 п.4: ширины линий — `ConvertBorderWidth` (ключевые слова, целые px).
+/// Ширины линий — `ConvertBorderWidth` (ключевые слова, целые px).
 #[test]
 fn line_widths_are_clamped_to_integers() {
     let t = tree();
@@ -2438,7 +2438,7 @@ fn line_widths_are_clamped_to_integers() {
     assert_eq!(text(&p, "border-right-width"), "0px");
 }
 
-/// Аудит 023 п.3, п.7: блокификация `display` и `AdjustOverflow`, `display: contents` у
+/// Блокификация `display` и `AdjustOverflow`, `display: contents` у
 /// «распаковываемых» элементов, `float` вне потока.
 #[test]
 fn style_adjuster_display_and_overflow() {
@@ -2489,7 +2489,7 @@ fn style_adjuster_display_and_overflow() {
     assert_eq!(text(&st.resolve(&t, 2), "overflow-x"), "visible");
 }
 
-/// Аудит 057 п.3: именованные цвета и `transparent` вычисляются в `rgb()`/`rgba()`.
+/// Именованные цвета и `transparent` вычисляются в `rgb()`/`rgba()`.
 #[test]
 fn named_colors_compute_to_rgb() {
     let t = tree();
@@ -2505,7 +2505,7 @@ fn named_colors_compute_to_rgb() {
     assert_eq!(text(&d, "border-left-color"), "rgb(255, 0, 0)");
 }
 
-/// Аудит 074 п.1, п.4: огромное значение переменной подставляется многократно за миллисекунды,
+/// Огромное значение переменной подставляется многократно за миллисекунды,
 /// а у потомков значения общие (копия набора — указатели).
 #[test]
 fn big_custom_property_substitution_is_cheap() {
@@ -2532,7 +2532,7 @@ fn big_custom_property_substitution_is_cheap() {
     );
 }
 
-/// Аудит 074 п.5: повторы слов `class` не раздувают список кандидатов.
+/// Повторы слов `class` не раздувают список кандидатов.
 #[test]
 fn repeated_class_words_collapse() {
     let many: &'static str = Box::leak("x ".repeat(100_000).into_boxed_str());
@@ -2547,7 +2547,7 @@ fn repeated_class_words_collapse() {
     assert!(start.elapsed() < std::time::Duration::from_secs(1));
 }
 
-/// Замечания к аудиту: `img` с `display: contents` → `none` (style_adjuster.cc:545-549),
+/// Поправки `display`/`float`: `img` с `display: contents` → `none` (style_adjuster.cc:545-549),
 /// `textarea` с `display: none` без правки overflow, `math` у не-MathML, `float` только по
 /// положительным значениям.
 #[test]

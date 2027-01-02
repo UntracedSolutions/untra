@@ -3,7 +3,7 @@
 //! Журнал запросов сессии ведёт бэкенд; здесь — вид записей для инструментов. Консоль страниц держит
 //! книга сессии ([`Book`]). Номера везде с 1, растут до конца сессии и навигацией не сбрасываются. Чего источник не сообщил, запись называет сама ([`Body::NotCollected`]).
 
-use std::collections::VecDeque;
+use std::collections::{BTreeMap, VecDeque};
 use std::fs::{File, Metadata};
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -135,6 +135,8 @@ pub struct ConsoleItem {
     pub stack: Vec<Frame>,
     /// Микросекунды от эпохи Unix; `None` — страница времени не сообщила.
     pub time_us: Option<u64>,
+    /// Сколько записей перед этой пропало: страница стёрла или вытеснила их раньше чтения.
+    pub missed: u64,
 }
 
 /// Какие запросы нужны.
@@ -158,6 +160,10 @@ pub struct Requests {
     pub others: u64,
 }
 
+fn no_world() -> Result<Evaluated, String> {
+    Err("isolated worlds are not supported by this page backend".into())
+}
+
 fn no_capture<T>(what: &str) -> Result<T, String> {
     Err(format!("{what} {NO_CAPTURE}"))
 }
@@ -178,9 +184,28 @@ pub trait CapturePage {
     fn take_console(&mut self) -> Vec<ConsoleItem> {
         Vec::new()
     }
-    /// Выражение в изолированном мире: DOM страницы общий, глобальные имена свои, странице мир не виден.
+    /// Выражение агента в его изолированном мире: DOM страницы общий, глобальные имена свои, странице мир не виден.
     fn evaluate_isolated(&mut self, _expression: &str, _await_promise: bool) -> Result<Evaluated, String> {
-        Err("reading the page in an isolated world is not supported by this page backend: start the server with --engine thread".into())
+        no_world()
+    }
+    /// Собственное чтение страницы сервером, в отдельном от агента мире: испорченные агентом функции ответа не меняют.
+    fn read_page(&mut self, _expression: &str) -> Result<Evaluated, String> {
+        no_world()
+    }
+    /// Скрипт агента в каждом новом документе (и кадре) до скриптов страницы, `isolated` — в мире
+    /// [`CapturePage::evaluate_isolated`]; итог — номер. Открытого документа не касается.
+    fn add_init_script(&mut self, _source: &str, _isolated: bool) -> Result<u64, String> {
+        Err("persistent scripts are not supported by this page backend".into())
+    }
+    /// Снять скрипт `id`; `false` — такого нет.
+    fn remove_init_script(&mut self, _id: u64) -> Result<bool, String> {
+        Ok(false)
+    }
+    /// Вкладки, не подтвердившие постановку или снятие скрипта `id`: номер вкладки и состояние (`busy`, `no page`,
+    /// `no answer`, `crashed`, `refused: <причина>`); `no page` и `crashed` — только при постановке. Зовётся сразу
+    /// после успеха этих двух методов.
+    fn script_unconfirmed(&mut self, _id: u64) -> Vec<(u32, String)> {
+        Vec::new()
     }
 
     /// Запросы по порядку номеров; `Ok(None)` — журнала с номерами и телами нет.
@@ -191,8 +216,8 @@ pub trait CapturePage {
     fn request(&mut self, _id: u64) -> Result<(NetRequest, Vec<SocketFrame>), String> {
         no_capture("the request log with bodies")
     }
-    /// Консоль открытого документа, с `since` — вкладки с номером больше; `Ok(None)` — сбора нет.
-    fn console_items(&mut self, _since: Option<u64>) -> Result<Option<Vec<ConsoleItem>>, String> {
+    /// Консоль открытого документа, с `since` — вкладки с номером больше, и счёт пропавших записей; `Ok(None)` — сбора нет.
+    fn console_items(&mut self, _since: Option<u64>) -> Result<Option<(Vec<ConsoleItem>, u64)>, String> {
         Ok(None)
     }
 }
@@ -231,22 +256,33 @@ pub fn url_matches(pattern: &str, url: &str) -> bool {
 pub struct Book {
     console: VecDeque<ConsoleItem>,
     last_message: u64,
+    /// Забытое книгой по вкладке и документу: последний номер и счёт.
+    gone: BTreeMap<(u32, u64), (u64, u64)>,
 }
 
 impl Book {
     pub fn note(&mut self, mut m: ConsoleItem) {
-        self.last_message += 1;
+        // Пропавшие тоже занимают номера: по отметке `since` видно, сколько их после неё.
+        self.last_message += m.missed + 1;
         m.id = self.last_message;
         self.console.push_back(m);
-        if self.console.len() > BOOK_ENTRIES {
-            self.console.pop_front();
+        if self.console.len() > BOOK_ENTRIES
+            && let Some(old) = self.console.pop_front()
+        {
+            let gone = self.gone.entry((old.tab, old.document)).or_default();
+            *gone = (old.id, gone.1 + old.missed + 1);
         }
     }
 
-    /// Консоль документа `document` вкладки `tab`; с `since` — всей вкладки, номера больше.
-    pub fn console(&self, tab: u32, document: Option<u64>, since: Option<u64>) -> Vec<ConsoleItem> {
-        let wanted = |m: &&ConsoleItem| m.tab == tab && since.map_or(Some(m.document) == document, |s| m.id > s);
-        self.console.iter().filter(wanted).cloned().collect()
+    /// Консоль документа `document` вкладки `tab` и сколько её записей пропало; с `since` — всей вкладки, номера больше.
+    /// Отметка среди забытого, когда писали и другие вкладки, даёт счёт с избытком, но не с недостатком.
+    pub fn console(&self, tab: u32, document: Option<u64>, since: Option<u64>) -> (Vec<ConsoleItem>, u64) {
+        let wanted = |t: u32, d: u64, id: u64| t == tab && since.map_or(Some(d) == document, |s| id > s);
+        let after = |id: u64, count: u64| count.min(id - since.unwrap_or(0).min(id));
+        let all: Vec<ConsoleItem> = self.console.iter().filter(|m| wanted(m.tab, m.document, m.id)).cloned().collect();
+        let missed: u64 = all.iter().map(|m| after(m.id - 1, m.missed)).sum();
+        let gone: u64 = self.gone.iter().filter(|((t, d), (id, _))| wanted(*t, *d, *id)).map(|(_, (id, n))| after(*id, *n)).sum();
+        (all, missed + gone)
     }
 }
 
@@ -385,7 +421,7 @@ mod tests {
     }
 
     fn line(tab: u32, document: u64, text: &str) -> ConsoleItem {
-        ConsoleItem { id: 0, tab, document, kind: "console", level: "log", method: Some("log"), text: text.into(), at: None, stack: Vec::new(), time_us: None }
+        ConsoleItem { id: 0, tab, document, kind: "console", level: "log", method: Some("log"), text: text.into(), at: None, stack: Vec::new(), time_us: None, missed: 0 }
     }
 
     #[test]
@@ -403,7 +439,7 @@ mod tests {
         for m in [line(0, 7, "a"), line(1, 9, "other tab"), line(0, 7, "b"), line(0, 8, "c")] {
             b.note(m);
         }
-        let ids = |d, since| b.console(0, d, since).iter().map(|m| m.id).collect::<Vec<_>>();
+        let ids = |d, since| b.console(0, d, since).0.iter().map(|m| m.id).collect::<Vec<_>>();
         assert_eq!(ids(Some(7), None), [1, 3]);
         assert_eq!(ids(Some(8), None), [4]);
         assert_eq!(ids(Some(8), Some(1)), [3, 4]);
@@ -411,8 +447,27 @@ mod tests {
         for _ in 0..BOOK_ENTRIES {
             b.note(line(0, 8, "x"));
         }
-        assert_eq!(b.console(0, None, Some(0)).len(), BOOK_ENTRIES);
-        assert_eq!(b.console(0, None, Some(0)).last().unwrap().id, BOOK_ENTRIES as u64 + 4);
+        assert_eq!(b.console(0, None, Some(0)).0.len(), BOOK_ENTRIES);
+        assert_eq!(b.console(0, None, Some(0)).0.last().unwrap().id, BOOK_ENTRIES as u64 + 4);
+    }
+
+    /// Забытое книгой и пропавшее у страницы — в счёте, но только своей вкладки, своего документа и после отметки.
+    #[test]
+    fn the_book_counts_what_is_lost() {
+        let mut b = Book::default();
+        let lost = |b: &Book, d, since| b.console(0, d, since).1;
+        b.note(line(0, 7, "a"));
+        assert_eq!(lost(&b, Some(7), None), 0);
+        b.note(ConsoleItem { missed: 500, ..line(0, 7, "b") });
+        assert_eq!(b.console(0, Some(7), None).0.last().unwrap().id, 502);
+        assert_eq!((lost(&b, Some(7), None), lost(&b, None, Some(1)), lost(&b, None, Some(401)), lost(&b, None, Some(502))), (500, 500, 100, 0));
+        for _ in 0..BOOK_ENTRIES {
+            b.note(line(1, 9, "other tab"));
+        }
+        // Забыты обе записи и пропавшее между ними.
+        assert_eq!((b.console(0, Some(7), None), lost(&b, Some(8), None), b.console(1, Some(9), None).1), ((Vec::new(), 502), 0, 0));
+        b.note(line(0, 8, "c"));
+        assert_eq!((lost(&b, Some(8), None), lost(&b, None, Some(0)), lost(&b, None, Some(502)), b.console(1, None, Some(0)).1), (0, 502, 0, 1));
     }
 
     #[test]

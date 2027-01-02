@@ -330,10 +330,15 @@ fn script_location_and_reload() {
 fn blank_target_opens_new_tab_and_post_is_reported() {
     let port = site();
     let (_cdp, mut s, sid) = start_page(port);
-    let evs = click(&mut s, 20, &sid, 10, 60, 0);
+    call(&mut s, 19, None, "Target.setDiscoverTargets", json!({"discover": true}));
+    let mut evs = click(&mut s, 20, &sid, 10, 60, 0);
     let req = &evs[pos(&evs, "Page.frameRequestedNavigation")]["params"];
     assert_eq!((req["reason"].as_str(), req["disposition"].as_str()), (Some("anchorClick"), Some("newTab")), "{req}");
     assert!(!names(&evs).contains(&"Page.frameNavigated".to_string()), "текущая страница не уходит");
+    // Окно грузится само по себе, щелчок его не ждёт: адрес сообщает `Target.targetInfoChanged`.
+    while !evs.iter().any(|e| e["method"] == "Target.targetInfoChanged" && e["params"]["targetInfo"]["openerId"].is_string()) {
+        evs.push(recv(&mut s));
+    }
     assert_eq!(eval(&mut s, 21, &sid, "location.pathname"), "/a");
     let (_, t) = call(&mut s, 22, None, "Target.getTargets", json!({}));
     let pages: Vec<&Value> = t["result"]["targetInfos"].as_array().unwrap().iter().filter(|t| t["type"] == "page").collect();

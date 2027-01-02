@@ -2,7 +2,7 @@
 # Измеритель растра canvas (measure.py): собирает untra, рисует сцены fp.js профилем Windows и
 # печатает по 16 сценам число отличающихся пикселей (и макс. отклонение) против PNG Chrome 157
 # Windows по классам GPU: nvidia-graphite, amd-graphite, nogpu.
-# Запуск из корня worktree после `source env.sh`: /Volumes/Untra/tmp/slot crates/gfx/tests/gpu/measure.sh [профиль...]
+# Запуск из корня репозитория после `source env.sh`: crates/gfx/tests/gpu/measure.sh [профиль...]
 # Без аргументов — crates/profile/examples/windows-x64-cft157-ref.json. Шрифты — UNTRA_FONTS_DIR
 # (по умолчанию /mnt/c/Windows/Fonts). MEASURE_KEEP=<каталог> — сохранить свои PNG (<метка>/<сцена>.png).
 set -euo pipefail

@@ -688,7 +688,7 @@ mod tests {
         assert_eq!(p.evaluate(SHOW).unwrap(), "200|OK|basic|content-type,text/plain;x-a,1|hi");
         let r = fake.take("http://a.test/ok");
         assert_eq!((r.method.as_str(), r.destination, r.mode, r.credentials), ("POST", Destination::Empty, crate::RequestMode::Cors, CredentialsMode::SameOrigin));
-        assert_eq!(r.headers, vec![("x-q".to_string(), "1".to_string()), ("content-type".into(), "text/plain;charset=UTF-8".into())]);
+        assert_eq!(r.headers, vec![("X-Q".to_string(), "1".to_string()), ("Content-Type".into(), "text/plain;charset=UTF-8".into())]);
         assert_eq!(r.body.as_deref(), Some(&b"ab"[..]));
         assert_eq!((r.referrer.as_deref(), r.initiator.as_deref()), (Some("http://a.test/doc"), Some("http://a.test")));
 

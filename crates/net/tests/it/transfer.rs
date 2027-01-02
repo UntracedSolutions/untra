@@ -1123,43 +1123,31 @@ async fn content_encoding_bomb_in_portions() {
 /// Слой, который читает вход и ничего не выдаёт (нули после конца gzip), уступает поток исполнения соседним задачам.
 #[tokio::test]
 async fn content_encoding_without_output_yields() {
-    use std::time::{Duration, Instant};
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    // 1 ГБ нулей кусками до 32 КБ — не меньше 32768 шагов, бюджет `tokio::task::coop` — 128 шагов на ход: уступок не меньше
+    // 255. Без бюджета поток уходит к соседям только на ожидании сокета, а сжатого тела — десятки килобайт.
+    const TURNS: usize = 128;
     let body = zstd_zeros(&gzip(b"x"), 8192);
-    let mut seen = Vec::new();
-    // Отношение самой долгой паузы соседней задачи ко всему чтению; повтор — на случай заминки машины.
-    for _ in 0..3 {
-        let (url, _) = replies(vec![reply("200 OK", &["Content-Encoding: gzip, zstd"], &body, false)]).await;
-        let c = client();
-        let pause = std::sync::Arc::new(std::sync::Mutex::new(Duration::ZERO));
-        let longest = pause.clone();
-        let ticker = tokio::spawn(async move {
-            let mut last = Instant::now();
-            loop {
-                tokio::task::yield_now().await;
-                let now = Instant::now();
-                let mut longest = longest.lock().unwrap();
-                *longest = (*longest).max(now - last);
-                last = now;
-            }
-        });
-        let mut s = c.fetch_stream(FetchRequest::navigate(url)).await.unwrap();
-        *pause.lock().unwrap() = Duration::ZERO;
-        let started = Instant::now();
-        let mut got = Vec::new();
-        while let Some(chunk) = s.body.next().await {
-            got.extend(chunk.unwrap());
+    let (url, _) = replies(vec![reply("200 OK", &["Content-Encoding: gzip, zstd"], &body, false)]).await;
+    let c = client();
+    let turns = std::sync::Arc::new(AtomicUsize::new(0));
+    let count = turns.clone();
+    let neighbour = tokio::spawn(async move {
+        loop {
+            tokio::task::yield_now().await;
+            count.fetch_add(1, Ordering::Relaxed);
         }
-        let total = started.elapsed();
-        tokio::task::yield_now().await;
-        ticker.abort();
-        assert_eq!(got, b"x");
-        let longest = *pause.lock().unwrap();
-        if longest * 8 < total {
-            return;
-        }
-        seen.push((longest, total));
+    });
+    let mut s = c.fetch_stream(FetchRequest::navigate(url)).await.unwrap();
+    let before = turns.load(Ordering::Relaxed);
+    let mut got = Vec::new();
+    while let Some(chunk) = s.body.next().await {
+        got.extend(chunk.unwrap());
     }
-    panic!("соседняя задача стояла: {seen:?}");
+    let turns = turns.load(Ordering::Relaxed) - before;
+    neighbour.abort();
+    assert_eq!(got, b"x");
+    assert!(turns >= TURNS, "соседняя задача получила ход {turns} раз");
 }
 
 /// Граница кадра в любом месте: тело по байту, у gzip — со всеми необязательными полями заголовка (RFC 1952),

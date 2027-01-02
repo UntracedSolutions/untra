@@ -14,14 +14,29 @@ struct Slow {
     started: Mutex<Sender<()>>,
     /// Блокировать и `X.enable` (команда, меняющая состояние сессии).
     block_enable: AtomicBool,
+    /// Один раз задержать `targets()` после снимка: браузерная команда посреди исполнения.
+    block_targets: AtomicBool,
+    /// Задержать `create_page`, когда вкладка уже есть.
+    block_create: AtomicBool,
 }
 
 impl Backend for Slow {
     fn targets(&self) -> Vec<TargetInfo> {
-        self.targets.lock().unwrap().clone()
+        let targets = self.targets.lock().unwrap().clone();
+        if self.block_targets.swap(false, Ordering::SeqCst) {
+            self.started.lock().unwrap().send(()).unwrap();
+            self.gate.lock().unwrap().recv().unwrap();
+        }
+        targets
     }
     fn create_page(&self, _: &str, _: Option<&str>) -> Result<TargetInfo, String> {
-        Err("нет".into())
+        if !self.block_create.load(Ordering::SeqCst) {
+            return Err("нет".into());
+        }
+        self.targets.lock().unwrap().push(target("C"));
+        self.started.lock().unwrap().send(()).unwrap();
+        self.gate.lock().unwrap().recv().unwrap();
+        Ok(target("C"))
     }
     fn close_page(&self, _: &str) -> bool {
         false
@@ -69,7 +84,7 @@ async fn send(s: &mut TcpStream, v: Value) {
 }
 
 async fn start(gate: Receiver<()>, started: Sender<()>) -> (SocketAddr, Arc<Hub>, Arc<Slow>) {
-    let b = Arc::new(Slow { targets: Mutex::new(vec![target("A"), target("B")]), gate: Mutex::new(gate), started: Mutex::new(started), block_enable: AtomicBool::new(false) });
+    let b = Arc::new(Slow { targets: Mutex::new(vec![target("A"), target("B")]), gate: Mutex::new(gate), started: Mutex::new(started), block_enable: AtomicBool::new(false), block_targets: AtomicBool::new(false), block_create: AtomicBool::new(false) });
     let cfg = Config {
         product: "Chrome/157.0.8103.78".into(),
         user_agent: "UA".into(),
@@ -244,6 +259,132 @@ async fn second_session_enabling_domain_during_command_gets_event_once_each() {
         want.sort_unstable();
         assert_eq!(sessions, want, "{got:?}");
         assert_eq!(got[2]["id"], 100);
+    })
+    .await
+    .expect("тест завис");
+}
+
+fn moved(id: &str) -> TargetInfo {
+    TargetInfo { url: "http://a.test/".into(), ..target(id) }
+}
+
+/// Метод и адрес цели сообщения.
+fn seen(m: &Value) -> (Option<&str>, Option<&str>) {
+    (m["method"].as_str(), m["params"]["targetInfo"]["url"].as_str())
+}
+
+/// Смена адреса известной цели во время долгой браузерной команды уходит сразу; события цели, чьё `Created` удержано, порядка не меняют.
+#[tokio::test]
+async fn target_info_changed_during_long_command() {
+    tokio::time::timeout(std::time::Duration::from_secs(60), async {
+        let (gate_tx, gate_rx) = channel();
+        let (st_tx, st_rx) = channel();
+        let (addr, hub, b) = start(gate_rx, st_tx).await;
+        let mut s = connect(addr).await;
+        call(&mut s, json!({"id": 2, "method": "Target.setDiscoverTargets", "params": {"discover": true}})).await;
+        b.block_targets.store(true, Ordering::SeqCst);
+        blocked_command(&mut s, st_rx, json!({"id": 100, "method": "Target.getTargets"})).await;
+        b.targets.lock().unwrap().push(target("C"));
+        hub.publish(None, TargetEvent::Created(target("C")));
+        hub.publish(None, TargetEvent::Changed(moved("C"), false));
+        hub.publish(None, TargetEvent::Changed(moved("B"), false));
+        hub.publish(None, TargetEvent::Destroyed("C".into()));
+        let m = read_text(&mut s).await;
+        assert_eq!((seen(&m), &m["params"]["targetInfo"]["targetId"]), ((Some("Target.targetInfoChanged"), Some("http://a.test/")), &json!("B")));
+        gate_tx.send(()).unwrap();
+        let got = [read_text(&mut s).await, read_text(&mut s).await, read_text(&mut s).await, read_text(&mut s).await];
+        let order: Vec<_> = got.iter().filter(|m| m["id"].is_null()).map(seen).collect();
+        assert_eq!(order, [(Some("Target.targetCreated"), Some("about:blank")), (Some("Target.targetInfoChanged"), Some("http://a.test/")), (Some("Target.targetDestroyed"), None)], "{got:?}");
+    })
+    .await
+    .expect("тест завис");
+}
+
+/// Долгая команда сессии цели соединения не занимает: события целей уходят сразу и по порядку, ответ — последним.
+#[tokio::test]
+async fn target_info_changed_during_long_session_command() {
+    tokio::time::timeout(std::time::Duration::from_secs(60), async {
+        let (gate_tx, gate_rx) = channel();
+        let (st_tx, st_rx) = channel();
+        let (addr, hub, b) = start(gate_rx, st_tx).await;
+        let mut s = connect(addr).await;
+        let a = attach(&mut s, 1, "A").await;
+        call(&mut s, json!({"id": 2, "method": "Target.setDiscoverTargets", "params": {"discover": true}})).await;
+        blocked_command(&mut s, st_rx, json!({"id": 100, "sessionId": a, "method": "Slow.wait"})).await;
+        b.targets.lock().unwrap().push(target("C"));
+        hub.publish(None, TargetEvent::Created(target("C")));
+        hub.publish(None, TargetEvent::Changed(moved("C"), false));
+        // И сама цель, занятая командой, и соседняя.
+        hub.publish(None, TargetEvent::Changed(moved("A"), true));
+        hub.publish(None, TargetEvent::Changed(moved("B"), false));
+        hub.publish(None, TargetEvent::Destroyed("C".into()));
+        let mut got = Vec::new();
+        for _ in 0..5 {
+            got.push(read_text(&mut s).await);
+        }
+        let order: Vec<_> = got.iter().map(|m| (m["method"].as_str(), m["params"]["targetInfo"]["targetId"].as_str().or(m["params"]["targetId"].as_str()), seen(m).1)).collect();
+        let (created, changed, new) = (Some("Target.targetCreated"), Some("Target.targetInfoChanged"), Some("http://a.test/"));
+        assert_eq!(order, [(created, Some("C"), Some("about:blank")), (changed, Some("C"), new), (changed, Some("A"), new), (changed, Some("B"), new), (Some("Target.targetDestroyed"), Some("C"), None)], "{got:?}");
+        gate_tx.send(()).unwrap();
+        let m = read_text(&mut s).await;
+        assert_eq!((&m["id"], &m["sessionId"]), (&json!(100), &json!(a)), "{m}");
+    })
+    .await
+    .expect("тест завис");
+}
+
+/// Новая вкладка сменила адрес раньше, чем записаны сообщения её `createTarget`: посреди команды и сразу после её конца.
+/// `targetInfoChanged` не теряется и не обгоняет `targetCreated`.
+#[tokio::test]
+async fn target_info_changed_during_create_target_follows_created() {
+    for after_end in [false, true] {
+        tokio::time::timeout(std::time::Duration::from_secs(60), async {
+            let (gate_tx, gate_rx) = channel();
+            let (st_tx, st_rx) = channel();
+            let (addr, hub, b) = start(gate_rx, st_tx).await;
+            let mut s = connect(addr).await;
+            call(&mut s, json!({"id": 1, "method": "Target.setDiscoverTargets", "params": {"discover": true}})).await;
+            b.block_create.store(true, Ordering::SeqCst);
+            blocked_command(&mut s, st_rx, json!({"id": 2, "method": "Target.createTarget", "params": {"url": "about:blank"}})).await;
+            if after_end {
+                gate_tx.send(()).unwrap();
+                // Поток теста держит и сервер: итог команды и событие он увидит вместе.
+                std::thread::sleep(std::time::Duration::from_millis(200));
+                hub.publish(None, TargetEvent::Changed(moved("C"), false));
+            } else {
+                hub.publish(None, TargetEvent::Changed(moved("C"), false));
+                tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+                gate_tx.send(()).unwrap();
+            }
+            let mut got = vec![read_text(&mut s).await, read_text(&mut s).await];
+            send(&mut s, json!({"id": 3, "method": "Target.getTargets"})).await;
+            while got.last().unwrap()["id"] != 3 {
+                got.push(read_text(&mut s).await);
+            }
+            let events: Vec<_> = got.iter().filter(|m| m["id"].is_null()).map(|m| (seen(m), m["params"]["targetInfo"]["targetId"].as_str())).collect();
+            assert_eq!(events, [((Some("Target.targetCreated"), Some("about:blank")), Some("C")), ((Some("Target.targetInfoChanged"), Some("http://a.test/")), Some("C"))], "после конца: {after_end}: {got:?}");
+            assert_eq!(got.iter().filter_map(|m| m["id"].as_i64()).collect::<Vec<_>>(), [2, 3], "{got:?}");
+        })
+        .await
+        .expect("тест завис");
+    }
+}
+
+/// Адрес сменился, пока `setDiscoverTargets` перечисляет цели: `targetCreated` со старым адресом, за ним событие с новым.
+#[tokio::test]
+async fn target_info_changed_during_set_discover_targets_is_not_lost() {
+    tokio::time::timeout(std::time::Duration::from_secs(60), async {
+        let (gate_tx, gate_rx) = channel();
+        let (st_tx, st_rx) = channel();
+        let (addr, hub, b) = start(gate_rx, st_tx).await;
+        let mut s = connect(addr).await;
+        b.block_targets.store(true, Ordering::SeqCst);
+        blocked_command(&mut s, st_rx, json!({"id": 1, "method": "Target.setDiscoverTargets", "params": {"discover": true}})).await;
+        hub.publish(None, TargetEvent::Changed(moved("A"), false));
+        gate_tx.send(()).unwrap();
+        let got = [read_text(&mut s).await, read_text(&mut s).await, read_text(&mut s).await, read_text(&mut s).await];
+        let of_a: Vec<_> = got.iter().filter(|m| m["params"]["targetInfo"]["targetId"] == "A").map(seen).collect();
+        assert_eq!(of_a, [(Some("Target.targetCreated"), Some("about:blank")), (Some("Target.targetInfoChanged"), Some("http://a.test/"))], "{got:?}");
     })
     .await
     .expect("тест завис");

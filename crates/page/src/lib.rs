@@ -81,6 +81,7 @@ use console::ConsoleLog;
 pub use emulation::{DeviceMetrics, Emulation};
 pub use untra_dom::agent;
 pub use untra_dom::{PermissionOverride, PermissionOverrides};
+pub use untra_dom::{GeolocationFix, GeolocationOverride};
 pub use favicon::FaviconHistory;
 pub use download::{DownloadSource, RequestedDownload};
 pub use untra_web::{BlobReadError, DownloadBody};
@@ -641,8 +642,12 @@ pub struct Page {
     profile: Option<Arc<Profile>>,
     /// Переопределения DevTools страницы (ADR 059).
     emulation: Emulation,
+    /// Часовой пояс страницы и её воркеров.
+    time_zone: untra_js::TimeZoneGroup,
     /// Готовность снимков ([`Page::screenshot_unloaded`]).
     shot: shot_ready::Shot,
+    /// Начало навигации ([`Page::navigation_start`]).
+    navigation_start: Option<Instant>,
 }
 
 thread_local! {
@@ -761,6 +766,8 @@ pub struct LoggedException {
     pub after: u64,
     /// [`PageException::order`].
     pub order: u64,
+    /// Какое по счёту в документе, с 1: в `order` есть и чужие номера, а разрыв здесь — вытесненные.
+    pub nth: u64,
 }
 
 /// Журнал ошибок текущей страницы потока.
@@ -1120,6 +1127,7 @@ impl Page {
         automation: Automation,
     ) -> Result<Page, String> {
         let (policy, nav) = head;
+        let navigation_start = nav.as_ref().map(|n| n.started);
         let (platform, frame_period) = match opts.profile.as_deref() {
             None => (Platform::host(), None),
             Some(p) => {
@@ -1155,6 +1163,7 @@ impl Page {
         untra_bindings::set_unimplemented_log(opts.unimplemented_log);
         untra_bindings::set_global_privacy_control(opts.profile.as_deref().is_some_and(|p| p.navigator.gpc()));
         let group = event_loop::ActivityGroup::new();
+        let time_zone = intl::time_zone(opts.profile.as_deref(), opts.emulation.as_ref())?;
         let permission_overrides = opts.permission_overrides.clone().unwrap_or_default();
         let emulation = opts.emulation.as_ref().map(|e| e.to_dom(opts.profile.as_deref())).unwrap_or_default();
         let (context, window, host, frames, resources, workers, file_choosers, downloads) = runtime.get().scope(|rs| {
@@ -1191,6 +1200,7 @@ impl Page {
                 platform,
                 script_timeout: opts.script_timeout,
                 group: group.clone(),
+                time_zone: time_zone.clone(),
                 policy: None,
                 from_window: true,
                 console: worker_console,
@@ -1215,6 +1225,7 @@ impl Page {
             glue::set_frame_hook(hs, context, on_frame);
             glue::set_frame_period(hs, frame_period);
             let scope = &mut v8::ContextScope::new(hs, context);
+            time_zone.join(glue::cx(scope));
             let global = context.global(scope);
             hide_shared_array_buffer(scope, global);
             apply_key_order(scope, global);
@@ -1229,6 +1240,7 @@ impl Page {
             untra_dom::set_emulation(glue::cx(scope), None, emulation);
             untra_dom::set_agent(opts.emulation.as_ref().and_then(|e| e.agent.clone()));
             untra_dom::set_permission_overrides(permission_overrides);
+            untra_dom::set_geolocation_override(glue::cx(scope), None, opts.emulation.as_ref().and_then(|e| e.geolocation));
             Window::reset_page_focus(opts.emulation.as_ref().is_some_and(|e| e.focus));
             let document = scripts::new_document(glue::cx(scope), &content_type);
             let window =
@@ -1323,7 +1335,9 @@ impl Page {
             frame_period,
             profile: opts.profile,
             emulation: opts.emulation.unwrap_or_default(),
+            time_zone,
             shot: shot_ready::Shot::default(),
+            navigation_start,
         })
     }
 
@@ -1929,10 +1943,11 @@ impl Page {
     /// Исключения и отклонения с номером больше `after` — как записаны в момент броска. Брошенное значение не читается:
     /// его описание ([`Page::exceptions_after`]) зовёт геттеры прототипов страницы, и чтение журнала было бы ей заметно.
     pub fn exception_log_after(&self, after: u64) -> Vec<LoggedException> {
-        self.console_log
-            .thrown_after(after)
-            .into_iter()
-            .map(|(order, after, t)| LoggedException {
+        let thrown = self.console_log.thrown_after(after);
+        let before = self.console_log.thrown_total() - thrown.len() as u64;
+        (before + 1..)
+            .zip(thrown)
+            .map(|(nth, (order, after, t))| LoggedException {
                 text: t.full,
                 rejection: t.rejection,
                 line: t.line,
@@ -1942,6 +1957,7 @@ impl Page {
                 stack: if t.stack.is_empty() { t.created } else { t.stack },
                 after,
                 order,
+                nth,
             })
             .collect()
     }
@@ -2278,6 +2294,18 @@ impl Page {
         shots: &untra_dom::FrameShots,
     ) -> Result<Option<untra_dom::CapturedFrame>, untra_dom::ScreenshotError> {
         self.with_window_quiet(|cx, w| untra_dom::capture_frame(cx, w, max_w, max_h, layout, shots))
+    }
+
+    /// Начало навигации документа по часам хоста (Blink `DocumentLoadTiming::NavigationStart`): от него же отсчитан
+    /// `performance.timeOrigin`. `None` — документ создан без запроса ([`Page::load_with`]).
+    pub fn navigation_start(&self) -> Option<Instant> {
+        self.navigation_start
+    }
+
+    /// Число раскладок документов на потоке страницы, с вложенными кадрами: растёт только на исполненной раскладке, запрос
+    /// геометрии без изменений её не повторяет (Blink `probe::UpdateLayout`).
+    pub fn layout_count() -> u64 {
+        untra_dom::layout_count_for_testing()
     }
 
     /// Размеры куч V8 и cppgc.

@@ -354,8 +354,11 @@ fn emulation_device_metrics_persist_across_navigation(engine: &str) {
     assert!(r["error"]["data"].as_str().unwrap().contains("params.width"), "{r}");
     let (_, r) = call(&mut s, 22, Some(sid), "Emulation.setTouchEmulationEnabled", json!({"enabled": true, "maxTouchPoints": 99}));
     assert_eq!(r["error"]["code"], -32602, "{r}");
-    let (_, r) = call(&mut s, 23, Some(sid), "Emulation.setTimezoneOverride", json!({"timezoneId": "UTC"}));
-    assert_eq!(r["error"]["code"], -32000, "{r}");
+    let (_, r) = call(&mut s, 23, Some(sid), "Emulation.setTimezoneOverride", json!({"timezoneId": "Foo/Bar"}));
+    assert_eq!(r["error"]["code"], -32602, "{r}");
+    let (_, r) = call(&mut s, 24, Some(sid), "Emulation.setTimezoneOverride", json!({"timezoneId": "UTC"}));
+    assert_eq!(r["result"], json!({}), "{r}");
+    assert_eq!(eval(&mut s, 25, sid, "new Date(0).getHours()"), 0);
 }
 
 pub(crate) fn open_page(s: &mut TcpStream, sid_base: i64) -> (String, String) {
@@ -1298,7 +1301,7 @@ fn emulation_overrides_locale_timezone_and_place_accept_profile_values_only(engi
     ok(&mut s, 21, "Emulation.setUserAgentOverride", json!({"userAgent": ""}));
     ok(&mut s, 22, "Emulation.setUserAgentOverride", json!({"userAgent": ua}));
     ok(&mut s, 23, "Network.setUserAgentOverride", json!({"userAgent": ua, "acceptLanguage": al_list}));
-    ok(&mut s, 24, "Emulation.setLocaleOverride", json!({"locale": lang}));
+    ok(&mut s, 24, "Emulation.setLocaleOverride", json!({"locale": profile["locale"]["ui"]}));
     ok(&mut s, 25, "Emulation.setLocaleOverride", json!({}));
     ok(&mut s, 26, "Emulation.setTimezoneOverride", json!({"timezoneId": tz}));
     ok(&mut s, 27, "Emulation.setTimezoneOverride", json!({"timezoneId": ""}));
@@ -1311,7 +1314,12 @@ fn emulation_overrides_locale_timezone_and_place_accept_profile_values_only(engi
     assert_eq!(eval(&mut s, 47, sid, "[navigator.platform, navigator.language]"), json!(["Nope", lang]));
     // отличное от профиля — явная ошибка
     bad(&mut s, 33, "Emulation.setLocaleOverride", json!({"locale": "xx-YY"}));
-    bad(&mut s, 34, "Emulation.setTimezoneOverride", json!({"timezoneId": "Pacific/Kiritimati"}));
+    // `languages[0]` — не язык интерфейса: у Chrome `Intl` сменился бы с `ru` на `ru-RU`
+    bad(&mut s, 50, "Emulation.setLocaleOverride", json!({"locale": lang}));
+    // пояс — любой (`cdp_locale.rs`)
+    ok(&mut s, 34, "Emulation.setTimezoneOverride", json!({"timezoneId": "Pacific/Kiritimati"}));
+    assert_eq!(eval(&mut s, 51, sid, "new Date(1557437122406).getTimezoneOffset()"), -840);
+    ok(&mut s, 52, "Emulation.setTimezoneOverride", json!({"timezoneId": ""}));
     bad(&mut s, 35, "Emulation.setGeolocationOverride", json!({"latitude": 1.0, "longitude": 2.0, "accuracy": 1.0}));
     // один язык из списка профиля — тоже команда
     ok(&mut s, 36, "Network.setUserAgentOverride", json!({"userAgent": ua, "acceptLanguage": lang}));

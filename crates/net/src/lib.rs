@@ -46,7 +46,7 @@ pub use cache::{DISK_BYTES as CACHE_DISK_BYTES, MEMORY_BYTES as CACHE_MEMORY_BYT
 pub use client::{Client, ClientBuilder, MAX_REDIRECTS, session_header_refused};
 pub use document_cookie::DocumentScope;
 pub use guard::ResolveOverride;
-pub use observe::{Observer, Received};
+pub use observe::{Observer, Received, hide_authorization};
 pub use priority::{PriorityHandle, RequestPriority};
 pub use proxy_bypass::ProxyBypassRules;
 pub use subresource::{UpdateViaCache, service_worker_script_cache};

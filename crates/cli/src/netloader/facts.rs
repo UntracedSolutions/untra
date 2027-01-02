@@ -597,14 +597,14 @@ impl Observer for Tee {
         }
     }
 
-    fn sent(&self, headers: Vec<(String, String)>) {
+    fn sent(&self, headers: Vec<(String, String)>, own_auth: bool) {
         self.wire(|w| {
             if let Some(w) = w.last_mut() {
                 w.sent = headers.clone();
             }
         });
         if let Some(n) = &self.next {
-            n.sent(headers);
+            n.sent(headers, own_auth);
         }
     }
 

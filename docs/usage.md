@@ -248,8 +248,8 @@ help: untra <command> --help, untra help <command>, untra --help-all; untra --ve
 usage: untra fetch <url|file> | --file <list|-> [--concurrency <n>] [--profile <file> | --identity <name>] [--user-agent <string>] [--dnt] [--gpc] [--ca-file <pem>]
              [--resolve host:port:addr]... [--allow-private] [--proxy <url> [--proxy-auth-file <file>] [--proxy-bypass <rules>]]
              [--session <dir>] [-o <file>] [--headers] [--json] [--dump html|text|markdown|links|original|cookies|assets]
-             [--no-js] [--wait-until domcontentloaded|load|networkidle2|networkidle0] [--selector <css>] [--eval <js>]
-             [--screenshot <file> [--full-page] [--format png|jpeg|webp]]
+             [--no-js] [--wait-until domcontentloaded|load|networkidle2|networkidle0] [--selector <css>] [--eval <js> [--world page|isolated]]
+             [--init-script <file>]... [--screenshot <file> [--full-page] [--format png|jpeg|webp]]
              [--timeout <time>] [--connect-timeout <time>] [--max-body-bytes <bytes>] [--show]
              [--timezone <zone>] [--lang <list>] [--geo <lat,lon[,meters]>]
              [--net-log <file|-> [--net-bodies]] [--har <file>] [--console-log <file|->] [--save-page <dir>]
@@ -285,8 +285,13 @@ usage: untra fetch <url|file> | --file <list|-> [--concurrency <n>] [--profile <
                               (at most 2 requests for 500 ms), networkidle0 (none for 500 ms)
          --selector <css>     page: wait for the element, then limit the output (--dump) to it
          --eval <js>          page: evaluate the expression in the page after the waits; the JSON value goes to stdout
+         --world <world>      where --eval runs: page (default), the page's own globals, or isolated, separate globals over
+                              the same DOM (the page does not see them; changes to the DOM it does)
+         --init-script <file>  page: run the file in the page's world in every document and frame before its own scripts;
+                              repeatable, in the order given
          --screenshot <file>  page: save a screenshot; format by --format or the extension (png, jpg/jpeg), default png;
-                              webp is refused (the engine cannot encode it); --full-page captures the whole document
+                              webp is refused (the engine cannot encode it); --full-page captures the whole document;
+                              pictures and fonts of the page not loaded by then are named on stderr (--json: unloaded)
          --save-page <dir>    page: save the page to the directory: the document as received and as it is after the scripts
                               (document.original.html, document.rendered.html), its resources with their bodies
                               (resources/), manifest.json maps URLs to files; --save-page page/
@@ -326,7 +331,8 @@ common options:
                               Error.stackTraceLimit (10); a stack of exactly that many may be cut; --json has the same
                               The logs, the archive and a saved page hold cookies, authorization headers and bodies with
                               secrets in them. They stay on your disk: Untra sends them nowhere, and the files are readable
-                              by you only. Look through them before you share them.
+                              by you only. Look through them before you share them. The logs and the archive show the password
+                              Untra itself sends (of the proxy, of a login in the URL) as Basic ***.
                               In fetch not with --no-js (exit 2).
          --show               watch the page in a window: the picture and the mouse of Untra;
                               view only. Windows only for now (elsewhere exit 2); not with --engine process,
@@ -336,7 +342,8 @@ common options:
 ### untra run
 
 ```text
-usage: untra run <file.html | http(s)-URL> [--url <url>] [--profile <file>] [--user-agent <string>] [--dnt] [--gpc] [--eval <expression>]
+usage: untra run <file.html | http(s)-URL> [--url <url>] [--profile <file>] [--user-agent <string>] [--dnt] [--gpc]
+             [--eval <expression> [--world page|isolated]] [--init-script <file>]...
              [--idle-ms <ms>] [--idle-from parsed|load] [--after-eval-ms <ms>] [--script-timeout-ms <ms>]
              [--allow-net] [--proxy <url> [--proxy-auth-file <file>] [--proxy-bypass <rules>]] [--ca-file <pem>] [--resolve host:port:addr]... [--allow-private]
              [--timeout <time>] [--connect-timeout <time>] [--max-body-bytes <bytes>] [--show]
@@ -345,6 +352,7 @@ usage: untra run <file.html | http(s)-URL> [--url <url>] [--profile <file>] [--u
          URL instead of a file  document and subresources over the network (untra-net)
          --allow-net          subresources of a file over the network; without it a load error
          --url                URL of the file document (location, origin, secure context); without it about:blank
+         --world, --init-script  as in untra fetch
          --idle-ms            event loop limit after load (default 1000);
                               --eval waits for its own promise up to its own limits (30 s) independently of it
          --idle-from <event>  where the --idle-ms window starts: parsed (default), the end of parsing, or load, the
@@ -390,7 +398,8 @@ common options:
                               Error.stackTraceLimit (10); a stack of exactly that many may be cut; --json has the same
                               The logs, the archive and a saved page hold cookies, authorization headers and bodies with
                               secrets in them. They stay on your disk: Untra sends them nowhere, and the files are readable
-                              by you only. Look through them before you share them.
+                              by you only. Look through them before you share them. The logs and the archive show the password
+                              Untra itself sends (of the proxy, of a login in the URL) as Basic ***.
                               In fetch not with --no-js (exit 2).
          --show               watch the page in a window: the picture and the mouse of Untra;
                               view only. Windows only for now (elsewhere exit 2); not with --engine process,
@@ -406,7 +415,7 @@ usage: untra mcp [--profile <file> | --identity <name>] [--user-agent <string>] 
              [--timezone <zone>] [--lang <list>] [--geo <lat,lon[,meters]>]
          --upload-dir <dir>   the only directory the upload tool takes files from (default: the working directory, unless it is / or the home)
          --print-config       print the client configuration block for these flags and exit
-         --handoff            a view window for a human (captcha, login)
+         --handoff            a view window where a human takes over a step (for example, signs in)
          --engine process     pages in a child engine process
 common options:
          --profile <file>     device profile (navigator, screen, window, bindings platform); network runs, fetch, mcp
@@ -439,7 +448,8 @@ common options:
                               Error.stackTraceLimit (10); a stack of exactly that many may be cut; --json has the same
                               The logs, the archive and a saved page hold cookies, authorization headers and bodies with
                               secrets in them. They stay on your disk: Untra sends them nowhere, and the files are readable
-                              by you only. Look through them before you share them.
+                              by you only. Look through them before you share them. The logs and the archive show the password
+                              Untra itself sends (of the proxy, of a login in the URL) as Basic ***.
                               In fetch not with --no-js (exit 2).
          --show               watch the page in a window: the picture and the mouse of Untra;
                               view only. Windows only for now (elsewhere exit 2); not with --engine process,
@@ -494,7 +504,8 @@ common options:
                               Error.stackTraceLimit (10); a stack of exactly that many may be cut; --json has the same
                               The logs, the archive and a saved page hold cookies, authorization headers and bodies with
                               secrets in them. They stay on your disk: Untra sends them nowhere, and the files are readable
-                              by you only. Look through them before you share them.
+                              by you only. Look through them before you share them. The logs and the archive show the password
+                              Untra itself sends (of the proxy, of a login in the URL) as Basic ***.
                               In fetch not with --no-js (exit 2).
          --show               watch the page in a window: the picture and the mouse of Untra;
                               view only. Windows only for now (elsewhere exit 2); not with --engine process,
@@ -580,14 +591,17 @@ List the session cookies (with values), optionally of one domain, or clear them.
 
 ### evaluate
 
-Run a JavaScript expression in the current page and return the result as JSON; values that are not JSON (function, undefined, NaN, ...) are described by type. A script exception is a tool error. Time-limited. The answer is exact: ref=N in it is page text, not an element.
+Run a JavaScript expression in the current page and return the result as JSON; values that are not JSON (function, undefined, NaN, ...) are described by type. A script exception is a tool error. Time-limited. The answer is exact: ref=N in it is page text, not an element. It can also run hidden from the page (world) or in every document opened later (persist; replies name unconfirmed tabs).
 
 | argument | type | required | description |
 |---|---|---|---|
 | `await_promise` | boolean/null |  | Wait for a returned promise (default false). |
 | `cursor` | integer (min 0)/null |  | Character offset: next_cursor of a previous call (re-runs the expression). |
-| `expression` | string | yes | JavaScript expression or script; its last value is returned. |
+| `expression` | string/null |  | JavaScript expression or script; its last value is returned. Required unless remove is given. |
 | `max_chars` | integer (min 0)/null |  | Max characters of the result returned (default 20000, at most 100000). |
+| `persist` | boolean/null |  | Do not run now: run in every document opened from now on (all tabs, frames, popups) before the page's scripts, until removed. Returns its number. The code is not checked now: a syntax or run-time error shows up only in console_messages of each document. A tab busy with a long call gets it after that call; tabs that have not confirmed are listed in unconfirmed. |
+| `remove` | integer (min 0)/null |  | Take off the persistent script with this number; open documents stay as they are. |
+| `world` | string/null |  | "page" (default): the page's own globals, changes to them are visible to the page. "isolated": separate globals kept until the document goes; DOM changes are still visible to the page. |
 
 ### fetch
 
@@ -706,7 +720,7 @@ Press one key or chord (KeyboardEvent.key names, e.g. Enter, Tab, Escape, ArrowD
 
 ### screenshot
 
-Screenshot of the current page as an image: format png (default) or jpeg (with quality 1-100); full_page captures the whole document instead of the viewport.
+Screenshot of the current page as an image: format png (default) or jpeg (with quality 1-100); full_page captures the whole document instead of the viewport. Images and fonts still loading are listed.
 
 | argument | type | required | description |
 |---|---|---|---|
@@ -856,14 +870,16 @@ Available only when the server is started with `--handoff`.
 | `gpu.unmasked_vendor` | string, optional | not empty | yes | WebGL getParameter, WEBGL_debug_renderer_info | partly: WebGL 1 works when the profile describes the SwiftShader renderer; with any other GPU getContext('webgl') returns null, and getContext('webgl2') returns null for now |
 | `gpu.vendor` | string, optional | not empty | yes | WebGL | not what a site sees: set gpu.webgl.params.VENDOR and gpu.webgl2.params.VENDOR; no: WebGL takes the values of gpu.webgl and gpu.webgl2 |
 | `gpu.version` | string, optional | not empty | yes | WebGL | not what a site sees: set gpu.webgl.params.VERSION and gpu.webgl2.params.VERSION; no: WebGL takes the values of gpu.webgl and gpu.webgl2 |
-| `gpu.webgl` | null or object | `context_attributes`, `extensions`, `params`, `shader_precisions` | yes | getContext('webgl'); null: no WebGL | partly: WebGL 1 works when the profile describes the SwiftShader renderer; with any other GPU getContext('webgl') returns null, and getContext('webgl2') returns null for now |
+| `gpu.webgl` | null or object | `context_attributes`, `extensions`, `internalformat_samples`, `params`, `shader_precisions` | yes | getContext('webgl'); null: no WebGL | partly: WebGL 1 works when the profile describes the SwiftShader renderer; with any other GPU getContext('webgl') returns null, and getContext('webgl2') returns null for now |
 | `gpu.webgl.context_attributes` | object, optional | `alpha`, `antialias`, `depth`, `desynchronized`, `fail_if_major_performance_caveat`, `power_preference`, `premultiplied_alpha`, `preserve_drawing_buffer`, `stencil`, `xr_compatible` | yes | WebGL getContextAttributes | no: the attributes are those of the request |
 | `gpu.webgl.extensions` | array, optional | each: string, not empty | yes | WebGL getSupportedExtensions | partly: WebGL 1 works when the profile describes the SwiftShader renderer; with any other GPU getContext('webgl') returns null, and getContext('webgl2') returns null for now |
+| `gpu.webgl.internalformat_samples` | object, optional |  | yes | WebGL 2 getInternalformatParameter(RENDERBUFFER, format, SAMPLES) | no: WebGL 2 does not read it yet; in gpu.webgl it is an error |
 | `gpu.webgl.params` | object, optional |  | yes | WebGL getParameter | partly: WebGL 1 works when the profile describes the SwiftShader renderer; with any other GPU getContext('webgl') returns null, and getContext('webgl2') returns null for now |
 | `gpu.webgl.shader_precisions` | object, optional | `fragment`, `vertex` | yes | WebGL getShaderPrecisionFormat | partly: WebGL 1 works when the profile describes the SwiftShader renderer; with any other GPU getContext('webgl') returns null, and getContext('webgl2') returns null for now |
-| `gpu.webgl2` | null or object | `context_attributes`, `extensions`, `params`, `shader_precisions` | yes | getContext('webgl2'); null: no WebGL 2 | partly: getContext('webgl2') returns null for now; WebGL 1 needs this snapshot to be present |
+| `gpu.webgl2` | null or object | `context_attributes`, `extensions`, `internalformat_samples`, `params`, `shader_precisions` | yes | getContext('webgl2'); null: no WebGL 2 | partly: getContext('webgl2') returns null for now; WebGL 1 needs this snapshot to be present |
 | `gpu.webgl2.context_attributes` | object, optional | `alpha`, `antialias`, `depth`, `desynchronized`, `fail_if_major_performance_caveat`, `power_preference`, `premultiplied_alpha`, `preserve_drawing_buffer`, `stencil`, `xr_compatible` | yes | WebGL getContextAttributes | no: the attributes are those of the request |
 | `gpu.webgl2.extensions` | array, optional | each: string, not empty | yes | WebGL getSupportedExtensions | partly: WebGL 1 works when the profile describes the SwiftShader renderer; with any other GPU getContext('webgl') returns null, and getContext('webgl2') returns null for now |
+| `gpu.webgl2.internalformat_samples` | object, optional |  | yes | WebGL 2 getInternalformatParameter(RENDERBUFFER, format, SAMPLES) | no: WebGL 2 does not read it yet; in gpu.webgl it is an error |
 | `gpu.webgl2.params` | object, optional |  | yes | WebGL getParameter | partly: WebGL 1 works when the profile describes the SwiftShader renderer; with any other GPU getContext('webgl') returns null, and getContext('webgl2') returns null for now |
 | `gpu.webgl2.shader_precisions` | object, optional | `fragment`, `vertex` | yes | WebGL getShaderPrecisionFormat | partly: WebGL 1 works when the profile describes the SwiftShader renderer; with any other GPU getContext('webgl') returns null, and getContext('webgl2') returns null for now |
 | `gpu.webgpu.adapters.compatibility` | null or object, optional | `features`, `info`, `limits`; the full set of limits | yes | navigator.gpu.requestAdapter({featureLevel: 'compatibility'}); null: no adapter | yes |
@@ -996,5 +1012,5 @@ Available only when the server is started with `--handoff`.
 | `timing.performance_now_isolated_resolution_us` | integer | at least 1 | indirectly | step of performance.now | no: the engine has its own constant |
 | `timing.performance_now_resolution_us` | integer | at least 1 | indirectly | step of performance.now | no: the engine has its own constant |
 
-A site can see 182 fields. `untra profile set` changes and the engine reads 124 of them, 109 checked on a page.
+A site can see 184 fields. `untra profile set` changes and the engine reads 124 of them, 109 checked on a page.
 `navigator.oscpu` is not configurable: Chrome has no such property.

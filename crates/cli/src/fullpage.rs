@@ -10,7 +10,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use untra_input::{Button, ClickKind};
-use untra_mcp::{Clicked, ConsoleEntry, ConsoleLog, Dialog, ElementState, Evaluated, InputMode, Navigated, NetRecord, PageBackend, REF_ATTR, Scrolled, ShotFormat, ShotOptions, SnapNode, SnapshotTree, TabRequest};
+use untra_mcp::{Clicked, ConsoleEntry, ConsoleLog, Dialog, ElementState, Evaluated, InputMode, Navigated, NetRecord, PageBackend, REF_ATTR, Scrolled, Shot, ShotFormat, ShotOptions, SnapNode, SnapshotTree, TabRequest};
 use untra_page::{
     Automation, CacheMode, CallArg, ContextEvent, ContextId, CookieStore, DeviceMetrics, Emulation, ExecutionContext, FrameId, LifecycleEvent, LoadOptions, Page, PermissionOverride, PermissionOverrides, RefNode, Request, Remote, RemoteError, RemoteId, RemoteOptions, ResourceLoader, RunLimits,
     IdleReason, PrintError, PrintParams, RunOutcome, Rgba, ScreenshotError, ScreenshotParams, ScriptId, SnapNode as PageNode, StorageNamespace, Url,
@@ -35,7 +35,7 @@ const READY_STEPS: u32 = 3;
 /// первого круга); задача, чьё место занял кадр: голодающий идёт раньше очереди.
 const READY_ROUNDS: u32 = 3;
 /// Изолированный мир собственных скриптов инструмента (`Page.getLayoutMetrics`).
-const INTERNAL_WORLD: &str = "untra-internal";
+pub(crate) const INTERNAL_WORLD: &str = "untra-internal";
 /// Срок навигации: как `--timeout-ms` по умолчанию у `untra run`.
 const NAVIGATION_TIMEOUT: Duration = Duration::from_millis(crate::TIMEOUT_MS);
 
@@ -48,6 +48,25 @@ pub struct CastFrame {
     pub height: f64,
     pub scroll_x: f64,
     pub scroll_y: f64,
+}
+
+/// Замеры страницы для `Performance.getMetrics` ([`FullPage::metrics`]).
+pub struct PageMetrics {
+    pub at: Instant,
+    /// Раскладок за время, пока домен сессии включён.
+    pub layouts: u64,
+    pub heap_used: u64,
+    pub heap_total: u64,
+    pub navigation_start: Option<Instant>,
+}
+
+/// Счёт раскладок сессии: копится, пока домен `Performance` включён, и выключение его не обнуляет
+/// (`InspectorPerformanceAgent::layout_count_`).
+#[derive(Default)]
+struct LayoutTally {
+    done: u64,
+    /// Показание [`Page::layout_count`] при включении; `None` — домен выключен.
+    since: Option<u64>,
 }
 
 /// Кому идёт консоль страниц вкладки.
@@ -111,6 +130,8 @@ pub struct FullPage {
     started: Instant,
     /// Сессии с `Log.enable`: пока есть хоть одна, отрезки несут сообщения браузера.
     log_sessions: BTreeSet<String>,
+    /// Сессии, включавшие `Performance`: их счёт раскладок.
+    layout_tallies: BTreeMap<String, LayoutTally>,
     /// Собранные отрезки журналов по номерам: лежат, пока получатель их не подтвердит ([`FullPage::take_turns`]).
     turns: VecDeque<(u64, Turn)>,
     /// Номер последнего собранного отрезка.
@@ -314,9 +335,14 @@ pub enum EmuOp {
     Focus(bool),
     /// `Emulation.setScriptExecutionDisabled`.
     Scripts(bool),
+    /// `Emulation.setTimezoneOverride`; `None` — снятие.
+    Timezone(Option<String>),
     /// `Emulation.setUserAgentOverride`, `Network.setUserAgentOverride`; `None` — снятие.
     Agent(Option<Arc<AgentOverride>>),
 }
+
+/// Начало ошибки [`FullPage::emulate`]: начальный документ вкладки не создался, команда до страницы не дошла.
+pub(crate) const NO_PAGE: &str = "the page was not created: ";
 
 /// `Network.setCacheDisabled` целей: состояние по сессиям CDP и итог для загрузчика цели.
 /// У Chrome флаг живёт в двух местах. Документы (навигации): браузерный `NetworkHandler`
@@ -420,6 +446,10 @@ impl ResourceLoader for CacheSwitch {
 impl FullPage {
     /// Применяет команду к текущей странице, а при её отсутствии — к отложенным переопределениям.
     pub fn emulate(&mut self, op: EmuOp) -> Result<(), String> {
+        // Знает ли пояс ICU, отвечает страница, а с неизвестным не создалась бы следующая: откладывать нельзя.
+        if matches!(op, EmuOp::Timezone(Some(_))) {
+            self.ensure_page().map_err(|e| format!("{NO_PAGE}{e}"))?;
+        }
         if let EmuOp::Agent(a) = &op {
             self.tap.set_agent(a.clone());
         }
@@ -443,6 +473,7 @@ impl FullPage {
                     p.set_script_execution_disabled(off);
                     Ok(())
                 }
+                EmuOp::Timezone(z) => p.set_timezone_override(z.as_deref()),
                 EmuOp::Agent(a) => {
                     p.set_agent_override(a);
                     Ok(())
@@ -469,9 +500,16 @@ impl FullPage {
             }
             EmuOp::Focus(on) => e.focus = on,
             EmuOp::Scripts(off) => e.script_disabled = off,
+            EmuOp::Timezone(z) => e.timezone = z,
             EmuOp::Agent(a) => e.agent = a,
         }
         Ok(())
+    }
+
+    /// Ставит пояс `id` и отдаёт ID действующего переопределения: псевдоним прежнего его не меняет.
+    pub fn set_timezone(&mut self, id: String) -> Result<Option<String>, String> {
+        self.emulate(EmuOp::Timezone(Some(id)))?;
+        Ok(self.page.as_ref().and_then(|p| p.emulation().timezone.clone()))
     }
 }
 
@@ -479,6 +517,12 @@ impl FullPage {
     /// `Emulation.setDefaultBackgroundColorOverride`: действует на следующие снимки, переживает навигации.
     pub fn set_default_background(&mut self, color: Option<Rgba>) {
         self.background = color;
+    }
+
+    /// Чего не дождался последний снимок: вид и адрес ([`Page::screenshot_unloaded`]).
+    pub fn unloaded(&self) -> Vec<(String, String)> {
+        let list = self.page.as_ref().map_or(&[][..], Page::screenshot_unloaded);
+        list.iter().map(|u| (u.kind.to_string(), u.url.clone())).collect()
     }
 
     /// `Page.captureScreenshot`: страница создаётся, если её нет; базовый цвет — из переопределения вкладки.
@@ -604,6 +648,7 @@ impl FullPage {
             seen: Seen::default(),
             started: Instant::now(),
             log_sessions: BTreeSet::new(),
+            layout_tallies: BTreeMap::new(),
             turns: VecDeque::new(),
             turn_last: 0,
             turns_taken: false,
@@ -922,10 +967,33 @@ impl FullPage {
         self.runtime_sessions.contains(session) || self.log_sessions.contains(session)
     }
 
+    /// `Performance.enable`/`disable` сессии (`InspectorPerformanceAgent`): повтор ничего не меняет.
+    pub fn set_performance(&mut self, session: &str, on: bool) {
+        let now = Page::layout_count();
+        if on {
+            self.layout_tallies.entry(session.to_string()).or_default().since.get_or_insert(now);
+        } else if let Some(t) = self.layout_tallies.get_mut(session)
+            && let Some(since) = t.since.take()
+        {
+            t.done += now - since;
+        }
+    }
+
+    /// `InspectorPerformanceAgent::getMetrics` включённой сессии: то, что движок знает точно.
+    pub fn metrics(&mut self, session: &str) -> Result<PageMetrics, String> {
+        self.ensure_page()?;
+        let at = Instant::now();
+        let layouts = self.layout_tallies.get(session).map_or(0, |t| t.done + t.since.map_or(0, |s| Page::layout_count() - s));
+        let page = self.current()?;
+        let heap = page.heap_stats();
+        Ok(PageMetrics { at, layouts, heap_used: heap.v8_used as u64, heap_total: heap.v8_total as u64, navigation_start: page.navigation_start() })
+    }
+
     /// Сессия инструмента закрыта: её привязки и подписки `Runtime` и `Log` сняты.
     pub fn close_session(&mut self, session: &str) {
         self.runtime_sessions.remove(session);
         self.log_sessions.remove(session);
+        self.layout_tallies.remove(session);
         match self.page.as_mut() {
             Some(p) => p.close_session(session),
             None => self.automation.close_session(session),
@@ -2138,7 +2206,7 @@ impl PageBackend for FullPage {
         Ok(Scrolled { x: f64::from(x), y: f64::from(y), page, inner: moved && !page, end })
     }
 
-    fn screenshot(&mut self, opts: ShotOptions) -> Result<Vec<u8>, String> {
+    fn screenshot(&mut self, opts: ShotOptions) -> Result<Shot, String> {
         let params = ScreenshotParams {
             format: match (opts.format, opts.quality) {
                 (ShotFormat::Png, _) => untra_page::ScreenshotFormat::Png,
@@ -2148,7 +2216,8 @@ impl PageBackend for FullPage {
             ..ScreenshotParams::default()
         };
         self.current()?;
-        FullPage::screenshot(self, params).map_err(|e| format!("screenshot failed: {e:?}"))
+        let bytes = FullPage::screenshot(self, params).map_err(|e| format!("screenshot failed: {e:?}"))?;
+        Ok(Shot { bytes, unloaded: self.unloaded() })
     }
 
     fn remote_command(&mut self, method: &str, params: &serde_json::Value) -> Result<serde_json::Value, String> {

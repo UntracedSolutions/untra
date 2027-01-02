@@ -289,3 +289,52 @@ fn copies_that_differ_load_and_are_named_by_lint() {
         assert!(got[0].contains(name), "{name}: {got:?}");
     }
 }
+
+/// Списки `SAMPLES` сняты только у NVIDIA: смена модели ставит их вместе с картой и убирает вместе с ней — в полном
+/// файле и в коротком.
+#[test]
+fn sample_lists_come_and_go_with_the_card() {
+    let lists = |text: &str| load(text).unwrap().gpu.webgl2.unwrap().internalformat_samples;
+    let capture = load(include_str!("../examples/windows-x64-cft157-ref.json")).unwrap();
+    let want = capture.gpu.webgl2.unwrap().internalformat_samples;
+    assert_eq!(want.as_ref().map(|l| l.len()), Some(46));
+    for start in [GpuChoice::Nvidia, GpuChoice::Amd, GpuChoice::Intel] {
+        let nvidia = matches!(start, GpuChoice::Nvidia);
+        for text in both(&opts(1, start, MachineClass::Desktop)) {
+            assert_eq!(lists(&text), want.clone().filter(|_| nvidia));
+            let mut text = text;
+            for id in ["nvidia-rtx-5070", "nvidia-rtx-3060", "amd-rx-6600", "nvidia-rtx-5070", "intel-iris-xe-tgl"] {
+                text = gpu(&text, id);
+                assert_eq!(lists(&text), want.clone().filter(|_| id.starts_with("nvidia")), "{id}");
+            }
+        }
+    }
+    let nogpu = gpu(NOGPU, "nvidia-rtx-5070");
+    assert_eq!(lists(&nogpu), want);
+    assert_eq!(lists(&gpu(&nogpu, "amd-rx-6600")), None);
+
+    // Файл каталога 5 списков не имеет; карта другого вендора приходит из новейшего, возврат к своей их убирает.
+    let file = ShortFile::of(&generate(&opts(1, GpuChoice::Nvidia, MachineClass::Desktop)).unwrap()).unwrap();
+    let own = file.gpu.clone();
+    let mut cut = load(&file.to_text().unwrap()).unwrap();
+    let old = ShortFile { catalog: 5, ..file }.to_text().unwrap();
+    assert_eq!(lists(&old), None);
+    // Полный вид файла каталога 5 — тот же профиль без списков и без пометки `gpu.webgl2`: версии каталога в нём нет,
+    // поэтому пропажа списков неотличима от прежнего профиля и замечания не даёт.
+    assert_ne!(own, "nvidia-rtx-5070");
+    let unverified = &mut cut.meta.generator.as_mut().unwrap().unverified;
+    assert!(unverified.iter().any(|f| f == "gpu.webgl2"));
+    unverified.retain(|f| f != "gpu.webgl2");
+    cut.gpu.webgl2.as_mut().unwrap().internalformat_samples = None;
+    assert_eq!(cut, load(&old).unwrap());
+    assert!(!lint(&cut).iter().any(|v| v.rule == "gpu-snapshot" || v.rule == "webgl-samples"), "{:?}", lint(&cut));
+    let amd = gpu(&old, "amd-rx-6600");
+    assert_eq!(lists(&amd), None);
+    assert_eq!(lists(&gpu(&amd, &own)), None);
+    let file = ShortFile::of(&generate(&opts(1, GpuChoice::Amd, MachineClass::Desktop)).unwrap()).unwrap();
+    let old = ShortFile { catalog: 5, ..file }.to_text().unwrap();
+    assert_eq!(lists(&old), None);
+    let nvidia = gpu(&old, "nvidia-rtx-5070");
+    assert_eq!(lists(&nvidia), want);
+    assert_eq!(lists(&gpu(&nvidia, "amd-rx-6600")), None);
+}

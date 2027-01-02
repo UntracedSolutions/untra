@@ -358,6 +358,35 @@ fn console_keeps_every_kind_of_call() {
     assert_eq!(next, all.last().unwrap()["id"].as_u64().unwrap());
 }
 
+/// Страница хранит тысячу последних записей, сессия — пять тысяч: остальные названы числом, в документе и после отметки.
+#[test]
+fn lost_console_messages_are_counted() {
+    let base = server();
+    let mut m = open(&base, "/other");
+    let burst = |m: &mut Mcp, n: u32| m.eval(&format!("for (let i = 0; i < {n}; i++) console.log(i); 1"));
+    burst(&mut m, 10);
+    // Ожидание обещания берёт номер у общего счёта событий страницы: исключению после него терять нечего.
+    for code in ["Promise.resolve(1)", "new Promise(r => { setTimeout(() => { setTimeout(r, 0, 1); throw new Error('x'); }, 0); })"] {
+        m.ok("evaluate", json!({"expression": code, "await_promise": true}));
+    }
+    let (text, v) = m.ok("console_messages", json!({}));
+    assert!(v["dropped"].is_null() && !text.contains("no longer kept"), "{text}");
+    let first = v["next_since"].clone();
+    burst(&mut m, 1500);
+    for args in [json!({}), json!({"since": first}), json!({"filter": "no such text"})] {
+        let (text, v) = m.ok("console_messages", args);
+        assert!(v["dropped"] == 500 && text.contains("\n[500 older messages are no longer kept"), "{text}");
+    }
+    let second = m.ok("console_messages", json!({"since": first})).1["next_since"].clone();
+    for _ in 0..5 {
+        burst(&mut m, 1000);
+    }
+    let (text, v) = m.ok("console_messages", json!({}));
+    assert_eq!((&v["total"], &v["dropped"]), (&json!(5000), &json!(1511)), "{text}");
+    let v = m.ok("console_messages", json!({"since": second})).1;
+    assert_eq!((&v["total"], &v["dropped"]), (&json!(5000), &Value::Null));
+}
+
 /// Отметка есть и у пустого ответа: с неё читают то, что появится потом.
 #[test]
 fn an_empty_console_gives_the_mark() {

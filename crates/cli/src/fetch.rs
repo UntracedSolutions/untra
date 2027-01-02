@@ -69,6 +69,10 @@ struct Args {
     wait_until: Option<WaitUntil>,
     selector: Option<String>,
     eval: Option<String>,
+    /// `--init-script`: the sources, in the order given.
+    init: Vec<String>,
+    /// `--world isolated`.
+    isolated: bool,
     shot: Option<Shot>,
     /// `-o x.pdf` in page mode: the loaded page is printed there.
     pdf: Option<PathBuf>,
@@ -104,7 +108,7 @@ fn time(flag: &str, s: &str) -> Result<Duration, Usage> {
 pub const FLAGS: &[&str] = &[
     "--profile", "--user-agent", "--dnt", "--gpc", "--identity", "--ca-file", "--resolve", "--allow-private", "--proxy", "--proxy-auth-file", "--proxy-bypass",
     "--session", "-o", "--headers", "--json", "--dump", "--timeout", "--connect-timeout", "--timeout-ms",
-    "--connect-timeout-ms", "--max-body-bytes", "--no-js", "--mode", "--wait-until", "--selector", "--eval", "--file",
+    "--connect-timeout-ms", "--max-body-bytes", "--no-js", "--mode", "--wait-until", "--selector", "--eval", "--init-script", "--world", "--file",
     "--concurrency", "--screenshot", "--full-page", "--format", "--fonts-dir", "--show",
     "--net-log", "--net-bodies", "--har", "--console-log", "--save-page",
     "--timezone", "--tz", "--lang", "--geo",
@@ -196,6 +200,8 @@ fn parse(args: &[String]) -> Result<(Args, Sources), Usage> {
         wait_until: None,
         selector: None,
         eval: None,
+        init: Vec::new(),
+        isolated: false,
         shot: None,
         pdf: None,
         urls: None,
@@ -203,7 +209,7 @@ fn parse(args: &[String]) -> Result<(Args, Sources), Usage> {
         show: false,
         collect: Default::default(),
     };
-    let (mut file, mut concurrency) = (None, None);
+    let (mut file, mut concurrency, mut world) = (None, None, None);
     let mut it = args.iter();
     while let Some(arg) = it.next() {
         let mut value = || it.next().cloned().ok_or_else(|| usage(&format!("{arg} needs a value")));
@@ -247,6 +253,8 @@ fn parse(args: &[String]) -> Result<(Args, Sources), Usage> {
             }
             "--selector" => a.selector = Some(value()?),
             "--eval" => a.eval = Some(value()?),
+            "--init-script" => a.init.push(crate::read_script(&value()?).map_err(|e| usage(&e))?),
+            "--world" => world = Some(crate::isolated_world(&value()?).map_err(|e| usage(&e))?),
             "--file" => file = Some(value()?),
             "--concurrency" => concurrency = Some(value()?.parse::<usize>().ok().filter(|&v| v > 0).ok_or_else(|| usage("--concurrency: an integer from 1"))?),
             "--screenshot" => screenshot = Some(PathBuf::from(value()?)),
@@ -348,6 +356,10 @@ fn parse(args: &[String]) -> Result<(Args, Sources), Usage> {
             }
         }
     }
+    if world.is_some() && a.eval.is_none() {
+        return Err(usage("--world needs --eval"));
+    }
+    a.isolated = world == Some(true);
     if screenshot.is_none() && (full_page || format.is_some()) {
         return Err(usage("--full-page and --format need --screenshot"));
     }
@@ -359,7 +371,7 @@ fn parse(args: &[String]) -> Result<(Args, Sources), Usage> {
     let named: Vec<&std::path::Path> = [a.output.as_deref(), a.shot.as_ref().map(|s| s.path.as_path()), a.pdf.as_deref()].into_iter().flatten().collect();
     a.collect.check(a.local.as_deref(), &named).map_err(|e| usage(&e))?;
     // The page flags (and the subresource list, which only a loaded page has) switch the page on.
-    let page_flags = a.wait_until.is_some() || a.selector.is_some() || a.eval.is_some() || a.shot.is_some() || a.pdf.is_some() || a.dump == Some(Dump::Assets) || a.collect.any();
+    let page_flags = a.wait_until.is_some() || a.selector.is_some() || a.eval.is_some() || !a.init.is_empty() || a.shot.is_some() || a.pdf.is_some() || a.dump == Some(Dump::Assets) || a.collect.any();
     if no_js {
         if auto || mode == Some(Mode::Page) {
             return Err(usage("--no-js cannot be combined with --mode page or auto"));
@@ -371,7 +383,7 @@ fn parse(args: &[String]) -> Result<(Args, Sources), Usage> {
     let response_only = a.dump == Some(Dump::Original) || (a.headers && a.dump.is_none());
     a.mode = match (mode, page_flags) {
         (Some(Mode::Request), true) => {
-            return Err(usage("--no-js cannot be combined with --wait-until, --selector, --eval, --screenshot (or -o with a picture name), --dump assets, --net-log, --har, --console-log or --save-page"));
+            return Err(usage("--no-js cannot be combined with --wait-until, --selector, --eval, --init-script, --screenshot (or -o with a picture name), --dump assets, --net-log, --har, --console-log or --save-page"));
         }
         (Some(m), false) => m,
         (None, false) if response_only => Mode::Request,
@@ -473,6 +485,7 @@ struct Doc {
     timed_out: Option<String>,
     warnings: Vec<String>,
     eval: Option<String>,
+    unloaded: Vec<(String, String)>,
     cookies: Option<String>,
     assets: Option<Vec<String>>,
     obstacle: Option<untra_net::obstacle::Obstacle>,
@@ -595,6 +608,7 @@ fn local_doc(a: &Args, path: &std::path::Path, url: &str) -> Result<Doc, String>
         timed_out: None,
         warnings: Vec::new(),
         eval: None,
+        unloaded: Vec::new(),
         cookies: (a.dump == Some(Dump::Cookies)).then(|| "[]".to_string()),
         assets: None,
         obstacle: None,
@@ -667,6 +681,7 @@ fn request_doc(a: &Args, setup: &Setup, url: &str, shared: Option<&Shared>) -> R
         timed_out: None,
         warnings: Vec::new(),
         eval: None,
+        unloaded: Vec::new(),
         cookies: (a.dump == Some(Dump::Cookies)).then(|| cookies_json(&client)),
         assets: None,
         obstacle,
@@ -681,6 +696,8 @@ fn page_doc(a: &Args, setup: &Setup, url: &str, shared: Option<&Shared>, session
         wait_until: a.wait_until.unwrap_or(WaitUntil::Load),
         selector: a.selector.clone(),
         eval: a.eval.clone(),
+        init: a.init.clone(),
+        isolated: a.isolated,
         shot: a.shot.as_ref().map(|s| Shot { path: s.path.clone(), format: s.format, full_page: s.full_page }),
         rendered: match a.dump {
             Some(d) => matches!(d, Dump::Conv(_)),
@@ -717,6 +734,7 @@ fn page_doc(a: &Args, setup: &Setup, url: &str, shared: Option<&Shared>, session
         timed_out: l.timed_out,
         warnings: l.warnings,
         eval: l.eval,
+        unloaded: l.unloaded,
         cookies: l.cookies,
         assets: Some(l.assets),
         obstacle: l.obstacle,
@@ -835,8 +853,7 @@ fn output(a: &Args, resp: &Doc, tag: Option<(&str, usize)>) -> Result<ExitCode, 
         for h in &resp.hops {
             match (&h.url, &h.location) {
                 (Some(u), Some(l)) => {
-                    let clean = crate::proxy::scrub_userinfo;
-                    let _ = writeln!(err, "< {} {} -> {}", h.status, clean(u), clean(l));
+                    let _ = writeln!(err, "< {} {} -> {}", h.status, crate::proxy::scrub_userinfo(u), crate::proxy::scrub_header("location", l));
                 }
                 _ => {
                     let _ = writeln!(err, "< {}", h.status);
@@ -852,7 +869,7 @@ fn output(a: &Args, resp: &Doc, tag: Option<(&str, usize)>) -> Result<ExitCode, 
             }
         }
         for (n, v) in &resp.headers {
-            let _ = writeln!(err, "{n}: {}", crate::proxy::scrub_userinfo(v));
+            let _ = writeln!(err, "{n}: {}", crate::proxy::scrub_userinfo(&crate::proxy::scrub_header(n, v)));
         }
     }
     if let Some(o) = &resp.obstacle {
@@ -870,7 +887,7 @@ fn output(a: &Args, resp: &Doc, tag: Option<(&str, usize)>) -> Result<ExitCode, 
         None => format!("{e}; the document itself is ready and was read as it is: {}", fetchpage::READY_ADVICE),
         Some(_) => format!("{e}; the document itself is ready and was read as it is"),
     });
-    for w in timed_out.iter().chain(warnings.iter().copied()) {
+    for w in timed_out.iter().chain(warnings.iter().copied()).chain(&untra_mcp::unloaded_line(&resp.unloaded)) {
         eprintln!("untra: {w}");
     }
     let mut ok = resp.status < 400 && dump_error.is_none() && resp.timed_out.is_none();
@@ -915,8 +932,11 @@ fn output(a: &Args, resp: &Doc, tag: Option<(&str, usize)>) -> Result<ExitCode, 
         if let Some(e) = &resp.eval {
             v["eval"] = serde_json::from_str(e).unwrap_or_else(|_| serde_json::json!(e));
         }
+        if !resp.unloaded.is_empty() {
+            v["unloaded"] = untra_mcp::unloaded_json(&resp.unloaded);
+        }
         if let Some(s) = &resp.session {
-            (v["requests"], v["console"]) = s.json();
+            s.json(&mut v);
         }
         if let Some(o) = &resp.obstacle {
             v["obstacle"] = untra_mcp::obstacle_json(o, None);

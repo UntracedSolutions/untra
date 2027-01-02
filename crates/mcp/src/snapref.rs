@@ -499,7 +499,7 @@ impl Snaps {
     /// Задание странице вкладки `tab`: номера ссылок — в ссылки страницы; действие, которое может
     /// изменить страницу, снимает фиксацию снимка.
     pub(crate) fn prepare(&mut self, tab: u32, op: Op) -> Result<Op, String> {
-        if !matches!(op, Op::Snapshot | Op::SnapshotRefs | Op::Console | Op::ConsoleEntries | Op::Network | Op::TabList | Op::Screenshot(_) | Op::LocalStorage | Op::Requests(_) | Op::Request(_) | Op::ConsoleItems(_))
+        if !matches!(op, Op::Snapshot | Op::SnapshotRefs | Op::Console | Op::ConsoleEntries | Op::Network | Op::TabList | Op::Screenshot(_) | Op::LocalStorage | Op::Requests(_) | Op::Request(_) | Op::ConsoleItems(_) | Op::AddInitScript(..) | Op::RemoveInitScript(_))
             && let Some(f) = &mut self.frozen
         {
             f.live = false;

@@ -2,7 +2,7 @@
 <!--
 Сцены эксперимента ADR 069 (canvas 2D: Skia CPU против Chrome). Каждая сцена — холст 160x100.
 Эталонные PNG получены из Chrome эталона (versions.toml, chrome_for_testing) локально, без сети:
-  LD_LIBRARY_PATH=/Volumes/Untra/tools/chrome-libs/root/usr/lib/x86_64-linux-gnu \
+  LD_LIBRARY_PATH="$UNTRA_CHROME_LIBS" \
   chrome --headless [--disable-gpu] --no-sandbox --user-data-dir=<tmp> --dump-dom file://<этот файл> \
     | crates/gfx/tests/data/canvas/split.py crates/gfx/tests/data/canvas
 Тот же порядок операций повторяет tests/canvas.rs.

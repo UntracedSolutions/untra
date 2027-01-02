@@ -1,12 +1,16 @@
-//! Перезапуск навигации по `Critical-CH` в сборе: отброшенный ответ сервер отдал, и он виден в `Network.*`.
-//! Норма событий CDP — съёмка Chrome for Testing 157 (Linux) на тех же ответах.
+//! Перезапуск навигации по `Critical-CH` в сборе: отброшенный ответ сервер отдал, и он виден в `Network.*`, `--net-log`, `--har` и
+//! MCP. Норма событий CDP — съёмка Chrome for Testing 157 (Linux) на тех же ответах.
 
 use std::io::{BufRead, BufReader, Write};
 use std::net::TcpListener;
+use std::process::{Command, Stdio};
 
 use serde_json::{Value, json};
 
 use crate::cdp_net_bodies::Tab;
+use crate::mcp_tabs::Mcp;
+
+const PROFILE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../profile/examples/windows-x64-cft157-ref.json");
 
 /// `/a` → `/b`, у `/b` — `Critical-CH`; `/ra` → `/rb`, `Critical-CH` у самого перенаправления.
 fn server() -> String {
@@ -81,4 +85,43 @@ fn cdp_thread() {
 #[test]
 fn cdp_process() {
     cdp("process");
+}
+
+/// Четыре звена одной цепочки со своими статусами: `of` — номер, адрес, статус и номер прошлого звена записи.
+fn check_links(base: &str, list: &[Value], of: fn(&Value) -> [&Value; 4]) {
+    const LINKS: [(&str, u16); 4] = [("/a", 302), ("/b", 200), ("/a", 302), ("/b", 200)];
+    let own: Vec<[&Value; 4]> = list.iter().map(of).filter(|[_, url, ..]| !url.as_str().unwrap().ends_with("/favicon.ico")).collect();
+    let seen: Vec<_> = own.iter().map(|[_, url, status, _]| ((*url).clone(), (*status).clone())).collect();
+    let want: Vec<_> = LINKS.iter().map(|(p, s)| (json!(format!("{base}{p}")), json!(s))).collect();
+    assert_eq!(seen, want, "{list:#?}");
+    assert!(own[0][3].is_null() && own.windows(2).all(|w| w[1][3] == w[0][0]), "{list:#?}");
+}
+
+#[test]
+fn files_and_mcp_have_every_link() {
+    let (base, dir) = (server(), tempfile::tempdir().unwrap());
+    let (net, har) = (dir.path().join("n"), dir.path().join("h"));
+    let mut c = Command::new(env!("CARGO_BIN_EXE_untra"));
+    c.env("UNTRA_ALLOW_ARCH_MISMATCH", if option_env!("UNTRA_GATE_PLATFORM").is_some_and(|v| !v.is_empty()) { "1" } else { "0" });
+    c.args(["run", &format!("{base}/a"), "--profile", PROFILE, "--allow-private"]).arg("--net-log").arg(&net).arg("--har").arg(&har);
+    let out = c.env_remove("UNTRA_PROFILE").stdin(Stdio::null()).output().unwrap();
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+
+    // Строка журнала пишется по окончании запроса, порядок звеньев — по номеру.
+    let log = std::fs::read_to_string(net).unwrap();
+    let mut log: Vec<Value> = log.lines().map(|l| serde_json::from_str(l).unwrap()).collect();
+    log.sort_by_key(|v| v["id"].as_u64());
+    check_links(&base, &log, |v| [&v["id"], &v["url"], &v["response"]["status"], &v["redirectFrom"]]);
+
+    let har: Value = serde_json::from_slice(&std::fs::read(har).unwrap()).unwrap();
+    let mut har = har["log"]["entries"].as_array().unwrap().clone();
+    har.sort_by_key(|v| v["_id"].as_u64());
+    check_links(&base, &har, |v| [&v["_id"], &v["request"]["url"], &v["response"]["status"], &v["_redirectFrom"]]);
+
+    // Подсказки помнит профиль сеанса: у MCP — свой сервер.
+    let base = server();
+    let mut m = Mcp::start("thread");
+    m.ok("navigate", json!({"url": format!("{base}/a")}));
+    let list = m.ok("network_requests", json!({})).1["requests"].as_array().unwrap().clone();
+    check_links(&base, &list, |v| [&v["id"], &v["url"], &v["status"], &v["redirected_from"]]);
 }

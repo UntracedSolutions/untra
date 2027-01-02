@@ -55,7 +55,7 @@ pub(crate) fn send_beacon<'s>(cx: &mut Scope<'s, '_>, url: &str, data: Option<Da
     let request = NetRequest {
         url,
         method: "POST".into(),
-        headers: content_type.map(|t| ("content-type".to_string(), t)).into_iter().collect(),
+        headers: content_type.map(|t| ("Content-Type".to_string(), t)).into_iter().collect(),
         body: Some(body),
         mode,
         credentials: RequestCredentials::Include,
