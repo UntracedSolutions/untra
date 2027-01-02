@@ -7,6 +7,7 @@ use std::sync::Arc;
 use super::pseudo::run_css;
 use super::*;
 use untra_css::parse_stylesheet;
+use untra_layout::ImageArea;
 use untra_style::{Origin, StyleSheet};
 
 const BARS: &str = "article::-webkit-scrollbar { width: 7px; height: 11px }";
@@ -225,6 +226,49 @@ fn own_bar_parts_geometry() {
     ];
     assert_eq!(parts, want);
     assert!(!theme);
+}
+
+/// Углы частей — ползунка, кнопок, уголка — скругляет их `border-radius`, проценты — от размера
+/// самой части; картинка фона скруглена так же, `background-clip` — у каждой свой.
+#[test]
+fn own_parts_are_rounded_and_clipped() {
+    let (mut t, body) = doc();
+    t.bars = LINUX_BARS;
+    let s = t.el(body, "article", "display: block; width: 120px; height: 90px; overflow: scroll");
+    t.el(s, "div", "display: block; width: 300px; height: 300px");
+    let css = "::-webkit-scrollbar { width: 10px; height: 8px; background: rgb(10, 0, 0) } \
+               ::-webkit-scrollbar-button { width: 6px; height: 6px; background: rgb(20, 0, 0); border-radius: 2px } \
+               ::-webkit-scrollbar-thumb { background: linear-gradient(red, blue) rgb(40, 0, 0); \
+                 background-clip: padding-box; border: 1px solid transparent; border-radius: 4px 50% } \
+               ::-webkit-scrollbar-corner { background: rgb(50, 0, 0); border-radius: 3px }";
+    let l = run_css(&t, css);
+    let half = |r: untra_layout::PhysicalRect| {
+        let half = [r.size.width.to_f32() / 2.0, r.size.height.to_f32() / 2.0];
+        [[4.0; 2], half, [4.0; 2], half]
+    };
+    let (mut boxes, mut images) = ([0; 4], 0);
+    for item in l.paint(&t, &ScrollState::default()).iter() {
+        match item {
+            untra_layout::PaintItem::Box(b) if b.el == s => {
+                let Some(c) = b.background else { continue };
+                let (i, radii, clip) = match c.r.round() as u8 {
+                    20 => (1, [[2.0; 2]; 4], ImageArea::Border),
+                    40 => (2, half(b.border_box), ImageArea::Padding),
+                    50 => (3, [[3.0; 2]; 4], ImageArea::Border),
+                    _ => (0, [[0.0; 2]; 4], ImageArea::Border),
+                };
+                assert_eq!((b.radii.0, b.background_clip), (radii, clip), "{c:?}");
+                boxes[i] += 1;
+            }
+            untra_layout::PaintItem::Images(b) if b.el == s => {
+                assert_eq!(b.radii.0, half(b.border_box));
+                images += 1;
+            }
+            _ => {}
+        }
+    }
+    // Полоса, две кнопки и ползунок у каждой оси, общий уголок.
+    assert_eq!((boxes, images), ([2, 4, 2, 1], 2));
 }
 
 /// Куски дорожки делит середина ползунка (`ScrollbarTheme::SplitTrack`), их поля сужают и его дорожку

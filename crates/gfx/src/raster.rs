@@ -132,8 +132,9 @@ pub enum Item<'f> {
     PushFilter(Arc<[FilterOp]>),
     PopFilter,
     /// Преобразование команд до парного `PopTransform`: матрица 3×3 по строкам (столбец — точка
-    /// `(x, y, 1)`) в CSS-пикселях страницы, поверх уже действующих.
-    PushTransform(Box<[f64; 9]>),
+    /// `(x, y, 1)`) в CSS-пикселях страницы, поверх уже действующих, и начало координат, в которых
+    /// рисуются команды, — начало бокса, как у Blink: растр фигуры зависит от её места до матрицы.
+    PushTransform(Box<[f64; 9]>, (f32, f32)),
     PopTransform,
     /// Плоскость 3D-сцены до парного `PopSurface`: команды — в свою поверхность, она — под матрицей.
     PushSurface(Box<Surface>),
@@ -294,6 +295,12 @@ pub(crate) struct Map {
 impl Map {
     fn pt(self, x: f32, y: f32) -> (f32, f32) {
         ((x - self.x) * self.s, (y - self.y) * self.s)
+    }
+    /// Отсчёт от точки страницы, округлённой до целого пикселя устройства
+    /// (`UpdateForPaintOffsetTranslation`, paint_property_tree_builder.cc:746): сетка та же.
+    fn from(self, (x, y): (f32, f32)) -> Map {
+        let (dx, dy) = self.pt(x, y);
+        Map { x: self.x + dx.round() / self.s, y: self.y + dy.round() / self.s, s: self.s }
     }
     /// Прямоугольник в пикселях устройства без привязки к сетке.
     fn rect(self, r: Rect) -> sk::Rect {
@@ -505,21 +512,29 @@ pub(crate) fn draw_items(
     draw(canvas, &mut list.items.iter(), at, frames, &mut Areas::default(), None)
 }
 
-/// Области содержимого групп фильтра по адресу команды `PushFilter`.
+/// Наибольшая глубина замеров друг в друге: глубже группы без фильтра входят в замер своим
+/// содержимым, а не прямоугольником.
+const MAX_NESTED_AREAS: usize = 64;
+
+/// Области содержимого групп по адресу открывающей команды.
 #[derive(Default)]
-struct Areas(HashMap<*const (), (sk::Rect, Map)>);
+struct Areas {
+    known: HashMap<*const (), (sk::Rect, Map)>,
+    /// Замеры, идущие сейчас друг в друге.
+    depth: usize,
+}
 
 impl Areas {
     /// Область группы `item` в пикселях `map`: у поверхности внутри группы начало отсчёта своё, на
     /// целое число пикселей дальше.
     fn get(&self, item: &Item<'_>, map: Map) -> Option<sk::Rect> {
-        let (area, of) = self.0.get(&std::ptr::from_ref(item).cast())?;
+        let (area, of) = self.known.get(&std::ptr::from_ref(item).cast())?;
         let by = |from: f32, to: f32| ((from - to) * map.s).round();
         Some(area.with_offset((by(of.x, map.x), by(of.y, map.y))))
     }
 
     fn insert(&mut self, item: &Item<'_>, map: Map, area: sk::Rect) {
-        self.0.insert(std::ptr::from_ref(item).cast(), (area, map));
+        self.known.insert(std::ptr::from_ref(item).cast(), (area, map));
     }
 }
 
@@ -546,9 +561,10 @@ struct Place {
     layer: filter::Layer,
 }
 
-/// Рисует команды `items` на месте `at`. С `outer` — замер области группы фильтра, чьё содержимое
+/// Рисует команды `items` на месте `at`. С `outer` — замер области группы, чьё содержимое
 /// начинается с `items`, под матрицей `outer` её холста: до конца группы; вместо содержимого
-/// вложенной группы и кадра — их области, область группы остаётся в `areas`.
+/// вложенной группы и кадра — их области, вместо фигур бокса — его прямоугольник, отсечения не
+/// режут (`UpdateEffectBounds` берёт `drawable_bounds` кусков). Область группы остаётся в `areas`.
 fn draw(
     canvas: &sk::Canvas,
     items: &mut std::slice::Iter<'_, Item<'_>>,
@@ -557,15 +573,17 @@ fn draw(
     areas: &mut Areas,
     outer: Option<&sk::Matrix>,
 ) -> Result<(), RasterError> {
-    let Place { map, vector, outer: around, surface, layer } = at;
+    let Place { mut map, vector, outer: around, surface, layer } = at;
     let scale = map.s;
     let mut stack: Vec<Group> = Vec::new();
     let mut filters = vec![layer];
     let mut shaped = Shaped::default();
     // Матрица холста до округления в `f32`: ей кладутся поверхности viz.
     let mut exact = vec![transform::exact(&canvas.local_to_device_as_3x3())];
+    // Переводы снаружи открытых преобразований.
+    let mut maps = Vec::new();
     let under = |stack: &[Group]| around.transformed || stack.iter().any(|g| matches!(g, Group::Transform | Group::Surface(true)));
-    let fill = |rect: Rect, color: Rgba, alpha: f32, transformed: bool| {
+    let fill = |map: Map, rect: Rect, color: Rgba, alpha: f32, transformed: bool| {
         // Фон Blink — `ToPixelSnappedRect`, без сглаживания; сглажен только под матрицей, где края
         // не на целых пикселях.
         let mut p = Paint::default();
@@ -579,8 +597,17 @@ fn draw(
     while let Some(item) = items.next() {
         #[cfg(test)]
         tests::COMMANDS.set(tests::COMMANDS.get() + 1);
+        if outer.is_some() && let Some(rect) = shape(item) {
+            canvas.draw_rect(sk::Rect::from(map.irect(rect).sk_irect()), &Paint::default());
+            continue;
+        }
         match item {
-            Item::Fill { rect, color } => fill(*rect, *color, 1.0, under(&stack)),
+            // Замер отсечений не видит.
+            Item::PushClip(_) | Item::PushClipContour(_) | Item::PushClipPolygon(_) | Item::PushClipInner(_) if outer.is_some() => {
+                canvas.save();
+                stack.push(Group::Clip);
+            }
+            Item::Fill { rect, color } => fill(map, *rect, *color, 1.0, under(&stack)),
             Item::FillContour { contour, color } => contour::fill(canvas, map, contour, *color, under(&stack)),
             Item::FillInner { contour, color } => contour::fill_inner(canvas, map, contour, *color, under(&stack)),
             Item::Border(b) => {
@@ -626,16 +653,18 @@ fn draw(
                 contour::clip_inner(canvas, map, c, under(&stack));
                 stack.push(Group::Clip);
             }
-            Item::PushTransform(m) => {
+            Item::PushTransform(m, (x, y)) => {
+                let inside = map.from((*x, *y));
                 canvas.save();
-                transform::concat(canvas, map, m);
-                exact.push(transform::mul(&exact[exact.len() - 1], &transform::device(map, m)));
+                transform::concat(canvas, map, inside, m);
+                exact.push(transform::mul(&exact[exact.len() - 1], &transform::device(map, inside, m)));
+                maps.push(std::mem::replace(&mut map, inside));
                 stack.push(Group::Transform);
             }
             // Замеру области довольно прямоугольника плоскости.
             Item::PushSurface(s) if outer.is_some() && !s.is_group() => {
                 canvas.save();
-                transform::concat(canvas, map, &s.matrix);
+                transform::concat(canvas, map, map, &s.matrix);
                 canvas.draw_rect(map.rect(s.rect), &Paint::default());
                 canvas.restore();
                 *items = items.as_slice().get(surface::end(items.as_slice()) + 1..).unwrap_or_default().iter();
@@ -646,8 +675,9 @@ fn draw(
                 let open = if vector || outer.is_some() { None } else { surface::Open::new(canvas, base, to_screen.as_ref(), map, s) };
                 let Some(mut open) = open else {
                     canvas.save();
-                    transform::concat(canvas, map, &s.matrix);
-                    exact.push(transform::mul(&exact[exact.len() - 1], &transform::device(map, &s.matrix)));
+                    transform::concat(canvas, map, map, &s.matrix);
+                    exact.push(transform::mul(&exact[exact.len() - 1], &transform::device(map, map, &s.matrix)));
+                    maps.push(map);
                     stack.push(Group::Surface(!s.is_group()));
                     continue;
                 };
@@ -659,6 +689,28 @@ fn draw(
                 draw(inside, items, Place { map: map_in, vector, outer: Outer { transformed, screen: Some(screen), ..around }, surface: true, layer }, frames, areas, None)?;
                 open.draw(canvas, &group, around.smooth)?;
             }
+            Item::PopOpacity | Item::PopBlend | Item::PopFilter | Item::PopMask if outer.is_some() && stack.is_empty() => return Ok(()),
+            // Слой маски входит в область группы.
+            Item::MaskLayer if outer.is_some() && stack.is_empty() => {}
+            // Замеру группы довольно её области.
+            Item::PushOpacity(_) | Item::PushBlend(..) | Item::PushMask if outer.is_some() => {
+                if areas.depth < MAX_NESTED_AREAS {
+                    let here = Place { map, outer: Outer { transformed: under(&stack), ..around }, ..at };
+                    let ctm = canvas.local_to_device_as_3x3();
+                    let ctm = outer.map_or(ctm, |outer| sk::Matrix::concat(outer, &ctm));
+                    let mut inside = items.clone();
+                    let area = group_area(item, &mut inside, here, frames, areas, &ctm)?;
+                    canvas.draw_rect(area, &Paint::default());
+                    *items = items.as_slice().get(surface::end(items.as_slice()) + 1..).unwrap_or_default().iter();
+                    continue;
+                }
+                canvas.save();
+                stack.push(match item {
+                    Item::PushOpacity(_) => Group::Opacity,
+                    Item::PushBlend(..) => Group::Blend,
+                    _ => Group::MaskContent,
+                });
+            }
             Item::PopSurface if surface && stack.is_empty() => return Ok(()),
             // Конец группы плоскости, снятой с её начала (`surface::group`).
             Item::PopOpacity | Item::PopBlend if surface && stack.is_empty() => {}
@@ -669,24 +721,36 @@ fn draw(
                 // Группа из одной заливки — без слоя, альфа в краске (cc
                 // `PlaybackFoldingIterator::FindNextOp`, paint_op_buffer_iterator.cc).
                 if let [Item::Fill { rect, color }, Item::PopOpacity, rest @ ..] = items.as_slice() {
-                    fill(*rect, *color, alpha, under(&stack));
+                    fill(map, *rect, *color, alpha, under(&stack));
                     *items = rest.iter();
                     continue;
                 }
-                canvas.save_layer_alpha_f(None, alpha);
-                hold_layer(canvas);
+                let here = Place { map, outer: Outer { transformed: under(&stack), ..around }, ..at };
+                if alpha >= 1.0 && single(items.as_slice(), here, frames, areas)? {
+                    canvas.save();
+                } else {
+                    let area = layer_area(canvas, item, items, here, frames, areas)?;
+                    canvas.save_layer_alpha_f(area, alpha);
+                    hold_layer(canvas);
+                }
                 stack.push(Group::Opacity);
             }
             Item::PushBlend(blend, a) => {
                 let mut p = Paint::default();
                 p.set_blend_mode(blend.0);
                 p.set_alpha_f(if a.is_nan() { 0.0 } else { a.clamp(0.0, 1.0) });
-                canvas.save_layer(&sk::canvas::SaveLayerRec::default().paint(&p));
+                let here = Place { map, outer: Outer { transformed: under(&stack), ..around }, ..at };
+                let area = layer_area(canvas, item, items, here, frames, areas)?;
+                let mut rec = sk::canvas::SaveLayerRec::default().paint(&p);
+                if let Some(area) = &area {
+                    rec = rec.bounds(area);
+                }
+                canvas.save_layer(&rec);
                 hold_layer(canvas);
                 stack.push(Group::Blend);
             }
             Item::PushFilter(ops) => {
-                let here = Place { outer: Outer { transformed: under(&stack), ..around }, ..at };
+                let here = Place { map, outer: Outer { transformed: under(&stack), ..around }, ..at };
                 if outer.is_none() && !vector && flat_filter(canvas, &exact[exact.len() - 1], (item, ops), items, here, frames, areas)? {
                     continue;
                 }
@@ -695,15 +759,11 @@ fn draw(
                 let ctm = canvas.local_to_device_as_3x3();
                 let ctm = outer.map_or(ctm, |outer| sk::Matrix::concat(outer, &ctm));
                 p.set_image_filter(filter::image_filter(ops, scale, &ctm, &mut layer));
-                let mut inside = items.clone();
-                let area = match areas.get(item, map) {
-                    _ if outer.is_none() && !ctm.has_perspective() => None,
-                    Some(area) => Some(area),
-                    None => {
-                        let area = filter_area(&mut inside, Place { layer, ..here }, frames, areas, &ctm)?;
-                        areas.insert(item, map, area);
-                        Some(area)
-                    }
+                let deep = outer.is_some() && areas.depth >= MAX_NESTED_AREAS;
+                let area = if (vector && outer.is_none() || deep) && !ctm.has_perspective() {
+                    None
+                } else {
+                    Some(group_area(item, &mut items.clone(), Place { layer, ..here }, frames, areas, &ctm)?)
                 };
                 let mut rec = sk::canvas::SaveLayerRec::default().paint(&p);
                 if let Some(area) = &area {
@@ -714,13 +774,12 @@ fn draw(
                 if let (Some(_), Some(area)) = (outer, area) {
                     canvas.draw_rect(area, &Paint::default());
                     canvas.restore();
-                    *items = inside;
+                    *items = items.as_slice().get(surface::end(items.as_slice()) + 1..).unwrap_or_default().iter();
                     continue;
                 }
                 filters.push(layer);
                 stack.push(Group::Filter);
             }
-            Item::PopFilter if outer.is_some() && stack.is_empty() => return Ok(()),
             Item::PopClip | Item::PopOpacity | Item::PopBlend | Item::PopFilter | Item::PopTransform | Item::PopSurface => {
                 let want = match item {
                     Item::PopClip => Group::Clip,
@@ -735,7 +794,10 @@ fn draw(
                 }
                 match want {
                     Group::Filter => drop(filters.pop()),
-                    Group::Transform | Group::Surface(_) => drop(exact.pop()),
+                    Group::Transform | Group::Surface(_) => {
+                        exact.pop();
+                        map = maps.pop().unwrap_or(map);
+                    }
                     _ => {}
                 }
                 canvas.restore();
@@ -750,7 +812,9 @@ fn draw(
             }
             Item::Frame { id, dest, clip } => frame::draw(canvas, map, (*id, *dest, clip.as_deref()), Outer { transformed: under(&stack), ..around }, frames)?,
             Item::PushMask => {
-                canvas.save_layer(&sk::canvas::SaveLayerRec::default());
+                let here = Place { map, outer: Outer { transformed: under(&stack), ..around }, ..at };
+                let area = layer_area(canvas, item, items, here, frames, areas)?;
+                canvas.save_layer_alpha_f(area, 1.0);
                 hold_layer(canvas);
                 stack.push(Group::MaskContent);
             }
@@ -761,7 +825,11 @@ fn draw(
                 // Слой маски (`ScopedMaskPaintState`/`PaintMask`): `SkBlendMode::kDstIn`.
                 let mut p = Paint::default();
                 p.set_blend_mode(sk::BlendMode::DstIn);
-                canvas.save_layer(&sk::canvas::SaveLayerRec::default().paint(&p));
+                if outer.is_some() {
+                    canvas.save();
+                } else {
+                    canvas.save_layer(&sk::canvas::SaveLayerRec::default().paint(&p));
+                }
                 stack.push(Group::MaskLayer);
             }
             Item::PopMask => {
@@ -779,6 +847,22 @@ fn draw(
         }
     }
     Ok(())
+}
+
+/// Непрозрачная группа, чьё содержимое начинается с `items`, — одна команда Skia: слой ей не нужен
+/// (`PlaybackFoldingIterator::FindNextOp`, paint_op_buffer_iterator.cc:96).
+fn single(items: &[Item<'_>], at: Place, frames: &mut Frames<'_>, areas: &mut Areas) -> Result<bool, RasterError> {
+    let [one, Item::PopOpacity, ..] = items else { return Ok(false) };
+    match one {
+        Item::Fill { .. } | Item::Text { .. } => Ok(true),
+        Item::FillContour { .. } | Item::FillInner { .. } | Item::Border(_) | Item::BorderContour(_) => {
+            let mut recorder = sk::PictureRecorder::new();
+            let limit = sk::Rect::new(-1e6, -1e6, 1e6, 1e6);
+            draw(recorder.begin_recording(limit, false), &mut std::slice::from_ref(one).iter(), at, frames, areas, None)?;
+            Ok(recorder.finish_recording_as_picture(None).ok_or(RasterError::Surface)?.approximate_op_count() == 1)
+        }
+        _ => Ok(false),
+    }
 }
 
 /// Группа фильтра `ops` под перспективой: содержимое и фильтр — в поверхности масштаба страницы без
@@ -801,18 +885,13 @@ fn flat_filter(
         return Ok(false);
     }
     let flat = sk::Matrix::default();
-    let content = match areas.get(item, at.map) {
-        Some(area) => area,
-        None => {
-            let area = filter_area(&mut all[..end].iter(), at, frames, areas, &flat)?;
-            areas.insert(item, at.map, area);
-            area
-        }
-    };
+    let content = group_area(item, &mut all[..end].iter(), at, frames, areas, &flat)?;
     let content: sk::IRect = content.round_out();
     let mut layer = filter::Layer::new(content.size());
     let filter = filter::image_filter(ops, at.map.s, &flat, &mut layer);
     let area = filter.as_ref().map_or(content, |f| f.filter_bounds(content, &flat, sk::image_filter::MapDirection::Forward, None));
+    // Крупнее предела — только видимое (`CalculateClippedAccumulatedContentRect`, render_surface_impl.cc:252).
+    let area = if surface::fits(area) { area } else { visible(canvas, area) };
     let Some(mut open) = surface::Open::flat(base, at.map, area) else { return Ok(false) };
     let screen = at.outer.screen.unwrap_or_default() * open.to();
     let (inside, map, transformed) = open.canvas();
@@ -828,22 +907,69 @@ fn flat_filter(
     Ok(true)
 }
 
-/// Область содержимого `items` группы фильтра под матрицей `ctm`; `items` остаётся за концом группы. Без
-/// области Skia меряет слой обратной проекцией листа, а под перспективой с линией схода на листе та
-/// бессмысленна, и группа не видна; Chrome границы слою даёт всегда (cc `UpdateSaveLayerBounds`,
-/// paint_op_buffer.cc:609). Вложенная группа входит во внешнюю прямоугольником, как у Chrome
-/// (`ConversionContext::UpdateEffectBounds`, paint_chunks_to_cc_layer.cc).
-fn filter_area(
+/// Часть `area`, видимая через отсечение холста, с запасом на сглаженный край.
+fn visible(canvas: &sk::Canvas, area: sk::IRect) -> sk::IRect {
+    let clip: Option<sk::IRect> = canvas.local_clip_bounds().map(|c| c.with_outset((2.0, 2.0)).round_out());
+    clip.and_then(|c| sk::IRect::intersect(&c, &area)).unwrap_or_default()
+}
+
+/// Прямоугольник бокса, чью фигуру рисует команда: в границы слоя Blink входит он, а не сама фигура.
+fn shape(item: &Item<'_>) -> Option<Rect> {
+    match item {
+        Item::Fill { rect, .. } => Some(*rect),
+        Item::FillContour { contour, .. } => Some(contour.rect),
+        Item::FillInner { contour, .. } => Some(contour.outer.rect),
+        Item::Border(b) => Some(b.rect),
+        Item::BorderContour(c) => Some(c.border.rect),
+        _ => None,
+    }
+}
+
+/// Область содержимого `items` группы `item` под матрицей `ctm`, края — целые, как у
+/// `PaintChunk::drawable_bounds`. Без области Skia меряет слой по листу: начало слоя другое, и
+/// сглаженные края расходятся на 1-2 уровня, а под перспективой с линией схода на листе обратная
+/// проекция бессмысленна, и группа не видна; Chrome границы слою даёт всегда (cc
+/// `UpdateSaveLayerBounds`, paint_op_buffer.cc:608). Вложенная группа входит во внешнюю
+/// прямоугольником (`ConversionContext::UpdateEffectBounds`, paint_chunks_to_cc_layer.cc:852).
+fn group_area(
+    item: &Item<'_>,
     items: &mut std::slice::Iter<'_, Item<'_>>,
     at: Place,
     frames: &mut Frames<'_>,
     areas: &mut Areas,
     ctm: &sk::Matrix,
 ) -> Result<sk::Rect, RasterError> {
+    if let Some(area) = areas.get(item, at.map) {
+        return Ok(area);
+    }
     let limit = sk::Rect::new(-1e6, -1e6, 1e6, 1e6);
     let mut recorder = sk::PictureRecorder::new();
-    draw(recorder.begin_recording(limit, true), items, at, frames, areas, Some(ctm))?;
-    Ok(recorder.finish_recording_as_picture(None).ok_or(RasterError::Surface)?.cull_rect())
+    areas.depth += 1;
+    let drawn = draw(recorder.begin_recording(limit, true), items, Place { surface: false, ..at }, frames, areas, Some(ctm));
+    areas.depth -= 1;
+    drawn?;
+    let area = recorder.finish_recording_as_picture(None).ok_or(RasterError::Surface)?.cull_rect();
+    let area: sk::IRect = area.round_out();
+    let area = sk::Rect::from(area);
+    areas.insert(item, at.map, area);
+    Ok(area)
+}
+
+/// Границы слоя группы `item` без фильтра; у PDF и у пустой группы их нет (`EndEffect`,
+/// paint_chunks_to_cc_layer.cc:880).
+fn layer_area(
+    canvas: &sk::Canvas,
+    item: &Item<'_>,
+    items: &std::slice::Iter<'_, Item<'_>>,
+    at: Place,
+    frames: &mut Frames<'_>,
+    areas: &mut Areas,
+) -> Result<Option<sk::Rect>, RasterError> {
+    if at.vector {
+        return Ok(None);
+    }
+    let area = group_area(item, &mut items.clone(), at, frames, areas, &canvas.local_to_device_as_3x3())?;
+    Ok((!area.is_empty()).then_some(area))
 }
 
 /// Наибольшее качество JPEG (`Page.captureScreenshot`: `quality` в `0..=100`).
@@ -1152,7 +1278,7 @@ mod tests {
         for depth in [1, 6, 12] {
             let mut items = Vec::new();
             for _ in 0..depth {
-                items.push(Item::PushTransform(Box::new(m)));
+                items.push(Item::PushTransform(Box::new(m), (0.0, 0.0)));
                 items.push(Item::PushFilter([FilterOp::Invert(1.0)].as_slice().into()));
             }
             items.push(Item::Fill { rect: Rect::new(4.0, 4.0, 8.0, 8.0), color: Rgba::new(255, 0, 0, 255) });
@@ -1210,7 +1336,7 @@ mod tests {
     fn deepest_nested_filters_fit_the_session_stack() {
         let run = || {
             let depth = 1024;
-            let mut items = vec![Item::PushTransform(Box::new([1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1e-4, 0.0, 1.0]))];
+            let mut items = vec![Item::PushTransform(Box::new([1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1e-4, 0.0, 1.0]), (0.0, 0.0))];
             items.extend((0..depth).map(|_| Item::PushFilter([FilterOp::Invert(1.0)].as_slice().into())));
             items.push(Item::Fill { rect: Rect::new(4.0, 4.0, 8.0, 8.0), color: Rgba::new(255, 0, 0, 255) });
             items.extend((0..depth).map(|_| Item::PopFilter));

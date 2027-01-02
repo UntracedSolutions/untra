@@ -12,6 +12,7 @@ use untra_css::{PropertyId as P, Value, ValueId as K};
 use untra_gfx::{Blend, FilterOp};
 use untra_style::{ComputedStyle, Styles};
 
+use crate::background::Area;
 use crate::{
     BoxEdges, Child, DocumentText, Geom, Layout, LayoutTree, LayoutUnit, PhysicalOffset, PhysicalRect,
     PhysicalSize, Repaint, ScrollState, TextGeom, convert, counts, first_body, inline, scroll_shift,
@@ -31,7 +32,8 @@ mod transform;
 pub(crate) use custom_bar::CustomBars;
 pub use decoration::Decoration;
 pub(crate) use effects::Effects;
-pub use radius::RoundedClip;
+pub use radius::{RoundedClip, inside_border_contour};
+pub(crate) use radius::{flow_size, radii_of};
 pub(crate) use scrollbar::BarStyle;
 pub use scrollbar::{PaintScrollbars, ScrollbarAxis};
 pub use shadow::Shadow;
@@ -200,6 +202,8 @@ pub struct CanvasBackground {
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Decor {
     background: Option<Color>,
+    /// `background-clip` нижнего слоя.
+    clip: Area,
     pub(crate) border: Border,
     shadows: Box<[Shadow]>,
 }
@@ -209,15 +213,7 @@ impl Decor {
     /// ([`Layout::is_inline_box`]). `None` — нет ни фона, ни рамки, ни теней.
     pub(crate) fn of(s: &ComputedStyle, widths: BoxEdges, inline_box: bool) -> Option<Decor> {
         let background = convert::background_color(s);
-        let side = |width: LayoutUnit, (style, color): (BorderStyle, Color)| BorderSide {
-            width,
-            style: if width > LayoutUnit::ZERO {
-                style
-            } else {
-                BorderStyle::None
-            },
-            color,
-        };
+        let side = |width: LayoutUnit, (style, color): (BorderStyle, Color)| BorderSide { width, style, color };
         let [t, r, b, l] = convert::border_sides(s);
         let border = Border {
             top: side(widths.top, t),
@@ -229,6 +225,7 @@ impl Decor {
         (background.is_some() || border.widths() != BoxEdges::default() || !shadows.is_empty())
             .then_some(Decor {
                 background,
+                clip: radius::color_area(s),
                 border,
                 shadows,
             })
@@ -268,6 +265,8 @@ pub enum PaintItem<'a> {
         blend: Blend,
         /// Как у `OpacityBegin`.
         surface: bool,
+        /// Скруглённое отсечение предка, действующее и на группу целиком, сверх того же внутри неё.
+        clip: Option<Box<PaintClip>>,
     },
     BlendEnd,
     /// Начало группы `el` под `filter`, внутри групп непрозрачности и маски. Отсечения предков
@@ -289,6 +288,9 @@ pub enum PaintItem<'a> {
     TransformBegin {
         el: u32,
         matrix: Box<[f64; 9]>,
+        /// Начало координат, в которых рисуется содержимое: начало бокса (Blink
+        /// `PaintOffsetTranslation`), в координатах команд.
+        origin: (f32, f32),
         /// Плоскость 3D-сцены: содержимое растрируется без матрицы.
         surface: Option<Box<PaintSurface>>,
         fixed: bool,
@@ -322,6 +324,8 @@ pub struct PaintSurface {
     pub rect: crate::RectF,
     /// То же с запасом на знаки, выходящие за высоту шрифта.
     pub reach: crate::RectF,
+    /// Слой cc, а не поверхность: viz кладёт его плитки.
+    pub layer: bool,
 }
 
 /// Картинки бокса элемента `el` и его прямоугольники (рамка, поле отступа, поле содержимого);
@@ -335,6 +339,8 @@ pub struct PaintImages<'a> {
     /// Радиусы углов `border_box`.
     pub radii: Radii,
     pub images: &'a crate::background::Images,
+    /// Стороны, рамка которых закрывает фон; у маски и бокса из нескольких фрагментов — ни одной.
+    pub obscured: [bool; 4],
     /// `background-attachment: fixed` действует как `scroll`: бокс под преобразованием.
     pub unfixed: bool,
     pub fixed: bool,
@@ -348,9 +354,12 @@ pub struct PaintBox<'a> {
     /// Радиусы углов `border_box` (внешний контур): CSS px, не сужены по размеру бокса.
     pub radii: Radii,
     pub padding_box: PhysicalRect,
-    /// `background-color` (рисуется по рамке, `background-clip: border-box`); `None` —
-    /// прозрачный или фон ушёл на холст ([`Layout::canvas_background`]).
+    pub content_box: PhysicalRect,
+    /// `background-color`; `None` — прозрачный или фон ушёл на холст
+    /// ([`Layout::canvas_background`]).
     pub background: Option<Color>,
+    /// Область `background` (`background-clip` нижнего слоя).
+    pub background_clip: Area,
     /// Рамка по сторонам; у фрагмента строчного бокса левая — только в первом, правая — только
     /// в последнем.
     pub border: Border,
@@ -495,17 +504,17 @@ impl Layout {
     }
 
     /// Фон, рамка и тени бокса `el` для команды отрисовки (фон холста — не у бокса).
-    fn decor<'a>(&'a self, el: u32, fresh: Option<&'a Repaint>) -> (Option<Color>, Border, &'a [Shadow]) {
+    fn decor<'a>(&'a self, el: u32, fresh: Option<&'a Repaint>) -> (Option<Color>, Area, Border, &'a [Shadow]) {
         let d = match fresh.and_then(|f| f.decor.get(&el)) {
             Some(d) => d.as_ref(),
             None => self.decor.get(&el),
         };
         let Some(d) = d else {
-            return (None, Border::default(), &[]);
+            return (None, Area::Border, Border::default(), &[]);
         };
         let canvas = fresh.map_or(self.canvas, |f| f.canvas);
         let on_canvas = canvas.is_some_and(|c| c.el == el);
-        (d.background.filter(|_| !on_canvas), d.border, &d.shadows)
+        (d.background.filter(|_| !on_canvas), d.clip, d.border, &d.shadows)
     }
 
     /// Картинки бокса `el` со слоями маски.
@@ -571,6 +580,7 @@ impl Layout {
         for el in self.top_layer_contexts(tree) {
             self.paint_context(tree, el, &mut steps);
         }
+        let escaped = self.escaped_groups(&steps);
         let mut e = Emitter {
             layout: self,
             fresh,
@@ -583,6 +593,8 @@ impl Layout {
             hidden: HashMap::new(),
             by_depth,
             scenes: Vec::new(),
+            solids: Vec::new(),
+            escaped,
         };
         for s in steps {
             e.step(s);
@@ -648,7 +660,9 @@ impl Layout {
         let mut layers = Layers::default();
         let mut ph = Phases::default();
         self.phase_walk(tree, root, &mut ph, &mut layers);
+        // Номера бокса псевдоэлемента в дереве нет; замещённым он не бывает.
         let group = self.opacity.contains_key(&root)
+            || (self.is_scaled(root) && (self.host(root) != root || tree.replaced(root).is_none()))
             || self.mask(root).is_some()
             || (!self.effects.is_empty()
                 && (self.effects.contains_key(&root) || self.blends_inside(&layers)));
@@ -659,7 +673,9 @@ impl Layout {
             let leaf = self.scene_leaf(tree, root);
             out.push(Step::Group { el: root, leaf });
         }
-        if role == SceneRole::Root {
+        // Без потомков слоёв у сцены нет (съёмка CfT 157: `blend-by-empty-scene` в `border_radius.tsv`).
+        let scene = role == SceneRole::Root && self.has_element_child(tree, root);
+        if scene {
             out.push(Step::Scene(root));
         }
         out.push(Step::Box(root));
@@ -680,12 +696,35 @@ impl Layout {
         for (_, el) in layers.positive {
             self.paint_context(tree, el, out);
         }
-        if role == SceneRole::Root {
+        if scene {
             out.push(Step::SceneEnd);
         }
         if group {
             out.push(Step::End(root));
         }
+    }
+
+    /// Есть ребёнок с боксом — элемент или псевдоэлемент (картинка из `content` — бокс анонимный);
+    /// `display: contents` — насквозь. Стек обхода — свой, как в [`phase_walk`](Self::phase_walk).
+    fn has_element_child<T: LayoutTree>(&self, tree: &T, el: u32) -> bool {
+        let mut left = vec![el];
+        while let Some(el) = left.pop() {
+            if self.generated_kids(el).any(|(.., g)| !g.part.item && matches!(g.what, What::Box(_))) {
+                return true;
+            }
+            if self.host(el) != el {
+                continue;
+            }
+            for c in tree.children(el) {
+                match c {
+                    Child::Element(c) if crate::top_layer::contains(tree, c) => {}
+                    Child::Element(c) if self.boxes.contains_key(&c) => return true,
+                    Child::Element(c) if !self.undisplayed.contains(&c) => left.push(c),
+                    _ => {}
+                }
+            }
+        }
+        false
     }
 
     /// Среди контекстов прямо внутри (`layers`) есть смешивающийся с фоном.
@@ -820,6 +859,18 @@ struct Frame<'a> {
     filter: bool,
     /// Группа листа 3D-сцены.
     leaf: bool,
+    /// Отсечение, в котором лежит группа.
+    clip: Option<u32>,
+    /// В группе уже есть свой слой cc: сцена, строчный лист или трёхмерная матрица.
+    layered: bool,
+    /// Место команды смешивания и отсечение, которое Blink повторит на ней ([`Emitter::repeated_clip`]).
+    repeated: Option<(usize, Box<PaintClip>)>,
+    /// Место команды своей матрицы, если под ней вся группа ([`Emitter::turned_group`]).
+    turned: Option<usize>,
+    /// Группа — узел cc ([`Frame::keep`]).
+    kept: bool,
+    /// Фильтр или маска внутри группы смешивания того же элемента: конец у них общий.
+    nested: bool,
 }
 
 /// Сборка команд: отсечения и преобразования по скобкам внутри каждой группы непрозрачности.
@@ -842,6 +893,10 @@ struct Emitter<'a, 's> {
     by_depth: bool,
     /// Открытые 3D-сцены, внешняя — первая.
     scenes: Vec<Scene>,
+    /// Начала команд открытых трёхмерных матриц.
+    solids: Vec<usize>,
+    /// Группы, из-под отсечения которых выходят потомки ([`Layout::escaped_groups`]).
+    escaped: Vec<u32>,
 }
 
 impl<'a> Emitter<'a, '_> {
@@ -852,10 +907,23 @@ impl<'a> Emitter<'a, '_> {
                 let effects = self.fresh.and_then(|f| f.effects.get(&el)).or_else(|| l.effects.get(&el));
                 let filter = effects.map(|e| &e.filter).filter(|f| !f.is_empty());
                 let blend = effects.and_then(|e| e.blend);
-                let base = l.boxes.get(&el).map_or_else(Vec::new, |g| match filter {
-                    Some(_) => self.chain(g.transform, g.clip_parent),
-                    None => self.group_chain(el, g.transform, g.clip_parent),
-                });
+                let mask = l.mask(el).is_some();
+                let repeated = blend.and_then(|_| self.repeated_clip(el, leaf));
+                let (base, clip) = match l.boxes.get(&el) {
+                    Some(g) => {
+                        let chain = self.chain(g.transform, g.clip_parent);
+                        let escapes = self.escaped.contains(&el);
+                        let escaped = !leaf && filter.is_none() && !mask && self.scenes.is_empty() && escapes;
+                        let outer = self.frames.last().expect("внешняя группа");
+                        match &repeated {
+                            Some(c) => (transform::outside(&chain, c.el), g.clip_parent),
+                            None if escaped && chain.starts_with(&outer.base) => (outer.base.clone(), outer.clip),
+                            None if filter.is_some() => (chain, g.clip_parent),
+                            None => (self.shared(el, chain, !escapes), g.clip_parent),
+                        }
+                    }
+                    None => (Vec::new(), None),
+                };
                 if leaf {
                     self.split_plane();
                 }
@@ -868,9 +936,13 @@ impl<'a> Emitter<'a, '_> {
                 let surface = leaf && self.by_depth;
                 let opacity = opacity.map(|a| if surface { planes::surface_opacity(a) } else { a });
                 let opacity_at = opacity.filter(|_| !surface).map(|_| self.out.len());
-                let mask = l.mask(el).is_some();
+                let turned = blend.is_some() && self.is_turned(el, &base);
+                let turned = turned.then(|| self.out.len() - 1);
+                let nested = repeated.is_some() && (mask || filter.is_some());
+                let repeated = repeated.map(|c| (self.out.len(), Box::new(c)));
+                let after_layer = blend.is_some() && self.frames.last().is_some_and(|f| f.layered);
                 let layer = if let Some(blend) = blend {
-                    self.out.push(PaintItem::BlendBegin { el, opacity: opacity.unwrap_or(1.0), blend, surface: false });
+                    self.out.push(PaintItem::BlendBegin { el, opacity: opacity.unwrap_or(1.0), blend, surface: false, clip: None });
                     Some(PaintItem::BlendEnd)
                 } else if opacity.is_some() || (!mask && filter.is_none()) {
                     self.out.push(PaintItem::OpacityBegin { el, opacity: opacity.unwrap_or(1.0), surface: false });
@@ -878,6 +950,19 @@ impl<'a> Emitter<'a, '_> {
                 } else {
                     None
                 };
+                let mut frame = Frame { base, layer, opacity_at, leaf, clip, repeated, turned, ..Frame::default() };
+                if after_layer {
+                    frame.keep(&mut self.out);
+                }
+                if nested && let Some(g) = l.boxes.get(&el) {
+                    // Фильтр и маска — свои эффекты внутри смешивания, под матрицей элемента.
+                    let chain = self.chain(g.transform, g.clip_parent);
+                    let base = if filter.is_some() { chain } else { self.shared(el, chain, !self.escaped.contains(&el)) };
+                    self.frames.push(frame);
+                    self.set_brackets(&base);
+                    frame = Frame { base, clip, nested, ..Frame::default() };
+                }
+                frame.filter = filter.is_some();
                 if mask {
                     self.out.push(PaintItem::MaskBegin { el });
                 }
@@ -887,20 +972,13 @@ impl<'a> Emitter<'a, '_> {
                 if self.root == Some(el) {
                     self.canvas(el);
                 }
-                self.frames.push(Frame {
-                    base,
-                    layer,
-                    opacity_at,
-                    filter: filter.is_some(),
-                    leaf,
-                    ..Frame::default()
-                });
+                self.frames.push(frame);
             }
             Step::Scene(el) => self.begin_scene(el),
             Step::SceneEnd => self.end_scene(),
             Step::End(el) => {
                 self.close_from(0);
-                let frame = self.frames.pop().expect("открытая группа");
+                let mut frame = self.frames.pop().expect("открытая группа");
                 if frame.filter {
                     self.out.push(PaintItem::FilterEnd);
                 }
@@ -920,11 +998,24 @@ impl<'a> Emitter<'a, '_> {
                         content_box,
                         radii: l.radii(el),
                         images,
+                        obscured: [false; 4],
                         unfixed: false,
                         fixed: !g.window_scrolled,
                     }));
                 }
-                self.out.extend(frame.layer);
+                self.out.extend(frame.layer.take());
+                if frame.nested {
+                    // Лист, поворот и повторённое отсечение — у внешней группы, смешивания.
+                    self.close_from(0);
+                    frame = self.frames.pop().expect("группа смешивания");
+                    self.out.extend(frame.layer.take());
+                }
+                if let Some((at, _)) = frame.repeated {
+                    self.lift_clips(at);
+                }
+                if let Some(start) = frame.turned.filter(|_| frame.kept) {
+                    self.turned_group(el, start);
+                }
                 if frame.leaf {
                     self.split_plane();
                 }
@@ -936,11 +1027,17 @@ impl<'a> Emitter<'a, '_> {
                 let Some(g) = l.boxes.get(&el).filter(|g| g.visible) else {
                     return;
                 };
+                let (background, background_clip, box_border, shadows) = l.decor(el, self.fresh);
+                let PhysicalSize { width, height } = g.rect.size;
+                let empty = width <= LayoutUnit::ZERO || height <= LayoutUnit::ZERO;
+                // Пустой бокс без теней не рисует ничего, и трёхмерная матрица слоя ему не даёт.
+                if empty && shadows.is_empty() && g.transform.is_some_and(|t| l.is_solid(t)) && !l.fragments.contains_key(&el) {
+                    return;
+                }
                 self.enter(g.transform, g.clip_parent);
                 let shift = l.container_shift(self.state, g.scroll_parent, g.sticky)
                     + self.shift_in(g.transform);
                 let fixed = !g.window_scrolled;
-                let (background, box_border, shadows) = l.decor(el, self.fresh);
                 let box_radii = l.radii(el);
                 let images = self
                     .images(el)
@@ -968,32 +1065,36 @@ impl<'a> Emitter<'a, '_> {
                                 size: f.size,
                             };
                             let padding_box = inset(border_box, border.widths());
+                            let mut padding = g.padding;
+                            if !first {
+                                padding.left = LayoutUnit::ZERO;
+                            }
+                            if !last {
+                                padding.right = LayoutUnit::ZERO;
+                            }
+                            let content_box = inset(padding_box, padding);
                             self.out.push(PaintItem::Box(PaintBox {
                                 el,
                                 border_box,
                                 radii,
                                 padding_box,
+                                content_box,
                                 background,
+                                background_clip,
                                 border,
                                 shadows,
                                 edges: [first, last],
                                 fixed,
                             }));
                             if let Some(images) = images {
-                                let mut padding = g.padding;
-                                if !first {
-                                    padding.left = LayoutUnit::ZERO;
-                                }
-                                if !last {
-                                    padding.right = LayoutUnit::ZERO;
-                                }
                                 self.out.push(PaintItem::Images(PaintImages {
                                     el,
                                     border_box,
                                     padding_box,
-                                    content_box: inset(padding_box, padding),
+                                    content_box,
                                     radii,
                                     images,
+                                    obscured: if drawn.len() > 1 { [false; 4] } else { images.obscured },
                                     unfixed: l.unfixed.contains(&el),
                                     fixed,
                                 }));
@@ -1011,7 +1112,9 @@ impl<'a> Emitter<'a, '_> {
                             border_box,
                             radii: box_radii,
                             padding_box,
+                            content_box,
                             background,
+                            background_clip,
                             border: box_border,
                             shadows,
                             edges: [true; 2],
@@ -1025,6 +1128,7 @@ impl<'a> Emitter<'a, '_> {
                                 content_box,
                                 radii: box_radii,
                                 images,
+                                obscured: images.obscured,
                                 unfixed: l.unfixed.contains(&el),
                                 fixed,
                             }));
@@ -1111,8 +1215,9 @@ impl<'a> Emitter<'a, '_> {
         self.close_from(common);
         for &b in &own[common..] {
             self.open_plane(b);
-            if self.by_depth && matches!(b, Bracket::Transform(el) if self.layout.is_solid(el)) {
+            if self.by_depth && self.is_solid(b) {
                 self.surface_groups();
+                self.solids.push(self.out.len());
             }
             match b {
                 Bracket::Clip(p) => self.begin_clip(p),
@@ -1144,11 +1249,17 @@ impl<'a> Emitter<'a, '_> {
     }
 
     fn begin_clip(&mut self, p: u32) {
+        let clip = self.clip(p);
+        self.out.extend(clip.map(PaintItem::ClipBegin));
+    }
+
+    /// Отсечение содержимого бокса `p`.
+    fn clip(&self, p: u32) -> Option<PaintClip> {
         let l = self.layout;
-        let Some(pg) = l.boxes.get(&p) else { return };
+        let pg = l.boxes.get(&p)?;
         let shift = l.container_shift(self.state, pg.scroll_parent, pg.sticky)
             + self.shift_in(pg.transform);
-        self.out.push(PaintItem::ClipBegin(PaintClip {
+        Some(PaintClip {
             el: p,
             rounded: l.rounded_clip(p, pg, shift),
             rect: l.clip_rect(
@@ -1165,7 +1276,7 @@ impl<'a> Emitter<'a, '_> {
                 pg,
             ),
             fixed: !pg.window_scrolled,
-        }));
+        })
     }
 
     /// Закрывает скобки текущей группы, кроме первых `keep`.
@@ -1178,6 +1289,9 @@ impl<'a> Emitter<'a, '_> {
                 Bracket::Transform(_) | Bracket::Hidden(_) => PaintItem::TransformEnd,
             });
             self.close_plane(keep + i);
+            if self.by_depth && self.is_solid(b) {
+                self.end_layer(b);
+            }
         }
     }
 }

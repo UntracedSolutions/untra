@@ -16,6 +16,10 @@ use crate::scrollbar::Mode;
 use crate::table::{AxisLens, CellAlign, Len, Part, Role};
 use crate::{BoxEdges, LayoutUnit};
 
+/// Пределы длины CSS в px (`kMinValueForCssLength`, `kMaxValueForCssLength`, css_primitive_value.cc:51).
+pub(crate) const MIN_LENGTH: f64 = -33_554_430.0;
+pub(crate) const MAX_LENGTH: f64 = 33_554_429.0;
+
 /// Как элемент участвует в дереве блоков.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum BoxKind {

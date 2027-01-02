@@ -879,6 +879,7 @@ impl Font<'_> {
         let (ascent, descent) = self.ascent_descent(false);
         let line_gap = match self.overrides.line_gap {
             Some(o) => o * self.font.size(),
+            None if self.font.size() == 0.0 => 0.0,
             None => self.sk_metrics().leading,
         };
         Metrics {
@@ -983,9 +984,14 @@ impl Font<'_> {
     /// (шрифт canvas) у мелких шрифтов (`-fAscent < 3` или `-fAscent + fDescent < 2`) — без
     /// округления. Переопределения `@font-face` заменяют `fAscent`/`fDescent` долей размера, а
     /// такой шрифт строится без `subpixel_ascent_descent` (`MetricsOverriddenFontData`).
+    /// Нулевой размер — нули (`SimpleFontData::PlatformInit`, `font_metrics_.Reset()`): Skia
+    /// отдала бы метрики размера 1.
     pub(crate) fn ascent_descent(&self, subpixel_ascent_descent: bool) -> (f32, f32) {
-        let mut m = self.sk_metrics();
         let size = self.font.size();
+        if size == 0.0 {
+            return (0.0, 0.0);
+        }
+        let mut m = self.sk_metrics();
         if let Some(o) = self.overrides.ascent {
             m.ascent = -size * o;
         }

@@ -515,7 +515,7 @@ fn transform_is_in_page_coordinates() {
     let items = |v| list(v);
     let area = Rect::new(95.0, 45.0, 10.0, 10.0);
     let a = rasterize(
-        &items(vec![Item::PushTransform(turn), Item::Fill { rect: r, color: RED }, Item::PopTransform, Item::Fill { rect: Rect::new(103.0, 53.0, 1.0, 1.0), color: BLUE }]),
+        &items(vec![Item::PushTransform(turn, (0.0, 0.0)), Item::Fill { rect: r, color: RED }, Item::PopTransform, Item::Fill { rect: Rect::new(103.0, 53.0, 1.0, 1.0), color: BLUE }]),
         area,
         2.0,
         Some(WHITE),
@@ -529,7 +529,7 @@ fn transform_is_in_page_coordinates() {
     )
     .unwrap();
     assert_eq!(a, b);
-    let bad = list(vec![Item::PushTransform(Box::new([0.0; 9])), Item::PopClip]);
+    let bad = list(vec![Item::PushTransform(Box::new([0.0; 9]), (0.0, 0.0)), Item::PopClip]);
     assert_eq!(rasterize(&bad, area, 1.0, None), Err(RasterError::Unbalanced));
 }
 
@@ -538,7 +538,7 @@ fn transform_is_in_page_coordinates() {
 #[test]
 fn edges_are_smooth_only_under_transform() {
     let r = Rect::new(2.0, 2.0, 4.0, 4.0);
-    let shift = |x: f64| Item::PushTransform(Box::new([1.0, 0.0, x, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]));
+    let shift = |x: f64| Item::PushTransform(Box::new([1.0, 0.0, x, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]), (0.0, 0.0));
     let fill = |x: f64| draw(vec![shift(x), Item::Fill { rect: r, color: BLUE }, Item::PopTransform], 10.0, 10.0, 1.0);
     let clip = |x: f64| {
         let all = Item::Fill { rect: Rect::new(-5.0, -5.0, 30.0, 30.0), color: BLUE };
@@ -552,7 +552,7 @@ fn edges_are_smooth_only_under_transform() {
             assert!(px(&p, x, 3) != BLUE && px(&p, x, 3) != px(&p, 0, 0), "край {x}: {:?}", px(&p, x, 3));
         }
     }
-    let flat = Item::PushTransform(Box::new([0.0, 0.0, 3.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]));
+    let flat = Item::PushTransform(Box::new([0.0, 0.0, 3.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]), (0.0, 0.0));
     let none = draw(vec![flat, Item::Fill { rect: r, color: BLUE }, Item::PopTransform], 10.0, 10.0, 1.0);
     assert_eq!(none, draw(vec![], 10.0, 10.0, 1.0));
 }
@@ -561,7 +561,7 @@ fn edges_are_smooth_only_under_transform() {
 /// ничего и соседей не задевает.
 #[test]
 fn transform_beyond_f32_draws_nothing() {
-    let scale = |x: f64, y: f64| Item::PushTransform(Box::new([x, 0.0, 0.0, 0.0, y, 0.0, 0.0, 0.0, 1.0]));
+    let scale = |x: f64, y: f64| Item::PushTransform(Box::new([x, 0.0, 0.0, 0.0, y, 0.0, 0.0, 0.0, 1.0]), (0.0, 0.0));
     let fill = |color| Item::Fill { rect: Rect::new(0.0, 0.0, 10.0, 10.0), color };
     let next = || Item::Fill { rect: Rect::new(2.0, 2.0, 4.0, 4.0), color: RED };
     let want = draw(vec![next()], 10.0, 10.0, 1.0);
@@ -579,7 +579,134 @@ const IDENTITY: [f64; 9] = [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0];
 fn plane(matrix: [f64; 9], scale: Option<(f32, f32)>, r: Rect) -> Item<'static> {
     let straight = [1, 3, 6, 7].iter().all(|&i| matrix[i] == 0.0) && matrix[8] == 1.0;
     let scale = scale.map(|(x, y)| (x, y, straight));
-    Item::PushSurface(Box::new(Surface { matrix, scale, origin: (r.x, r.y), rect: r, reach: r }))
+    Item::PushSurface(Box::new(Surface { matrix, scale, origin: (r.x, r.y), rect: r, reach: r, layer: false }))
+}
+
+/// Слой под перспективой, выходящий далеко за холст, растрируется видимой частью: те же пиксели, что у
+/// небольшого, а не рисование прямо под матрицей, — и когда начало слоя левее холста.
+#[test]
+fn far_reaching_layer_under_perspective_keeps_its_raster() {
+    let tilt = [0.94, 0.0, 0.0, 0.0, 1.0, 0.0, 1.1e-3, 0.0, 1.0];
+    let with = |begin: Item<'static>, end: Item<'static>| {
+        let bar = |x: f32| Item::Fill { rect: Rect::new(x, 3.0, 3.0, 20.0), color: RED };
+        draw(vec![begin, bar(4.0), bar(11.0), bar(21.0), end], 40.0, 30.0, 1.0)
+    };
+    let layer = |left: f32, height: f32| {
+        let r = Rect::new(left, 0.0, 40.0 - left, height);
+        let s = Surface { matrix: tilt, scale: None, origin: (left, 0.0), rect: r, reach: r, layer: true };
+        with(Item::PushSurface(Box::new(s)), Item::PopSurface)
+    };
+    for left in [0.0, -10.0, -33.0, -101.0] {
+        assert!(layer(left, 3e7) == layer(left, 200.0), "{left}");
+    }
+    assert!(layer(0.0, 200.0) != with(Item::PushTransform(Box::new(tilt), (0.0, 0.0)), Item::PopTransform));
+}
+
+/// Слой начинается за 2²⁴ от холста, где шаг `f32` больше пикселя, — выше, левее или с обеих сторон: видимая
+/// часть на месте, с точностью до единицы цвета от округления матрицы у другого угла.
+#[test]
+fn layer_starting_far_away_keeps_its_place() {
+    let tilt = [0.94, 0.0, 0.0, 0.0, 1.0, 0.0, 1.1e-3, 0.0, 1.0];
+    let layer = |r: Rect| {
+        let s = Surface { matrix: tilt, scale: None, origin: (r.x, r.y), rect: r, reach: r, layer: true };
+        let bar = |x: f32| Item::Fill { rect: Rect::new(x, 3.0, 3.0, 20.0), color: RED };
+        draw(vec![Item::PushSurface(Box::new(s)), bar(4.0), bar(11.0), bar(21.0), Item::PopSurface], 40.0, 30.0, 1.0)
+    };
+    let near = layer(Rect::new(0.0, 0.0, 100.0, 200.0));
+    assert!(near != draw(vec![], 40.0, 30.0, 1.0));
+    for r in [
+        Rect::new(0.0, -FAR, 100.0, FAR + 200.0),
+        Rect::new(-FAR, 0.0, FAR + 200.0, 200.0),
+        Rect::new(0.0, -FAR, 100.0, 2.0 * FAR),
+        Rect::new(-FAR, -FAR, 2.0 * FAR, 2.0 * FAR),
+    ] {
+        let far = layer(r);
+        for (x, y) in (0..30).flat_map(|y| (0..40).map(move |x| (x, y))) {
+            let (a, b) = (px(&near, x, y), px(&far, x, y));
+            let most = [(a.r, b.r), (a.g, b.g), (a.b, b.b), (a.a, b.a)].map(|(a, b)| a.abs_diff(b)).into_iter().max();
+            assert!(most <= Some(1), "{r:?} {x},{y}: {b:?}, нужно {a:?}");
+        }
+    }
+}
+
+/// Начало слоя, где шаг `f32` — 2 CSS-пикселя; в полтора раза больше — целое.
+const FAR: f32 = 33_554_430.0;
+
+/// Решётка полос на весь холст 120×90 в слое `r` под наклоном по обеим осям, снаружи — отсечение `clip`.
+fn tilted_grid(r: Rect, scale: f32, clip: Option<Rect>) -> Pixels {
+    let matrix = [0.94, 0.0, 0.0, 0.0, 0.97, 0.0, 1.1e-3, 7e-4, 1.0];
+    let layer = Surface { matrix, scale: None, origin: (r.x, r.y), rect: r, reach: r, layer: true };
+    let mut items: Vec<Item<'static>> = clip.map(Item::PushClip).into_iter().collect();
+    items.push(Item::PushSurface(Box::new(layer)));
+    for i in 0..24 {
+        let at = i as f32 * 9.0 - 30.0;
+        items.push(Item::Fill { rect: Rect::new(at, -40.0, 3.0, 240.0), color: if i % 2 == 0 { RED } else { BLUE } });
+        items.push(Item::Fill { rect: Rect::new(-40.0, at + 2.0, 240.0, 2.0), color: GREEN });
+    }
+    items.push(Item::PopSurface);
+    items.extend(clip.map(|_| Item::PopClip));
+    draw(items, 120.0, 90.0, scale)
+}
+
+/// Слой с началом за 2²⁴ от холста — выше, левее и с обеих сторон — даёт ту же решётку, что близкий: до единицы
+/// цвета, на которую расходится округление матрицы у другого угла.
+fn far_start_changes_nothing(scale: f32) {
+    let near = tilted_grid(Rect::new(-40.0, -40.0, 240.0, 240.0), scale, None);
+    for r in [
+        Rect::new(-40.0, -FAR, 240.0, FAR + 200.0),
+        Rect::new(-FAR, -40.0, FAR + 200.0, 240.0),
+        Rect::new(-FAR, -FAR, FAR + 200.0, FAR + 200.0),
+    ] {
+        let far = tilted_grid(r, scale, None);
+        let most = near.data().iter().zip(far.data()).map(|(a, b)| a.abs_diff(*b)).max();
+        assert!(most <= Some(1), "{r:?}: до {most:?}");
+    }
+}
+
+/// Плитки cc идут от начала слоя (`TilingData::TileBounds`): растр не зависит ни от того, как далеко слой тянется
+/// вправо и вниз, ни от того, какую его часть оставило отсечение, — и за первой плиткой.
+#[test]
+fn far_reaching_layer_is_cut_on_its_own_grid() {
+    let near = tilted_grid(Rect::new(-40.0, -40.0, 240.0, 240.0), 1.0, None);
+    for (w, h) in [(240.0, 3e7), (3e7, 240.0), (3e7, 3e7)] {
+        assert!(tilted_grid(Rect::new(-40.0, -40.0, w, h), 1.0, None) == near, "{w}x{h}");
+    }
+    let clip = Rect::new(20.0, 16.0, 64.0, 50.0);
+    for r in [Rect::new(-40.0, -9000.0, 240.0, 3e7), Rect::new(-9000.0, -40.0, 3e7, 240.0)] {
+        let (whole, part) = (tilted_grid(r, 1.5, None), tilted_grid(r, 1.5, Some(clip)));
+        for (x, y) in (24..99).flat_map(|y| (30..126).map(move |x| (x, y))) {
+            assert_eq!(px(&part, x, y), px(&whole, x, y), "{r:?} {x},{y}");
+        }
+    }
+}
+
+/// Видимая часть слоя ищется точнее `f32`: при масштабе 2 его шаг у такого начала — 4 пикселя, и край холста
+/// остался бы без растра. Начало растра здесь представимо, сдвиг команд точен и в `f32`.
+#[test]
+fn far_start_keeps_the_visible_part() {
+    far_start_changes_nothing(2.0);
+}
+
+/// Сдвиг команд к началу растра точнее `f32`: при масштабе 1,5 это начало в CSS-пикселях дробное, а шаг `f32` — 2.
+#[test]
+fn far_start_keeps_the_fractional_shift() {
+    far_start_changes_nothing(1.5);
+}
+
+/// Линия схода плоскости пересекает холст (x = 83): его правый край проецируется обратно левее начала слоя, и
+/// верить такой проекции нельзя. Содержимое до линии остаётся у слоя, далеко уходящего вправо, как у небольшого.
+#[test]
+fn far_reaching_layer_with_the_horizon_in_view_is_whole() {
+    let matrix = [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.012, 0.0, 1.0];
+    for width in [240.0, 3e7] {
+        let r = Rect::new(-40.0, -40.0, width, 240.0);
+        let layer = Surface { matrix, scale: None, origin: (r.x, r.y), rect: r, reach: r, layer: true };
+        let block = Item::Fill { rect: Rect::new(4.0, 2.0, 60.0, 90.0), color: RED };
+        let p = draw(vec![Item::PushSurface(Box::new(layer)), block, Item::PopSurface], 120.0, 90.0, 1.0);
+        for (x, y) in (4..40).flat_map(|y| (6..32).map(move |x| (x, y))) {
+            assert_eq!(px(&p, x, y), RED, "{width}: {x},{y}");
+        }
+    }
 }
 
 /// Под целым переносом поверхность ложится пиксель в пиксель, и вложенная тоже.
@@ -592,7 +719,7 @@ fn surface_under_integer_move_is_exact() {
     let with = |begin: Vec<Item<'static>>, end: Vec<Item<'static>>| {
         draw(begin.into_iter().chain(body()).chain(end).collect(), 14.0, 12.0, 2.0)
     };
-    let expected = with(vec![Item::PushTransform(Box::new(shift))], vec![Item::PopTransform]);
+    let expected = with(vec![Item::PushTransform(Box::new(shift), (0.0, 0.0))], vec![Item::PopTransform]);
     assert_eq!(with(vec![plane(shift, Some((1.0, 1.0)), r)], vec![Item::PopSurface]), expected);
     let nested = vec![plane(shift, Some((1.0, 1.0)), r), plane(IDENTITY, Some((1.0, 1.0)), r)];
     assert_eq!(with(nested, vec![Item::PopSurface, Item::PopSurface]), expected);
@@ -743,7 +870,7 @@ fn group_surface_around_a_plane() {
     let r = Rect::new(2.0, 2.0, 4.0, 4.0);
     let group = |outer: [f64; 9], area: Rect| {
         let items = vec![
-            Item::PushTransform(Box::new(outer)),
+            Item::PushTransform(Box::new(outer), (0.0, 0.0)),
             Item::PushSurface(Box::new(Surface::group())),
             Item::PushOpacity(0.2),
             plane(IDENTITY, Some((1.0, 1.0)), r),
@@ -770,7 +897,7 @@ fn group_surface_around_a_plane() {
 fn ink_outside_the_surface_rect_is_kept() {
     let r = Rect::new(4.0, 4.0, 4.0, 4.0);
     let reach = Rect::new(1.0, 1.0, 10.0, 10.0);
-    let surface = Surface { matrix: IDENTITY, scale: Some((1.0, 1.0, true)), origin: (r.x, r.y), rect: r, reach };
+    let surface = Surface { matrix: IDENTITY, scale: Some((1.0, 1.0, true)), origin: (r.x, r.y), rect: r, reach, layer: false };
     let p = draw(
         vec![Item::PushSurface(Box::new(surface)), Item::Fill { rect: Rect::new(2.0, 4.0, 6.0, 4.0), color: RED }, Item::PopSurface],
         12.0,
@@ -786,5 +913,21 @@ fn unpaired_surface_is_an_error() {
     let begin = || plane(IDENTITY, Some((1.0, 1.0)), r);
     for items in [vec![Item::PopSurface], vec![begin(), Item::PopTransform], vec![begin(), Item::PushClip(r), Item::PopSurface]] {
         assert_eq!(rasterize(&list(items), r, 1.0, None), Err(RasterError::Unbalanced));
+    }
+}
+
+/// `object-fit` с выходом за поле: `clip` подрезает исходный прямоугольник вместе с `dest`
+/// (image_painter.cc:246), а выборка за его край не выходит (`kClampImageToSourceRect`,
+/// image_painter.cc:294): у самого подреза соседний столбец не подмешан.
+#[test]
+fn cut_image_keeps_scale_and_does_not_sample_past_the_cut() {
+    let column = |x: f32, color| Item::Fill { rect: Rect::new(x, 0.0, 1.0, 1.0), color };
+    let two = draw(vec![column(0.0, RED), column(1.0, BLUE)], 2.0, 1.0, 1.0);
+    let image = untra_gfx::Image::decode(&encode_png(&two).unwrap()).unwrap();
+    let (dest, clip) = (Rect::new(0.0, 0.0, 40.0, 20.0), Some(Rect::new(20.0, 0.0, 20.0, 20.0)));
+    let p = draw(vec![Item::Image { image, dest, clip, sampling: untra_gfx::Sampling::Smooth }], 40.0, 20.0, 1.0);
+    assert_eq!(p.pixel(19, 10), Some(WHITE));
+    for x in [20, 21, 30, 39] {
+        assert_eq!(p.pixel(x, 10), Some(BLUE), "x = {x}");
     }
 }

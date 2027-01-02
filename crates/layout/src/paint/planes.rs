@@ -9,9 +9,9 @@ use untra_gfx::FilterOp;
 
 use super::scene::{self, Plane};
 use super::transform::Bracket;
-use super::{Emitter, decoration, PaintBox, PaintItem, PaintSurface, PaintText};
+use super::{Emitter, Frame, PaintBox, PaintClip, PaintItem, PaintSurface, PaintText, Step, decoration};
 use crate::transform::SceneRole;
-use crate::{Child, Layout, LayoutTree, RectF, convert, counts};
+use crate::{Child, Layout, LayoutTree, PhysicalOffset, RectF, convert, counts};
 
 /// Открытая 3D-сцена. Плоскость — команды одной скобки: матрицы бокса, чей корень 3D-контекста —
 /// `root`. Открывает её [`Emitter::open_plane`], закрывает [`Emitter::close_plane`] вместе с самой
@@ -115,6 +115,57 @@ impl Emitter<'_, '_> {
     /// Скобка `b` — матрица плоскости сцены с корнем `root`.
     fn is_plane(&self, b: Bracket, root: u32) -> bool {
         matches!(b, Bracket::Transform(el) if self.layout.context_root(el).0 == root)
+    }
+
+    /// Скобка `b` — трёхмерная матрица.
+    pub(super) fn is_solid(&self, b: Bracket) -> bool {
+        matches!(b, Bracket::Transform(el) if self.layout.is_solid(el))
+    }
+
+    /// После команды, закрывшей трёхмерную матрицу `b`: вне сцены её содержимое — свой слой cc (Blink
+    /// `CompositingReason::k3DTransform`). Масштаб и перенос от рисования прямо под матрицей не
+    /// отличаются; слои вокруг вложенной трёхмерной матрицы не разделены.
+    pub(super) fn end_layer(&mut self, b: Bracket) {
+        let start = self.solids.pop().expect("открытая трёхмерная матрица");
+        let Bracket::Transform(el) = b else { return };
+        if !self.scenes.is_empty() || is_scale_or_translation(&self.matrix(el)) {
+            return;
+        }
+        let end = self.out.len();
+        let items = &self.out[start + 1..end - 1];
+        let solid = |i: &PaintItem<'_>| match i {
+            PaintItem::TransformBegin { el, surface, .. } => surface.is_some() || self.layout.is_solid(*el),
+            _ => false,
+        };
+        if items.iter().any(solid) {
+            return;
+        }
+        let plane = ClosedPlane { el, leaf: None, items: start..end };
+        let new = self.plane(&plane, items).and_then(|(_, s)| s);
+        if let PaintItem::TransformBegin { surface, .. } = &mut self.out[start] {
+            *surface = new.map(Box::new);
+        }
+    }
+
+    /// Последняя команда — матрица `el`, поворачивающая его группу в плоскости экрана.
+    pub(super) fn is_turned(&self, el: u32, base: &[Bracket]) -> bool {
+        self.by_depth
+            && self.scenes.is_empty()
+            && base.last() == Some(&Bracket::Transform(el))
+            && matches!(self.out.last(), Some(PaintItem::TransformBegin { el: at, .. }) if *at == el)
+            && !self.layout.is_solid(el)
+            && !is_scale_or_translation(&self.matrix(el))
+    }
+
+    /// Группа смешивания `el` под своей матрицей с команды `start` — узел cc: её поверхность лежит в
+    /// координатах `el` и кладётся матрицей (`PropertyTreeManager::PopulateCcEffectNode`,
+    /// property_tree_manager.cc, `transform_id`).
+    pub(super) fn turned_group(&mut self, el: u32, start: usize) {
+        let plane = ClosedPlane { el, leaf: Some(el), items: start..self.out.len() };
+        let new = self.plane(&plane, &self.out[start + 1..]).and_then(|(_, s)| s);
+        if let PaintItem::TransformBegin { surface, .. } = &mut self.out[start] {
+            *surface = new.map(Box::new);
+        }
     }
 
     /// Перед командой скобки `b`: матрица грани открывает плоскость.
@@ -234,23 +285,157 @@ impl Emitter<'_, '_> {
         let (kx, ky) = scale.unwrap_or((1.0, 1.0));
         let offset = (start(rect.x - origin.0, kx), start(rect.y - origin.1, ky));
         let scale = scale.map(|(x, y)| (x, y, is_scale_or_translation(&matrix)));
-        let surface = PaintSurface { scale, origin, rect, reach };
+        let layer = p.leaf.is_none() && !self.is_leaves_only(p.el, items);
+        let surface = PaintSurface { scale, origin, rect, reach, layer };
         Some((Plane { rect: reach, matrix, origin: offset }, Some(surface)))
+    }
+
+    /// На плоскости `preserve-3d` `el` нарисованы только листья без своего контекста: каждый — поверхность
+    /// viz, как и лист-контекст (`CompositingReasonsFor3DSceneLeaf`, compositing_reason_finder.cc:182).
+    fn is_leaves_only(&self, el: u32, items: &[PaintItem<'_>]) -> bool {
+        let mut leaves = false;
+        for item in items {
+            match item {
+                PaintItem::Box(b) if b.el == el => {
+                    if b.background.is_some() || b.border.widths() != crate::BoxEdges::default() || !b.shadows.is_empty() {
+                        return false;
+                    }
+                }
+                PaintItem::Images(i) if i.el == el => return false,
+                PaintItem::Box(_) | PaintItem::Images(_) => leaves = true,
+                _ => {}
+            }
+        }
+        leaves && self.layout.scene_role(el) != SceneRole::None
     }
 
     /// Группы вокруг сцены, строчного листа или трёхмерной матрицы — поверхности viz: их слои в слой
     /// группы не свести (Blink `Layerizer::DecompositeEffect`, paint_artifact_compositor.cc:765).
     pub(super) fn surface_groups(&mut self) {
         for frame in &mut self.frames {
-            let Some(at) = frame.opacity_at.take() else { continue };
-            if let PaintItem::OpacityBegin { opacity, surface, .. } | PaintItem::BlendBegin { opacity, surface, .. } =
-                &mut self.out[at]
-            {
-                *opacity = surface_opacity(*opacity);
-                *surface = true;
-            }
+            frame.layered = true;
+            frame.keep(&mut self.out);
         }
     }
+
+    /// Скруглённое отсечение между группой смешивания `el` и группой вокруг неё, которое ляжет и на слои
+    /// `el`, и на её поверхность, если `el` не свести в слой соседей: Blink переносит смешивание на эффект
+    /// этого отсечения (`PropertyTreeManager::SynthesizeCcEffectsForClipsIfNeeded`,
+    /// property_tree_manager.cc:1012), а его маску cc берёт и для слоя, и для поверхности
+    /// (`GetMaskFilterInfoPair`, draw_property_utils.cc:710). Смешивание несёт внешнее из отсечений: дважды
+    /// ложится оно, если внутри него сразу слои `el` или поверхность эллиптического отсечения; у круглого
+    /// внутри круглого маски слоя и поверхности разные — по разу. Эллиптическое (не `ShaderBasedRRect`) или
+    /// повёрнутое внешнее — маска отдельным слоем: один раз; под матрицей, поворачивающей оси, — тоже. Матрицы
+    /// между отсечением и `el` остаются внутри группы ([`super::transform::outside`]); у листа сцены (`leaf`) и
+    /// внутри сцены матрица — плоскость, и отсечение снаружи неё не повторяется.
+    pub(super) fn repeated_clip(&self, el: u32, leaf: bool) -> Option<PaintClip> {
+        let l = self.layout;
+        let g = l.boxes.get(&el)?;
+        let outer = self.frames.last().and_then(|f| f.clip);
+        if g.transform == Some(el) && (leaf || l.context_root(el).0 != el) {
+            return None;
+        }
+        let fixed = !self.scenes.is_empty();
+        let (mut found, mut inside) = (None, None);
+        let mut next = g.clip_parent;
+        while let Some(p) = next.filter(|_| next != outer) {
+            let pg = l.boxes.get(&p).filter(|pg| !fixed || pg.transform == g.transform)?;
+            if let Some(r) = l.rounded_clip(p, pg, PhysicalOffset::default()) {
+                inside = found.replace((p, r.is_circular())).map(|(_, circular)| circular);
+            }
+            next = pg.clip_parent;
+        }
+        let (p, circular) = found?;
+        if !circular || inside == Some(true) || !self.is_axis_aligned(g.transform) {
+            return None;
+        }
+        self.clip(p)
+    }
+
+    /// Группа смешивания с команды `at` закрыта, и отсечение на ней не повторилось: отсечения вокруг всего
+    /// её содержимого — снаружи слоя, как у остальных групп ([`Emitter::shared`]).
+    pub(super) fn lift_clips(&mut self, mut at: usize) {
+        let mut end = self.out.len() - 1;
+        while matches!(self.out[at + 1], PaintItem::ClipBegin(_)) && is_pair(&self.out[at + 1..end]) {
+            self.out.swap(at, at + 1);
+            self.out.swap(end - 1, end);
+            (at, end) = (at + 1, end - 1);
+        }
+    }
+
+    /// Стороны бокса под преобразованием `t` и всеми внешними остаются вдоль осей экрана.
+    fn is_axis_aligned(&self, mut t: Option<u32>) -> bool {
+        while let Some(el) = t {
+            let m = self.matrix(el);
+            let zero = |r: usize, c: usize| m[r][c].abs() < 1e-9;
+            let aligned = zero(0, 1) && zero(1, 0) || zero(0, 0) && zero(1, 1);
+            if !(aligned && zero(3, 0) && zero(3, 1)) {
+                return false;
+            }
+            t = self.layout.context_root(el).1;
+        }
+        true
+    }
+}
+
+impl Layout {
+    /// Группы, потомок которых (`absolute`, `fixed`) лежит вне их отсечения: у такого эффекта Blink отсечения
+    /// нет, оно действует на содержимое внутри (`EffectCanUseCurrentClipAsOutputClip`,
+    /// paint_property_tree_builder.cc:1996).
+    pub(super) fn escaped_groups(&self, steps: &[Step]) -> Vec<u32> {
+        let clip = |el: &u32| self.boxes.get(el).and_then(|g| g.clip_parent);
+        let (mut open, mut found) = (Vec::new(), Vec::new());
+        for s in steps {
+            match s {
+                Step::Group { el, .. } => open.push((*el, clip(el))),
+                Step::End(_) => drop(open.pop()),
+                Step::Box(b) => {
+                    let own = clip(b);
+                    for &(el, c) in &open {
+                        let inside = |c| own == Some(c) || std::iter::successors(own, clip).any(|p| p == c);
+                        if c.is_some_and(|c| !inside(c)) && !found.contains(&el) {
+                            found.push(el);
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+        found
+    }
+}
+
+impl Frame<'_> {
+    /// Группа остаётся узлом cc: непрозрачность — у поверхности, смешивание — вместе с отсечением.
+    pub(super) fn keep(&mut self, out: &mut [PaintItem<'_>]) {
+        self.kept = true;
+        if let Some(at) = self.opacity_at.take()
+            && let PaintItem::OpacityBegin { opacity, surface, .. } | PaintItem::BlendBegin { opacity, surface, .. } =
+                &mut out[at]
+        {
+            *opacity = surface_opacity(*opacity);
+            *surface = true;
+        }
+        if let Some((at, twice)) = self.repeated.take()
+            && let PaintItem::BlendBegin { clip, .. } = &mut out[at]
+        {
+            *clip = Some(twice);
+        }
+    }
+}
+
+/// Первая команда `items` открывает отсечение, а закрывает его последняя.
+fn is_pair(items: &[PaintItem<'_>]) -> bool {
+    let mut depth = 0;
+    let closed = items.iter().position(|i| {
+        match i {
+            PaintItem::ClipBegin(_) | PaintItem::ClipPolygon { .. } => depth += 1,
+            PaintItem::ClipEnd => depth -= 1,
+            _ => {}
+        }
+        depth == 0
+    });
+    closed.is_some_and(|at| at + 1 == items.len())
 }
 
 /// Непрозрачность поверхности: альфа — целая из 255 с отбрасыванием дроби (viz
@@ -326,11 +511,14 @@ fn extent(
         }
     }
     let (x, y) = (area.x.floor(), area.y.floor());
+    // Дальше 2²⁴ шаг `f32` больше пикселя (в Chrome границы слоя целые, `gfx::Rect`): конец — с запасом, за ним
+    // прозрачно.
+    let size = |from: f32, to: f32| if to - from < 16_777_216.0 { to - from } else { to - from + 8.0 };
     open.is_empty().then(|| RectF {
         x,
         y,
-        width: (area.x + area.width).ceil() - x,
-        height: (area.y + area.height).ceil() - y,
+        width: size(x, (area.x + area.width).ceil()),
+        height: size(y, (area.y + area.height).ceil()),
     })
 }
 
@@ -382,7 +570,30 @@ fn text(t: &PaintText<'_>) -> RectF {
 
 #[cfg(test)]
 mod tests {
-    use super::{is_scale_or_translation, plane_scale};
+    use super::{extent, is_scale_or_translation, plane_scale};
+    use crate::paint::PaintItem;
+    use crate::{Color, LayoutUnit, PhysicalOffset, PhysicalRect, PhysicalSize, RectF};
+
+    /// Область длиннее 2²⁴ кончается не раньше содержимого, хотя её длина в `f32` округлена вниз; короткая — точно
+    /// по нему.
+    #[test]
+    fn far_start_does_not_cut_the_end() {
+        let fill = |top: i32, height: i32| PaintItem::Canvas {
+            rect: PhysicalRect {
+                offset: PhysicalOffset { left: LayoutUnit::ZERO, top: LayoutUnit::from_int(top) },
+                size: PhysicalSize { width: LayoutUnit::from_int(10), height: LayoutUnit::from_int(height) },
+            },
+            color: Color { r: 0.0, g: 0.0, b: 0.0, a: 1.0 },
+        };
+        let end = |items: &[PaintItem<'_>]| {
+            let r = extent(items, &|_| RectF::default(), &|_| RectF::default(), &|_| false).unwrap();
+            f64::from(r.y) + f64::from(r.height)
+        };
+        let near = fill(0, 39);
+        assert_eq!(end(std::slice::from_ref(&near)), 39.0);
+        // 33554469 между соседними `f32` 33554468 и 33554472.
+        assert!(end(&[fill(-33_554_430, 10), near]) >= 39.0);
+    }
 
     /// Плоскость поперёк взгляда делится на `w`; масштаба нет лишь с наклоном к точке схода.
     #[test]

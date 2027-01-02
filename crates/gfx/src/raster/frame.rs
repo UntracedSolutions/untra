@@ -278,7 +278,7 @@ mod tests {
     fn frame_in_a_squeezed_surface_is_smooth() {
         let r = Rect::new(20.0, 20.0, 40.0, 20.0);
         let squeeze = [0.5, 0.0, 10.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0];
-        let surface = Surface { matrix: squeeze, scale: Some((0.5, 1.0, true)), origin: (20.0, 20.0), rect: r, reach: r };
+        let surface = Surface { matrix: squeeze, scale: Some((0.5, 1.0, true)), origin: (20.0, 20.0), rect: r, reach: r, layer: false };
         let items = vec![Item::PushSurface(Box::new(surface)), frame(0, Rect::new(25.0, 22.0, 30.0, 10.0)), Item::PopSurface];
         let inner = |_: u32, slot: &FrameSlot| {
             let items = vec![
@@ -304,7 +304,7 @@ mod tests {
     #[test]
     fn scrolled_frame_is_a_layer_at_screen_scale() {
         let r = Rect::new(20.0, 20.0, 40.0, 20.0);
-        let surface = |matrix, r: Rect| Item::PushSurface(Box::new(Surface { matrix, scale: Some((1.0, 1.0, true)), origin: (r.x, r.y), rect: r, reach: r }));
+        let surface = |matrix, r: Rect| Item::PushSurface(Box::new(Surface { matrix, scale: Some((1.0, 1.0, true)), origin: (r.x, r.y), rect: r, reach: r, layer: false }));
         let squeeze = [0.5, 0.0, 10.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0];
         let shift = [1.0, 0.0, 0.5, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0];
         let items = vec![
@@ -338,7 +338,7 @@ mod tests {
     fn window_bars_lie_over_the_scrolled_layer() {
         let r = Rect::new(20.0, 20.0, 40.0, 20.0);
         let far = Rect::new(70.0, 70.0, 4.0, 4.0);
-        let surface = |matrix, r: Rect| Item::PushSurface(Box::new(Surface { matrix, scale: Some((1.0, 1.0, true)), origin: (r.x, r.y), rect: r, reach: r }));
+        let surface = |matrix, r: Rect| Item::PushSurface(Box::new(Surface { matrix, scale: Some((1.0, 1.0, true)), origin: (r.x, r.y), rect: r, reach: r, layer: false }));
         let items = vec![
             surface([0.5, 0.0, 10.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0], r),
             frame(0, Rect::new(25.0, 22.0, 30.0, 10.0)),
@@ -365,7 +365,7 @@ mod tests {
     fn opaque_layer_is_drawn_without_blending() {
         let r = Rect::new(20.0, 20.0, 40.0, 20.0);
         let matrix = [0.5, 0.0, 10.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0];
-        let squeeze = Surface { matrix, scale: Some((1.0, 1.0, true)), origin: (20.0, 20.0), rect: r, reach: r };
+        let squeeze = Surface { matrix, scale: Some((1.0, 1.0, true)), origin: (20.0, 20.0), rect: r, reach: r, layer: false };
         let shoot = |contents: Rect, radius: f32| {
             let dest = Rect::new(25.0, 22.0, 30.0, 10.0);
             let clip = (radius > 0.0).then(|| Box::new(Contour { rect: dest, radii: super::super::Radii([[radius; 2]; 4]), insets: [0.0; 4] }));
@@ -421,7 +421,7 @@ mod tests {
     /// Запись кадра окна `--show` и растр снимка дают одни пиксели, и под преобразованием.
     #[test]
     fn recorded_page_equals_raster() {
-        let turn = Item::PushTransform(Box::new([0.8, -0.6, 30.0, 0.6, 0.8, -10.0, 0.0, 0.0, 1.0]));
+        let turn = Item::PushTransform(Box::new([0.8, -0.6, 30.0, 0.6, 0.8, -10.0, 0.0, 0.0, 1.0]), (0.0, 0.0));
         let items = || vec![turn.clone(), frame(0, Rect::new(20.4, 20.4, 50.0, 50.0)), Item::PopTransform];
         let direct = pixels(items(), &mut nested);
         let shown = record_with(&list(items()), PAGE, 1.0, WHITE, &mut nested).unwrap().raster().unwrap();

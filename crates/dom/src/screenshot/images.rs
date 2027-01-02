@@ -75,7 +75,7 @@ pub(super) fn paint(
     fetch: &mut Fetch<'_>,
     frame: &mut FrameItem<'_>,
 ) {
-    let rects = BoxRects { border: rect(p.border_box, shift), padding: rect(p.padding_box, shift), content: rect(p.content_box, shift) };
+    let rects = BoxRects::new(rect(p.border_box, shift), rect(p.padding_box, shift), rect(p.content_box, shift), p.obscured);
     let sampling = if p.images.pixelated { gfx::Sampling::Pixelated } else { gfx::Sampling::Smooth };
     let layers = match layer {
         Layer::Background => &p.images.background,

@@ -2,7 +2,9 @@
 //! Ожидания — определение ориентаций EXIF и Blink
 //! platform/graphics/static_bitmap_image_transform.cc, image_orientation.cc.
 
-use untra_gfx::{BitmapImage, Filter, IntRect, Orientation, Pixels, encode_jpeg, encode_png};
+use untra_gfx::{
+    BitmapImage, DisplayList, Filter, Image, IntRect, Item, Orientation, Pixels, Rect, Rgba, Sampling, encode_jpeg, encode_png, rasterize,
+};
 
 const RED: [u8; 4] = [255, 0, 0, 255];
 const GREEN: [u8; 4] = [0, 255, 0, 255];
@@ -187,6 +189,54 @@ fn alpha_round_trip() {
             for (got, want) in [c.r, c.g, c.b, c.a].into_iter().zip(PIXEL) {
                 assert!(got.abs_diff(want) <= 2, "{c:?} {premultiply}");
             }
+        }
+    }
+}
+
+/// Непрозрачная пёстрая картинка файлом без альфы.
+fn opaque_file() -> Vec<u8> {
+    encode_jpeg(&pixels(24, 20, |x, y| [(x * 53 + y * 7) as u8, (y * 91) as u8, (x * y * 29) as u8, 255]), 95).expect("JPEG")
+}
+
+/// Непрозрачная картинка `kOpaque` (`ImageFrame::ComputeAlphaType`, image_frame.cc:264) и `kPremul` (декод cc)
+/// внутри своих границ преобразуется одинаково: альфа 1 везде, и ни умножение, ни обрезка цвета по ней не видны.
+#[test]
+fn opaque_source_ignores_alpha_type() {
+    let file = opaque_file();
+    let premul = BitmapImage::from_image(&Image::decode(&file).expect("JPEG")).expect("растр");
+    for premultiply in [true, false] {
+        let opaque = BitmapImage::decode(&file, premultiply, true).expect("JPEG");
+        for f in [Filter::Nearest, Filter::Low, Filter::Medium, Filter::High] {
+            for (from, to) in [((0, 0, 24, 20), (24, 20)), ((0, 0, 24, 20), (61, 47)), ((0, 0, 24, 20), (7, 5)), ((3, 2, 15, 11), (40, 9))] {
+                for flip in [false, true] {
+                    let go = |i: &BitmapImage| i.transform(rect(from.0, from.1, from.2, from.3), to, flip, premultiply, f).expect("растр");
+                    assert!(go(&opaque) == go(&premul), "{premultiply} {f:?} {from:?} {to:?} {flip}");
+                }
+            }
+        }
+    }
+}
+
+/// Непрозрачная картинка рисуется как `kPremul` (декод cc, software_image_decode_cache_utils.cc:126): наклонный
+/// сглаженный край смешивается, как у той же картинки с каналом альфы.
+#[test]
+fn opaque_image_edge_blends_as_premultiplied() {
+    let file = opaque_file();
+    let px = whole(&BitmapImage::decode(&file, true, true).expect("JPEG"), false, true);
+    let png = encode_png(&px).expect("PNG");
+    let (sin, cos) = 0.3f64.sin_cos();
+    for sampling in [Sampling::Smooth, Sampling::Pixelated] {
+        for (w, h) in [(20.0, 18.0), (24.0, 20.0), (48.0, 40.0)] {
+            let paint = |file: &[u8]| {
+                let items = vec![
+                    Item::PushTransform(Box::new([cos, -sin, 0.0, sin, cos, 0.0, 0.0, 0.0, 1.0]), (0.0, 0.0)),
+                    Item::Image { image: Image::decode(file).expect("картинка"), dest: Rect::new(20.0, 8.0, w, h), clip: None, sampling },
+                    Item::PopTransform,
+                ];
+                rasterize(&DisplayList { items }, Rect::new(0.0, 0.0, 90.0, 80.0), 1.0, Some(Rgba::new(20, 120, 220, 255))).expect("растр")
+            };
+            let bytes = paint(&file).data().iter().zip(paint(&png).data()).filter(|(a, b)| a != b).count();
+            assert_eq!(bytes, 0, "{sampling:?} {w}x{h}");
         }
     }
 }

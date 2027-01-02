@@ -188,31 +188,18 @@ fn check(page: &str, known: &[(&str, &str)]) {
     assert!(bad.is_empty(), "{page}: {} неожиданных:\n{}", bad.len(), bad.join("\n"));
 }
 
-/// `border-radius` раскладка ещё не передаёт в кадр: скругления теней сверены по контурам в
-/// `gfx/tests/it/shadow.rs`.
-const ROUND: &str = "скругления нет";
 /// Маски глифов отличаются от Chrome и без теней. Сами тени текста — в `text_shadow_is_a_copy` и, против
 /// Chrome, на странице `ahem`.
 const GLYPHS: &str = "растр текста";
 
 #[test]
 fn outer() {
-    check(
-        "outset",
-        &[
-            (ROUND, "r-spread:16/255:29/255 r-blur:57/182:60/182 r-small:4/255:8/255 r-circle:82/238:177/243 r-neg:5/187:11/204 r-nobg:39/163:129/184 r-mixed:18/255:33/255"),
-        ],
-    );
+    check("outset", &[]);
 }
 
 #[test]
 fn inset() {
-    check(
-        "inset",
-        &[
-            (ROUND, "r:9/255:17/255 r-border:16/255:31/255"),
-        ],
-    );
+    check("inset", &[]);
 }
 
 #[test]
@@ -237,8 +224,7 @@ fn edges() {
     check(
         "edge",
         &[
-            (ROUND, "ring-radius:66/255:132/255 neg-r:1/187:3/187 ellipse:23/255:43/255 over-r:4/128:8/128"),
-            ("background-clip", "ring:60/204:120/204 ring-alpha:60/189:120/189 ring-inline:46/187:86/187"),
+            (GLYPHS, "ring-inline:6/40:11/255"),
         ],
     );
 }
@@ -254,20 +240,10 @@ fn text() {
     );
 }
 
-/// Под неравным масштабом размытие в пикселях одинаково по осям (`SkMatrix::mapRadius`), а Chrome
-/// обрезает его по visual overflow бокса — 3 sigma до матрицы. У нас хвост размытия цел: отличие до 6.
-const STRETCH: &str = "хвост размытия под неравным масштабом";
-
 /// Под матрицей, `opacity` и клипом.
 #[test]
 fn under() {
-    check(
-        "under",
-        &[
-            (ROUND, "rotate-r:14/243:15/255 rotate-r-blur:59/83:82/187 rotate-inset-r:12/96:15/255 clip-r:10/109:20/115 clip-inset:13/255:24/255 modal-r:5/77:11/77 modal-rotate:6/33:5/75"),
-            (STRETCH, "stretch:12/5:24/6"),
-        ],
-    );
+    check("under", &[]);
 }
 
 /// `LayoutImage::BackgroundShouldAlwaysBeClipped` (`kBackgroundBleedClipOnly`): сглаженная кромка фона
@@ -317,7 +293,6 @@ fn limits() {
     check(
         "limits",
         &[
-            (ROUND, "spread-r:5/187:11/187 blur-r:5/187:11/187 all:5/187:11/187 in-blur-r:5/187:11/187 in-offset-blur:5/187:11/187 big-blur-r:205/187:62/187 in-big-blur-r:5/202:11/208 mid-blur-r:204/187:411/187 rotate-blur:6/79:7/184 rotate-spread:6/79:7/184 rotate-in-blur:6/79:7/184"),
             (GLYPHS, "text-blur:21/41:18/43 text-offset:21/41:18/43 text-big:21/41:18/43"),
         ],
     );

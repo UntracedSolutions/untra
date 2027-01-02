@@ -62,6 +62,7 @@ pub use scrollbar::ScrollbarHint;
 pub use paint::{
     Border, BorderSide, BorderStyle, CanvasBackground, Color, Decoration, PaintBox, PaintClip, PaintImages, PaintItem,
     PaintScrollbars, PaintSurface, PaintText, Radii, RoundedClip, ScrollCorner, ScrollbarAxis, Shadow,
+    inside_border_contour,
 };
 pub use scroll::{ScrollAlign, ScrollBehavior, ScrolledArea};
 pub use font_select::{FaceLookup, FontSelector, NoFontFaces};
@@ -675,6 +676,8 @@ pub struct Layout {
     effects: HashMap<u32, Box<paint::Effects>>,
     /// Фон и рамка боксов, у которых есть что рисовать (только такие).
     decor: HashMap<u32, paint::Decor>,
+    /// Радиусы углов боксов со скруглением (только таких).
+    radii: HashMap<u32, paint::Radii>,
     /// Стиль полос прокрутки боксов, у которых они есть (только такие), и окна.
     bar_styles: HashMap<u32, paint::BarStyle>,
     /// Свои полосы, уголок и ручка боксов (`::-webkit-scrollbar-*`).
@@ -997,6 +1000,7 @@ fn finish<'a, T: LayoutTree>(
         opacity: HashMap::new(),
         effects: HashMap::new(),
         decor: HashMap::new(),
+        radii: HashMap::new(),
         bar_styles: HashMap::new(),
         own_bars: HashMap::new(),
         window_own_bars: bars.as_ref().filter(|w| w.custom).and_then(|w| {
@@ -1893,6 +1897,14 @@ fn collect<T: LayoutTree>(
             if let Some(d) = paint::Decor::of(cs, widths, inline) {
                 out.decor.insert(idx, d);
             }
+            let whole = if inline && !child.fragments.is_empty() {
+                paint::flow_size(&child.fragments, &child.opaque)
+            } else {
+                rect.size
+            };
+            if let Some(r) = paint::radii_of(cs, whole) {
+                out.radii.insert(idx, r);
+            }
             // `LayoutBox::CanResize`; `fieldset` — не контейнер прокрутки, а анонимному содержимому
             // `resize` не передаётся (`LayoutFieldset::UpdateAnonymousChildStyle`).
             let resizer = child.is_scroll_container() && !child.fieldset && convert::has_resizer(cs);
@@ -2573,7 +2585,7 @@ impl Layout {
             return Vec::new();
         }
         let window = scroll_shift(self.window_scroll(state));
-        let contains = |from: Option<u32>, r: &PhysicalRect| {
+        let contains = |from: Option<u32>, r: &PhysicalRect, contour: &dyn Fn(f64, f64) -> bool| {
             let point = match self.plane(state, from) {
                 Some(p) => p.unmap(x, y),
                 None => Some((x, y)),
@@ -2581,7 +2593,7 @@ impl Layout {
             let Some((x, y)) = point else { return false };
             let (l, t) = (r.offset.left.to_f64(), r.offset.top.to_f64());
             let (w, h) = (r.size.width.to_f64(), r.size.height.to_f64());
-            x >= l && x < l + w && y >= t && y < t + h
+            x >= l && x < l + w && y >= t && y < t + h && contour(x, y)
         };
         let mut hits = self.paint_order(tree);
         hits.reverse();
@@ -2596,7 +2608,8 @@ impl Layout {
                 let Some(pg) = self.boxes.get(&p) else { break };
                 let mut r = self.overflow_clip_rect(state, p, pg);
                 r.offset = r.offset - window;
-                if !contains(pg.transform, &r) {
+                let shift = self.absolute_rect(state, pg).offset - pg.rect.offset - window;
+                if !contains(pg.transform, &r, &|x, y| self.inside_clip(p, pg, shift, x, y)) {
                     return false;
                 }
                 clip = pg.clip_parent;
@@ -2604,14 +2617,12 @@ impl Layout {
             let rects = self.absolute_rects(state, el, g);
             let hit = |opaque: bool| {
                 rects.iter().enumerate().any(|(i, r)| {
+                    let r = PhysicalRect {
+                        offset: r.offset - window,
+                        size: r.size,
+                    };
                     self.is_opaque(el, i) == opaque
-                        && contains(
-                            g.transform,
-                            &PhysicalRect {
-                                offset: r.offset - window,
-                                size: r.size,
-                            },
-                        )
+                        && contains(g.transform, &r, &|x, y| self.inside_contour(el, i, r, x, y))
                 })
             };
             if hit(false) {

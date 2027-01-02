@@ -1,7 +1,7 @@
 //! WebGPU без устройства (ADR 162): проверки `GPUAdapter.requestDevice` в порядке Chrome (Blink
 //! `gpu_adapter.cc`, `gpu_supported_limits.cc`; Dawn `Adapter.cpp`, `Limits.cpp`), `GPUCanvasContext`
 //! без настройки (`gpu_canvas_context.cc`) и запасной путь страницы на WebGL.
-//! Страница для сверки с Chrome — `harness/pages/s-webgpu/`.
+//! Сверка с Chrome — страница `harness/collect/webgpu/` и снятое с неё `reference/…/webgpu.json`.
 #![forbid(unsafe_code)]
 
 use std::sync::Arc;
@@ -47,6 +47,17 @@ fn webgl_page() -> Page {
     p
 }
 
+/// Предупреждения консоли от WebGPU по порядку; других записей в журнале нет.
+fn warnings(p: &Page) -> Vec<String> {
+    let log = p.console_log();
+    log.into_iter()
+        .map(|m| {
+            assert_eq!((m.source, m.level), (Some("rendering"), "warning"), "{}", m.text);
+            m.text
+        })
+        .collect()
+}
+
 /// Часы страницы — на `ms` вперёд.
 fn wait(p: &mut Page, ms: u32) {
     ev(p, &format!("globalThis.waited = false; setTimeout(() => waited = true, {ms}); 0"));
@@ -67,6 +78,9 @@ const LIB: &str = "globalThis.say = e => (e instanceof DOMException ? e.name : e
     globalThis.cv = () => { const c = document.createElement('canvas'); c.width = 20; c.height = 10; return c }; 0";
 
 const PRE: &str = "Failed to execute 'requestDevice' on 'GPUAdapter': ";
+/// Отказ по потерянной связи: текст промиса (после [`PRE`]) и предупреждение консоли.
+const LOST: &str = "A valid external Instance reference no longer exists.";
+const NO_PROVIDER: &str = "Failed to create WebGPU Context Provider";
 
 fn dev(p: &mut Page, descriptor: &str) -> String {
     let got = ev(p, &format!("dev(L => ({descriptor}))"));
@@ -98,11 +112,9 @@ fn unknown_undefined_limit_only_warns() {
     let plain = dev(&mut page(), "{}");
     let mut p = page();
     assert_eq!(dev(&mut p, "{requiredLimits: {maxBindGroups: undefined}}"), plain);
-    assert!(p.console_log().is_empty());
+    assert_eq!(warnings(&p), [LOST]);
     assert_eq!(dev(&mut p, "{requiredLimits: {nope: undefined}}"), plain);
-    let log = p.console_log();
-    let m = log.iter().map(|m| (m.source, m.level, m.text.as_str())).collect::<Vec<_>>();
-    assert_eq!(m, [(Some("rendering"), "warning", "The limit \"nope\" is not recognized.")]);
+    assert_eq!(warnings(&p), [LOST, "The limit \"nope\" is not recognized.", LOST]);
 }
 
 /// Возможность из перечисления, которой у адаптера нет, — `TypeError` раньше проверок Dawn.
@@ -163,7 +175,7 @@ fn request_device_rejects_later_and_repeats() {
 #[test]
 fn lost_link_rejects_at_once() {
     let mut p = page();
-    let lost = format!("OperationError: {PRE}A valid external Instance reference no longer exists.");
+    let lost = format!("OperationError: {PRE}{LOST}");
     let got = ev(
         &mut p,
         "(async () => { const a = await navigator.gpu.requestAdapter(), b = await navigator.gpu.requestAdapter(), log = []; \
@@ -180,6 +192,27 @@ fn lost_link_rejects_at_once() {
     assert!(got[5].contains("is greater than the supported limit"), "{got:?}");
 }
 
+/// Отказ по потерянной связи — ещё и предупреждение консоли с тем же текстом, одно на запрос: и у
+/// запроса в пути, и у запросов после потери, предел выше адаптера в нём не назван. Отказ проверок Blink
+/// (незнакомый предел, возможность) консоль не пишет. Снято с Chrome 157.
+#[test]
+fn lost_link_warns_in_console() {
+    let mut p = page();
+    ev(&mut p, "navigator.gpu.requestAdapter().then(a => { globalThis.a = a; return a.requestDevice() }).catch(() => 0)");
+    assert_eq!(warnings(&p), [LOST]);
+    // Запись о потерянной связи — внутри самого вызова.
+    ev(&mut p, "a.requestDevice().catch(() => 0); console.log('после вызова'); 0");
+    assert_eq!(p.console_log().iter().map(|m| m.text.clone()).collect::<Vec<_>>(), [LOST, LOST, "после вызова"]);
+    drop(p);
+    let mut p = page();
+    ev(&mut p, "navigator.gpu.requestAdapter().then(a => { globalThis.a = a; return a.requestDevice() }).catch(() => 0)");
+    ev(&mut p, "a.requestDevice({requiredLimits: {maxBindGroups: a.limits.maxBindGroups + 1}}).catch(() => 0)");
+    assert_eq!(warnings(&p), [LOST, LOST]);
+    ev(&mut p, "a.requestDevice({requiredLimits: {nope: 1}}).catch(() => 0)");
+    ev(&mut p, "a.requestDevice({requiredFeatures: ['texture-compression-astc']}).catch(() => 0)");
+    assert_eq!(warnings(&p), [LOST, LOST]);
+}
+
 /// Предел выше адаптера — ещё и предупреждение консоли (Blink `GPUDevice::OnDeviceLost`); снято с
 /// Chrome 157.
 #[test]
@@ -192,9 +225,7 @@ fn adapter_limit_failure_warns_in_console() {
          - While validating maxBindGroups\n - While validating required limits\n",
         groups + 1
     );
-    let log = p.console_log();
-    let m = log.iter().map(|m| (m.source, m.level, m.text.as_str())).collect::<Vec<_>>();
-    assert_eq!(m, [(Some("rendering"), "warning", want.as_str())]);
+    assert_eq!(warnings(&p), [want]);
 }
 
 /// Повтор внутри документа доходит до `null`: прощается одна потеря связи за две минуты (порог и срок
@@ -203,15 +234,13 @@ fn adapter_limit_failure_warns_in_console() {
 fn repeated_losses_close_adapters() {
     let mut p = webgl_page();
     let adapter = "navigator.gpu.requestAdapter().then(String)";
-    let lost = format!("OperationError: {PRE}A valid external Instance reference no longer exists.");
+    let lost = format!("OperationError: {PRE}{LOST}");
     assert_eq!(ev(&mut p, "dev(L => ({}))"), lost);
     // Два запроса в пути по одной связи — одна потеря.
     assert_eq!(ev(&mut p, "Promise.all([dev(L => ({})), dev(L => ({}))]).then(a => a.join('|'))"), format!("{lost}|{lost}"));
-    assert!(p.console_log().is_empty());
+    assert_eq!(warnings(&p), [LOST; 3]);
     assert_eq!(ev(&mut p, adapter), "null");
-    let log = p.console_log();
-    let m = log.iter().map(|m| (m.source, m.level, m.text.as_str())).collect::<Vec<_>>();
-    assert_eq!(m, [(Some("rendering"), "warning", "Failed to create WebGPU Context Provider")]);
+    assert_eq!(warnings(&p), [LOST, LOST, LOST, NO_PROVIDER]);
     assert_eq!(ev(&mut p, "['webgl', 'webgl2'].map(t => cv().getContext(t).isContextLost()).join()"), "false,false");
     wait(&mut p, 121_000);
     assert_eq!(ev(&mut p, adapter), "[object GPUAdapter]");
@@ -229,7 +258,7 @@ fn repeated_visits_always_get_adapter() {
         for _ in 0..2 {
             assert!(dev(&mut p, "{}").starts_with("OperationError: "), "{host}");
         }
-        assert!(p.console_log().is_empty(), "{host}");
+        assert_eq!(warnings(&p), [LOST; 2], "{host}");
         assert_eq!(ev(&mut p, adapter), "null", "{host}");
     }
 }
@@ -270,8 +299,9 @@ fn frame_removed_with_pending_request() {
     assert_eq!(got, "[object GPUAdapter],[object GPUAdapter]");
     p.run_until_idle(RunLimits { max_tasks: 10_000, max_time: Duration::from_secs(5) });
     assert_eq!(ev(&mut p, "settled.length + ',' + kept.every(a => a.limits.maxBindGroups > 0)"), "0,true");
+    assert!(warnings(&p).is_empty());
     assert!(dev(&mut p, "{}").starts_with("OperationError: "));
-    assert!(p.console_log().is_empty());
+    assert_eq!(warnings(&p), [LOST]);
 }
 
 /// Холст держит один контекст: тот же тип — тот же объект, другой — `null`, в обе стороны. Контроль —
@@ -296,13 +326,56 @@ fn canvas_has_single_context() {
         assert_eq!(ev(&mut p, &src), format!("{gpu}|true,true,true|null,null,null,null|{free}|{back}"), "{make}");
     }
     assert_eq!(ev(&mut p, "String(cv().getContext('WebGPU'))"), "null");
+    // У `OffscreenCanvas` тип — перечисление: незнакомый бросает, занят холст или нет. Снято с Chrome 157.
+    for ty in ["experimental-webgl", "nope", "WebGPU"] {
+        let want = format!(
+            "TypeError: Failed to execute 'getContext' on 'OffscreenCanvas': The provided value '{ty}' is not a valid enum value of type OffscreenRenderingContextType."
+        );
+        let src = format!("(() => {{ const c = new OffscreenCanvas(4, 4), f = () => c.getContext('{ty}'), free = tr(f); c.getContext('webgpu'); return free + '|' + tr(f) }})()");
+        assert_eq!(ev(&mut p, &src), format!("{want}|{want}"));
+    }
+}
+
+fn nogpu_page() -> Page {
+    let nogpu = include_str!("../../../profile/examples/windows-x64-chrome157-nogpu.json");
+    load("https://a.test/", untra_profile::load(nogpu).expect("профиль"))
+}
+
+/// Без GPU каждый `requestAdapter` окна пишет в консоль предупреждение и исполняется `null` внутри вызова.
+/// Текст и то, что запись сделана внутри вызова (её стек — стек страницы), сняты с Chrome 157; порядок
+/// относительно микрозадачи следует из `gpu.cc`: `OnRequestAdapterCallback` пишет и исполняет промис подряд.
+#[test]
+fn no_gpu_gives_null_at_once_with_warning() {
+    let mut p = nogpu_page();
+    let got = ev(
+        &mut p,
+        "(async () => { const log = [], r = navigator.gpu.requestAdapter().then(a => log.push(a)); \
+            Promise.resolve().then(() => log.push('micro')); log.push('sync'); await r; await 0; await 0; \
+            return log.map(String).join() })()",
+    );
+    assert_eq!(got, "sync,null,micro");
+    assert_eq!(warnings(&p), [NO_PROVIDER]);
+    assert_eq!(ev(&mut p, "navigator.gpu.requestAdapter().then(String)"), "null");
+    assert_eq!(warnings(&p), [NO_PROVIDER; 2]);
+}
+
+/// Без GPU `webgl` и `webgl2` — `null` и холст не занимают: `webgpu` на нём ещё создаётся. Снято с
+/// Chrome 157 у обоих холстов.
+#[test]
+fn failed_webgl_leaves_canvas_free() {
+    let mut p = nogpu_page();
+    for make in ["cv()", "new OffscreenCanvas(20, 10)"] {
+        for ty in ["webgl", "webgl2"] {
+            let src = format!("(() => {{ const c = {make}; return [c.getContext('{ty}'), c.getContext('webgpu')].map(String).join() }})()");
+            assert_eq!(ev(&mut p, &src), "null,[object GPUCanvasContext]", "{make} {ty}");
+        }
+    }
 }
 
 /// Контекст от GPU не зависит: класс без GPU отдаёт его так же.
 #[test]
 fn context_exists_without_adapter() {
-    let nogpu = untra_profile::load(include_str!("../../../profile/examples/windows-x64-chrome157-nogpu.json")).expect("профиль");
-    let mut p = load("https://a.test/", nogpu);
+    let mut p = nogpu_page();
     assert_eq!(ev(&mut p, "navigator.gpu.requestAdapter().then(a => a + ',' + cv().getContext('webgpu'))"), "null,[object GPUCanvasContext]");
 }
 
@@ -419,4 +492,152 @@ fn page_falls_back_to_webgl() {
             return log.map(String).join() })()",
     );
     assert_eq!(got, "true,OperationError,true,255/0/0/255,null");
+}
+
+const REF_CARD: &str = include_str!("../../../../reference/windows-x64/chrome-157.0.8103.78/webgpu.json");
+const REF_NOGPU: &str = include_str!("../../../../reference/windows-x64/chrome-157.0.8103.78/gpu/nogpu/webgpu.json");
+
+/// Страница съёмки эталона целиком; `cases.js` вставлен на место ссылки, загрузчика у теста нет.
+/// Единственная правка — после каждого исхода проходит 121 с часов страницы: годный `requestDevice` у нас
+/// теряет связь, и две потери ближе 120 с закрыли бы адаптер (ADR 162), а в эталоне потерь на ней нет.
+fn reference_page(profile: Profile) -> Page {
+    let swap = |text: &str, from: &str, to: &str| {
+        assert_eq!(text.matches(from).count(), 1, "{from}");
+        text.replace(from, to)
+    };
+    let pause = "  await new Promise((done) => setTimeout(done, 121000));\n  return v;\n";
+    let cases = swap(include_str!("../../../../harness/collect/webgpu/cases.js"), "  return v;\n", pause);
+    let html = include_str!("../../../../harness/collect/webgpu/index.html");
+    let html = swap(html, "<script src=\"cases.js\"></script>", &format!("<script>{cases}</script>"));
+    let opts = LoadOptions {
+        virtual_time: true,
+        url: Some(Url::parse("https://a.test/index.html").expect("URL теста")),
+        profile: Some(Arc::new(profile)),
+        ..LoadOptions::DEFAULT
+    };
+    let mut p = Page::load_with(html.as_bytes(), opts).expect("загрузка");
+    p.run_until_idle(RunLimits { max_tasks: 1_000_000, max_time: Duration::from_secs(6 * 3600) });
+    assert_eq!(ev(&mut p, "document.title"), "done");
+    p
+}
+
+/// Чем страница отличается от эталона: шаги, где мы отказали текстом `LOST` (устройства нет, ADR 162), и
+/// остальные расхождения с нашим исходом; последним у каждого — исход эталона. Состав и порядок шагов
+/// обязаны совпасть.
+fn differs(p: &mut Page, reference: &str) -> (Vec<[String; 2]>, Vec<[String; 3]>) {
+    let src = format!(
+        "(() => {{ const canon = v => JSON.stringify(v, (k, x) => x && typeof x === 'object' && !Array.isArray(x) \
+            ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => a < b ? -1 : 1)) : x); \
+            const ours = JSON.parse(document.getElementById('o').textContent), ref = ({reference}).result; \
+            if (ours.fatal) return ['fatal', ours.fatal, ''].join('\\u0002'); \
+            const names = r => canon(r.steps.map(s => s[0])); \
+            if (names(ours) !== names(ref)) return ['другие шаги', names(ours), names(ref)].join('\\u0002'); \
+            return ours.steps.flatMap(([n, o], i) => {{ const r = ref.steps[i][1]; \
+                if (canon(o) === canon(r)) return []; \
+                const lost = o && o.isPromise && o.rejected && o.rejected.name === 'OperationError' && \
+                    o.rejected.message === \"{PRE}{LOST}\"; \
+                const was = !lost ? canon(r) : r.rejected ? r.rejected.name + ': ' + r.rejected.message : canon(r); \
+                return [(lost ? [n, was] : [n, canon(o), was]).join('\\u0002')] }}).join('\\u0001') }})()"
+    );
+    let (mut lost, mut other) = (vec![], vec![]);
+    for l in ev(p, &src).split('\u{1}').filter(|l| !l.is_empty()) {
+        match *l.split('\u{2}').collect::<Vec<_>>() {
+            [n, was] => lost.push([n, was].map(str::to_owned)),
+            [n, o, was] => other.push([n, o, was].map(str::to_owned)),
+            _ => panic!("{l:?}"),
+        }
+    }
+    (lost, other)
+}
+
+/// Записи окна от WebGPU против эталона. `LOST` — отказ вместо устройства (ADR 162), в эталоне его нет;
+/// их ровно `lost`. `without` — места записей эталона, на которые у нас пришёлся такой отказ.
+fn assert_console(p: &mut Page, reference: &str, lost: usize, without: &[usize]) {
+    let src = format!(
+        "({reference}).console.map(c => c.entry).filter(e => e.source === 'rendering') \
+            .map(e => e.level + '\\t' + (e.text_variants || e.text)).join('\\u0001')"
+    );
+    let want = ev(p, &src);
+    let want: Vec<_> = want.split('\u{1}').enumerate().filter(|(i, _)| !without.contains(i)).map(|(_, t)| t).collect();
+    let (refusals, ours): (Vec<_>, Vec<_>) =
+        p.console_log().into_iter().filter(|m| m.source == Some("rendering")).partition(|m| m.text == LOST);
+    assert_eq!(refusals.len(), lost);
+    assert_eq!(ours.iter().map(|m| format!("{}\t{}", m.level, m.text)).collect::<Vec<_>>(), want);
+}
+
+// Списки отличий ниже закрыты с обеих сторон: новое расхождение и исчезнувшее одинаково роняют тест.
+// С эталоном не сверяются шаги воркера (`navigator.gpu` там нет, ADR 162, «Остаётся»), страница по `http:`
+// и опыты с гибелью процесса GPU (`lost`, `flight`).
+
+/// Пробел, видимый странице (долг в `crates/dom/SPEC.md`, «Холст 2D»): метод не сделан, вызов даёт
+/// `undefined`, а в Chrome у занятого холста — `InvalidStateError`.
+const NO_TRANSFER: [&str; 3] = [
+    "html: transferControlToOffscreen",
+    r#"{"value":"[object Undefined]"}"#,
+    r#"{"throws":{"class":"[object DOMException]","code":11,"ctor":"DOMException","message":"Failed to execute 'transferControlToOffscreen' on 'HTMLCanvasElement': Cannot transfer control from a canvas that has a rendering context.","name":"InvalidStateError"}}"#,
+];
+
+fn owned<const N: usize>(list: &[[&str; N]]) -> Vec<[String; N]> {
+    list.iter().map(|l| l.map(str::to_owned)).collect()
+}
+
+#[test]
+fn page_of_the_reference_without_gpu() {
+    let nogpu = include_str!("../../../profile/examples/windows-x64-chrome157-nogpu.json");
+    let mut p = reference_page(untra_profile::load(nogpu).expect("профиль"));
+    assert_eq!(differs(&mut p, REF_NOGPU), (vec![], owned(&[NO_TRANSFER])));
+    assert_console(&mut p, REF_NOGPU, 0, &[]);
+
+    // Сверка видит порчу одного значения вне списка.
+    let (from, to) = ("\"value\": \"bgra8unorm\"", "\"value\": \"rgba8unorm\"");
+    // Первое вхождение — шаг окна, второе — воркера.
+    assert_eq!(REF_NOGPU.matches(from).count(), 2);
+    let spoiled = differs(&mut p, &REF_NOGPU.replacen(from, to, 1));
+    assert_eq!(spoiled, (vec![], owned(&[["preferred format", r#"{"value":"bgra8unorm"}"#, r#"{"value":"rgba8unorm"}"#], NO_TRANSFER])));
+}
+
+#[test]
+fn page_of_the_reference_with_gpu() {
+    angle_webgl2();
+    let mut profile = swiftshader_profile();
+    profile.gpu.webgpu = gpu_profile().gpu.webgpu;
+    let mut p = reference_page(profile);
+    let (lost, other) = differs(&mut p, REF_CARD);
+    // ADR 162: устройства нет, годный запрос отклоняется потерей связи, а в Chrome исполняется.
+    const DEVICE: &str = r#"{"isPromise":true,"resolved":"[object GPUDevice]"}"#;
+    // ADR 162: в Chrome адаптер израсходован прежним устройством, у нас связь потеряна прежним отказом.
+    let consumed = format!(
+        "OperationError: {PRE}adapter is \"consumed\": it has already been used to create a device\n    \
+         at CreateDeviceInternal (..\\..\\third_party\\dawn\\src\\dawn\\native\\Adapter.cpp:309)\n"
+    );
+    let over = format!(
+        "OperationError: {PRE}Required limit (5) is greater than the supported limit (4).\n \
+         - While validating maxBindGroups\n - While validating required limits\n"
+    );
+    let want = [
+        ["descriptor null", DEVICE],
+        ["limit null", DEVICE],
+        ["limit unknown undefined", DEVICE],
+        ["limit undefined", DEVICE],
+        ["limit zero", DEVICE],
+        ["limits all equal", DEVICE],
+        ["same adapter: after failure", DEVICE],
+        ["same adapter: consumed", &consumed],
+        ["same adapter: consumed, limit over", &over],
+    ];
+    assert_eq!(lost, owned(&want));
+    // Пробел, видимый странице (долг в `crates/dom/SPEC.md`, «Холст 2D»): WebGL у `OffscreenCanvas` нет,
+    // `getContext` даёт `null` и оставляет холст свободным.
+    let free = r#"{"value":["[object Null]","[object GPUCanvasContext]"]}"#;
+    // ADR 162: Chrome получает устройство, у нас страница уходит на WebGL.
+    let fallback = format!("[\"adapter\",\"OperationError: {PRE}{LOST}\",\"[object WebGL2RenderingContext]\",[255,0,0,255]]");
+    let debts = [
+        NO_TRANSFER,
+        ["offscreen: webgpu after webgl", free, r#"{"value":["[object WebGLRenderingContext]","[object Null]"]}"#],
+        ["offscreen: webgpu after webgl2", free, r#"{"value":["[object WebGL2RenderingContext]","[object Null]"]}"#],
+        ["fallback", &fallback, r#"["adapter","device"]"#],
+    ];
+    assert_eq!(other, owned(&debts));
+    // Отказ пишет каждый шаг из `lost` и запасной путь; вместо записей эталона — у двух последних шагов.
+    assert_console(&mut p, REF_CARD, want.len() + 1, &[9, 10]);
 }

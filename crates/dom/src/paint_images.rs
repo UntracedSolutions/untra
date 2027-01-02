@@ -179,7 +179,7 @@ impl ElementSource {
         let dest = gfx::Rect { x: 0.0, y: 0.0, width: natural.0, height: natural.1 };
         let (sx, sy) = (f64::from(w) / f64::from(natural.0), f64::from(h) / f64::from(natural.1));
         let items = vec![
-            gfx::Item::PushTransform(Box::new([sx, 0.0, 0.0, 0.0, sy, 0.0, 0.0, 0.0, 1.0])),
+            gfx::Item::PushTransform(Box::new([sx, 0.0, 0.0, 0.0, sy, 0.0, 0.0, 0.0, 1.0]), (0.0, 0.0)),
             gfx::Item::Image { image: self.image.clone()?, dest, clip: None, sampling: gfx::Sampling::Smooth },
             gfx::Item::PopTransform,
         ];
@@ -209,7 +209,7 @@ impl ElementSource {
         let (ky, y) = if flip { (-ky, f64::from(h) - y) } else { (ky, y) };
         let dest = gfx::Rect { x: 0.0, y: 0.0, width: natural.0 as f32, height: natural.1 as f32 };
         let items = vec![
-            gfx::Item::PushTransform(Box::new([kx, 0.0, x, 0.0, ky, y, 0.0, 0.0, 1.0])),
+            gfx::Item::PushTransform(Box::new([kx, 0.0, x, 0.0, ky, y, 0.0, 0.0, 1.0]), (0.0, 0.0)),
             gfx::Item::Image { image: self.image.clone()?, dest, clip: None, sampling: gfx::Sampling::Smooth },
             gfx::Item::PopTransform,
         ];

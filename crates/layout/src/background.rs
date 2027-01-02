@@ -43,8 +43,9 @@ use crate::NaturalSize;
 use crate::gradient::Gradient;
 
 /// Прямоугольник бокса, от которого берутся `*-origin`/`*-clip`.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum Area {
+    #[default]
     Border,
     Padding,
     Content,
@@ -154,6 +155,8 @@ pub struct Images {
     pub mask: Vec<Layer>,
     pub content: Option<Content>,
     pub pixelated: bool,
+    /// Стороны (верх, право, низ, лево), рамка которых закрывает фон ([`obscured`]).
+    pub obscured: [bool; 4],
 }
 
 /// Прямоугольники бокса в CSS px документа.
@@ -162,9 +165,27 @@ pub struct BoxRects {
     pub border: Rect,
     pub padding: Rect,
     pub content: Rect,
+    /// Область слоя фона с `clip: border-box`: рамка без сторон, закрывающих фон.
+    seen: Rect,
 }
 
 impl BoxRects {
+    /// `obscured` — [`PaintImages::obscured`](crate::PaintImages::obscured).
+    pub fn new(border: Rect, padding: Rect, content: Rect, obscured: [bool; 4]) -> BoxRects {
+        let [top, right, bottom, left] = obscured;
+        let x = if left { padding.x } else { border.x };
+        let y = if top { padding.y } else { border.y };
+        let r = if right { padding.x + padding.width } else { border.x + border.width };
+        let b = if bottom { padding.y + padding.height } else { border.y + border.height };
+        BoxRects { border, padding, content, seen: Rect::new(x, y, r - x, b - y) }
+    }
+
+    /// Область рисования слоя с `clip` `a` (`ComputeDestRectAdjustments`,
+    /// background_image_geometry.cc:210).
+    fn dest(&self, a: Area) -> Rect {
+        if a == Area::Border { self.seen } else { self.area(a) }
+    }
+
     fn area(&self, a: Area) -> Rect {
         match a {
             Area::Border => self.border,
@@ -204,6 +225,7 @@ impl Images {
                 Content { fit, x, y, inherited, source: None, from_style: content_image(s) }
             }),
             pixelated: matches!(s.get(P::ImageRendering), Some(Value::Ident(K::Pixelated | K::CrispEdges | K::WebkitOptimizeContrast))),
+            obscured: obscured(s),
         };
         (!img.background.is_empty() || !img.mask.is_empty() || img.content.is_some()).then_some(img)
     }
@@ -212,6 +234,19 @@ impl Images {
     pub(crate) fn content_from(&mut self, v: &Value, s: &ComputedStyle) {
         self.content = self.content.take().and_then(|c| Some(Content { source: Some(source_of(v, s)?), from_style: true, inherited: Vec::new(), ..c }));
     }
+}
+
+/// Стороны, рамка которых закрывает фон под собой: слой с `clip: border-box` под них не заходит
+/// (`BoxBackgroundPaintContext::ObscuredBorderOutsets`, box_background_paint_context.cc:265;
+/// `BorderEdge::ObscuresBackground`, border_edge.cc:56).
+fn obscured(s: &ComputedStyle) -> [bool; 4] {
+    use crate::BorderStyle as B;
+    let image = !matches!(s.get(P::BorderImageSource), None | Some(Value::Ident(K::None)));
+    if image || matches!(s.get(P::BorderCollapse), Some(Value::Ident(K::Collapse))) {
+        return [false; 4];
+    }
+    crate::convert::border_sides(s)
+        .map(|(style, color)| color.a >= 1.0 && !matches!(style, B::None | B::Hidden | B::Dotted | B::Dashed | B::Double))
 }
 
 /// Blink `ShouldUseContentDataForElement`: `content` элемента — одна картинка (и замещающий текст).
@@ -443,7 +478,7 @@ impl Layer {
     /// окно в координатах документа (для `fixed`; `None` — `fixed` действует как `scroll`).
     /// `None` — рисовать нечего.
     pub fn place(&self, rects: &BoxRects, natural: NaturalSize, viewport: Option<Rect>) -> Option<Tiles> {
-        let mut dest = rects.area(self.clip);
+        let mut dest = rects.dest(self.clip);
         let window = viewport.filter(|_| self.fixed);
         let pos_area = window.unwrap_or_else(|| rects.area(self.origin));
         if let Some(w) = window {
@@ -483,7 +518,7 @@ impl Layer {
         if !x || !y {
             return None;
         }
-        let area = intersect(snap(dest), rects.area(self.clip))?;
+        let area = intersect(snap(dest), rects.dest(self.clip))?;
         Some(Tiles { area, tile, spacing })
     }
 
@@ -493,7 +528,7 @@ impl Layer {
     /// на неё (`DrawTiledBackground`).
     pub fn place_generated(&self, rects: &BoxRects, viewport: Option<Rect>) -> Option<(Tiles, (f32, f32))> {
         let window = viewport.filter(|_| self.fixed);
-        let (clip, un) = window.map_or_else(|| (rects.area(self.clip), rects.area(self.origin)), |w| (w, w));
+        let (clip, un) = window.map_or_else(|| (rects.dest(self.clip), rects.area(self.origin)), |w| (w, w));
         let sn = window.unwrap_or_else(|| snap(un));
         let none = NaturalSize { width: None, height: None, ratio: None };
         let (tw, th) = self.tile_size(none, (sn.width, sn.height));
@@ -525,7 +560,7 @@ impl Layer {
         let x = generated_axis(self.repeat.0, &self.x, (un.x, un.width), (sn.x, sn.width), (clip.x, clip.width), (ds.x, ds.width), first.0, size.0);
         let y = generated_axis(self.repeat.1, &self.y, (un.y, un.height), (sn.y, sn.height), (clip.y, clip.height), (ds.y, ds.height), first.1, size.1);
         let dest = intersect(Rect::new(x.dest.0, y.dest.0, x.dest.1, y.dest.1), rects.border)?;
-        let area = intersect(snap(dest), snap(rects.area(self.clip)))?;
+        let area = intersect(snap(dest), snap(rects.dest(self.clip)))?;
         let mut tile = Rect::new(x.tile, y.tile, size.0, size.1);
         // `OptimizeToSingleTileDraw`: область внутри одной плитки — без повтора и растяжения.
         let inside = |tile: f32, len: f32, at: f32, unsnapped: f32| at >= tile && at + unsnapped <= tile + len;
@@ -718,7 +753,7 @@ mod tests {
     }
 
     fn rects(r: Rect) -> BoxRects {
-        BoxRects { border: r, padding: r, content: r }
+        BoxRects::new(r, r, r, [false; 4])
     }
 
     fn center() -> Pos {

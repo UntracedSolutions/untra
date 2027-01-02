@@ -153,7 +153,7 @@ fn inner_fill_and_clip() {
 /// Под матрицей прямой внутренний угол режет сглаженно: кромка на полпикселя видна наполовину.
 #[test]
 fn square_inner_clip_under_a_matrix() {
-    let shift = |x: f64| Item::PushTransform(Box::new([1.0, 0.0, x, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]));
+    let shift = |x: f64| Item::PushTransform(Box::new([1.0, 0.0, x, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]), (0.0, 0.0));
     let clip = Item::PushClipInner(Box::new(inner(Rect::new(10.0, 8.0, 60.0, 40.0), all(3.0), 4.0, 0.0)));
     let page = Item::Fill { rect: Rect::new(0.0, 0.0, 100.0, 70.0), color: DARK };
     let p = draw(vec![shift(0.5), clip, page, Item::PopClip, Item::PopTransform]);
@@ -171,7 +171,7 @@ fn inner_clip_inside_a_filter_under_perspective() {
     let r = Rect::new(10.0, 8.0, 60.0, 40.0);
     let shot = |clip: Item<'static>| {
         draw(vec![
-            Item::PushTransform(Box::new([1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.004, 0.0, 1.0])),
+            Item::PushTransform(Box::new([1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.004, 0.0, 1.0]), (0.0, 0.0)),
             Item::PushFilter([FilterOp::Blur(2.0)].into()),
             clip,
             Item::Fill { rect: r, color: RED },

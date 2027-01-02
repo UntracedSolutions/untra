@@ -68,7 +68,9 @@ impl Decoration {
 }
 
 /// Область всех линий отрезка `t` в масштабе устройства `scale`
-/// (`InkOverflow::ComputeAppliedDecorationOverflow`, ink_overflow.cc:666).
+/// (`InkOverflow::ComputeAppliedDecorationOverflow`, ink_overflow.cc:666). Рамки линий складываются, и уже
+/// сумма — в пределах `LayoutUnit` от верха отрезка (`LogicalRect::EnclosingRect`): сумма целиком за пределом пуста
+/// и ничего не расширяет (`LogicalRect::Unite`), а далёкая линия вместе с близкой тянет область до предела.
 pub(super) fn bounds(t: &PaintText<'_>, text: &DocumentText<'_>, scale: f32) -> RectF {
     let at = (t.x.to_f32(), t.baseline.to_f32());
     let mut area = RectF::default();
@@ -82,7 +84,24 @@ pub(super) fn bounds(t: &PaintText<'_>, text: &DocumentText<'_>, scale: f32) -> 
             }
         }
     }
-    area
+    if t.decorations.is_empty() {
+        return area;
+    }
+    let top = at.1 - text.font(t.style).map_or(0.0, |f| f.metrics().ascent);
+    let (x, width) = within_units(area.x, area.width, at.0);
+    let (y, height) = within_units(area.y, area.height, top);
+    RectF { x, y, width, height }
+}
+
+/// Отрезок с началом `from` и длиной `size` в пределах `LayoutUnit` от `origin`; целиком лежащий в них не меняется.
+fn within_units(from: f32, size: f32, origin: f32) -> (f32, f32) {
+    let (min, max) = (origin + LayoutUnit::from_raw(i32::MIN).to_f32(), origin + LayoutUnit::MAX.to_f32());
+    let to = from + size;
+    if min <= from && to <= max {
+        return (from, size);
+    }
+    let from = from.clamp(min, max);
+    (from, to.clamp(min, max) - from)
 }
 
 /// Линии отрезка `run` текста `t`, от внешнего предка; `fresh` — новые цвета.

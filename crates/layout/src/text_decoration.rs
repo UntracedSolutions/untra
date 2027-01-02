@@ -276,10 +276,12 @@ fn spec(s: &ComputedStyle, size: f32) -> LineSpec {
 }
 
 /// Длина в CSS-пикселях, процент — от `size` (Blink `FloatValueForLength`: без округления до
-/// 1/64).
+/// 1/64). Пиксели зажаты пределами длины CSS, как в `Length` (`ClampToCSSLengthRange`); процент и `calc` с
+/// процентом Blink не зажимает (`ConvertToLength`, css_primitive_value.cc:556) — только область линии
+/// (`paint/decoration.rs`, `bounds`).
 fn length(v: &Value, size: f32) -> Option<f32> {
     match v {
-        Value::Numeric(n, Unit::Length("px")) => Some(*n as f32),
+        Value::Numeric(n, Unit::Length("px")) => Some(n.clamp(convert::MIN_LENGTH, convert::MAX_LENGTH) as f32),
         Value::Numeric(n, Unit::Percent) => Some(size * *n as f32 / 100.0),
         Value::Math(m) => m.evaluate(&|_, _| None, Some(f64::from(size))).map(|v| v as f32),
         _ => None,

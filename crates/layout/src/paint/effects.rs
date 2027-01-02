@@ -9,9 +9,6 @@ use untra_style::ComputedStyle;
 
 use crate::{convert, counts, transform};
 
-/// Пределы длины `Length` (`kMaxValueForCssLength`, css_primitive_value.cc:51).
-const MAX_LENGTH: f64 = 33_554_429.0;
-
 /// Пределы угла (`CSSValueClampingUtils::ClampAngle`): наибольшее кратное 360°, точное в `double`.
 const MAX_ANGLE: f64 = 2_867_080_569_122_160.0;
 
@@ -57,7 +54,7 @@ fn op(v: &Value, s: &ComputedStyle) -> Option<FilterOp> {
         K::Brightness => FilterOp::Brightness(amount),
         K::Contrast => FilterOp::Contrast(amount),
         K::HueRotate => FilterOp::HueRotate(or_zero.clamp(-MAX_ANGLE, MAX_ANGLE) as f32),
-        K::Blur => FilterOp::Blur(or_zero.min(MAX_LENGTH) as f32),
+        K::Blur => FilterOp::Blur(or_zero.min(convert::MAX_LENGTH) as f32),
         K::DropShadow => drop_shadow(arg?, untra_style::used_color(s, P::Color), s.dark_scheme())?,
         _ => return None,
     })

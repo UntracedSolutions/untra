@@ -20,6 +20,11 @@ const PLANE_CHROME: &str = include_str!("text_decoration_plane.txt");
 /// Модальные `dialog`, popover и `::backdrop` внутри предков с линиями; снято так же.
 const TOP_HTML: &str = include_str!("text_decoration_top.html");
 const TOP_CHROME: &str = include_str!("text_decoration_top.txt");
+/// Линии, унесённые отступом на ±1e9px от текста; строка страницы — [`FAR_ROW`]. Снято
+/// `text_decoration_far_capture.py` с плиткой растра 4096: `=` — в Chrome та же строка, что без линии.
+const FAR_HTML: &str = include_str!("text_decoration_far.html");
+const FAR_CHROME: &str = include_str!("text_decoration_far.txt");
+const FAR_ROW: u32 = 30;
 /// Кадры `srcdoc` со своей схемой: линии без букв (`&nbsp;`) и фон под прозрачным холстом; снято так же.
 /// `<схема>-<цвет линии>` и `<схема родителя>-over-<схема кадра>`, у родителя фон `#369`.
 const SCHEME_HTML: &str = include_str!("text_decoration_scheme.html");
@@ -79,6 +84,12 @@ const KNOWN_TEXT_GEOMETRY: [&str; 2] = [
 /// sRGB и 0.5. `*-no-line` — те же глифы без линии, расходятся так же. Саму линию и её тень поверх
 /// глифов сверяет [`lines_among_glyph_shadows`].
 const GLYPH_EDGES: [&str; 4] = ["shadow", "shadow-up", "shadow-no-line", "shadow-up-no-line"];
+/// Строки [`FAR_HTML`], где Chrome меняет и сам текст, а у нас он ровный, как без линии. Отступ зажат до
+/// -33554430px (css_primitive_value.cc:53), и слой начинается на столько же выше текста. Chrome режет его на плитки
+/// и кладёт их матрицей и прямоугольниками в `f32` (`DrawTileQuad`, software_renderer.cc:574), где шаг таких
+/// чисел 2-4px: текст сдвинут на 1-2px, а у шва плиток его строки точек выпадают или повторяются. Место шва задаёт
+/// размер плитки, не страница; у нас видимая часть слоя — один растр. Снято с плиткой 4096, при обычной 256 — нет.
+const TILE_ROUNDING: [&str; 3] = ["plane-auto-above", "plane-from-font-above", "plane-under-above"];
 
 fn load(html: &str) -> Page {
     let profile = untra_profile::load(include_str!("../../../profile/examples/linux-x64-cft157-ref.json"));
@@ -112,13 +123,20 @@ fn shot_page(p: &mut Page, width: u32, height: u32) -> ScreenshotImage {
 
 /// Закрашенное в ячейке `cell` — в записи `text_decoration.txt`.
 fn painted(img: &ScreenshotImage, cell: u32) -> String {
-    let (left, top) = (cell % COLUMNS * CELL.0, cell / COLUMNS * CELL.1);
+    area(img, (cell % COLUMNS * CELL.0, cell / COLUMNS * CELL.1), CELL.1)
+}
+
+/// Запись, где ничего не закрашено.
+const EMPTY: &str = "ПУСТО";
+
+/// Закрашенное на ширине ячейки и `height` строках точек от угла `(left, top)`.
+fn area(img: &ScreenshotImage, (left, top): (u32, u32), height: u32) -> String {
     let color = |x: u32, y: u32| {
         let [r, g, b, _] = img.pixel(left + x, top + y).expect("точка");
         format!("{r:02x}{g:02x}{b:02x}")
     };
     let mut rows = Vec::new();
-    for y in 0..CELL.1 {
+    for y in 0..height {
         let mut runs = Vec::new();
         let mut x = 0;
         while x < CELL.0 {
@@ -134,7 +152,7 @@ fn painted(img: &ScreenshotImage, cell: u32) -> String {
             rows.push(format!("y{y} {}", runs.join(" ")));
         }
     }
-    if rows.is_empty() { "ПУСТО".into() } else { rows.join(" ; ") }
+    if rows.is_empty() { EMPTY.into() } else { rows.join(" ; ") }
 }
 
 /// Ячейка эталона: имя, запись Chrome и наша, если она расходится (строка `! …`).
@@ -188,23 +206,85 @@ fn lines_match_chrome() {
     compare(HTML, CHROME, &[&KNOWN[..], &KNOWN_WITHOUT_LINES, &KNOWN_TEXT_GEOMETRY].concat());
 }
 
+/// Строка страницы [`FAR_HTML`]: её запись в Chrome (`=` — как без линии), наша запись и наибольшее отличие
+/// канала от нашей же строки без линии.
+struct FarRow {
+    name: &'static str,
+    chrome: &'static str,
+    got: String,
+    most: u8,
+}
+
+/// Строки страницы дальних линий с отступами `above` вместо `-1e9px` и `below` вместо `1e9px`.
+fn far_rows(above: &str, below: &str) -> Vec<FarRow> {
+    let rows = cells(FAR_CHROME);
+    let page = |html: &str| shot(html, CELL.0, rows.len() as u32 * FAR_ROW);
+    let bare = page(&FAR_HTML.replace("text-decoration:underline", "text-decoration:none"));
+    let lined = page(&FAR_HTML.replace("-1e9px", above).replace("1e9px", below));
+    let row = (CELL.0 * FAR_ROW * 4) as usize;
+    assert_eq!((lined.rgba.len(), bare.rgba.len()), (rows.len() * row, rows.len() * row));
+    rows.iter()
+        .enumerate()
+        .map(|(i, c)| {
+            let [a, b] = [&lined, &bare].map(|img| &img.rgba[i * row..(i + 1) * row]);
+            let most = a.iter().zip(b).map(|(a, b)| a.abs_diff(*b)).max().unwrap_or(0);
+            FarRow { name: c.name, chrome: c.chrome, got: area(&lined, (0, i as u32 * FAR_ROW), FAR_ROW), most }
+        })
+        .collect()
+}
+
 /// Линия, унесённая огромным отступом за край `LayoutUnit`, не рисуется и ничего вокруг не меняет:
-/// ни в потоке, ни с тенью, ни в группе, ни на плоскости 3D-сцены.
+/// ни в потоке, ни с тенью, ни в группе, ни на плоскости 3D-сцены, — везде, где так в Chrome. Остальные строки
+/// (запись вместо `=`) — ровно [`TILE_ROUNDING`], их сверяет [`far_lines_debt`].
 #[test]
 fn far_lines_paint_nothing() {
-    let page = |line: bool| {
-        let mut html = String::from("<!DOCTYPE html><meta charset=utf-8><style>body{margin:0;font:20px 'DejaVu Sans'}div{height:30px}</style>");
-        for around in ["", "text-shadow:2px 2px 3px red", "opacity:.5", "transform:perspective(300px) rotateY(20deg)"] {
-            for position in ["auto", "from-font", "under"] {
-                for offset in ["1e9px", "-1e9px"] {
-                    let line = if line { "underline" } else { "none" };
-                    html += &format!("<div style='{around}'><span style='text-decoration:{line};text-underline-position:{position};text-underline-offset:{offset}'>Hpg</span></div>");
-                }
-            }
+    let rows = far_rows("-1e9px", "1e9px");
+    let bad: Vec<String> = rows
+        .iter()
+        .filter(|r| !TILE_ROUNDING.contains(&r.name))
+        .filter(|r| r.chrome != "=" || r.most != 0 || r.got == EMPTY)
+        .map(|r| format!("{}: от строки без линии до {}\n  у нас  {}\n  Chrome {}", r.name, r.most, r.got, r.chrome))
+        .collect();
+    assert!(bad.is_empty(), "расходятся {} из {}:\n{}", bad.len(), rows.len(), bad.join("\n"));
+}
+
+/// Долг [`TILE_ROUNDING`]: текст у нас на своём месте, как без линии, с точностью до единицы цвета. Строка,
+/// совпавшая с Chrome, — уже не долг.
+#[test]
+fn far_lines_debt() {
+    let rows = far_rows("-1e9px", "1e9px");
+    let mut bad = Vec::new();
+    for name in TILE_ROUNDING {
+        let r = rows.iter().find(|r| r.name == name).expect("строка долга");
+        // Края глифов у нас другие ([`GLYPH_EDGES`]): с записью Chrome сравниваются строки точек.
+        if r.chrome == "=" && r.most == 0 || lines_of(&r.got) == lines_of(r.chrome) {
+            bad.push(format!("{name}: совпало с Chrome, уберите из TILE_ROUNDING"));
+        } else if r.most > 1 || r.got == EMPTY {
+            bad.push(format!("{name}: от строки без линии до {}, нужно не больше 1\n  у нас  {}", r.most, r.got));
         }
-        shot(&html, 320, 720)
-    };
-    assert!(page(true).rgba == page(false).rgba);
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// Процент и `calc` с процентом Blink не зажимает, как длину (`ConvertToLength`, css_primitive_value.cc:556): линия
+/// на ∓2e9px. Её область — в пределах `LayoutUnit` (`LogicalRect::EnclosingRect`), пустая и слой не расширяет.
+/// Кроме `under` вверх: там отступ сам проходит через `LayoutUnit` (`ComputeUnderlineOffsetForUnder`), и слой
+/// начинается на 2²⁵px выше, как в [`TILE_ROUNDING`]. Ожидание — по коду Blink, в Chrome не снималось.
+#[test]
+fn far_percent_lines_paint_nothing() {
+    for (above, below) in [("-1e10%", "1e10%"), ("calc(-1e10% + 1px)", "calc(1e10% + 1px)")] {
+        let bad: Vec<String> = far_rows(above, below)
+            .iter()
+            .filter(|r| r.most > u8::from(r.name == "plane-under-above") || r.got == EMPTY)
+            .map(|r| format!("{}: от строки без линии до {}\n  у нас  {}", r.name, r.most, r.got))
+            .collect();
+        assert!(bad.is_empty(), "{above}: расходятся {}:\n{}", bad.len(), bad.join("\n"));
+    }
+}
+
+/// Номера закрашенных строк точек записи.
+fn lines_of(record: &str) -> Vec<&str> {
+    record.split(" ; ").filter_map(|r| r.split(' ').next()).collect()
 }
 
 /// Поверхность плоскости вмещает линии и их тени.

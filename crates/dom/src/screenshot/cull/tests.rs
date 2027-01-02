@@ -5,7 +5,7 @@ use std::sync::Arc;
 use untra_gfx::{self as gfx, FilterOp, Item, Rgba};
 use untra_layout::{
     Child, Color, GfxText, Images, LayoutUnit, NoFontFaces, PaintClip, PaintScrollbars, PaintSurface, PhysicalOffset, PhysicalRect, PhysicalSize,
-    Radii, RectF, ScrollbarAxis, TextMeasure,
+    Radii, RectF, RoundedClip, ScrollbarAxis, TextMeasure,
 };
 use untra_style::ComputedStyle;
 
@@ -63,7 +63,7 @@ fn run<'a>(m: &GfxText, s: &'a ComputedStyle, text: &'a str, at: (f32, f32)) -> 
 }
 
 fn moved(m: [f64; 9], fixed: bool) -> PaintItem<'static> {
-    PaintItem::TransformBegin { el: 1, matrix: Box::new(m), surface: None, fixed }
+    PaintItem::TransformBegin { el: 1, matrix: Box::new(m), origin: (0.0, 0.0), surface: None, fixed }
 }
 
 fn clip(r: [f32; 4]) -> PaintItem<'static> {
@@ -236,6 +236,36 @@ fn transforms() {
     });
 }
 
+/// Скруглённое отсечение снаружи матрицы и его повтор на группе смешивания: область сужает только
+/// скобка отсечения, матрица переводит её в свои координаты.
+#[test]
+fn repeated_clip_outside_the_matrix() {
+    with_measure(|m| {
+        let s = small();
+        let t = |y| PaintItem::Text(run(m, &s, "Строка", (8.0, y)));
+        let border_box = area([0.0, 0.0, W, 60.0]);
+        let rounded = Some(RoundedClip { border_box, radii: Radii([[12.0; 2]; 4]), widths: Default::default() });
+        let round = PaintClip { el: 1, rect: border_box, rounded, fixed: false };
+        let blend = gfx::Blend::from_css("multiply").expect("режим");
+        for (surface, left) in [(false, 4), (true, 5)] {
+            let items = [
+                PaintItem::ClipBegin(round),
+                PaintItem::BlendBegin { el: 2, opacity: 1.0, blend, surface, clip: Some(Box::new(round)) },
+                moved([1.0, 0.0, 0.0, 0.0, 1.0, -2000.0, 0.0, 0.0, 1.0], false),
+                t(2030.0),
+                t(30.0),
+                PaintItem::TransformEnd,
+                t(50.0),
+                PaintItem::BlendEnd,
+                t(20.0),
+                PaintItem::ClipEnd,
+                t(100.0),
+            ];
+            same(m, &items, (0.0, 0.0), (5, left));
+        }
+    });
+}
+
 /// Плоскость 3D-сцены и фильтр: внутри рисуется всё.
 #[test]
 fn surfaces_and_filters() {
@@ -246,7 +276,8 @@ fn surfaces_and_filters() {
         let plane = PaintItem::TransformBegin {
             el: 1,
             matrix: Box::new([1.0, 0.0, 0.0, 0.0, 1.0, -2000.0, 0.0, 0.0, 1.0]),
-            surface: Some(Box::new(PaintSurface { scale: Some((1.0, 1.0, true)), origin: (0.0, 0.0), rect, reach: rect })),
+            origin: (0.0, 0.0),
+            surface: Some(Box::new(PaintSurface { scale: Some((1.0, 1.0, true)), origin: (0.0, 0.0), rect, reach: rect, layer: false })),
             fixed: false,
         };
         same(m, &[plane, t(2060.0), t(60.0), PaintItem::TransformEnd, t(5000.0)], (0.0, 0.0), (3, 2));
@@ -319,7 +350,7 @@ fn images() {
     let hidden = |border: [f32; 4], content: [f32; 4], shift| {
         let (border_box, content_box) = (area(border), area(content));
         let radii = Radii::default();
-        let p = PaintImages { el: 1, border_box, padding_box: border_box, content_box, radii, images: &images, unfixed: false, fixed: false };
+        let p = PaintImages { el: 1, border_box, padding_box: border_box, content_box, radii, images: &images, obscured: [false; 4], unfixed: false, fixed: false };
         cull.hides_images(&p, shift)
     };
     let at = |x, y| hidden([x, y, 40.0, 40.0], [x, y, 40.0, 40.0], (0.0, 0.0));

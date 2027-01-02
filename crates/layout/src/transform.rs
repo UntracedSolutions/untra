@@ -268,6 +268,8 @@ pub(crate) struct Transform {
     /// Своя матрица записана трёхмерной операцией: содержимое — слой cc (Blink `k3DTransform`,
     /// compositing_reason_finder.cc:548).
     solid: bool,
+    /// Содержимое рисуется группой ([`scales`]).
+    scales: bool,
     backface: Backface,
     /// Лист `preserve-3d`: родитель — `preserve-3d`, в том числе строчный, сам бокс — нет.
     leaf: bool,
@@ -404,23 +406,12 @@ fn function(id: K, a: &[Value], size: Size<f32>) -> Matrix {
 /// `ComputedStyle::ApplyTransform`: матрица в координатах рамки; `None` — `HasTransform` нет.
 /// `content` — поле содержимого (`transform-box: content-box`), `border` — рамка.
 fn matrix(cs: &ComputedStyle, border: Size<f32>, content: taffy::Rect<f32>) -> Option<Matrix> {
-    let [translate, rotate, scale, list] =
-        [P::Translate, P::Rotate, P::Scale, P::Transform].map(|p| value(cs, p));
-    if [translate, rotate, scale, list].iter().all(Option::is_none) {
+    let (left, top, size) = reference_box(cs, border, content);
+    let parts = parts(cs, size);
+    if parts.iter().all(Option::is_none) {
         return None;
     }
-    // `UsedTransformBox` у бокса CSS: `fill-box` — поле содержимого.
-    let (left, top, size) = match cs.get(P::TransformBox) {
-        Some(Value::Ident(K::ContentBox | K::FillBox)) => (
-            f64::from(content.left),
-            f64::from(content.top),
-            Size {
-                width: (border.width - content.left - content.right).max(0.0),
-                height: (border.height - content.top - content.bottom).max(0.0),
-            },
-        ),
-        _ => (0.0, 0.0, border),
-    };
+
     let o = items(cs.get(P::TransformOrigin));
     let origin = match o {
         [] => (
@@ -436,30 +427,74 @@ fn matrix(cs: &ComputedStyle, border: Size<f32>, content: taffy::Rect<f32>) -> O
     };
     let origin = (origin.0 + left, origin.1 + top, origin.2);
     let mut m = Matrix::translate(origin.0, origin.1, origin.2);
-    if translate.is_some() {
-        m = m.mul(&function(K::Translate3d, items(translate), size));
+    for part in parts.into_iter().flatten() {
+        m = m.mul(&part);
     }
-    if let Some((angle, axis)) = rotate.and_then(|_| items(rotate).split_last()) {
+    Some(m.mul(&Matrix::translate(-origin.0, -origin.1, -origin.2)))
+}
+
+/// Матрицы `translate`, `rotate`, `scale` и `transform` без `transform-origin`; `None` — не задано.
+fn parts(cs: &ComputedStyle, size: Size<f32>) -> [Option<Matrix>; 4] {
+    let [translate, rotate, scale, list] =
+        [P::Translate, P::Rotate, P::Scale, P::Transform].map(|p| value(cs, p));
+    let turn = rotate.and_then(|_| items(rotate).split_last()).map(|(angle, axis)| {
         let (x, y, z) = match axis {
             [Value::Ident(K::X)] => (1.0, 0.0, 0.0),
             [Value::Ident(K::Y)] => (0.0, 1.0, 0.0),
             [Value::List(_, l)] if l.len() == 3 => (number(&l[0]), number(&l[1]), number(&l[2])),
             _ => (0.0, 0.0, 1.0),
         };
-        m = m.mul(&Matrix::rotate(x, y, z, number(angle)));
-    }
-    if scale.is_some() {
+        Matrix::rotate(x, y, z, number(angle))
+    });
+    let grow = scale.map(|_| {
         let s = items(scale);
         let x = s.first().map_or(1.0, number);
         let y = s.get(1).map_or(x, number);
-        m = m.mul(&Matrix::scale(x, y, s.get(2).map_or(1.0, number)));
-    }
-    for f in items(list) {
-        if let Value::Function(id, a) = f {
-            m = m.mul(&function(*id, a, size));
+        Matrix::scale(x, y, s.get(2).map_or(1.0, number))
+    });
+    let list = list.map(|_| {
+        items(list).iter().fold(Matrix::IDENTITY, |m, f| match f {
+            Value::Function(id, a) => m.mul(&function(*id, a, size)),
+            _ => m,
+        })
+    });
+    [translate.map(|_| function(K::Translate3d, items(translate), size)), rotate.map(|_| turn.unwrap_or(Matrix::IDENTITY)), grow, list]
+}
+
+/// Своя матрица бокса — двумерный масштаб без сдвига, и содержимое рисуется группой (Blink
+/// `NeedsEffectFor2DScaleTransform`, paint_property_tree_builder.cc:1865). Замещаемый элемент
+/// отсеивает вызывающий. `backdrop-filter` у потомка не проверяется: он не рисуется вовсе.
+fn scales(cs: &ComputedStyle, size: Size<f32>) -> bool {
+    let mut found = false;
+    for m in parts(cs, size).into_iter().flatten().filter(|m| m.0 != Matrix::IDENTITY.0) {
+        let Matrix(m) = m;
+        if m[2][2] != 1.0 || m[3][3] != 1.0 || (0..4).any(|r| (0..4).any(|c| r != c && m[r][c] != 0.0)) {
+            return false;
         }
+        found = true;
     }
-    Some(m.mul(&Matrix::translate(-origin.0, -origin.1, -origin.2)))
+    found
+        && value(cs, P::OffsetPath).is_none()
+        && value(cs, P::BackdropFilter).is_none()
+        && !has_3d_operation(cs)
+        && !preserves_3d(cs)
+        && !crate::positioned::will_transform(cs)
+}
+
+/// Поле отсчёта `transform`: сдвиг от рамки и размер.
+fn reference_box(cs: &ComputedStyle, border: Size<f32>, content: taffy::Rect<f32>) -> (f64, f64, Size<f32>) {
+    // `UsedTransformBox` у бокса CSS: `fill-box` — поле содержимого.
+    match cs.get(P::TransformBox) {
+        Some(Value::Ident(K::ContentBox | K::FillBox)) => (
+            f64::from(content.left),
+            f64::from(content.top),
+            Size {
+                width: (border.width - content.left - content.right).max(0.0),
+                height: (border.height - content.top - content.bottom).max(0.0),
+            },
+        ),
+        _ => (0.0, 0.0, border),
+    }
 }
 
 /// `ComputedStyle::Preserves3D`: `preserve-3d` без группирующих свойств
@@ -550,6 +585,7 @@ impl Transform {
         };
         Some(Transform {
             solid: own.is_some() && has_3d_operation(cs),
+            scales: scales(cs, reference_box(cs, l.size, bp).2),
             leaf: apart || (accumulate && !preserves),
             escapes: Vec::new(),
             snaps: own.is_some() || hidden || apart,
@@ -747,6 +783,11 @@ impl Layout {
     /// Матрица бокса — трёхмерная по записи.
     pub(crate) fn is_solid(&self, el: u32) -> bool {
         self.transforms.get(&el).is_some_and(|t| t.solid)
+    }
+
+    /// Содержимое бокса рисуется группой из-за масштаба ([`scales`]).
+    pub(crate) fn is_scaled(&self, el: u32) -> bool {
+        self.transforms.get(&el).is_some_and(|t| t.scales)
     }
 
     /// Место бокса `el` в 3D-сцене (`transform-style: preserve-3d`).

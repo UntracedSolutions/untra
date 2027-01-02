@@ -471,7 +471,7 @@ fn timed(name: &str, t: &Tree, m: &dyn TextMeasure) {
     );
 }
 
-fn gfx_text() -> GfxText {
+pub(super) fn gfx_text() -> GfxText {
     let path = concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/../profile/examples/linux-x64-cft157-ref.json"

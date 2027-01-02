@@ -319,3 +319,27 @@ fn fixed_backgrounds_under_transforms() {
         assert_eq!(unfixed(parent, child), want, "{parent} | {child}");
     }
 }
+
+/// Лист сцены без своего контекста (кадр, блок) — поверхность viz, остальное под трёхмерной матрицей —
+/// слой cc (`CompositingReasonsFor3DSceneLeaf`, compositing_reason_finder.cc:182).
+#[test]
+fn scene_leaf_without_context_is_a_surface() {
+    let layer = |own: &str, child: &str| {
+        let (mut t, body) = doc();
+        let a = t.el(body, "div", &with(&format!("transform: rotateY(20deg); {own}")));
+        t.el(a, "div", &format!("display: block; width: 80px; height: 50px; {child}"));
+        let l = run_mono(&t);
+        l.paint_screen(&t, &ScrollState::default(), None)
+            .iter()
+            .find_map(|i| match i {
+                untra_layout::PaintItem::TransformBegin { surface: Some(s), .. } => Some(s.layer),
+                _ => None,
+            })
+            .expect("поверхность")
+    };
+    let (green, scene) = ("background: green", "transform-style: preserve-3d");
+    assert!(layer("", green));
+    assert!(!layer(scene, green));
+    assert!(layer(&format!("{scene}; {green}"), ""));
+    assert!(layer(&format!("{scene}; border: 1px solid"), green));
+}

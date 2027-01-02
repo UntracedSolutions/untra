@@ -8,8 +8,8 @@ use taffy::ResolveOrZero;
 use untra_css::{PropertyId as P, ValueId as K};
 use untra_style::{ComputedStyle, ScrollbarPart as S, ScrollbarState, Styles};
 
-use super::{Border, Color, Decor, PaintBox, PaintImages, PaintItem, PaintScrollbars, Radii, ScrollCorner, inset};
-use crate::background::Images;
+use super::{Border, Color, Decor, PaintBox, PaintImages, PaintItem, PaintScrollbars, ScrollCorner, inset, radii_of};
+use crate::background::{Area, Images};
 use crate::calc::resolve;
 use crate::scrollbar::Bars;
 use crate::{
@@ -228,22 +228,24 @@ impl CustomBars {
             };
             let border = part.map_or_else(Border::default, |p| p.decor.border);
             let padding_box = inset(border_box, border.widths());
-            // Радиусы — как у обычных боксов (`Layout::radii`).
-            let (radii, fixed) = (Radii::default(), place.fixed);
+            let content_box = inset(padding_box, part.map_or_else(BoxEdges::default, |p| p.padding));
+            let radii = part.and_then(|p| radii_of(&p.style, border_box.size)).unwrap_or_default();
+            let fixed = place.fixed;
             out.push(PaintItem::Box(PaintBox {
                 el,
                 border_box,
                 radii,
                 padding_box,
+                content_box,
                 // Уголок без стиля — белый (`CustomScrollbarTheme::PaintScrollCorner`).
                 background: part.map_or(Some(Color { r: 255.0, g: 255.0, b: 255.0, a: 1.0 }), |p| p.decor.background),
+                background_clip: part.map_or(Area::Border, |p| p.decor.clip),
                 border,
                 shadows: part.map_or(&[][..], |p| &p.decor.shadows[..]),
                 edges: [true; 2],
                 fixed,
             }));
-            if let Some((p, images)) = part.and_then(|p| Some((p, p.images.as_ref()?))) {
-                let content_box = inset(padding_box, p.padding);
+            if let Some(images) = part.and_then(|p| p.images.as_ref()) {
                 out.push(PaintItem::Images(PaintImages {
                     el,
                     border_box,
@@ -251,6 +253,7 @@ impl CustomBars {
                     content_box,
                     radii,
                     images,
+                    obscured: images.obscured,
                     unfixed: true,
                     fixed,
                 }));

@@ -190,7 +190,8 @@ const A15: &[Place] = &[(30, 24, 179, 143)];
 
 const TILE: &str = "свой кадр рисует растр плитки, сглаживание края";
 const QUAD: &str = "четырёхугольник ставит сборщик слоёв со своим сглаживанием края";
-const RADIUS: &str = "border-radius не рисуется ни у одного бокса (`Layout::radii`)";
+const CORNER: &str = "сглаживание скруглённого угла, причина не установлена";
+const CROSS_CORNER: &str = "чужой кадр Chrome обрезает контуром готовой плиткой, у нас контур режет каждую команду";
 const CLIP_PATH: &str = "clip-path не рисуется ни у одного бокса";
 const PLUGIN: &str = "содержимое <object> и <embed> не грузится";
 /// Без кадра тот же текст расходится так же: `text_in_a_frame_is_plain_text`.
@@ -199,7 +200,7 @@ const GLYPHS: &str = "растр текста Linux";
 /// Сцены, которым разрешено отличаться, — каждая обязана отличаться: начала совпадать — строка
 /// лишняя. Остальные совпадают точно. Один и тот же поворот своего и чужого кадра у самого Chrome
 /// расходится до 138 уровней, поэтому у них разные строки.
-const LIMITS: [Limit; 22] = [
+const LIMITS: [Limit; 20] = [
     edge("rotate", 1.0, 32, 9, &[(10, 44, 126, 108)], TILE),
     edge("rotate", 1.5, 53, 15, &[(20, 19, 191, 161)], TILE),
     edge("rotate-cross", 1.0, 661, 138, &[(9, 1, 130, 110)], QUAD),
@@ -217,12 +218,10 @@ const LIMITS: [Limit; 22] = [
     known("object", 1.5, 18000, 238, A15, PLUGIN),
     known("embed", 1.0, 8000, 238, A1, PLUGIN),
     known("embed", 1.5, 18000, 238, A15, PLUGIN),
-    known("radius", 1.0, 424, 221, A1, RADIUS),
-    known("radius", 1.5, 902, 221, A15, RADIUS),
-    known("radius-border-padding", 1.0, 1127, 255, &[(20, 16, 139, 115)], RADIUS),
-    known("radius-border-padding", 1.5, 2388, 255, &[(30, 24, 209, 173)], RADIUS),
-    known("radius-cross", 1.0, 424, 221, A1, RADIUS),
-    known("radius-cross", 1.5, 900, 221, A15, RADIUS),
+    edge("radius", 1.5, 1, 5, A15, CORNER),
+    edge("radius-border-padding", 1.0, 75, 1, &[(20, 16, 139, 115)], CORNER),
+    edge("radius-cross", 1.0, 117, 42, A1, CROSS_CORNER),
+    edge("radius-cross", 1.5, 176, 42, A15, CROSS_CORNER),
     known("clip-path", 1.0, 3288, 238, A1, CLIP_PATH),
     known("clip-path", 1.5, 7398, 238, A15, CLIP_PATH),
     // Окно просмотра кадра у нас — целые CSS px, у Chrome — целые физические: при плотности 1 одно и

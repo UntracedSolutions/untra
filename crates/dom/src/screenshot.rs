@@ -382,7 +382,7 @@ fn listed<'f>(
         out.push(Item::Fill { rect: area, color: rgba(color) });
     }
     let at = |fixed: bool| if fixed { shift } else { (0.0, 0.0) };
-    let (mut planes, mut groups) = (Vec::new(), Vec::new());
+    let (mut planes, mut groups, mut twice) = (Vec::new(), Vec::new(), Vec::new());
     // Картинки мимо кадра не берутся; вложенный кадр остаётся: его место помнит [`Holes`].
     let mut unseen = |_: u32, _: ImageSource<'_>| None;
     let mut items = items.iter().peekable();
@@ -390,14 +390,13 @@ fn listed<'f>(
         cull.step(item, at);
         match item {
             PaintItem::Box(b) => {
-                let images = items.next_if(|i| matches!(i, PaintItem::Images(p) if p.el == b.el));
-                let mut layers = |out: &mut Vec<Item<'f>>, layer| {
-                    if let Some(PaintItem::Images(p)) = images {
-                        let fetch: &mut Fetch<'_> = if cull.hides_images(p, at(p.fixed)) { &mut unseen } else { &mut *fetch };
-                        images::paint(out, p, at(p.fixed), viewport, layer, fetch, frame);
-                    }
+                let pictures = match items.next_if(|i| matches!(i, PaintItem::Images(p) if p.el == b.el)) {
+                    Some(PaintItem::Images(p)) => Some(p),
+                    _ => None,
                 };
-                boxes::paint(&mut out, b, at(b.fixed), &mut layers);
+                let hidden = pictures.is_some_and(|p| cull.hides_images(p, at(p.fixed)));
+                let fetch: &mut Fetch<'_> = if hidden { &mut unseen } else { &mut *fetch };
+                boxes::paint(&mut out, b, at(b.fixed), pictures, viewport, fetch, frame);
             }
             PaintItem::Text(t) => {
                 if let Some(text) = text
@@ -417,7 +416,9 @@ fn listed<'f>(
                 groups.push(transform::group(&mut out, *surface));
                 out.push(Item::PushOpacity(*opacity));
             }
-            PaintItem::BlendBegin { opacity, blend, surface, .. } => {
+            PaintItem::BlendBegin { opacity, blend, surface, clip, .. } => {
+                out.extend(clip.iter().map(|c| boxes::clip(c, at(c.fixed))));
+                twice.push(clip.is_some());
                 groups.push(transform::group(&mut out, *surface));
                 out.push(Item::PushBlend(*blend, *opacity));
             }
@@ -425,6 +426,9 @@ fn listed<'f>(
                 out.push(if matches!(item, PaintItem::OpacityEnd) { Item::PopOpacity } else { Item::PopBlend });
                 if groups.pop().unwrap_or(false) {
                     out.push(Item::PopSurface);
+                }
+                if matches!(item, PaintItem::BlendEnd) && twice.pop().unwrap_or(false) {
+                    out.push(Item::PopClip);
                 }
             }
             PaintItem::FilterBegin { filter, .. } => out.push(Item::PushFilter(Arc::clone(filter))),
@@ -434,11 +438,11 @@ fn listed<'f>(
                     out.push(Item::Fill { rect: unite(rect(*r, (0.0, 0.0)), area), color: rgba(*color) });
                 }
             }
-            PaintItem::TransformBegin { matrix, surface, fixed, .. } => {
+            PaintItem::TransformBegin { matrix, origin, surface, fixed, .. } => {
                 let shift = at(*fixed);
                 out.push(match surface {
                     Some(s) => transform::surface(matrix, s, shift),
-                    None => transform::begin(matrix, shift),
+                    None => transform::begin(matrix, *origin, shift),
                 });
                 planes.push(surface.is_some());
             }
@@ -447,13 +451,14 @@ fn listed<'f>(
             }
             PaintItem::Images(p) => {
                 let fetch: &mut Fetch<'_> = if cull.hides_images(p, at(p.fixed)) { &mut unseen } else { &mut *fetch };
-                images::paint(&mut out, p, at(p.fixed), viewport, Layer::Background, fetch, frame);
-                images::paint(&mut out, p, at(p.fixed), viewport, Layer::Content, fetch, frame);
+                for layer in [Layer::Background, Layer::Content] {
+                    boxes::layers(&mut out, p, at(p.fixed), viewport, boxes::alone(p, layer), fetch, frame);
+                }
             }
             PaintItem::MaskBegin { .. } => out.push(Item::PushMask),
             PaintItem::MaskEnd(p) => {
                 out.push(Item::MaskLayer);
-                images::paint(&mut out, p, at(p.fixed), viewport, Layer::Mask, fetch, frame);
+                boxes::layers(&mut out, p, at(p.fixed), viewport, boxes::alone(p, Layer::Mask), fetch, frame);
                 out.push(Item::PopMask);
             }
         }

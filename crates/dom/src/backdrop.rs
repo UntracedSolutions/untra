@@ -5,6 +5,7 @@
 
 use crate::dom_matrix::Matrix;
 use untra_css::{PropertyId as P, Unit, Value, ValueId as K};
+use untra_layout::{LayoutUnit, PhysicalSize, inside_border_contour};
 use untra_style::ComputedStyle;
 
 /// Подложка со стилем `s` под точкой окна `at`; `view` — клиентская область окна, `scroll` — его
@@ -21,7 +22,9 @@ pub(crate) fn contains(s: &ComputedStyle, view: (f64, f64), scroll: (f64, f64), 
     let y = axis(s, &Y, view.1, view.0);
     let at = (at.0 + shift.0 - x.0, at.1 + shift.1 - y.0);
     let Some(at) = untransformed(s, (x.1, y.1), at) else { return false };
-    at.0 >= 0.0 && at.1 >= 0.0 && at.0 < x.1 && at.1 < y.1
+    // Угол за скруглением рамки точку не берёт (Blink `BoxFragmentPainter::HitTestClippedOutByBorder`).
+    let size = PhysicalSize { width: LayoutUnit::from_f64(x.1), height: LayoutUnit::from_f64(y.1) };
+    at.0 >= 0.0 && at.1 >= 0.0 && at.0 < x.1 && at.1 < y.1 && inside_border_contour(s, size, at.0, at.1)
 }
 
 /// Точка рамки размера `size` до преобразований (`ComputedStyle::ApplyTransform`); обе — от угла

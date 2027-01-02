@@ -19,6 +19,12 @@ use crate::filter::Blend;
 /// Наибольшая площадь поверхности; больше — содержимое рисуется прямо под матрицей.
 const MAX_AREA: i64 = 1 << 24;
 
+/// Сторона, которую слой под перспективой занимает целиком; длиннее — растрируется с шагом `TILE` от начала
+/// слоя ([`cut`]). Это плитка съёмок Chrome с ключами `ONE_TILE` (`page/tests/it/border_radius_capture.py`), а не
+/// обычная: без ключей у программного растра она 256, и дальние линии (`TILE_ROUNDING` в
+/// `page/tests/it/text_decoration.rs`) при ней не снимались.
+const TILE: i32 = 4096;
+
 /// Плоскость сцены; координаты — CSS-пиксели страницы.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Surface {
@@ -34,6 +40,9 @@ pub struct Surface {
     pub rect: Rect,
     /// Докуда могут выйти знаки текста: непрозрачные пиксели за `rect` расширяют область.
     pub reach: Rect,
+    /// Слой cc, а не поверхность: у его плиток нет прозрачного запаса за краем, а под перспективой
+    /// масштаб выбирается по матрице ([`layer_scale`]).
+    pub layer: bool,
 }
 
 /// Область группы вокруг 3D-сцены: заранее не считается, берётся вся видимая.
@@ -43,7 +52,7 @@ impl Surface {
     /// Поверхность группы непрозрачности или смешивания вокруг 3D-сцены: команда группы — сразу за ней.
     pub fn group() -> Surface {
         let matrix = [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0];
-        Surface { matrix, scale: Some((1.0, 1.0, true)), origin: (0.0, 0.0), rect: EVERYWHERE, reach: EVERYWHERE }
+        Surface { matrix, scale: Some((1.0, 1.0, true)), origin: (0.0, 0.0), rect: EVERYWHERE, reach: EVERYWHERE, layer: false }
     }
 
     /// Поверхность группы, а не плоскости.
@@ -80,6 +89,11 @@ pub(super) struct Group {
     pub blend: Option<Blend>,
 }
 
+/// Поверхность такого размера заводится.
+pub fn fits(area: sk::IRect) -> bool {
+    area.width_64().saturating_mul(area.height_64()) <= MAX_AREA
+}
+
 impl Open {
     /// `None` — поверхность не нужна или невозможна: содержимое рисуется прямо под матрицей.
     /// `base` — матрица холста, `screen` — из пикселей холста в пиксели экрана; `None` — неизвестна.
@@ -96,6 +110,10 @@ impl Open {
                 let length = |a: f32, b: f32| f64::from(a).hypot(f64::from(b)) as f32;
                 let (ox, oy) = (length(outer.scale_x(), outer.skew_y()), length(outer.skew_x(), outer.scale_y()));
                 (near(x * ox) * map.s, near(y * oy) * map.s)
+            }
+            None if s.layer && !outer.has_perspective() => {
+                let k = layer_scale(&place(base, map, s, (map.s, map.s)), map, s) * map.s;
+                (k, k)
             }
             _ => (map.s, map.s),
         };
@@ -119,19 +137,26 @@ impl Open {
         ctm.invert().filter(|_| ctm.is_finite())?;
         canvas.save();
         canvas.set_matrix(&ctm.into());
-        let visible = canvas.local_clip_bounds();
+        let visible: Option<sk::IRect> = if fits(whole) {
+            canvas.local_clip_bounds().map(|v| v.with_outset((2.0, 2.0)).round_out())
+        } else {
+            canvas.device_clip_bounds().and_then(|c| seen(&total, c))
+        };
         canvas.restore();
         // Группе в повёрнутом предке нужен её настоящий край; без него она остаётся слоем Skia.
         if s.is_group() && !integer_move(&ctm) {
             return None;
         }
-        // Под перспективой обратная проекция отсечения с линией схода бессмысленна.
+        // Под перспективой область режется, только если велика: cc и тогда растрирует одни видимые плитки
+        // (`MathUtil::ProjectEnclosingClippedRect`).
         if !ctm.has_perspective() {
-            let visible = visible?.with_outset((2.0, 2.0)).round_out();
-            whole = sk::IRect::intersect(&whole, &visible)?;
+            whole = sk::IRect::intersect(&whole, &visible?)?;
+        } else if !fits(whole)
+            && let Some(visible) = visible
+        {
+            whole = cut(whole, visible)?;
         }
-        let area = i64::from(whole.width()) * i64::from(whole.height());
-        if whole.is_empty() || area > MAX_AREA {
+        if whole.is_empty() || !fits(whole) {
             return None;
         }
         // Справа и снизу — по прозрачному пикселю для выборки за краем (`draw`).
@@ -141,8 +166,7 @@ impl Open {
 
     /// Поверхность группы фильтра без своей матрицы в масштабе страницы; `area` — пиксели от начала `map`.
     pub fn flat(base: &Exact, map: Map, area: sk::IRect) -> Option<Open> {
-        let size = i64::from(area.width()) * i64::from(area.height());
-        if area.is_empty() || size > MAX_AREA {
+        if area.is_empty() || !fits(area) {
             return None;
         }
         let of = Surface { origin: (map.x, map.y), scale: None, ..Surface::group() };
@@ -162,7 +186,7 @@ impl Open {
         let canvas = self.surface.canvas();
         canvas.clip_irect(sk::IRect::from_wh(self.whole.width(), self.whole.height()), sk::ClipOp::Intersect);
         if !scaled {
-            let at = |origin: f32, start: i32| origin + start as f32 / map.s;
+            let at = |origin: f32, start: i32| (f64::from(origin) + f64::from(start) / f64::from(map.s)) as f32;
             return (canvas, Map { x: at(s.origin.0, self.whole.left), y: at(s.origin.1, self.whole.top), s: map.s }, false);
         }
         // Сетка целых пикселей команд — от начала поверхности, до масштаба.
@@ -190,6 +214,19 @@ impl Open {
         items.next();
     }
 
+    /// Непрозрачный цвет области `rect` поверхности, если он один: такую плитку cc не растрирует, а отдаёт
+    /// прямоугольником (`TileManager::AssignGpuMemoryToTiles`, tile_manager.cc:950;
+    /// `SoftwareRenderer::DrawSolidColorQuad`, software_renderer.cc:513).
+    fn solid(&mut self, rect: sk::IRect) -> Option<sk::Color> {
+        let pixels = self.surface.peek_pixels()?;
+        let rows = usize::try_from(rect.top).ok()?..usize::try_from(rect.bottom).ok()?;
+        let columns = usize::try_from(rect.left).ok()? * 4..usize::try_from(rect.right).ok()? * 4;
+        let (bytes, step) = (pixels.bytes()?, pixels.row_bytes());
+        let first = bytes.get(rows.start * step + columns.start..)?.first_chunk::<4>()?;
+        let same = |y: usize| bytes[y * step..][columns.clone()].as_chunks::<4>().0.iter().all(|p| p == first);
+        (first[3] == 255 && rows.into_iter().all(same)).then(|| pixels.get_color((rect.left, rect.top)))
+    }
+
     /// Кладёт поверхность на `canvas`.
     pub fn draw(mut self, canvas: &sk::Canvas, group: &Group, smooth: bool) -> Result<(), RasterError> {
         let mut rect = self.rect;
@@ -212,12 +249,25 @@ impl Open {
         }
         let rect = rect.with_offset((-self.whole.left, -self.whole.top));
         let mut part = rect;
-        if !plain && !self.filtered {
+        if !plain && !self.filtered && !self.of.layer {
             // Картинка поверхности viz округлена до 64 пикселей вверх, лишнее прозрачно: билинейная
             // выборка справа и снизу захватывает его, край повторяется только у кратных 64
             // (`DirectRenderer::CalculateTextureSizeForRenderPass`, direct_renderer.cc:1178).
             part.right += i32::from(rect.width() % 64 != 0);
             part.bottom += i32::from(rect.height() % 64 != 0);
+        }
+        if self.of.layer
+            && !plain
+            && group.blend.is_none()
+            && let Some(color) = self.solid(rect)
+        {
+            let mut p = Paint::default();
+            p.set_color(color);
+            p.set_anti_alias(!moved);
+            p.set_alpha(alpha);
+            canvas.draw_rect(sk::Rect::from(rect), &p);
+            canvas.restore();
+            return Ok(());
         }
         let image = self.surface.image_snapshot_with_bounds(part).ok_or(RasterError::Surface)?;
         if plain {
@@ -301,7 +351,7 @@ pub(super) fn end(items: &[Item<'_>]) -> usize {
             | Item::PushOpacity(_)
             | Item::PushBlend(..)
             | Item::PushFilter(_)
-            | Item::PushTransform(_)
+            | Item::PushTransform(..)
             | Item::PushSurface(_)
             | Item::PushMask => depth += 1,
             Item::PopClip
@@ -328,7 +378,7 @@ pub(super) fn smooth(items: &[Item<'_>], map: Map) -> bool {
         let s = match item {
             Item::PushSurface(s) => s,
             // Преобразование с перспективой — всегда свой слой cc.
-            Item::PushTransform(m) => return m[6] != 0.0 || m[7] != 0.0,
+            Item::PushTransform(m, _) => return m[6] != 0.0 || m[7] != 0.0,
             _ => return false,
         };
         let [a, b, c, d, e, f, g, h, i] = s.matrix;
@@ -349,7 +399,64 @@ fn place(base: &Exact, map: Map, s: &Surface, k: (f32, f32)) -> Exact {
     let at = |v: f32, start: f32| (f64::from(v) - f64::from(start)) * scale;
     let unit = |k: f32| if k == map.s { 1.0 } else { scale / f64::from(k) };
     let from = [unit(k.0), 0.0, at(s.origin.0, map.x), 0.0, unit(k.1), at(s.origin.1, map.y), 0.0, 0.0, 1.0];
-    transform::mul(&transform::mul(base, &transform::device(map, &s.matrix)), &from)
+    transform::mul(&transform::mul(base, &transform::device(map, map, &s.matrix)), &from)
+}
+
+/// Пиксели большой поверхности, видимые в `clip` холста, с запасом; `m` — из первых во вторые. Считается в
+/// `f64`: далеко от начала слоя шаг `f32` больше пикселя. `None` — часть `clip` за линией схода плоскости.
+fn seen(m: &Exact, clip: sk::IRect) -> Option<sk::IRect> {
+    let back = transform::inverse(m)?;
+    let c = clip.with_outset((1, 1));
+    let (mut from, mut to) = ([f64::MAX; 2], [f64::MIN; 2]);
+    for (x, y) in [(c.left, c.top), (c.right, c.top), (c.right, c.bottom), (c.left, c.bottom)] {
+        let [px, py, w] = [0, 3, 6].map(|r| back[r] * f64::from(x) + back[r + 1] * f64::from(y) + back[r + 2]);
+        if w <= 0.0 {
+            return None;
+        }
+        for (i, v) in [px / w, py / w].into_iter().enumerate() {
+            (from[i], to[i]) = (from[i].min(v), to[i].max(v));
+        }
+    }
+    let ([left, top], [right, bottom]) = (from.map(|v| (v - 2.0).floor() as i32), to.map(|v| (v + 2.0).ceil() as i32));
+    Some(sk::IRect::new(left, top, right, bottom))
+}
+
+/// Растрируемая часть большого слоя `whole`. Её угол — на сетке от начала слоя, как у плиток cc
+/// (`TilingData::TileBounds`), а не на краю видимого: от угла зависит округление матрицы до `f32` ([`corner`]),
+/// и картинка не должна меняться от того, как далеко слой тянется вправо и вниз. Сетка не держится, когда часть
+/// от её угла не влезает в [`MAX_AREA`]: тогда растрируется одно видимое, и угол — его край.
+fn cut(whole: sk::IRect, visible: sk::IRect) -> Option<sk::IRect> {
+    let seen = sk::IRect::intersect(&whole, &visible)?;
+    let side = |from: i32, to: i32, start: i32, end: i32| {
+        if to.saturating_sub(from) <= TILE { (from, to) } else { (start - start.saturating_sub(from) % TILE, end) }
+    };
+    let (left, right) = side(whole.left, whole.right, seen.left, seen.right);
+    let (top, bottom) = side(whole.top, whole.bottom, seen.top, seen.bottom);
+    let part = sk::IRect::new(left, top, right, bottom);
+    Some(if fits(part) { part } else { seen })
+}
+
+/// Масштаб слоя под перспективой (`LayerImpl::GetIdealContentsScale`, layer_impl.cc:1006): больший
+/// размер образа пикселя в начале слоя (`gfx::ComputeApproximateMaxScale`, transform_util.cc:181),
+/// целый, не меньше единицы и не больше, чем покрывают пять плиток по 256 пикселей. `m` — из пикселей
+/// слоя в пиксели холста.
+fn layer_scale(m: &Exact, map: Map, s: &Surface) -> f32 {
+    const TILES: f32 = (256.0 - 2.0) * 5.0;
+    let px = |v: f32| v * map.s;
+    let (x, y) = (f64::from(px(s.rect.x - s.origin.0)), f64::from(px(s.rect.y - s.origin.1)));
+    let at = |x: f64, y: f64| {
+        let w = m[6] * x + m[7] * y + m[8];
+        ((m[0] * x + m[1] * y + m[2]) / w, (m[3] * x + m[4] * y + m[5]) / w)
+    };
+    let corners = [at(x, y), at(x + 1.0, y), at(x, y + 1.0), at(x + 1.0, y + 1.0)];
+    let size = |axis: fn(&(f64, f64)) -> f64| {
+        let v = corners.iter().map(axis);
+        v.clone().fold(f64::MIN, f64::max) - v.fold(f64::MAX, f64::min)
+    };
+    let scale = size(|p| p.0).max(size(|p| p.1)) as f32;
+    let cap = (TILES / px(s.rect.width)).min(TILES / px(s.rect.height));
+    // У точки схода размер бесконечен или не число: остаётся предел.
+    scale.min(cap).round().max(1.0)
 }
 
 /// `PixelAlignmentOffset` (draw_property_utils.cc:1822): поверхность, лежащая масштабом и переносом,

@@ -10,7 +10,8 @@ use crate::cdp::{self, call, connect, eval, navigate_wait, recv};
 use crate::mcp_pages::{Mcp, ref_of};
 use crate::nav_about::{PROFILE, history, names, tab, untra};
 
-const START: &str = "<!DOCTYPE html><title>Start</title><a id=l href=/s204>Leave</a><form id=f method=post action=/s204><input name=q value=1></form>";
+/// Своя иконка: ответ `/favicon.ico` приходит после `load` и попадал в события следующего перехода.
+const START: &str = "<!DOCTYPE html><title>Start</title><link rel=icon href='data:,'><a id=l href=/s204>Leave</a><form id=f method=post action=/s204><input name=q value=1></form>";
 
 fn answer(path: &str) -> (&'static str, &'static str) {
     match path {
@@ -44,7 +45,7 @@ fn site() -> String {
                 let path = line.split(' ').nth(1).unwrap_or("/");
                 let _ = match answer(path) {
                     (status, "") => {
-                        let go = "<!DOCTYPE html><title>Go</title><script>location.href='/s204'; setTimeout(() => document.title = 'Stayed', 50)</script>";
+                        let go = "<!DOCTYPE html><title>Go</title><link rel=icon href='data:,'><script>location.href='/s204'; setTimeout(() => document.title = 'Stayed', 50)</script>";
                         let body = if path == "/go" { go } else { START };
                         write!(s, "HTTP/1.1 {status}\r\nContent-Type: text/html\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len())
                     }

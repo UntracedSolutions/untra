@@ -35,7 +35,7 @@ impl Image {
     pub fn decode(bytes: &[u8]) -> Option<Image> {
         crate::skia_init::ensure();
         if bytes.starts_with(b"RIFF") && bytes.get(8..14) == Some(b"WEBPVP") {
-            return decode_webp(bytes).map(|i| Image(Arc::new(Kind::Raster(i))));
+            return decode_webp(bytes).and_then(as_premul).map(|i| Image(Arc::new(Kind::Raster(i))));
         }
         // Ленивая картинка: размеры — из заголовка (`SkCodec::getInfo`), пиксели ещё не декодированы.
         let img = sk::Image::from_encoded(sk::Data::new_copy(&png_colors(bytes)))?;
@@ -65,7 +65,7 @@ impl Image {
                 tagged_to_srgb(&mut codec, read)?
             }
         };
-        Some(Image(Arc::new(Kind::Raster(img))))
+        Some(Image(Arc::new(Kind::Raster(as_premul(img)?))))
     }
 
     /// Узнаёт ли декодер Blink картинку в файле WebP (`WEBPImageDecoder::UpdateDemuxer`): разбор блоков
@@ -119,6 +119,26 @@ impl Image {
             Kind::Gradient(g) => Some(g),
             Kind::Raster(_) | Kind::Svg(_) => None,
         }
+    }
+}
+
+/// Непрозрачная картинка тоже `kPremul`, как декодирует cc (`SoftwareImageDecodeCacheUtils::DoDecodeImage`,
+/// software_image_decode_cache_utils.cc:126): Skia не сводит `kSrcOver` к `kSrc`, и край смешивается иначе.
+fn as_premul(img: sk::Image) -> Option<sk::Image> {
+    if img.alpha_type() != sk::AlphaType::Opaque {
+        return Some(img);
+    }
+    let row = img.peek_pixels()?.row_bytes();
+    let info = img.image_info().with_alpha_type(sk::AlphaType::Premul);
+    sk::images::raster_from_data(&info, sk::Data::new_with_owner(Shared(img)), row)
+}
+
+/// Пиксели растровой картинки без копии.
+struct Shared(sk::Image);
+
+impl AsRef<[u8]> for Shared {
+    fn as_ref(&self) -> &[u8] {
+        self.0.peek_pixels().and_then(|p| p.bytes()).unwrap_or_default()
     }
 }
 

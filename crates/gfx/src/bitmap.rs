@@ -162,6 +162,9 @@ impl BitmapImage {
     }
 
     /// Растр загруженной картинки: sRGB, ориентация уже применена. У SVG и градиента — `None`.
+    /// Непрозрачная тоже `kPremul`, как у cc (`PaintShader::CreateDecodedImage`, paint_shader.cc:437); на узоре
+    /// разницы байтов с `kOpaque` замером не нашлось. `createImageBitmap` декодирует файл заново
+    /// ([`BitmapImage::decode`]), и там она `kOpaque`.
     pub fn from_image(image: &Image) -> Option<BitmapImage> {
         Some(BitmapImage { image: image.raster()?.clone(), origin: EncodedOrigin::TopLeft })
     }

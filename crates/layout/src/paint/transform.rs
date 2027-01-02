@@ -31,6 +31,18 @@ fn point(o: PhysicalOffset) -> (f64, f64) {
     (o.left.to_f64(), o.top.to_f64())
 }
 
+/// Сколько скобок `chain` — по последнюю матрицу.
+fn matrices(chain: &[Bracket]) -> usize {
+    chain.iter().rposition(|b| !matches!(b, Bracket::Clip(_))).map_or(0, |i| i + 1)
+}
+
+/// Скобки снаружи группы смешивания, которую режет отсечение `clip` ([`Emitter::repeated_clip`]): оно
+/// само и матрицы под ним — внутри группы.
+pub(super) fn outside(chain: &[Bracket], clip: u32) -> Vec<Bracket> {
+    let to = chain.iter().position(|b| *b == Bracket::Clip(clip)).unwrap_or(chain.len());
+    chain[..matrices(&chain[..to])].to_vec()
+}
+
 impl Emitter<'_, '_> {
     /// Скобки содержимого под преобразованием `transform` и отсечением `clip`, от внешней.
     /// Отсечение бокса лежит в координатах его содержимого: внутри его матрицы, если она есть.
@@ -66,16 +78,12 @@ impl Emitter<'_, '_> {
         chain
     }
 
-    /// Скобки, общие для группы элемента `el` и всего её содержимого: по последнюю матрицу. Скрытая
-    /// обратная сторона прячет группу целиком, вместе с трёхмерными потомками (cc
+    /// Скобки `chain`, общие для группы элемента `el` и всего её содержимого: по последнюю матрицу, а если
+    /// потомки из-под отсечений не выходят (`clips`) — вместе с ними: отсечение режет готовый слой группы
+    /// (`EffectCanUseCurrentClipAsOutputClip`, paint_property_tree_builder.cc:1996).
+    /// Скрытая обратная сторона прячет группу целиком, вместе с трёхмерными потомками (cc
     /// `EffectTree::UpdateBackfaceVisibility`, property_tree.cc:1228).
-    pub(super) fn group_chain(
-        &mut self,
-        el: u32,
-        transform: Option<u32>,
-        clip: Option<u32>,
-    ) -> Vec<Bracket> {
-        let mut chain = self.chain(transform, clip);
+    pub(super) fn shared(&self, el: u32, mut chain: Vec<Bracket>, clips: bool) -> Vec<Bracket> {
         // Матрица самого корня сцены входит в матрицы его детей: общей скобкой она действовала бы
         // дважды. У группы внутри сцены матрица корня — её собственная.
         if self.layout.scene_role(el) == SceneRole::Root
@@ -83,11 +91,9 @@ impl Emitter<'_, '_> {
         {
             chain.truncate(own);
         }
-        let shared = chain
-            .iter()
-            .rposition(|b| !matches!(b, Bracket::Clip(_)))
-            .map_or(0, |i| i + 1);
-        chain.truncate(shared);
+        if !clips {
+            chain.truncate(matrices(&chain));
+        }
         chain
     }
 
@@ -172,7 +178,8 @@ impl Emitter<'_, '_> {
     /// Открывающая команда матрицы бокса `el`.
     pub(super) fn begin_transform(&mut self, el: u32) {
         let matrix = self.accumulated(el).map_or(NOTHING, |a| a.plane().rows());
-        self.push_transform(el, matrix);
+        let origin = self.snapped(el);
+        self.push_transform(el, matrix, (origin.left.to_f32(), origin.top.to_f32()));
     }
 
     /// Открывающая команда, под матрицей `el` возвращающая к координатам снаружи. Как в cc,
@@ -181,7 +188,7 @@ impl Emitter<'_, '_> {
     /// координатах `el`. На скрытой обратной стороне содержимого не видно.
     pub(super) fn begin_untransformed(&mut self, el: u32) {
         let outer = self.accumulated(el).filter(|_| !self.hidden(el));
-        self.push_transform(el, outer.map_or(NOTHING, |a| a.screen_plane().rows()));
+        self.push_transform(el, outer.map_or(NOTHING, |a| a.screen_plane().rows()), (0.0, 0.0));
     }
 
     fn accumulated(&self, el: u32) -> Option<Accumulated> {
@@ -195,10 +202,10 @@ impl Emitter<'_, '_> {
     }
 
     pub(super) fn begin_hidden(&mut self, el: u32) {
-        self.push_transform(el, NOTHING);
+        self.push_transform(el, NOTHING, (0.0, 0.0));
     }
 
-    fn push_transform(&mut self, el: u32, matrix: [f64; 9]) {
+    fn push_transform(&mut self, el: u32, matrix: [f64; 9], origin: (f32, f32)) {
         let fixed = self
             .layout
             .boxes
@@ -207,6 +214,7 @@ impl Emitter<'_, '_> {
         self.out.push(PaintItem::TransformBegin {
             el,
             matrix: Box::new(matrix),
+            origin,
             surface: None,
             fixed,
         });

@@ -5,13 +5,11 @@
 use crate::text_decoration::compare;
 
 /// Ячейки с известным расхождением; наша точная запись — строка `! …` эталона.
-const KNOWN: [&str; 4] = [
+const KNOWN: [&str; 3] = [
     // Нет значка запасного содержимого (`HTMLImageFallbackHelper`): как ячейка `empty` в Chrome.
     "src-empty",
     // Нет запасного содержимого у ошибки загрузки: в Chrome — точно как `src-empty`.
     "error",
-    // Скругления рамки не рисуются: как Chrome без `border-radius`.
-    "radius",
     // Картинка `content` у элемента не рисуется.
     "content",
 ];

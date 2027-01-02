@@ -473,6 +473,33 @@ const MIXED_SETUP: &str = "window.mk = x => { const e = document.createElement('
     window.read = () => document.body.offsetHeight; window.cs = e => getComputedStyle(e).opacity; window.an = null; \
     window.run = (e, k, o) => { an = e.animate(k, { duration: 1000, ...o }); an.pause(); an.currentTime = 100 }";
 
+/// Скругления и круглые отсечения: правка самих радиусов и `overflow`, а процентные радиусы — и от правки
+/// содержимого, от которой меняется размер бокса или его строчных фрагментов.
+#[test]
+fn radius_and_clip_edits() {
+    check(
+        "#o { overflow: hidden; width: 120px; border-radius: 20px / 30% } #c { background: teal; height: 50px } \
+         #p { border-radius: 50%; background: gold; border: 3px solid navy; width: 90px } #s { border-radius: 40%; background: pink } \
+         #m { mix-blend-mode: multiply; background: silver; height: 20px }",
+        "<div id=o><div id=c>clipped</div><div id=m></div></div><div id=p>round</div><div id=t>line <span id=s>inline</span> tail</div><div id=e></div>",
+        "window.mk = (t, x) => { const e = document.createElement(t); e.textContent = x; return e; }",
+        &[
+            "o.style.borderRadius = '35px'",
+            "o.append(mk('p', 'taller'))",
+            "p.append(mk('div', 'more lines'))",
+            "p.style.borderTopLeftRadius = '0'; e.append('nearby')",
+            "s.firstChild.data = 'inline text that is long enough to take two lines of the window or even more than two of them'",
+            "s.style.borderRadius = '9px'; o.lastChild.remove()",
+            "o.style.overflow = 'visible'",
+            "o.style.overflow = 'clip'; c.style.height = '70px'",
+            "m.style.transform = 'translate(3px, 2px)'; e.append(mk('p', 'after'))",
+            "m.append(mk('p', 'in group')); o.style.borderRadius = '50% 10px'",
+            "o.style.borderRadius = '0'; p.style.borderRadius = '0'; s.remove()",
+        ],
+        &[],
+    );
+}
+
 /// Правка, которую раскладка не читает (`opacity`, кадр анимации), — до чтения геометрии, после него и
 /// в одной пачке с правкой дерева: частичная раскладка отдаёт отрисовке и её.
 #[test]

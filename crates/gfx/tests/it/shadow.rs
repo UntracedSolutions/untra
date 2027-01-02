@@ -134,7 +134,7 @@ fn rounded_under_and_limits() {
             let mut items =
                 if inner { vec![face.clone(), Item::Shadow(Shadow::Inner(b))] } else { vec![Item::Shadow(Shadow::Outer(b)), face.clone()] };
             if turned {
-                items.insert(0, Item::PushTransform(Box::new(turn)));
+                items.insert(0, Item::PushTransform(Box::new(turn), (0.0, 0.0)));
                 items.push(Item::PopTransform);
             }
             (page, name, items)

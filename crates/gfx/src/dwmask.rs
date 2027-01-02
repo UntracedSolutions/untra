@@ -1090,7 +1090,7 @@ mod tests {
             };
             let matrix = Box::new([a, c, e, b, d, f, 0.0, 0.0, 1.0]);
             let items = match case {
-                Case::Rotated | Case::Mirrored => vec![crate::Item::PushTransform(matrix), item, crate::Item::PopTransform],
+                Case::Rotated | Case::Mirrored => vec![crate::Item::PushTransform(matrix, (0.0, 0.0)), item, crate::Item::PopTransform],
                 _ => vec![item],
             };
             let white = Some(crate::Rgba::new(255, 255, 255, 255));

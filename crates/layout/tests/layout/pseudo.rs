@@ -186,3 +186,63 @@ fn reversed_list_counts_list_item_boxes() {
     // Десять пунктов: первый — «10. a».
     assert_eq!(width(&l, first), 50.0);
 }
+
+/// Группы, матрицы и 3D-сцены бокса псевдоэлемента — те же, что у ребёнка-элемента с тем же стилем
+/// (`NeedsEffectFor2DScaleTransform`, paint_property_tree_builder.cc:1865, — по `LayoutObject`).
+#[test]
+fn pseudo_box_paints_like_child_element() {
+    const BOX: &str = "display: block; width: 20px; height: 10px; background-color: rgb(1, 2, 3)";
+    for css in [
+        "transform: scale(2)",
+        "transform: scale(2); opacity: 0.5",
+        "transform: scale(1, 3); mix-blend-mode: multiply",
+        "transform: perspective(200px) rotateY(35deg)",
+        "transform: translate(3px, 2px); transform-style: preserve-3d",
+        "transform-style: preserve-3d",
+        "overflow: hidden; border-radius: 4px; transform: scale(2)",
+    ] {
+        for scene in ["", "; transform-style: preserve-3d"] {
+            let run = |pseudo: bool| {
+                let (mut t, body) = doc();
+                let host = t.el(body, "section", &format!("display: block{scene}"));
+                let (kid, sheet) = if pseudo {
+                    (host, format!("section::before {{ content: ''; {BOX}; {css} }}"))
+                } else {
+                    (t.el(host, "div", &format!("{BOX}; {css}")), String::new())
+                };
+                let l = run_css(&t, &sheet);
+                let items = names(&l.paint_screen(&t, &ScrollState::default(), None));
+                let own = |i: String| if i[1..] == kid.to_string() { format!("{}{host}", &i[..1]) } else { i };
+                items.into_iter().map(own).collect::<Vec<_>>()
+            };
+            assert_eq!(run(true), run(false), "{css}{scene}");
+        }
+    }
+}
+
+/// Псевдоэлемент `preserve-3d` — лист сцены, как ребёнок-элемент (`CompositingReasonsFor3DSceneLeaf`,
+/// compositing_reason_finder.cc:182): сцена даёт слой, и скруглённое отсечение группы смешивания после
+/// неё повторяется (`blend-by-scene`, `blend-by-empty-scene` в `page/tests/it/border_radius.tsv`).
+#[test]
+fn pseudo_element_is_a_scene_leaf() {
+    let leaf = "content: ''; display: block; width: 8px; height: 8px; background-color: rgb(1, 2, 3)";
+    let repeated = |css: &str| {
+        let (mut t, body) = doc();
+        let scene = t.el(body, "section", "display: block; width: 10px; height: 10px; transform-style: preserve-3d");
+        let none = t.el(scene, "p", "display: none");
+        t.el(none, "div", "display: block");
+        t.el(scene, "b", "display: contents");
+        let frame = t.el(body, "div", "display: block; width: 60px; height: 40px; overflow: hidden; border-radius: 14px");
+        t.el(frame, "div", "display: block; height: 40px; mix-blend-mode: multiply");
+        let l = run_css(&t, css);
+        let found = l.paint_screen(&t, &ScrollState::default(), None).into_iter().find_map(|i| match i {
+            untra_layout::PaintItem::BlendBegin { clip, .. } => Some(clip.is_some()),
+            _ => None,
+        });
+        found.expect("группа смешивания")
+    };
+    assert!(!repeated(""), "пустая сцена");
+    for host in ["section::before", "section::after", "b::before"] {
+        assert!(repeated(&format!("{host} {{ {leaf} }}")), "{host}");
+    }
+}

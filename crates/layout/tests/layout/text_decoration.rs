@@ -7,7 +7,7 @@ use super::pseudo::run_css;
 use super::*;
 use std::sync::Arc;
 use untra_css::parse_stylesheet;
-use untra_layout::{Color, Decoration, PaintItem};
+use untra_layout::{Color, Decoration, NoFontFaces, PaintItem};
 use untra_style::{Change, Origin, StyleDifference, StyleSheet};
 
 /// Текст отрезка и его линии: `u`/`o`/`l`, края и начало определяющего бокса от начала отрезка.
@@ -184,4 +184,50 @@ fn repaint_recolors_lines() {
     // Линию псевдоэлемента раскладка по элементу не узнаёт.
     let css = "div::before { content: 'x'; text-decoration: underline }";
     assert!(repainted(css, "color: red", "color: blue", false).is_none());
+}
+
+/// Верх и низ слоя под перспективой с отрезком текста и линиями `css`.
+fn layer(css: &str) -> (f64, f64) {
+    let (mut t, body) = doc();
+    let style = "display: block; width: 80px; height: 30px; font: 20px 'DejaVu Sans'";
+    let div = t.el(body, "div", &format!("{style}; transform: perspective(300px) rotateY(20deg); {css}"));
+    t.add_text(div, "Hpg");
+    let fonts = super::text_cost::gfx_text();
+    let text = fonts.with_selector(&NoFontFaces);
+    let mut styles = Styles::new(
+        vec![],
+        Media { viewport_width: 800.0, viewport_height: 600.0, default_font_size: 16.0 },
+    );
+    let l = layout(&t, &mut styles, Viewport { width: px(800.0), height: px(600.0) }, &text);
+    l.paint_screen_with(&t, &ScrollState::default(), None, Some((&text, 1.0)))
+        .iter()
+        .find_map(|i| match i {
+            PaintItem::TransformBegin { surface: Some(s), .. } => {
+                Some((f64::from(s.rect.y), f64::from(s.rect.y) + f64::from(s.rect.height)))
+            }
+            _ => None,
+        })
+        .expect("поверхность")
+}
+
+/// Далёкая линия и слой. Рамки линий отрезка складываются, сумма режется пределами `LayoutUnit`
+/// (`ComputeAppliedDecorationOverflow`, ink_overflow.cc:666), отступ в px — пределами длины CSS (-33554430,
+/// css_primitive_value.cc:53), процент не режется.
+#[test]
+fn far_lines_and_the_layer() {
+    const EDGE: f64 = 33_554_432.0;
+    let bare = layer("");
+    let at = |lines: &str, offset: &str| layer(&format!("text-decoration: {lines}; text-underline-offset: {offset}"));
+    // Вниз зажатый отступ — от базовой линии и потому за пределом; проценты за ним в обе стороны.
+    for offset in ["1e9px", "1e10%", "-1e10%"] {
+        assert_eq!(at("underline", offset), bare, "{offset}");
+    }
+    // Вверх зажатый отступ — ещё в пределах.
+    let (top, bottom) = at("underline", "-1e9px");
+    assert!((top + EDGE).abs() < 100.0 && bottom >= bare.1, "{top}..{bottom}");
+    // Вместе с близкой линией далёкая тянет область до предела.
+    for offset in ["1e9px", "1e10%"] {
+        let (top, bottom) = at("underline overline", offset);
+        assert!((bare.0 - top).abs() < 10.0 && (bottom - EDGE).abs() < 100.0, "{offset}: {top}..{bottom}");
+    }
 }

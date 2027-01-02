@@ -1270,9 +1270,12 @@ mod secs_tests {
 /// Метка строки зелёных ворот, которую ratchet показывает.
 const WARNING: &str = "ПРЕДУПРЕЖДЕНИЕ";
 
-/// Ворота-подпроцессы ratchet; не-perf часть фаз `heavy`/полной.
+/// Задана — красная фаза до `tests` кончает ratchet сразу.
+const FAIL_FAST: &str = "UNTRA_RATCHET_FAIL_FAST";
+
+/// Ворота-подпроцессы ratchet; не-perf часть фаз `heavy`/полной. Дешёвые — до `tests`.
 const HEAVY_GATES: &[&str] = &[
-    "slice", "own", "lint", "tests", "deny", "profile", "net", "course", "integrations", "docs --check", "size",
+    "slice", "own", "lint", "docs --check", "size", "deny", "profile", "tests", "net", "course", "integrations",
     "order",
 ];
 
@@ -1324,6 +1327,10 @@ fn ratchet(out: &mut Out) -> bool {
     };
     for g in HEAVY_GATES.iter().filter(|_| heavy) {
         let g = *g;
+        if g == "tests" && !ok && std::env::var_os(FAIL_FAST).is_some() {
+            out.line("ratchet: КРАСНЫЙ — фазы до тестов красные, тесты не запускались");
+            return false;
+        }
         if journal.skip(out, g) {
             continue;
         }

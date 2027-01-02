@@ -140,7 +140,7 @@ fn unpaired_groups_are_errors() {
 fn filter_under_perspective_is_a_flat_surface() {
     let run = |k: f64| {
         let items = vec![
-            Item::PushTransform(Box::new([1.0, 0.0, 0.5, 0.0, 1.0, 0.0, k, 0.0, 1.0])),
+            Item::PushTransform(Box::new([1.0, 0.0, 0.5, 0.0, 1.0, 0.0, k, 0.0, 1.0]), (0.0, 0.0)),
             Item::PushFilter([FilterOp::Opacity(1.0)].as_slice().into()),
             fill(10.0, 10.0, 40.0, 20.0, RED),
             fill(20.0, 10.0, 1.0, 20.0, BLACK),
@@ -159,7 +159,7 @@ fn filter_under_perspective_is_a_flat_surface() {
 #[test]
 fn filter_surface_edge_repeats_under_perspective() {
     let items = vec![
-        Item::PushTransform(Box::new([1.0, 0.0, 0.5, 0.0, 1.0, 0.0, 1e-9, 0.0, 1.0])),
+        Item::PushTransform(Box::new([1.0, 0.0, 0.5, 0.0, 1.0, 0.0, 1e-9, 0.0, 1.0]), (0.0, 0.0)),
         Item::PushFilter([FilterOp::Opacity(1.0)].as_slice().into()),
         fill(10.0, 10.0, 30.0, 20.0, BLACK),
         Item::PopFilter,
@@ -180,7 +180,7 @@ fn filters_under_perspective_are_drawn() {
     let m = [c + x * k, 0.0, x * (1.0 - c) - x * x * k, y * k, 1.0, -y * x * k, k, 0.0, 1.0 - x * k];
     let shadow = |dy| FilterOp::DropShadow { offset: (0.0, dy), blur: 1.0, color: BLACK };
     let run = |groups: &[Vec<FilterOp>]| {
-        let mut items = vec![Item::PushTransform(Box::new(m))];
+        let mut items = vec![Item::PushTransform(Box::new(m), (0.0, 0.0))];
         items.extend(groups.iter().map(|g| Item::PushFilter(g.as_slice().into())));
         items.push(fill(65.0, 40.0, 60.0, 40.0, RED));
         items.extend(groups.iter().map(|_| Item::PopFilter));

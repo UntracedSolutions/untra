@@ -285,9 +285,8 @@ fn compare_with(sheet: &'static str, gaps: &[&str], debts: &str) {
     check(report, all.len());
 }
 
-/// `nested-marker` — `::before::marker`; `swap-mask-shadow` — `:host-context()`; `radius` — скругления
-/// фона; `opacity`, `swap-opacity` — округление слоя непрозрачности, как у элементов.
+/// `nested-marker` — `::before::marker`; `swap-mask-shadow` — `:host-context()`.
 #[test]
 fn pseudo_boxes_match_chrome() {
-    compare(include_str!("pseudo_paint.tsv"), &["nested-marker", "swap-mask-shadow", "radius", "opacity", "swap-opacity"]);
+    compare(include_str!("pseudo_paint.tsv"), &["nested-marker", "swap-mask-shadow"]);
 }

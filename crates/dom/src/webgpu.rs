@@ -74,6 +74,22 @@ fn blocked(losses: &mut Vec<Duration>, now: Duration) -> bool {
     losses.len() > 1
 }
 
+/// Связи с процессом GPU не будет: эталон профиля снят без GPU — в нём нет ни WebGL, ни одного
+/// адаптера WebGPU.
+fn no_gpu(p: &Profile) -> bool {
+    let Some(w) = &p.gpu.webgpu else { return false };
+    let a = &w.adapters;
+    let found = [&a.default, &a.low_power, &a.high_performance, &a.compatibility, &a.fallback];
+    p.gpu.webgl.is_none() && p.gpu.webgl2.is_none() && found.iter().all(|a| a.is_none())
+}
+
+/// Предупреждение консоли от WebGPU.
+fn warn(text: String) {
+    browser_message(ConsoleSource::Rendering, "warning", text);
+}
+
+const NO_PROVIDER: &str = "Failed to create WebGPU Context Provider";
+
 impl Gpu {
     /// Связь для нового адаптера: потерянную сменяет новая (Blink `RequestAdapterImpl`). `None` —
     /// после повторных потерь новой связи нет (`CheckContextProvider`).
@@ -82,7 +98,7 @@ impl Gpu {
             return Some(c);
         }
         if blocked(&mut this.losses.borrow_mut(), event_loop::now(cx)) {
-            browser_message(ConsoleSource::Rendering, "warning", "Failed to create WebGPU Context Provider".to_string());
+            warn(NO_PROVIDER.to_string());
             return None;
         }
         let c = Gc::new(cx, Client { lost: Cell::new(false), gpu: Member::empty() });
@@ -175,6 +191,13 @@ impl GPUMethods<Dom> for Gpu {
     ) -> Fallible<JsPromise<'s>> {
         let promise = JsPromise::new(cx).ok_or(Error::Thrown)?;
         let request = request_of(&options);
+        // Канала с GPU ждать не нужно: Blink исполняет промис внутри вызова.
+        if request.is_some() && no_gpu(&this.profile) {
+            warn(NO_PROVIDER.to_string());
+            let v = untra_js::JsValue::null(cx);
+            promise.resolve(cx, v).map_err(|e| Error::value(cx, e))?;
+            return Ok(promise);
+        }
         let pending = Gc::new(cx, PendingAdapter { promise: TracedPromise::empty(), gpu: Member::empty() });
         pending.promise.set(cx, Some(promise));
         pending.gpu.set(cx, Some(this));
@@ -341,7 +364,7 @@ fn required_limits(asked: Vec<(String, UndefinedOrUnsignedLongLong)>) -> Fallibl
                 out.insert(name, v);
             }
             (false, Limit::Undefined(())) => {
-                browser_message(ConsoleSource::Rendering, "warning", format!("The limit \"{name}\" is not recognized."));
+                warn(format!("The limit \"{name}\" is not recognized."));
             }
             (false, Limit::UnsignedLongLong(_)) => {
                 let m = format!("The limit \"{name}\" with a non-undefined value is not recognized.");
@@ -388,6 +411,7 @@ impl GPUAdapterMethods<Dom> for GpuAdapter {
         }
         let client = this.client.get(cx).expect("связь задаётся с адаптером");
         if client.lost.get() {
+            warn(NO_DEVICE.to_string());
             return Err(refused(NO_DEVICE));
         }
         let limits = this.limits.get(cx).expect("limits создаются с адаптером");
@@ -411,10 +435,9 @@ impl GPUAdapterMethods<Dom> for GpuAdapter {
                 Some(reason) => promise.reject(cx, reason),
                 None => Ok(()),
             };
-            // Blink `GPUDevice::OnDeviceLost`: о неудаче проверки Dawn — ещё и предупреждение консоли.
-            if let Some(why) = over {
-                browser_message(ConsoleSource::Rendering, "warning", format!("Failed to create device:\n{why}"));
-            }
+            // Blink `GPUDevice::OnDeviceLost`: отказ — ещё и предупреждение консоли; о неудаче проверки
+            // Dawn — с заголовком.
+            warn(over.map_or_else(|| NO_DEVICE.to_string(), |why| format!("Failed to create device:\n{why}")));
             done
         });
         Ok(promise)
@@ -785,10 +808,12 @@ mod tests {
         for r in [Request::Default, Request::LowPower, Request::HighPerformance, Request::Compatibility, Request::Fallback] {
             assert!(snapshot_adapter(&nogpu, r).is_none());
         }
+        assert!(no_gpu(&nogpu));
         let gpu = untra_profile::load(include_str!("../../profile/examples/windows-x64-chrome157.json")).unwrap();
         let w = gpu.gpu.webgpu.as_ref().unwrap();
         assert_eq!(snapshot_adapter(&gpu, Request::Default), w.adapters.default.as_ref());
         assert_eq!(snapshot_adapter(&gpu, Request::Fallback), w.adapters.fallback.as_ref());
         assert!(snapshot_adapter(&gpu, Request::Default).is_some());
+        assert!(!no_gpu(&gpu));
     }
 }

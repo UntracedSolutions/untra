@@ -23,6 +23,8 @@ use untra_style::{Media, StyleTree, Styles};
 
 #[path = "layout/block_in_inline.rs"]
 mod block_in_inline;
+#[path = "layout/border_radius.rs"]
+mod border_radius;
 #[path = "layout/clearance.rs"]
 mod clearance;
 #[path = "layout/containment.rs"]
@@ -5438,5 +5440,185 @@ fn untransformed_group_in_scene_is_a_plane() {
             let count = |names: &[char]| items.iter().filter(|i| i.starts_with(names)).count();
             assert_eq!(count(&['X', 'C', 'P', 'O', 'L', 'F', 'M']), count(&['x', 'c', 'o', 'l', 'f', 'm']), "{what}: {items:?}");
         }
+    }
+}
+
+/// Скруглённое отсечение повторяется на группе смешивания, если в слой соседей её не свести: свой слой
+/// cc раньше неё или внутри (`SynthesizeCcEffectsForClipsIfNeeded`, property_tree_manager.cc:1012).
+/// Все случаи сняты с CfT 157: ячейки `blend-*` в `page/tests/it/border_radius.tsv`; сосед без фона
+/// (`blend-by-clear`) слой даёт, пустой (`blend-by-empty`, `blend-by-empty-scene`) — нет.
+#[test]
+fn paint_repeats_rounded_clip_on_blend_group() {
+    const TURN: &str = "display: block; transform: perspective(200px) rotateY(35deg); width: 9px; height: 9px";
+    let repeated = |outer: &str, clip: &str, inner: &str, at: usize, own: &str, turn: &str| {
+        let (mut t, body) = doc();
+        let group = t.el(body, "div", &format!("display: block; {outer}"));
+        let layer = |t: &mut Tree, parent: u32, here: bool| {
+            if here {
+                t.el(parent, "div", turn);
+            }
+        };
+        layer(&mut t, group, at == 0);
+        let frame = t.el(group, "div", &format!("display: block; width: 60px; height: 40px; overflow: hidden; {clip}"));
+        let mid = inner.split('|').fold(frame, |p, s| t.el(p, "div", &format!("display: block; height: 40px; {s}")));
+        let el = t.el(mid, "div", &format!("display: block; mix-blend-mode: multiply; height: 40px; {own}"));
+        layer(&mut t, el, at == 1);
+        layer(&mut t, group, at == 2);
+        let l = run_mono(&t);
+        let s = ScrollState::default();
+        let found = l.paint_screen(&t, &s, None).into_iter().find_map(|i| match i {
+            untra_layout::PaintItem::BlendBegin { clip, .. } => Some(clip.map(|c| c.el)),
+            _ => None,
+        });
+        found.expect("группа смешивания") == Some(frame)
+    };
+    let round = "border-radius: 14px";
+    for (outer, clip, inner, at, want) in [
+        ("", round, "", 0, true),
+        ("", round, "", 1, true),
+        ("", round, "", 2, false),
+        ("", round, "", 3, false),
+        ("", "border-radius: 14px 0 6px 20px", "", 0, true),
+        ("", "", "", 0, false),
+        ("", "border-radius: 20px / 10px", "", 0, false),
+        ("", round, "overflow: hidden", 0, true),
+        ("", round, "overflow: hidden; border-radius: 14px", 0, false),
+        ("", round, "overflow: hidden; border-radius: 20px / 10px", 0, true),
+        ("", "border-radius: 20px / 10px", "overflow: hidden; border-radius: 14px", 0, false),
+        ("", round, "isolation: isolate", 0, false),
+        ("transform: rotate(90deg)", round, "", 0, true),
+        ("transform: rotate(10deg)", round, "", 0, false),
+    ] {
+        assert_eq!(repeated(outer, clip, inner, at, "", TURN), want, "{outer:?} {clip:?} {inner:?} {at}");
+    }
+    for (own, turn, at, want) in [
+        ("transform: translate(3px, 2px)", TURN, 0, true),
+        ("transform: translate(3px, 2px)", TURN, 3, false),
+        ("transform: scale(1.1, 0.9)", TURN, 0, true),
+        ("transform: rotate(90deg)", TURN, 0, true),
+        ("transform: rotate(10deg)", TURN, 0, false),
+        ("transform: perspective(200px) rotateY(35deg)", TURN, 0, false),
+        ("transform: translateZ(1px)", TURN, 3, true),
+        ("", "display: block; transform: rotateY(35deg); width: 0; height: 9px", 0, false),
+        ("", "display: block; transform: rotateY(35deg); width: 0; height: 9px; box-shadow: 0 0 0 3px red", 0, true),
+        ("", "display: block; transform-style: preserve-3d; width: 9px; height: 9px", 0, false),
+    ] {
+        assert_eq!(repeated("", round, "", at, own, turn), want, "{own:?} {turn:?} {at}");
+    }
+    // Группа вышла из-под отсечения своей изоляции: Chrome режет дважды (`blend-escaped*`), и под матрицей
+    // между отсечением и изоляцией тоже. CfT 157 win64, с 3D внутри группы против без него, точек/до: 103/64,
+    // translate 75/64, rotate 16/84.
+    for matrix in ["position: relative", "transform: translate(2px, 1px)", "transform: rotate(90deg)"] {
+        let inner = format!("{matrix}|overflow: hidden|isolation: isolate");
+        assert!(repeated("", round, &inner, 1, "position: absolute; left: 0; top: 0", TURN), "{matrix}");
+    }
+    // Внутри сцены матрица — плоскость: отсечение снаружи неё на группе листа не повторяется. CfT 157 win64:
+    // дуга легла один раз. Без фона у листа плоскости нет.
+    for (scene, want) in [("", true), ("transform-style: preserve-3d; transform: translate(2px, 1px)", false)] {
+        assert_eq!(repeated("", round, scene, 0, "background: #0a7", TURN), want, "{scene:?}");
+    }
+    // Отсечение на самом листе сцены, а у группы в нём своя плоская матрица: тоже один раз.
+    for scene in ["transform-style: preserve-3d", "transform-style: preserve-3d; transform: translate(2px, 1px)"] {
+        assert!(!repeated(scene, round, "", 0, "background: #0a7; transform: translate(3px, 2px)", TURN), "{scene:?}");
+    }
+}
+
+/// Группа смешивания после трёхмерного соседа в скруглённом отсечении: `own` — её стиль.
+fn blend_after_solid(clip: &str, own: &str) -> (Tree, u32, u32) {
+    let (mut t, body) = doc();
+    let group = t.el(body, "div", "display: block");
+    t.el(group, "div", "display: block; transform: perspective(200px) rotateY(35deg); width: 9px; height: 9px");
+    let frame = t.el(group, "div", &format!("display: block; width: 60px; height: 40px; {clip}"));
+    let own = format!("display: block; mix-blend-mode: multiply; height: 40px; background-color: rgb(1, 2, 3); {own}");
+    let el = t.el(frame, "div", &own);
+    (t, frame, el)
+}
+
+/// Маска и фильтр группы, на которой повторено отсечение, — эффекты внутри смешивания: под тем же
+/// отсечением и под матрицей элемента (`FragmentPaintPropertyTreeBuilder::UpdateEffect`, `UpdateFilter`).
+#[test]
+fn mask_and_filter_of_repeated_clip_group_are_nested() {
+    for (kind, name) in [("mask-image: linear-gradient(red, red)", 'M'), ("filter: invert(1)", 'F')] {
+        let own = format!("{kind}; transform: translate(3px, 2px)");
+        let (t, frame, el) = blend_after_solid("overflow: hidden; border-radius: 14px", &own);
+        let (items, _) = screen(&t);
+        let from = items.iter().position(|i| i.starts_with('L')).expect("группа смешивания");
+        let inside: Vec<&str> = items[from + 1..].iter().map(String::as_str).take_while(|i| !i.starts_with(name)).collect();
+        assert_eq!(inside, [format!("C{frame}"), format!("X{el}")], "{kind}: {items:?}");
+    }
+}
+
+/// Строчный лист строчного `preserve-3d` внутри скруглённого листа сцены: своей матрицы у него нет, отсечение на его
+/// группе повторено, а с фильтром или маской групп две. Плоскость закрывается вместе с листом — сосед после него лежит в своей.
+#[test]
+fn nested_groups_of_a_scene_leaf_close_its_plane() {
+    for kind in ["", "filter: invert(1)", "mask-image: linear-gradient(red, red)"] {
+        let (mut t, body) = doc();
+        let scene = t.el(body, "div", "display: block; transform-style: preserve-3d");
+        let frame = t.el(scene, "div", "display: block; width: 60px; height: 40px; overflow: hidden; border-radius: 14px");
+        let line = t.el(frame, "span", "display: inline; transform-style: preserve-3d");
+        let paint = "height: 20px; background-color: rgb(1, 2, 3)";
+        let leaf = t.el(line, "span", &format!("display: inline; background-color: rgb(1, 2, 3); mix-blend-mode: multiply; {kind}"));
+        t.add_text(leaf, "ab");
+        let next = t.el(frame, "div", &format!("display: block; position: relative; {paint}"));
+        let l = run_mono(&t);
+        let list = l.paint_screen(&t, &ScrollState::default(), None);
+        let items = names(&list);
+        let repeated = list.iter().any(|i| matches!(i, untra_layout::PaintItem::BlendBegin { clip: Some(c), .. } if c.el == frame));
+        assert!(repeated, "{kind}: отсечение не повторено: {items:?}");
+        let at = |el: u32| items.iter().position(|i| *i == format!("B{el}")).expect("бокс");
+        let between = &items[at(leaf)..at(next)];
+        assert!(between.iter().any(|i| *i == format!("X{scene}")), "{kind}: сосед на плоскости листа: {items:?}");
+    }
+}
+
+/// Своя поверхность под матрицей — только у группы, которую матрица поворачивает: масштаб и перенос
+/// край не наклоняют (`gfx::Matrix44::IsScaleOrTranslation`).
+#[test]
+fn only_a_turned_blend_group_is_a_surface_under_its_matrix() {
+    for (own, want) in [("rotate(10deg)", true), ("rotate(90deg)", true), ("scale(1.1, 0.9)", false), ("translate(3px, 2px)", false)] {
+        let (t, _, el) = blend_after_solid("", &format!("transform: {own}"));
+        let l = run_mono(&t);
+        let found = l.paint_screen(&t, &ScrollState::default(), None).into_iter().find_map(|i| match i {
+            untra_layout::PaintItem::TransformBegin { el: at, surface, .. } if at == el => Some(surface.is_some()),
+            _ => None,
+        });
+        assert_eq!(found, Some(want), "{own}");
+    }
+}
+
+/// Отсечение предка — снаружи слоя группы, если потомки из-под него не выходят (Blink `OutputClip`,
+/// paint_chunks_to_cc_layer.cc:723); иначе — внутри, вокруг того, что под ним. Съёмка CfT 157 win64: дуга
+/// отсечения у края слоя группы сглажена так же, как вдали от него.
+#[test]
+fn clip_is_outside_a_group_nobody_escapes() {
+    let order = |own: &str, inside: &[&str]| {
+        let (mut t, body) = doc();
+        let frame = t.el(body, "div", "display: block; width: 60px; height: 40px; overflow: hidden; border-radius: 14px");
+        let el = t.el(frame, "div", &format!("display: block; height: 40px; {own}"));
+        for s in inside {
+            t.el(el, "div", &format!("display: block; width: 9px; height: 9px; {s}"));
+        }
+        let items = names(&run_mono(&t).paint_screen(&t, &ScrollState::default(), None)).join(" ");
+        let from = items.find(&format!("B{frame} ")).unwrap();
+        let ids = [(format!("{frame}"), "f"), (format!("{el}"), "e")];
+        let name = |i: &str| ids.iter().find(|(id, _)| i[1..] == *id).map_or(i[..1].to_owned(), |(_, n)| format!("{}{n}", &i[..1]));
+        items[from..].split(' ').skip(1).map(name).collect::<Vec<_>>().join(" ")
+    };
+    const AWAY: &str = "position: absolute; left: 0; top: 0";
+    const ABOVE: &str = "position: relative; z-index: 1";
+    for (own, inside, want) in [
+        ("opacity: 0.5", &[][..], "Cf Oe Be o c"),
+        ("opacity: 0.5", &[AWAY], "Oe Cf Be c B o"),
+        ("mix-blend-mode: multiply", &[], "Cf Le Be l c"),
+        ("mix-blend-mode: multiply", &[AWAY], "Le Cf Be c B l"),
+        ("mix-blend-mode: multiply", &[AWAY, ABOVE], "Le Cf Be c B Cf B c l"),
+        ("mix-blend-mode: multiply; transform: scale(1.1)", &[], "Cf Le Xe Be x l c"),
+        ("mix-blend-mode: multiply; mask-image: linear-gradient(red, red)", &[], "Cf Le Me Be me l c"),
+        ("mask-image: linear-gradient(red, red)", &[], "Cf Me Be me c"),
+        ("mask-image: linear-gradient(red, red)", &[AWAY], "Me Cf Be c B me"),
+    ] {
+        let got = order(own, inside);
+        assert!(got.starts_with(want), "{own}, {inside:?}: {got}");
     }
 }

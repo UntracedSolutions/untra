@@ -141,7 +141,6 @@ fn compare(sheet: &'static str) -> Vec<(&'static str, [Vec<Miss>; 2])> {
 }
 
 const EDGE: &str = "сглаженный край повёрнутой группы; причина не установлена, смена формата растра не помогает";
-const RADIUS: &str = "отсечение по border-radius: радиусы ещё нулевые (g/border-radius)";
 const FACE: &str = "грань в Chrome сводит viz: сглаживание края другое, внутри — единица округления";
 const COVERED: &str = "закрытая грань у нас просвечивает в сглаженном крае верхней, в Chrome — нет";
 const SCENE_BLEND: &str = "группа изоляции корня сцены — поверхность cc: грани ложатся в её плоскость без perspective, у нас с ней";
@@ -150,8 +149,6 @@ const LAYER: &str = "перспектива — слой композитора:
 const SURFACE_OPACITY: &str = "группу вокруг трёхмерного viz кладёт шейдером, наш слой — спрайтовый блиттер Skia: единица округления";
 const TURNED_OPACITY: &str = "полупрозрачная группа в повёрнутом предке: единица округления; причина не проверена";
 const LAYER_OPACITY: &str = "группа с перспективой: полупрозрачный слой кладёт viz, единица округления; причина не проверена";
-const SCALED_AWAY: &str = "корень без группы под scale(0): Chrome прячет фон холста, а под rotateY(90deg) и matrix(1,1,1,1) — нет; \
-    причина не установлена";
 
 /// Ячейка, которая пока расходится, и насколько: не больше чем в `points` точках и на `levels`
 /// уровней, а вдали от края — на `inside`. Перестала расходиться — строка лишняя.
@@ -167,13 +164,10 @@ const fn known(name: &'static str, points: usize, levels: u8, inside: u8, why: &
     Known { name, points, levels, inside, why }
 }
 
-const KNOWN: [Known; 17] = [
-    known("root-t0", 48, 51, 51, SCALED_AWAY),
+const KNOWN: [Known; 14] = [
     known("root-persp", 12, 38, 0, LAYER),
     known("root-persp-opacity", 70, 28, 2, LAYER_OPACITY),
-    known("f-clip-round", 3, 209, 30, RADIUS),
     known("b-scale", 7, 7, 0, EDGE),
-    known("b-in-clip", 3, 147, 147, RADIUS),
     known("c-cube-flat-opacity", 24, 96, 1, COVERED),
     known("c-cube-bg", 11, 36, 0, FACE),
     known("c-cross-3", 6, 37, 0, FACE),
