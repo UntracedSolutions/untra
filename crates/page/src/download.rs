@@ -24,6 +24,8 @@ pub struct RequestedDownload {
     pub frame: FrameId,
     /// URL документа ссылки.
     pub initiator_url: Url,
+    /// Происхождение этого документа на момент запроса, как [`crate::RequestedNavigation::initiator_origin`].
+    pub initiator_origin: String,
     /// Готовое значение `Referer`; `None` — без реферера.
     pub referrer: Option<String>,
     /// У кадра была активация пользователя (`has_user_gesture`).
@@ -113,6 +115,7 @@ impl DownloadHost for Downloads {
             suggested_name: request.suggested_name,
             frame,
             initiator_url: source.url(cx),
+            initiator_origin: source.origin_text(cx),
             referrer,
             user_activation: request.user_activation,
             source: body,

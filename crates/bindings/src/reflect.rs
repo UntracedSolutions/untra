@@ -499,12 +499,12 @@ pub enum Set<'s> {
 }
 
 /// Объект `Element` (тип Rust `E` — `D::Element`) из значения хука; чужой тип —
-/// ошибка реализации: `TypeError` (в отладочной сборке — ещё `debug_assert`).
+/// ошибка реализации: `Error::internal` (в отладочной сборке — ещё `debug_assert`).
 fn element<'s, E: Trace + Wrappable + 'static>(a: AnyGc<'s>) -> Fallible<Gc<'s, E>> {
     a.downcast::<E>().ok_or_else(|| {
         let m = format!("Element: object {} does not implement the interface", a.type_name());
         debug_assert!(false, "{m}");
-        untra_js::Error::Type(m)
+        untra_js::Error::internal(&m)
     })
 }
 

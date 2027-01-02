@@ -87,20 +87,42 @@ impl<'s, X> OrThrow<'s, X> for Result<X, Fail<JsValue<'s>>> {
     }
 }
 
+/// Байты буфера вида `what`; порядок проверок — Blink `NativeValueImpl`
+/// (`native_value_traits_buffer_sources.cc`): общая память, затем меняющая размер.
+fn buffer_bytes<'s>(cx: &mut Cx<'s, '_>, b: JsBuffer<'s>, what: &str, allow_shared: bool) -> Result<Vec<u8>, Fail<JsValue<'s>>> {
+    if !allow_shared && b.is_shared(cx) {
+        return Err(Fail::Type(format!("The provided {what} value must not be shared.")));
+    }
+    if b.is_resizable(cx) {
+        return Err(Fail::Type(format!("The provided {what} value must not be resizable.")));
+    }
+    Ok(b.to_vec(cx))
+}
+
 impl<'s, 'a> Dict<Cx<'s, 'a>> for JsObject<'s> {
     type Thrown = JsValue<'s>;
 
-    fn bytes(&self, cx: &mut Cx<'s, 'a>, name: &str) -> Result<Option<Option<Vec<u8>>>, JsValue<'s>> {
-        let v = self.get(cx, name)?;
+    fn bytes(&self, cx: &mut Cx<'s, 'a>, name: &str) -> Result<Option<Option<Vec<u8>>>, Fail<JsValue<'s>>> {
+        let v = self.get(cx, name).map_err(Fail::Thrown)?;
         if v.is_undefined() {
             return Ok(None);
         }
-        Ok(Some(v.as_buffer().map(|b| b.to_vec(cx))))
+        let Some(b) = v.as_buffer() else { return Ok(Some(None)) };
+        if b.kind() != BufferKind::ArrayBuffer {
+            return buffer_bytes(cx, b, "ArrayBufferView", false).map(|b| Some(Some(b)));
+        }
+        // `SharedArrayBuffer` — не `BufferSource` (Blink `GetOptionalBufferSource`: `IsArrayBuffer`).
+        if b.is_shared(cx) {
+            return Ok(Some(None));
+        }
+        buffer_bytes(cx, b, "ArrayBuffer", false).map(|b| Some(Some(b)))
     }
 
-    fn uint8_array(&self, cx: &mut Cx<'s, 'a>, name: &str) -> Result<Option<Vec<u8>>, JsValue<'s>> {
-        let v = self.get(cx, name)?;
-        Ok(v.as_buffer().filter(|b| b.kind() == BufferKind::Uint8).map(|b| b.to_vec(cx)))
+    fn uint8_array(&self, cx: &mut Cx<'s, 'a>, name: &str) -> Result<Option<Vec<u8>>, Fail<JsValue<'s>>> {
+        let v = self.get(cx, name).map_err(Fail::Thrown)?;
+        let Some(b) = v.as_buffer().filter(|b| b.kind() == BufferKind::Uint8) else { return Ok(None) };
+        // `GetUint8Array` Blink берёт `MaybeShared<DOMUint8Array>`.
+        buffer_bytes(cx, b, "Uint8Array", true).map(Some)
     }
 
     fn number(&self, cx: &mut Cx<'s, 'a>, name: &str) -> Result<Option<f64>, JsValue<'s>> {

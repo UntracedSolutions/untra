@@ -247,6 +247,12 @@ pub fn function_template_with_data<'s, F: DataCallback>(
 
 pub use crate::cached::{CACHED_WINDOW_PROXY, CacheKey, cached_accessor_key, set_cached_value};
 
+/// Номер скрипта сообщения V8 (`GetScriptOrigin().ScriptId()`), как его берёт
+/// `InjectedScript::createExceptionDetails`; 0 — скрипта у сообщения нет.
+pub fn message_script_id(scope: &mut PinScope<'_, '_>, message: Local<'_, v8::Message>) -> i32 {
+    crate::wrap::message_script_id(scope, message)
+}
+
 /// Метка HTML `document.all`: экземпляры шаблона —
 /// \[\[IsHTMLDDA\]\] (`ObjectTemplate::MarkAsUndetectable`, как
 /// `V8HTMLAllCollection` Blink): `typeof` — `"undefined"`, `== null` и `!x` —
@@ -381,7 +387,7 @@ pub fn renumber_global_keys<'s>(scope: &mut PinScope<'s, '_>, keys: &[Local<'s, 
     }
     let ctx = scope.get_current_context();
     let r = crate::wrap::global_renumber_keys(ctx, keys);
-    assert_eq!(r, 0, "untra internal error: перенумерация ключей глобального объекта ({r})");
+    assert_eq!(r, 0, "перенумерация ключей глобального объекта ({r})");
 }
 
 /// Перехватчики коллекции (WebIDL §3.9, «legacy platform object») на шаблоне

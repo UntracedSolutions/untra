@@ -1174,7 +1174,7 @@ pub(crate) fn is_space_or_newline(c: char) -> bool {
 }
 
 /// WTF `StringToIntLoose`: пробелы в начале, знак, цифры, мусор после; переполнение — `None`.
-fn int_loose(v: &str) -> Option<i32> {
+pub(crate) fn int_loose(v: &str) -> Option<i32> {
     let t = v.trim_start_matches(is_space_or_newline);
     let (neg, t) = match t.as_bytes().first()? {
         b'-' => (true, &t[1..]),

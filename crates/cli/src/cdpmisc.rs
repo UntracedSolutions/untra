@@ -580,6 +580,7 @@ impl CdpBackend {
                 kind: NavigationKind::Push,
                 reason: NavigationReason::AnchorClick,
                 initiator_url: d.initiator_url,
+                initiator_origin: d.initiator_origin,
                 post: None,
                 no_referrer: d.referrer.is_none(),
                 disposition: NavigationDisposition::CurrentTab,
@@ -1105,7 +1106,16 @@ mod tests {
         let to = untra_page::Url::parse("http://127.0.0.1:1/").unwrap();
         let leave = |document| {
             let initiator_url = untra_page::Url::parse("about:blank").unwrap();
-            let d = op::DownloadRec { url: to.clone(), name: None, frame: FrameId::MAIN.get(), initiator_url, referrer: None, user_activation: false, blob: None };
+            let d = op::DownloadRec {
+                url: to.clone(),
+                name: None,
+                frame: FrameId::MAIN.get(),
+                initiator_url,
+                initiator_origin: "null".into(),
+                referrer: None,
+                user_activation: false,
+                blob: None,
+            };
             b.download_leaves(&id, document, d, to.clone());
         };
         let (document, _) = state();

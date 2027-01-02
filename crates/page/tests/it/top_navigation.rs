@@ -538,6 +538,33 @@ fn cross_site_frame_cannot_bust_top() {
     assert_eq!(ev(&mut p, "log.join()"), "SecurityError");
 }
 
+/// `initiator_origin` — происхождение документа, а не его URL: `about:blank` и `srcdoc` наследуют его у создателя,
+/// песочница без `allow-same-origin` — непрозрачное. Снято при запросе: кадра к чтению очереди уже нет.
+#[test]
+fn initiator_origin() {
+    const LINK: &str = "<a id=l target=_blank href=https://b.test/z>l</a>";
+    let mut p = load(&format!("{LINK}<iframe id=f></iframe>"));
+    ev(&mut p, "l.click(); 0");
+    let n = take(&mut p);
+    assert_eq!((n.initiator_url, n.initiator_origin.as_str()), (url(URL), "https://a.test"));
+    ev(
+        &mut p,
+        "f.contentDocument.body.innerHTML = l.outerHTML; f.contentDocument.getElementById('l').click(); f.remove(); 0",
+    );
+    let n = take(&mut p);
+    assert_eq!((n.initiator_url, n.initiator_origin.as_str()), (url("about:blank"), "https://a.test"));
+    drop(p);
+    for (sandbox, want) in [
+        ("", "https://a.test"),
+        ("sandbox='allow-scripts allow-popups allow-same-origin'", "https://a.test"),
+        ("sandbox='allow-scripts allow-popups'", "null"),
+    ] {
+        let mut p = load(&format!("<iframe {sandbox} srcdoc='{LINK}<script>l.click()</script>'></iframe>"));
+        let n = take(&mut p);
+        assert_eq!((n.initiator_url, n.initiator_origin.as_str()), (url("about:srcdoc"), want), "{sandbox}");
+    }
+}
+
 /// Очередь новых окон ограничена, лишние сосчитаны; просьбы без жеста не вытесняют просьбу с жестом.
 #[test]
 fn new_window_requests_are_bounded_and_counted() {

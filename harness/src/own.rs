@@ -12,7 +12,7 @@ const CPPGC_BYTES_PER_NODE_MAX: usize = 194;
 
 /// (6) Ожидаемое число тестов-злоупотреблений untra-js (`tests/abuse.rs` +
 /// `tests/compile_fail.rs`). Задаёт сопровождающий; проверка — на равенство.
-const ABUSE_TESTS: usize = 67;
+const ABUSE_TESTS: usize = 68;
 
 const PAGE: &[u8] =
     b"<!DOCTYPE html><html><head><title>own</title></head><body><p>x</p></body></html>";

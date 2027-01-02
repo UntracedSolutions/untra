@@ -1,18 +1,31 @@
 #![forbid(unsafe_code)]
-//! `navigator.mediaDevices.enumerateDevices()` без права на устройства: счётчики `media.devices`
-//! профиля → ответ странице (Blink `modules/mediastream/media_devices.cc`,
+//! `navigator.mediaDevices.enumerateDevices()`: `media.devices` профиля → ответ странице (Blink `modules/mediastream/media_devices.cc`,
 //! `content/.../media_devices_manager.cc`; WPT `mediacapture-streams/MediaDevices-enumerateDevices.https.html`).
-//! Ожидания — съёмка Chrome 157: profile-devices/{настоящие,поддельные}-1.txt.
+//! Ожидания без права — съёмка Chrome 157: profile-devices/{настоящие,поддельные}-1.txt;
+//! с правом — исходник Chromium 157.0.8103.78 (указан у тестов), имена и id устройств вымышлены.
 
 use std::sync::Arc;
 use std::time::Duration;
 use untra_page::{LoadOptions, Page, Reply, Request, ResourceLoader, Response, RunLimits, Url};
-use untra_profile::types::{MediaDevices, PermissionState};
+use untra_profile::types::{MediaDevice, MediaDeviceKind, MediaDevices, OsFamily, PermissionState};
 
 const PROFILE: &str = include_str!("../../../profile/examples/windows-x64-chrome157-nogpu.json");
 
-/// Документ с кадром; политика — у `/policy`, `/no-camera` и `/no-microphone`.
+/// Документ с кадром; политика — у `/policy`, `/no-camera` и `/no-microphone`. `/frames` собирает в
+/// `got` ответы кадров `/child` по источнику и запросу их URL; `/nested` — кадр `a.test` внутри себя.
 struct Doc;
+
+const FRAMES: &str = "<!DOCTYPE html><script>const got = {}; onmessage = e => got[e.data[0]] = e.data[1];</script>
+    <iframe src='https://a.test/child?1'></iframe><iframe src='https://a.test/child?2'></iframe>
+    <iframe src='https://b.test/child?allow' allow='camera; microphone'></iframe>
+    <iframe src='https://b.test/child?camera' allow='camera'></iframe>
+    <iframe src='https://b.test/child?none'></iframe>
+    <iframe src='https://b.test/nested' allow='camera; microphone'></iframe>
+    <iframe src='https://a.test/child?sandbox1' sandbox='allow-scripts' allow='camera *; microphone *'></iframe>
+    <iframe src='https://a.test/child?sandbox2' sandbox='allow-scripts' allow='camera *; microphone *'></iframe>";
+const NESTED: &str = "<!DOCTYPE html><iframe src='https://a.test/child?nested' allow='camera; microphone'></iframe>";
+const CHILD: &str = "<!DOCTYPE html><script>navigator.mediaDevices.enumerateDevices()
+    .then(l => top.postMessage([location.host + location.search, l.map(i => i.toJSON())], '*'))</script>";
 
 impl ResourceLoader for Doc {
     fn start(&self, request: Request, reply: Reply) {
@@ -22,11 +35,17 @@ impl ResourceLoader for Doc {
             "/no-microphone" => Some("microphone=()"),
             _ => None,
         };
+        let body = match request.url.path() {
+            "/frames" => FRAMES,
+            "/nested" => NESTED,
+            "/child" => CHILD,
+            _ => "<!DOCTYPE html><body><iframe srcdoc=x></iframe>",
+        };
         reply.send(Ok(Response {
             nav: None,
             status: 200,
             headers: policy.map(|v| ("Permissions-Policy".into(), v.into())).into_iter().collect(),
-            body: b"<!DOCTYPE html><body><iframe srcdoc=x></iframe>".to_vec(),
+            body: body.as_bytes().to_vec(),
             url: request.url,
             redirects: vec![],
             status_text: String::new(),
@@ -121,39 +140,196 @@ fn interfaces() {
     assert_eq!(run("https://a.test/", profile([1, 1, 1]), &[], src), "false");
 }
 
+/// Микрофон с записями `default` и `communications`, две камеры (у второй нет группы), выход звука.
+/// Порядок видов в списке — не порядок ответа.
+fn listed(salt: Option<&str>) -> untra_profile::Profile {
+    let device = |kind, label: &str, device_id: &str, group_id: &str| MediaDevice {
+        kind,
+        label: label.into(),
+        device_id: device_id.into(),
+        group_id: group_id.into(),
+    };
+    let mut p = profile([3, 2, 1]);
+    p.media.devices.list = Some(vec![
+        device(MediaDeviceKind::AudioOutput, "Колонки", "out-raw", "card"),
+        device(MediaDeviceKind::AudioInput, "Default - Микрофон", "default", "card"),
+        device(MediaDeviceKind::AudioInput, "Communications - Микрофон", "communications", "card"),
+        device(MediaDeviceKind::AudioInput, "Микрофон", "mic-raw", "card"),
+        device(MediaDeviceKind::VideoInput, "Камера Б", "cam-raw", "cam-raw"),
+        device(MediaDeviceKind::VideoInput, "Камера А", "cam-2", ""),
+    ]);
+    p.media.devices.salt = salt.map(Into::into);
+    p
+}
+
+const CAMERA: [(&str, PermissionState); 1] = [("camera", PermissionState::Granted)];
+const MICROPHONE: [(&str, PermissionState); 1] = [("microphone", PermissionState::Granted)];
+const BOTH: [(&str, PermissionState); 2] = [CAMERA[0], MICROPHONE[0]];
+const LABELS: &str = "navigator.mediaDevices.enumerateDevices().then(l => l.map(i => i.kind + ':' + i.label).join('|'), String)";
+
 /// Политика снимает право по своему имени: `camera` — камеру, `microphone` — микрофон и выходы звука.
 /// Съёмки этих двух случаев нет: ожидание выведено из `DoCheckPermissionsOnUIThread`
 /// (`content/browser/media/media_devices_permission_checker.cc`, Chromium 157.0.8103.78).
 #[test]
 fn policy_by_name() {
-    let granted = [("camera", PermissionState::Granted), ("microphone", PermissionState::Granted)];
-    let (audio_in, video_in, audio_out) = ([1, 0, 0], [0, 1, 0], [0, 0, 1]);
-    for (path, devices, want) in [
-        ("no-camera", audio_in, missing("audioinput")),
-        ("no-camera", video_in, format!("[{VIDEO_IN}]")),
-        ("no-camera", audio_out, missing("audiooutput")),
-        ("no-microphone", audio_in, format!("[{AUDIO_IN}]")),
-        ("no-microphone", video_in, missing("videoinput")),
-        ("no-microphone", audio_out, format!("[{AUDIO_OUT}]")),
+    let no_camera =
+        "audioinput:Default - Микрофон|audioinput:Communications - Микрофон|audioinput:Микрофон|videoinput:|audiooutput:Колонки";
+    assert_eq!(run("https://a.test/no-camera", listed(None), &BOTH, LABELS), no_camera);
+    let no_microphone = "audioinput:|videoinput:Камера Б|videoinput:Камера А|audiooutput:";
+    assert_eq!(run("https://a.test/no-microphone", listed(None), &BOTH, LABELS), no_microphone);
+}
+
+/// Право на вид открывает все его записи в порядке списка, остальные виды — одна пустая запись;
+/// микрофон открывает и выходы звука (`MediaDevicesManager::OnDevicesEnumeratedAndRanked`).
+#[test]
+fn granted_devices() {
+    for (states, want) in [
+        (&BOTH[..0], "audioinput:|videoinput:|audiooutput:"),
+        (&CAMERA[..], "audioinput:|videoinput:Камера Б|videoinput:Камера А|audiooutput:"),
+        (
+            &MICROPHONE[..],
+            "audioinput:Default - Микрофон|audioinput:Communications - Микрофон|audioinput:Микрофон|videoinput:|audiooutput:Колонки",
+        ),
+        (
+            &BOTH[..],
+            "audioinput:Default - Микрофон|audioinput:Communications - Микрофон|audioinput:Микрофон|videoinput:Камера Б|videoinput:Камера А|audiooutput:Колонки",
+        ),
     ] {
-        assert_eq!(run(&format!("https://a.test/{path}"), profile(devices), &granted, LIST), want, "{path} {devices:?}");
+        assert_eq!(run("https://a.test/", listed(Some("соль-1")), states, LABELS), want, "{states:?}");
     }
 }
 
-/// Право выдано, а сведений об устройстве в профиле нет: своя ошибка, не ответ Chrome.
-fn missing(kind: &str) -> String {
-    format!("TypeError: Failed to execute 'enumerateDevices' on 'MediaDevices': Profile error: media.devices has no labels and ids for '{kind}' devices.")
+/// `GetHMACForRawMediaDeviceID` (`content/browser/media/media_devices_util.cc`): ожидания посчитаны
+/// отдельно — HMAC-SHA256, ключ `https://a.test`, данные — id, соль профиля и ключ хранения
+/// `https://a.test https//a.test same-site`. Имена `default` и `communications` не хешируются.
+#[test]
+fn device_ids_are_hashed() {
+    let src = "navigator.mediaDevices.enumerateDevices().then(l => l.slice(0, 4).map(i => i.deviceId).join())";
+    for (salt, mic, cam) in [
+        (
+            Some("соль-1"),
+            "7954d8c54c8059279a2d974ecd4bb9bf575927bd8efbc955c214f9a67e0f410c",
+            "16ddaffb0b9bc43a2abe736241b0cb87ee5921c9d3770ab43ad8bc39ca6583ed",
+        ),
+        (
+            None,
+            "818d95ba178d26aba81f241d502e78a28ae3701fd56446471f910aaaeeebad92",
+            "0ce871a945856df64d12e322999a5a959d8493b29b9db8bce9f3b44e591a6460",
+        ),
+    ] {
+        assert_eq!(run("https://a.test/", listed(salt), &BOTH, src), format!("default,communications,{mic},{cam}"), "{salt:?}");
+    }
 }
 
-/// Право выдано только на камеру: микрофон остаётся пустой записью; сведений о камере в профиле
-/// нет — ошибка профиля, а не выдуманное имя. Право на микрофон открывает и выходы звука.
+/// Группа общая у записей одной карты и не равна id, даже когда исходные строки совпали (у камеры);
+/// пустая остаётся пустой.
 #[test]
-fn granted_needs_profile_labels() {
-    let camera = [("camera", PermissionState::Granted)];
-    let microphone = [("microphone", PermissionState::Granted)];
-    assert_eq!(run("https://a.test/", profile([1, 0, 1]), &camera, LIST), format!("[{AUDIO_IN},{AUDIO_OUT}]"));
-    assert_eq!(run("https://a.test/", profile([1, 1, 0]), &camera, LIST), missing("videoinput"));
-    assert_eq!(run("https://a.test/", profile([0, 1, 1]), &microphone, LIST), missing("audiooutput"));
+fn group_ids() {
+    let src = "navigator.mediaDevices.enumerateDevices().then(l => { const g = l.map(i => i.groupId), hex = v => /^[0-9a-f]{64}$/.test(v);
+        return [hex(g[0]), g[0] === g[1] && g[1] === g[2] && g[2] === g[5], hex(g[3]), g[3] !== g[0], g[3] !== l[3].deviceId, g[4] === ''].join(); })";
+    assert_eq!(run("https://a.test/", listed(Some("соль-1")), &BOTH, src), "true,true,true,true,true,true");
+}
+
+/// Повторный вызов — те же строки. Новая загрузка — те же `deviceId`, но другой `groupId`: его соль
+/// Chrome меняет каждой навигацией (`RenderFrameHostImpl::media_device_id_salt_base_`).
+#[test]
+fn ids_between_calls_and_loads() {
+    let src = "(async () => { const f = async () => JSON.stringify(await navigator.mediaDevices.enumerateDevices()), a = await f(); return a === await f(); })()";
+    assert_eq!(run("https://a.test/", listed(Some("соль-1")), &BOTH, src), "true");
+    let load = |src: &str| run("https://a.test/", listed(Some("соль-1")), &BOTH, src);
+    let ids = "navigator.mediaDevices.enumerateDevices().then(l => l.map(i => i.deviceId).join())";
+    assert_eq!(load(ids), load(ids));
+    let groups = "navigator.mediaDevices.enumerateDevices().then(l => l[0].groupId)";
+    assert_ne!(load(groups), load(groups));
+}
+
+/// Документ своего источника занимает окно начального `about:blank`: объекты окна те же, `groupId` новый.
+#[test]
+fn group_changes_with_document_in_the_same_window() {
+    let src = "(async () => {
+        const f = document.createElement('iframe'); document.body.append(f);
+        const n = f.contentWindow.navigator, ids = async () => (await n.mediaDevices.enumerateDevices())[0];
+        const a = await ids(), loaded = new Promise(r => f.onload = r);
+        f.src = '/x'; await loaded;
+        const b = await ids();
+        return [f.contentWindow.navigator === n, a.deviceId === b.deviceId, a.groupId !== b.groupId].join(); })()";
+    assert_eq!(run("https://a.test/", listed(Some("соль-1")), &BOTH, src), "true,true,true");
+}
+
+/// Кадры: право у чужого источника — только по `allow`, у `camera` без `microphone` — только камера.
+/// `deviceId` — общий у документов одного источника; у другого источника, у своего источника внутри
+/// чужого сайта и у каждого непрозрачного — другой. `groupId` у каждого документа свой.
+#[test]
+fn frames() {
+    let labels = "Object.keys(got).sort().map(k => k + '=' + got[k].filter(i => i.label).length).join()";
+    assert_eq!(
+        run("https://a.test/frames", listed(Some("соль-1")), &BOTH, labels),
+        "a.test?1=6,a.test?2=6,a.test?nested=6,a.test?sandbox1=6,a.test?sandbox2=6,b.test?allow=6,b.test?camera=2,b.test?none=0"
+    );
+    let ids = "navigator.mediaDevices.enumerateDevices().then(l => {
+        const mic = k => got[k][2], own = l[2], all = ['a.test?1', 'b.test?allow', 'a.test?nested', 'a.test?sandbox1', 'a.test?sandbox2'];
+        return [own.deviceId === mic('a.test?1').deviceId, own.deviceId === mic('a.test?2').deviceId,
+            new Set(all.map(k => mic(k).deviceId)).size,
+            new Set([own.groupId, mic('a.test?2').groupId, ...all.map(k => mic(k).groupId)]).size].join(); })";
+    assert_eq!(run("https://a.test/frames", listed(Some("соль-1")), &BOTH, ids), "true,true,5,7");
+}
+
+/// Списка в профиле нет: вид с правом пропущен, без права — пустая запись по счётчику. Так отвечает
+/// Chrome, когда устройства вида не перечислились (`MediaDevicesManager::VideoInputDevicesEnumerated`).
+/// Текста о профиле страница не видит.
+#[test]
+fn granted_without_list() {
+    for (states, want) in
+        [(&CAMERA[..], format!("[{AUDIO_IN},{AUDIO_OUT}]")), (&MICROPHONE[..], format!("[{VIDEO_IN}]")), (&BOTH[..], "[]".to_owned())]
+    {
+        assert_eq!(run("https://a.test/", profile([1, 1, 1]), states, LIST), want, "{states:?}");
+    }
+}
+
+/// Права в профиле нет вовсе — ответ как без решения пользователя (`prompt`), а не ошибка профиля.
+#[test]
+fn permission_missing_in_profile() {
+    let mut p = listed(None);
+    p.features.permissions.retain(|p| p.name != "camera" && p.name != "microphone");
+    assert_eq!(run("https://a.test/", p, &[], LIST), format!("[{AUDIO_IN},{VIDEO_IN},{AUDIO_OUT}]"));
+}
+
+/// Список главнее счётчиков и без права: вида, которого в нём нет, нет и в ответе.
+#[test]
+fn list_over_counters() {
+    let mut p = profile([1, 1, 0]);
+    p.media.devices.list =
+        listed(None).media.devices.list.map(|l| l.into_iter().filter(|d| d.kind != MediaDeviceKind::VideoInput).collect());
+    assert_eq!(run("https://a.test/", p, &[], LIST), format!("[{AUDIO_IN},{AUDIO_OUT}]"));
+    let mut p = profile([1, 1, 1]);
+    p.media.devices.list = Some(vec![]);
+    assert_eq!(run("https://a.test/", p, &BOTH, LIST), "[]");
+}
+
+/// `InputDeviceInfo::getCapabilities` при праве (`input_device_info.cc`). Буфер микрофона —
+/// период 10 мс на Windows (обычный у WASAPI, не снято) и `AudioManagerPulse` на Linux, форматы камеры —
+/// `kFallbackVideoResolutions` и `kFallbackVideoFrameRates`; `all` — только Windows 11.
+#[test]
+fn capabilities() {
+    let src = "navigator.mediaDevices.enumerateDevices().then(l => [l[2], l.find(i => i.kind === 'videoinput')].map(i => {
+        const c = i.getCapabilities(), same = c.deviceId === i.deviceId && c.groupId === i.groupId;
+        delete c.deviceId; delete c.groupId;
+        return same + JSON.stringify(Object.fromEntries(Object.entries(c).sort(([a], [b]) => a < b ? -1 : 1))); }).join('\\n'))";
+    let mic = |echo: &str, latency: &str| {
+        format!(
+            r#"true{{"autoGainControl":[true,false],"channelCount":{{"max":2,"min":1}},"echoCancellation":[true,false,"remote-only"{echo}],"latency":{{"max":{latency},"min":0}},"noiseSuppression":[true,false],"sampleRate":{{"max":48000,"min":48000}},"sampleSize":{{"max":16,"min":16}},"voiceIsolation":[false]}}"#
+        )
+    };
+    let cam = r#"true{"aspectRatio":{"max":1920,"min":0.000925925925925926},"facingMode":[],"frameRate":{"max":60,"min":1},"height":{"max":1080,"min":1},"resizeMode":["none","crop-and-scale"],"width":{"max":1920,"min":1}}"#;
+    let with = |family, version: &str| {
+        let mut p = listed(None);
+        p.meta.os.family = family;
+        p.net.client_hints.platform_version = version.into();
+        run("https://a.test/", p, &BOTH, src)
+    };
+    assert_eq!(with(OsFamily::Windows, "19.0.0"), format!("{}\n{cam}", mic(r#","all""#, "0.01")));
+    assert_eq!(with(OsFamily::Windows, "10.0.0"), format!("{}\n{cam}", mic("", "0.01")));
+    assert_eq!(with(OsFamily::Linux, "6.8.0"), format!("{}\n{cam}", mic("", "0.021333")));
 }
 
 /// Ответ — отдельной задачей: микрозадачи раньше.

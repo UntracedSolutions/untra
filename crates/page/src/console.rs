@@ -638,7 +638,8 @@ fn call_frame(f: glue::StackFrame) -> CallFrame {
 
 /// Стек места создания брошенного значения (у не-`Error` пуст) и место первого кадра с 0.
 pub(crate) fn thrown_stack<'s>(scope: &mut v8::PinScope<'s, '_>, value: v8::Local<'s, v8::Value>) -> Vec<CallFrame> {
-    stack_of(scope, value, false)
+    let message = v8::Exception::create_message(scope, value);
+    message_stack(scope, message)
 }
 
 /// Кадры, которые V8 сохранил в самой ошибке ([`glue::error_frames`]); адреса — как в `error.stack`.
@@ -651,13 +652,24 @@ pub(crate) fn error_frames<'s>(scope: &mut v8::PinScope<'s, '_>, error: v8::Loca
 
 /// Стек места создания ошибки, только запомненный при нём (V8 `Exception::GetStackTrace`).
 pub(crate) fn created_stack<'s>(scope: &mut v8::PinScope<'s, '_>, error: v8::Local<'s, v8::Value>) -> Vec<CallFrame> {
-    stack_of(scope, error, true)
+    stack_of(scope, StackOf::Error(error))
 }
 
-fn stack_of<'s>(scope: &mut v8::PinScope<'s, '_>, value: v8::Local<'s, v8::Value>, own: bool) -> Vec<CallFrame> {
-    let trace = match own {
-        true => v8::Exception::get_stack_trace(scope, value),
-        false => v8::Exception::create_message(scope, value).get_stack_trace(scope),
+/// Стек сообщения V8 (`Message::GetStackTrace`).
+pub(crate) fn message_stack<'s>(scope: &mut v8::PinScope<'s, '_>, message: v8::Local<'s, v8::Message>) -> Vec<CallFrame> {
+    stack_of(scope, StackOf::Message(message))
+}
+
+enum StackOf<'s> {
+    Error(v8::Local<'s, v8::Value>),
+    Message(v8::Local<'s, v8::Message>),
+}
+
+/// Кадры стека V8 для инструмента (`V8StackTraceImpl::buildInspectorObject`).
+fn stack_of<'s>(scope: &mut v8::PinScope<'s, '_>, from: StackOf<'s>) -> Vec<CallFrame> {
+    let trace = match from {
+        StackOf::Error(e) => v8::Exception::get_stack_trace(scope, e),
+        StackOf::Message(m) => m.get_stack_trace(scope),
     };
     let Some(trace) = trace else { return Vec::new() };
     let mut out = Vec::new();

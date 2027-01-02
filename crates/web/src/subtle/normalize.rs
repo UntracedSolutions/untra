@@ -17,9 +17,10 @@ pub enum Fail<T> {
 pub trait Dict<C>: Sized {
     type Thrown;
     /// `Some(Some(байты))` — `ArrayBuffer` или представление; `Some(None)` — иное значение.
-    fn bytes(&self, cx: &mut C, name: &str) -> Result<Option<Option<Vec<u8>>>, Self::Thrown>;
-    /// Значение — `Uint8Array` (иначе `None`, как «нет»).
-    fn uint8_array(&self, cx: &mut C, name: &str) -> Result<Option<Vec<u8>>, Self::Thrown>;
+    /// Недопустимая память буфера — `Fail::Type` без пути `ErrorContext`.
+    fn bytes(&self, cx: &mut C, name: &str) -> Result<Option<Option<Vec<u8>>>, Fail<Self::Thrown>>;
+    /// Значение — `Uint8Array` (иначе `None`, как «нет»); недопустимая память — как у `bytes`.
+    fn uint8_array(&self, cx: &mut C, name: &str) -> Result<Option<Vec<u8>>, Fail<Self::Thrown>>;
     /// `NumberValue`: NaN, если преобразование не удалось.
     fn number(&self, cx: &mut C, name: &str) -> Result<Option<f64>, Self::Thrown>;
     /// `Get<IDLString>`: `ToString` любого значения.
@@ -259,7 +260,7 @@ fn thrown<X, T>(r: Result<X, T>) -> R<X, T> {
 /// `GetOptionalBufferSource`.
 fn opt_bytes<D: Dict<C>, C>(d: Option<&D>, cx: &mut C, ctx: &Ctx, p: &'static str) -> R<Option<Vec<u8>>, D::Thrown> {
     let Some(d) = d else { return Ok(None) };
-    match thrown(d.bytes(cx, p))? {
+    match d.bytes(cx, p)? {
         None => Ok(None),
         Some(Some(b)) => Ok(Some(b)),
         Some(None) => type_error(ctx, &[p, "Not a BufferSource"]),
@@ -276,7 +277,7 @@ fn req_bytes<D: Dict<C>, C>(d: Option<&D>, cx: &mut C, ctx: &Ctx, p: &'static st
 /// `GetBigInteger`: `Uint8Array`, пустой — один нулевой байт.
 fn big_integer<D: Dict<C>, C>(d: Option<&D>, cx: &mut C, ctx: &Ctx, p: &'static str) -> R<Vec<u8>, D::Thrown> {
     let v = match d {
-        Some(d) => thrown(d.uint8_array(cx, p))?,
+        Some(d) => d.uint8_array(cx, p)?,
         None => None,
     };
     match v {

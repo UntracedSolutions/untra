@@ -428,10 +428,23 @@ fn call_reports_exception_and_panic() {
         let e = glue::js_function(b)
             .call(s, one, &[])
             .expect_err("исключение");
-        assert!(e.to_string_lossy(s).contains("untra internal error: бум"));
+        assert_eq!(e.to_string_lossy(s), "Error: Internal error.");
         // Изолят после этого исправен.
         assert_eq!(run(s, "6 * 7").to_string_lossy(s), "42");
     });
+}
+
+/// Текст и место паники, скрытые от страницы, остаются в stderr процесса.
+#[test]
+fn panic_details_go_to_stderr() {
+    let out = std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", "call_reports_exception_and_panic", "--nocapture"])
+        .output()
+        .unwrap();
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(out.status.success(), "{err}");
+    assert!(err.contains("untra internal error: бум"), "{err}");
+    assert!(err.contains("abuse.rs:"), "{err}");
 }
 
 #[test]
@@ -528,7 +541,7 @@ fn lazy_panic_and_err_become_exceptions() {
             )
         };
         for round in 1..=2 {
-            assert!(read(s, "boom").contains("untra internal error: лень"));
+            assert_eq!(read(s, "boom"), "Error: Internal error.");
             assert_eq!(read(s, "bad"), "TypeError: ленивое");
             // Свойство осталось ленивым: каждое чтение снова зовёт тело.
             assert_eq!(lazy_calls(), 2 * round);
@@ -748,7 +761,7 @@ fn collection_panic_and_err_become_exceptions() {
         for round in 0..2 {
             SHELF_MODE.with(|m| m.set(1));
             for e in ["shelf[0]", "0 in shelf", "shelf.b1", "Object.keys(shelf)", "delete shelf[1]"] {
-                assert!(read(s, e).contains("untra internal error: полка"), "{round} {e}");
+                assert_eq!(read(s, e), "Error: Internal error.", "{round} {e}");
             }
             SHELF_MODE.with(|m| m.set(2));
             for e in ["shelf[2]", "Object.getOwnPropertyNames(shelf)", "'b0' in shelf"] {

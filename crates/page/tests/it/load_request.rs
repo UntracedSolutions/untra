@@ -77,6 +77,27 @@ fn form_post_loads_with_body() {
     assert_eq!((r.referrer.as_deref(), r.referrer_policy), (Some("https://a.test/"), ReferrerPolicy::default()));
 }
 
+/// Инициатор запроса — происхождение документа, а не его URL: форма из `about:blank` идёт от происхождения создателя
+/// (реферера у `about:` нет), из песочницы без `allow-same-origin` — от `null`.
+#[test]
+fn initiator_is_the_document_origin() {
+    let form = "<form method=post target=_blank action=https://b.test/p></form>";
+    let blank = format!("<iframe id=f></iframe><script>f.contentDocument.body.innerHTML = '{form}'; f.contentDocument.forms[0].submit()</script>");
+    let sandbox =
+        format!("<iframe sandbox='allow-scripts allow-forms allow-popups' srcdoc='{form}<script>document.forms[0].submit()</script>'></iframe>");
+    for (html, want) in [(blank, "https://a.test"), (sandbox, "null")] {
+        let loader = Arc::new(Echo::default());
+        let mut p = Page::load_with(format!("<!DOCTYPE html><body>{html}").as_bytes(), opts(&loader)).unwrap();
+        idle(&mut p);
+        let nav = p.take_requested_navigation().expect("запрос навигации");
+        drop(p);
+        drop(Page::load_request(&nav, opts(&loader), Automation::default()).unwrap());
+        let reqs = loader.0.lock().unwrap();
+        let r = reqs.last().unwrap();
+        assert_eq!((r.method.as_str(), r.initiator.as_deref(), r.referrer.as_deref()), ("POST", Some(want), None), "{html}");
+    }
+}
+
 /// Отправка `multipart/form-data` (Blink `FormSubmission::Create` → `EncodeMultiPartFormData`):
 /// граница `----WebKitFormBoundary` и 16 знаков в теле и `Content-Type`; имена и значения — в
 /// кодировке отправки (документа windows-1252 или `accept-charset`), незакодируемое — `&#N;`.

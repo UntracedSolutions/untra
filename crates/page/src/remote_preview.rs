@@ -711,7 +711,15 @@ fn properties<'s>(
         return Ok(Properties {
             result: Vec::new(),
             internal: Vec::new(),
-            exception: Some(Thrown { text: "Uncaught".into(), line: e.line, column: e.column, stack: Vec::new(), exception }),
+            exception: Some(Thrown {
+                text: "Uncaught".into(),
+                line: i32::try_from(e.line).unwrap_or(i32::MAX),
+                column: i32::try_from(e.column).unwrap_or(i32::MAX),
+                script_id: None,
+                stack: Vec::new(),
+                exception,
+                result: None,
+            }),
         });
     }
     let value = |scope: &mut v8::PinScope<'s, '_>, v: Local<'s, v8::Value>| {

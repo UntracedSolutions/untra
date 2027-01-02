@@ -310,16 +310,15 @@ fn provided_template<'s>(
     let had = reg.templates.get(name).map(|g| Local::new(&*scope, g));
     let provider = reg.provider;
     let reentry = reg.providing.contains(&name);
-    let internal = |m: String| Error::Error(format!("untra internal error: {m}"));
     let Some(f) = provider else {
-        return had.ok_or_else(|| internal(format!("интерфейс {name} не зарегистрирован")));
+        return had.ok_or_else(|| Error::internal(&format!("интерфейс {name} не зарегистрирован")));
     };
     if let Some(t) = had {
         if reentry || context::current(scope).provided.contains(name) {
             return Ok(t);
         }
     } else if reentry {
-        return Err(internal(format!("повторный вход поставщика: {name}")));
+        return Err(Error::internal(&format!("повторный вход поставщика: {name}")));
     }
     registry(scope).providing.push(name);
     let mark = roots::height();
@@ -334,7 +333,7 @@ fn provided_template<'s>(
     }
     r.unwrap_or_else(|p| Err(panic_error(&*p)))?;
     let t = interface_template(scope, name)
-        .ok_or_else(|| internal(format!("поставщик не построил {name}")))?;
+        .ok_or_else(|| Error::internal(&format!("поставщик не построил {name}")))?;
     context::current(scope).provided.insert(name);
     Ok(t)
 }
@@ -547,7 +546,7 @@ fn new_wrapper<'s, T: Wrappable>(
     if is_global_type(&*gc) {
         // Blink `DOMWindow::AssociateWithWrapper` — `NOTREACHED`: обычного экземпляра
         // окна нет, у него геттеры `[CachedAccessor]` без значения — `CHECK` V8.
-        return Err(Error::Error(format!("untra internal error: у {} нет глобального прокси", gc.interface_name())));
+        return Err(Error::internal(&format!("у {} нет глобального прокси", gc.interface_name())));
     }
     let templ = provided_template(scope, gc.interface_name())?;
     // Поставщик мог сам обернуть этот объект.
@@ -800,6 +799,10 @@ unsafe extern "C" {
     /// связывает).
     fn untra_object_template_mark_as_undetectable(this: *const v8::ObjectTemplate);
 
+    /// `Message::GetScriptOrigin().ScriptId()` через `v8_api.cc` (крейт `v8` не
+    /// связывает).
+    fn untra_message_script_id(this: *const v8::Message) -> std::ffi::c_int;
+
     /// Связка крейта `v8` (`binding.cc`, `extern "C"`) для
     /// `ObjectTemplate::SetCallAsFunctionHandler`: обёртка крейта принимает
     /// только типы-функции (`MapFnTo`), а колбэк клея — указатель из таблицы
@@ -863,6 +866,13 @@ pub(crate) fn object_template_mark_as_undetectable(template: Local<'_, v8::Objec
         untra_object_template_mark_as_undetectable(&raw const *template);
         v8__ObjectTemplate__SetCallAsFunctionHandler(&raw const *template, call, std::ptr::null());
     }
+}
+
+/// Номер скрипта сообщения (`glue::message_script_id`).
+pub(crate) fn message_script_id(_scope: &mut PinScope<'_, '_>, message: Local<'_, v8::Message>) -> i32 {
+    // SAFETY: `message` — живой хендл; `_scope` держит открытыми область хендлов
+    // (в неё V8 кладёт поля `ScriptOrigin`) и контекст; JS не исполняется.
+    unsafe { untra_message_script_id(&raw const *message) }
 }
 
 /// `FunctionTemplate::NewWithCache` (`glue::function_template_with_cache`).

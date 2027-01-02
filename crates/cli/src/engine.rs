@@ -6,7 +6,7 @@ use std::collections::{HashMap, VecDeque};
 use std::os::fd::AsFd;
 use std::os::unix::net::UnixStream;
 use std::process::ExitCode;
-use std::sync::mpsc::{Sender, channel};
+use std::sync::mpsc::channel;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::thread::JoinHandle;
 use std::time::Duration;
@@ -22,6 +22,7 @@ use untra_profile::Profile;
 use crate::broker::storage_kind;
 use crate::frame::{self, Dec, Enc, Frame, NetFact, kind, read_frame};
 use crate::fullpage::{FullPage, INTERNAL_WORLD};
+use crate::jobs::{JobReceiver, JobSender, jobs};
 use crate::link::Link;
 use crate::netloader::{NameRedirect, Stop, unless};
 use crate::pageop::capture::AGENT_WORLD;
@@ -50,7 +51,7 @@ struct Fetches {
 }
 
 /// Очередь команд потока страницы и сам поток.
-type PageThread = (Sender<Frame>, JoinHandle<()>);
+type PageThread = (JobSender<Frame>, JoinHandle<()>);
 
 /// Подписки документов на изменения cookies по номеру `COOKIE_WATCH`.
 type CookieWatches = Mutex<HashMap<u32, Arc<dyn Fn(CookieChange) + Send + Sync>>>;
@@ -258,7 +259,7 @@ impl Engine {
         if lock(&self.pages).contains_key(&page) {
             return Err(format!("page {page} is already open"));
         }
-        let (tx, rx) = channel::<Frame>();
+        let (tx, rx) = jobs::<Frame>();
         let loader = Arc::new(BrokerLoader(self.clone(), context, page));
         let cookies: Arc<dyn CookieStore> = Arc::new(BrokerCookies {
             link: self.link.clone(),
@@ -282,6 +283,7 @@ impl Engine {
                 if !watch {
                     fp.set_name_redirect(loader);
                 }
+                fp.set_bell(rx.bell());
                 let mut seen = fp.activity();
                 while let Some(f) = next_job(&mut fp, &rx, watch.then_some((&link, page, &mut seen))) {
                     // Паника посреди команды: брокер ждёт ответа без срока — ответ ошибкой.
@@ -314,7 +316,7 @@ impl Drop for CrashBell {
 
 /// Как `untra_mcp::next_job` (отрезки цикла событий, пока ждём задание); с наблюдением — после каждого отрезка и перед
 /// заданием: в журналах страницы новое — кадр `ACTIVITY` брокеру (события уходят по готовности, как у `untra cdp`).
-fn next_job(fp: &mut FullPage, rx: &std::sync::mpsc::Receiver<Frame>, mut watch: Option<(&Arc<Link>, u32, &mut u64)>) -> Option<Frame> {
+fn next_job(fp: &mut FullPage, rx: &JobReceiver<Frame>, mut watch: Option<(&Arc<Link>, u32, &mut u64)>) -> Option<Frame> {
     use std::sync::mpsc::RecvTimeoutError;
     loop {
         if let Some((link, page, seen)) = watch.as_mut() {
@@ -335,7 +337,7 @@ fn next_job(fp: &mut FullPage, rx: &std::sync::mpsc::Receiver<Frame>, mut watch:
         match job {
             Ok(f) => return Some(f),
             Err(RecvTimeoutError::Disconnected) => return None,
-            Err(RecvTimeoutError::Timeout) => fp.pump(PUMP_SLICE),
+            Err(RecvTimeoutError::Timeout) => fp.pump_between(PUMP_SLICE),
         }
     }
 }

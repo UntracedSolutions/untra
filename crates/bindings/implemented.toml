@@ -57,9 +57,10 @@ members = [
     "xmlEncoding", "xmlVersion", "xmlStandalone", "getAnimations", "timeline",
     "hasStorageAccess", "requestStorageAccess", "hasUnpartitionedCookieAccess",
 ]
-overloads = ["createElement", "createElementNS", "startViewTransition"]
+overloads = ["createElement", "createElementNS", "startViewTransition", "open"]
 pending = ["requestStorageAccess"]
-null_ret = ["webkitFullscreenElement", "webkitCurrentFullScreenElement"]
+# Blink `Document::open` с окном отдаёт исход `LocalDOMWindow::open` — бывает `nullptr`.
+null_ret = ["webkitFullscreenElement", "webkitCurrentFullScreenElement", "open"]
 
 # CSS Font Loading (`untra-dom` `font_face*.rs`, ADR 110): грани `@font-face` документа.
 [FontFaceSet]

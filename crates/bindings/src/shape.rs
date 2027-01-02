@@ -747,7 +747,7 @@ pub(crate) fn ensure_named(scope: &mut PinScope<'_, '_>, name: &str) {
 
 /// Поставщик шаблонов изолята (`glue::set_interface_provider`): шаблон интерфейса
 /// при первой обёртке его объекта и доводка цепочки в контексте обёртки.
-/// Неизвестное имя — паника (у ядра — `untra internal error`).
+/// Неизвестное имя — паника (для страницы — `Error`, у ядра).
 fn provide<'s>(scope: &mut PinScope<'s, '_>, name: &'static str) -> Fallible<()> {
     template(scope, name);
     ensure_named(scope, name);
@@ -2016,7 +2016,7 @@ fn rejecting<'s, T>(
         Err(Error::Thrown) => match tc.exception() {
             Some(e) if tc.can_continue() => Ok(Err(e)),
             None if !tc.has_terminated() => {
-                let e = Error::Error("untra internal error: Thrown without an exception".into());
+                let e = Error::internal("Thrown without an exception");
                 Ok(Err(conv::error_value(tc, e)))
             }
             _ => {
@@ -2086,7 +2086,7 @@ fn reaction<'s, F: glue::Callback>(
 
 /// Итератор из `data` реакции.
 fn data_iterator<'s>(args: &v8::FunctionCallbackArguments<'s>) -> Fallible<Local<'s, v8::Object>> {
-    Local::<v8::Object>::try_from(args.data()).map_err(|_| Error::Error("untra internal error: reaction data".into()))
+    Local::<v8::Object>::try_from(args.data()).map_err(|_| Error::internal("reaction data"))
 }
 
 /// Исполненный промис значения `v`.
@@ -2217,7 +2217,7 @@ fn on_return_steps<'s>(
     scope: &mut PinScope<'s, '_>,
     args: v8::FunctionCallbackArguments<'s>,
 ) -> Fallible<Option<Local<'s, v8::Value>>> {
-    let bad = || Error::Error("untra internal error: reaction data".into());
+    let bad = || Error::internal("reaction data");
     let a = Local::<v8::Array>::try_from(args.data()).map_err(|_| bad())?;
     let o = a.get_index(scope, 0).and_then(|v| Local::<v8::Object>::try_from(v).ok()).ok_or_else(bad)?;
     let value = a.get_index(scope, 1).ok_or_else(bad)?;
@@ -2248,7 +2248,7 @@ fn async_call<'s>(
     let imp = ASYNC.get().expect("итерация до install");
     match rejecting(scope, |s| imp(i)(s, target, source, ret))? {
         Ok(v) => Local::<v8::Promise>::try_from(v)
-            .map_err(|_| Error::Error("untra internal error: iteration step is not a promise".into())),
+            .map_err(|_| Error::internal("iteration step is not a promise")),
         Err(e) => {
             let r = v8::PromiseResolver::new(scope).ok_or(Error::Thrown)?;
             r.reject(scope, e);

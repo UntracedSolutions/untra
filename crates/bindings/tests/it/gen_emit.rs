@@ -183,7 +183,7 @@ fn polymorphic_result_wrong_type_is_type_error() {
     let (code, _) = emit::Gen::new(&m, &slice, &none, &none, &poly).expect("генератор").emit().expect("привязки");
     let at = code.find("P: object {} does not implement the interface").expect("ветка чужого типа");
     let tail = code[at..].split("\n}\n").next().expect("тело функции");
-    assert!(tail.contains("Err(untra_js::Error::Type("), "{tail}");
+    assert!(tail.contains("Err(untra_js::Error::internal("), "{tail}");
     assert!(!code.contains("panic!(\"P: объект"), "паника в исходе");
     // Перевод — одна невстраиваемая функция на интерфейс, члены её только зовут (с получателем).
     assert_eq!(code.matches("#[inline(never)]\nfn poly_to_js_p<'s, D: DomTypes>(").count(), 1, "общая функция");
@@ -236,6 +236,32 @@ fn union_enum_with_string_rejected() {
         let e = run(bad).expect_err(bad);
         assert_eq!(e, "X.go: нет поддержанной перегрузки", "{bad}");
     }
+}
+
+/// `null_ret` у операции из `overloads` (Blink `Document::open` с окном): `Option<T>` у каждой
+/// перегрузки; перегрузка с исходом не-интерфейса — ошибка генератора.
+#[test]
+fn null_ret_overloads() {
+    let run = |ops: &str| {
+        let src = format!("{GLOBAL} [Exposed=Window] interface L {{}}; [Exposed=Window] interface X {{ {ops} }};");
+        let defs = idl::parse(&src).map_err(|e| format!("idl: {e}"))?;
+        let (masks, ot) = (BTreeMap::new(), BTreeSet::new());
+        let cx = model::Ctx { features: &masks, used: Default::default(), origin_trials: &ot, snapshot: &BTreeSet::new() };
+        let m = model::build(&[("t.idl".to_string(), defs)], &cx)?;
+        let set: BTreeSet<String> = ["go".to_string()].into();
+        let slice = BTreeMap::from([("L".to_string(), BTreeSet::new()), ("X".to_string(), set.clone())]);
+        let list = BTreeMap::from([("X".to_string(), set)]);
+        let none = BTreeSet::new();
+        emit::Gen::new(&m, &slice, &none, &none, &none)?.overloads(&list)?.null_ret(&list)?.emit()
+    };
+    let (code, _) = run("X go(optional long a = 0); [RaisesException] L go(double x, double y);").expect("исходы — интерфейсы");
+    let code = code.split_whitespace().collect::<Vec<_>>().join(" ");
+    assert!(code.contains("a: i32) -> Option<untra_js::Gc<'s, D::X>>;"), "первая перегрузка");
+    assert!(code.contains("x: f64, y: f64) -> untra_js::Fallible<Option<untra_js::Gc<'s, D::L>>>;"), "вторая перегрузка");
+    assert_eq!(
+        run("X go(long a); long go(double x, double y);").unwrap_err(),
+        "X.go: null_ret — только исход необнуляемого интерфейса"
+    );
 }
 
 /// `overloads` с `Promise<T>`: исход — у всех перегрузок или ни у одной (WebIDL §2.5.3),

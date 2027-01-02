@@ -118,7 +118,7 @@ use untra_profile::Profile;
 use untra_profile::types::OsFamily;
 pub use url::Url;
 use untra_js::event_loop::{self, Rejection, RejectionKind, Uncaught, VirtualClock};
-pub use untra_js::event_loop::{IdleReason, RunLimits, RunOutcome};
+pub use untra_js::event_loop::{IdleReason, LoopWaker, RunLimits, RunOutcome};
 use untra_js::testing::HeapStats;
 pub use untra_js::InitOptions;
 /// Ворота признаков генератора привязок (ADR 023), для `untra features`.
@@ -1382,7 +1382,7 @@ impl Page {
     /// документа, начатым документом (Blink `FrameLoader::StartNavigation` →
     /// `NavigationRequest`): метод `POST` с телом и `Content-Type` отправки формы
     /// (`FormSubmission::Create`: `SetHttpBody`, `SetHTTPContentType`), иначе `GET`; инициатор —
-    /// происхождение документа `initiator_url` (по нему сеть ставит `Sec-Fetch-Site` и `Origin`
+    /// `initiator_origin` запроса (по нему сеть ставит `Sec-Fetch-Site` и `Origin`
     /// у `POST`); реферер — по политике умолчания `strict-origin-when-cross-origin` (полной политики
     /// инициатора в запросе нет — долг SPEC, навигация верхнего уровня), у `no_referrer` — без него. URL документа — итоговый после
     /// редиректов (фрагмент — как у [`Page::load_url`]).
@@ -1408,7 +1408,7 @@ impl Page {
             // Переход документа `file:` к `file:` помечен: загрузчик отдаёт локальный файл только такому.
             initiator: Some(match (nav.url.scheme(), nav.initiator_url.scheme()) {
                 ("file", "file") => "file://".into(),
-                _ => nav.initiator_url.origin().ascii_serialization(),
+                _ => nav.initiator_origin.clone(),
             }),
             credentials: CredentialsMode::Include,
             redirect: RedirectMode::Follow,
@@ -1724,6 +1724,21 @@ impl Page {
         out
     }
 
+    /// [`Page::run_until_idle`] с условием остановки: `stop` проверяется между задачами и после пробуждения
+    /// [`Page::waker`]; истинное — `None`.
+    pub fn run_until_idle_or(&mut self, limits: RunLimits, stop: &dyn Fn() -> bool) -> Option<RunOutcome> {
+        self.shot.taken = None;
+        self.frames.lifecycle().network_quiet(std::time::Instant::now());
+        let out = self.runtime.scope(|rs| event_loop::run_until_idle_or(rs, limits, stop));
+        self.refresh_watch();
+        out
+    }
+
+    /// Пробуждение цикла событий страницы для других потоков ([`event_loop::waker`]).
+    pub fn waker(&mut self) -> LoopWaker {
+        self.runtime.scope(event_loop::waker)
+    }
+
     /// Состояние и просимый кадр наблюдателю ([`Watch`]), если он есть. Зовёт хозяин потока, когда ни
     /// задания, ни готовой работы страницы нет; просьба кадра его не будит, поэтому пока зритель есть,
     /// хозяин возвращается сюда и без внешнего входа.
@@ -1783,6 +1798,12 @@ impl Page {
             (Some(w), Some(q)) => Some(w.min(q)),
             (w, q) => w.or(q),
         }
+    }
+
+    /// Через сколько страница займётся работой с известным сроком ([`event_loop::known_work`]): ноль — задачи готовы;
+    /// открытых сокетов и идущих загрузок не считает — этим отличается от [`Page::next_work`].
+    pub fn known_work(&mut self) -> Option<Duration> {
+        self.with_window_quiet(|cx, _| event_loop::known_work(cx))
     }
 
     /// Исполняет выражение или скрипт в мире страницы; результат — `String(value)`

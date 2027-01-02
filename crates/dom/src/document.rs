@@ -767,9 +767,29 @@ impl DocumentMethods<Dom> for Node {
         crate::shadow::adjusted_focus(cx, this).or_else(|| <Node as DocumentMethods<Dom>>::body(this, cx))
     }
 
-    /// `document.open()` (HTML «document open steps»; форма с окном — долг).
-    fn open<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, _type: String, _replace: String) -> Result<Gc<'s, Node>, Error> {
-        crate::parser::open(cx, this)
+    /// `document.open()` (HTML «document open steps»).
+    fn open<'s>(
+        this: Gc<'s, Self>,
+        cx: &mut Scope<'s, '_>,
+        _type: String,
+        _replace: String,
+    ) -> Fallible<Option<Gc<'s, Node>>> {
+        crate::parser::open(cx, this).map(Some)
+    }
+
+    /// `document.open(url, name, features)` (Blink `Document::open` с окном, `document.cc:4301`):
+    /// `window.open` окна документа; в атрибуте-обработчике имя `open` — тоже оно (область `document`).
+    fn open_2<'s>(
+        this: Gc<'s, Self>,
+        cx: &mut Scope<'s, '_>,
+        url: String,
+        name: String,
+        features: String,
+    ) -> Fallible<Option<Gc<'s, crate::Window>>> {
+        let Some(w) = window_of(cx, this) else {
+            return Err(dom_err("InvalidAccessError", "The document has no window associated."));
+        };
+        <crate::Window as untra_bindings::WindowMethods<Dom>>::open(w, cx, url, name, features)
     }
 
     /// `document.close()`.

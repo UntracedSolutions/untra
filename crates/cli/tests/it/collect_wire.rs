@@ -9,6 +9,9 @@ use crate::capture_wire::{Fields, PATHS, Site, http1, http2, unbase64};
 
 const PROFILE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../profile/examples/windows-x64-cft157-ref.json");
 
+/// Страница закончила все запросы (`capture_wire::RUN`).
+const READY: &str = "new Promise(ok => { const t = setInterval(() => { if (document.title === 'done') { clearInterval(t); ok('done'); } }, 10); })";
+
 fn pairs(list: &Value) -> Fields {
     let s = |v: &Value| v.as_str().unwrap().to_string();
     list.as_array().unwrap().iter().map(|h| (s(&h["name"]), s(&h["value"]))).collect()
@@ -30,9 +33,12 @@ fn files(site: Site) {
     let dir = tempfile::tempdir().unwrap();
     let mut c = Command::new(env!("CARGO_BIN_EXE_untra"));
     c.env("UNTRA_ALLOW_ARCH_MISMATCH", if option_env!("UNTRA_GATE_PLATFORM").is_some_and(|v| !v.is_empty()) { "1" } else { "0" }).env_remove("UNTRA_PROFILE");
-    c.args(["run", &site.url, "--profile", PROFILE, "--allow-private", "--idle-ms", "1500", "--net-log", "n", "--net-bodies", "--har", "h"]);
+    c.args(["run", &site.url, "--profile", PROFILE, "--allow-private", "--net-log", "n", "--net-bodies", "--har", "h"]);
+    // Окно цикла кончается раньше запросов страницы: их конца ждёт `--eval`, а не срок.
+    c.args(["--idle-ms", "1", "--eval", READY]);
     let out = c.args(site.args()).current_dir(dir.path()).stdin(Stdio::null()).output().unwrap();
     assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    assert_eq!(String::from_utf8_lossy(&out.stdout).trim_end(), "done");
     let log = std::fs::read_to_string(dir.path().join("n")).unwrap();
     let log: Vec<Value> = log.lines().map(|l| serde_json::from_str(l).unwrap()).filter(|v: &Value| v["type"] == "request").collect();
     let har: Value = serde_json::from_slice(&std::fs::read(dir.path().join("h")).unwrap()).unwrap();

@@ -433,6 +433,14 @@ fn mcp_goes_without_calls(engine: &str) {
         assert_eq!(eval(&mut m, "document.title"), "\"new\"", "{js}");
         assert!(ok(&mut m, "snapshot", json!({})).contains(&format!("NEW {request}")), "{js}");
     }
+    // Дальний таймер и загрузка без ответа перехода не задерживают.
+    for (js, request) in [("location.href = '/N?l'; 1", "GET /N?l"), ("setTimeout(() => { location.href = '/N?t' }, 0); 1", "GET /N?t")] {
+        ok(&mut m, "navigate", json!({"url": format!("{base}/busy")}));
+        log.lock().unwrap().clear();
+        assert_eq!(eval(&mut m, js), "1");
+        arrives(&log, request);
+        assert_eq!(eval(&mut m, "document.title"), "\"new\"", "{js}");
+    }
     // Страница ушла сама после `navigate`; список вкладок и `wait_for` видят новый документ.
     ok(&mut m, "navigate", json!({"url": format!("{base}/late")}));
     ok(&mut m, "tabs", json!({"action": "list"}));

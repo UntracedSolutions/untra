@@ -14,6 +14,7 @@
 #include "include/v8-context.h"
 #include "include/v8-internal.h"
 #include "include/v8-isolate.h"
+#include "include/v8-message.h"
 #include "include/v8-platform.h"
 #include "include/v8-primitive.h"
 #include "include/v8-template.h"
@@ -60,6 +61,11 @@ const v8::FunctionTemplate* untra_function_template_new_with_cache(
 void untra_object_template_mark_as_undetectable(
     const v8::ObjectTemplate* self) {
   ptr_to_local(self)->MarkAsUndetectable();
+}
+
+// Номер скрипта сообщения; скрипта у сообщения нет — `Message::kNoScriptIdInfo`.
+int untra_message_script_id(const v8::Message* self) {
+  return ptr_to_local(self)->GetScriptOrigin().ScriptId();
 }
 
 void untra_context_detach_global(const v8::Context* self) {

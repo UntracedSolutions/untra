@@ -205,6 +205,28 @@ fn exceptions_and_promises() {
     assert_eq!(p.errors().total, 0, "{:?}", p.errors().messages);
 }
 
+/// Место и стек синхронного броска; ожидания — съёмка Chrome 157 (`Runtime.evaluate` и
+/// `Runtime.callFunctionOn` при включённом `Runtime`).
+#[test]
+fn thrown_place_and_stack() {
+    let mut p = load("<!DOCTYPE html><body>");
+    let ctx = p.main_context();
+    let thrown = |r: Result<Remote, RemoteError>| {
+        let Err(RemoteError::Thrown(t)) = r else { panic!("исключение: {r:?}") };
+        let frames: Vec<_> = t.stack.iter().map(|f| (f.function_name.clone(), f.url.clone(), f.line, f.column)).collect();
+        assert!(t.stack.iter().all(|f| f.script_id != "0"), "{t:?}");
+        ((t.line, t.column), frames)
+    };
+    let source = "throw new TypeError(\"беда\")";
+    // Без `Runtime.enable` V8 стек сообщения не собирает.
+    assert_eq!(thrown(p.evaluate_remote(ctx, source, &grouped("g"))), ((0, 0), vec![]));
+    p.set_runtime("s", true);
+    assert_eq!(thrown(p.evaluate_remote(ctx, source, &grouped("g"))), ((0, 0), vec![(String::new(), String::new(), 0, 6)]));
+    // Функция с адресом, как у Puppeteer (перевод строки в конце): съёмка Chrome 157 eval-stack/itog.md, п. 3.
+    let f = "() => { throw new TypeError(\"беда\"); }\n//# sourceURL=pptr:evaluate;x.js\n";
+    assert_eq!(thrown(call(&mut p, ctx, None, f, &[])), ((0, 9), vec![(String::new(), "pptr:evaluate;x.js".into(), 0, 15)]));
+}
+
 #[test]
 fn groups_and_release() {
     let mut p = load("<!DOCTYPE html><body>");

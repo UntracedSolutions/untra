@@ -265,9 +265,16 @@ fn host_objects_by_index() {
         let v = object(s, "[bad]");
         let transfer = list(s, &["bad"]);
         let r = Serialized::serialize_transfer(cx(s), v.into(), &transfer);
-        assert!(matches!(&r, Err(Error::Error(m)) if m.contains("сбой проверки")), "{r:?}");
+        assert!(matches!(&r, Err(Error::Error(m)) if m == "Internal error."), "{r:?}");
         // Не переносимый платформенный объект без шагов сериализации — прежний текст.
         let v = object(s, "({ plain })");
         assert_eq!(clone_error(Serialized::serialize_transfer(cx(s), v.into(), &[])), "Plain object could not be cloned.");
     });
+}
+
+/// Текст паники проверки из [`host_objects_by_index`] — в stderr.
+#[test]
+fn check_panic_goes_to_stderr() {
+    let err = crate::el::child_stderr("transfer::host_objects_by_index");
+    assert!(err.contains("untra internal error: сбой проверки"), "{err}");
 }

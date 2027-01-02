@@ -615,7 +615,8 @@ fn await_rejection(engine: &str) {
     let r = got.iter().find(|v| v["id"] == 10).unwrap_or_else(|| panic!("{got:?}")).clone();
     let d = &r["result"]["exceptionDetails"];
     assert_eq!(d["text"], "Uncaught (in promise) TypeError: no", "{r}");
-    assert_eq!((&d["lineNumber"], &d["columnNumber"]), (&json!(1), &json!(7)), "{r}");
+    // Место — номер верхнего кадра + 1 (V8 `topLineNumber`); съёмка Chrome 157: chrome-t1.txt, on later-error.
+    assert_eq!((&d["lineNumber"], &d["columnNumber"]), (&json!(2), &json!(8)), "{r}");
     assert_eq!(d["stackTrace"]["callFrames"][0]["lineNumber"], 1, "{r}");
     assert_eq!(d["exception"]["className"], "TypeError", "{r}");
     post_await(&mut s, 14, &sid, "Promise.reject('plain')");
@@ -625,6 +626,152 @@ fn await_rejection(engine: &str) {
     assert_eq!(r["result"]["exceptionDetails"]["exception"]["value"], "plain", "{r}");
     got.extend(value(&mut s, 15, &sid, "0").0);
     assert!(of(&got, "Runtime.exceptionThrown").is_empty(), "{got:?}");
+}
+
+/// `result` отклонения — причина по `returnByValue` и `generatePreview` запроса, `exception` — по дескриптору и у объекта всегда с
+/// превью. Источник — V8 `injected-script.cc`, `ProtocolPromiseHandler::catchCallback` и `addExceptionToDetails`; съёмки Chrome нет.
+fn rejected_result_follows_the_options(engine: &str) {
+    let (_cdp, mut s, sid) = runtime_page(engine);
+    let (_, w) = call(&mut s, 10, &sid, "Runtime.evaluate", json!({"expression": "globalThis"}));
+    let window = w["result"]["result"]["objectId"].clone();
+    let ways = [
+        ("Runtime.evaluate", json!({"expression": "Promise.reject({a: 1})", "awaitPromise": true})),
+        ("Runtime.callFunctionOn", json!({"functionDeclaration": "async () => { throw {a: 1} }", "objectId": window, "awaitPromise": true})),
+    ];
+    let mut n = 10;
+    for (method, params) in ways {
+        for (by_value, generate) in [(false, false), (false, true), (true, false), (true, true)] {
+            n += 1;
+            let mut params = params.clone();
+            params["returnByValue"] = json!(by_value);
+            params["generatePreview"] = json!(generate);
+            let (_, r) = call(&mut s, n, &sid, method, params);
+            let (result, exception) = (&r["result"]["result"], &r["result"]["exceptionDetails"]["exception"]);
+            assert_eq!(exception["preview"]["properties"], json!([{"name": "a", "type": "number", "value": "1"}]), "{r}");
+            assert!(exception["objectId"].is_string() && exception.get("value").is_none(), "{r}");
+            if by_value {
+                assert_eq!(*result, json!({"type": "object", "value": {"a": 1}}), "{r}");
+            } else {
+                assert_eq!((result.get("preview").is_some(), &result["className"]), (generate, &json!("Object")), "{r}");
+                assert!(result["objectId"].is_string() && result["objectId"] != exception["objectId"], "{r}");
+            }
+        }
+    }
+}
+
+/// `Runtime.getProperties` прокси и объекта с прокси в прототипах, чьи ловушки бросают: ловушки не исполняются,
+/// `exceptionDetails` нет. Охранный: зелёный и до D2, правки не доказывает. Ожидания — съёмка Chrome 157: chrome-t1.txt, on properties*.
+fn properties_of_throwing_proxy(engine: &str) {
+    let (_cdp, mut s, sid) = runtime_page(engine);
+    let trap = "{ ownKeys() { throw new Error('ключи') }, getOwnPropertyDescriptor() { throw new Error('дескриптор') }, getPrototypeOf() { throw new Error('прототип') } }";
+    let mut properties = |n: i64, source: String, own: bool| {
+        let (_, o) = call(&mut s, n, &sid, "Runtime.evaluate", json!({"expression": source}));
+        let (_, r) = call(&mut s, n + 1, &sid, "Runtime.getProperties", json!({"objectId": o["result"]["result"]["objectId"], "ownProperties": own}));
+        assert!(r["result"].get("exceptionDetails").is_none(), "{r}");
+        r["result"]["result"].as_array().unwrap_or_else(|| panic!("{r}")).clone()
+    };
+    assert!(properties(10, format!("new Proxy({{}}, {trap})"), true).is_empty());
+    let chain = properties(12, format!("Object.create(new Proxy({{}}, {trap}), {{ own: {{ value: 1 }} }})"), false);
+    assert_eq!(chain.len(), 1, "{chain:?}");
+    assert_eq!((&chain[0]["name"], &chain[0]["value"]["description"], chain[0].get("wasThrown")), (&json!("own"), &json!("1"), None), "{chain:?}");
+}
+
+/// `exceptionDetails` броска и отклонения: место, `scriptId` и стек (V8 `InjectedScript::createExceptionDetails`,
+/// `ProtocolPromiseHandler::catchCallback`). Ожидания — съёмка Chrome 157: chrome-r1.txt.
+fn thrown_details(engine: &str) {
+    let (_cdp, mut s, sid) = runtime_page(engine);
+    let (_, w) = call(&mut s, 10, &sid, "Runtime.evaluate", json!({"expression": "globalThis"}));
+    let window = w["result"]["result"]["objectId"].clone();
+    let mut n = 11;
+    let mut details = |s: &mut TcpStream, method: &str, source: &str| {
+        n += 1;
+        let params = match method {
+            "Runtime.evaluate" => json!({"expression": source, "awaitPromise": true}),
+            _ => json!({"functionDeclaration": source, "objectId": window}),
+        };
+        let (_, r) = call(s, n, &sid, method, params);
+        let d = r["result"]["exceptionDetails"].clone();
+        let mut keys: Vec<&str> = d.as_object().unwrap_or_else(|| panic!("{source}: {r}")).keys().map(String::as_str).collect();
+        keys.sort_unstable();
+        let mut want = vec!["columnNumber", "exception", "exceptionId", "lineNumber", "text"];
+        want.extend(d.get("scriptId").map(|_| "scriptId"));
+        want.extend(d.get("stackTrace").map(|_| "stackTrace"));
+        want.sort_unstable();
+        assert_eq!(keys, want, "{source}: {r}");
+        d
+    };
+    let (eval, on) = ("Runtime.evaluate", "Runtime.callFunctionOn");
+    // Скрипт вызова; кадры — имя, строка, столбец.
+    for (method, source, line, column, frames) in [
+        (eval, "throw 42", 0, 0, json!([["", 0, 0]])),
+        (eval, "function thrower() {\n  throw 42;\n}\nthrower();", 1, 2, json!([["thrower", 1, 2], ["", 3, 0]])),
+        (eval, "let a = ;", 0, 8, json!([])),
+        (eval, "var e2 = new Error('стёрт'); e2.stack = 'нет'; throw e2", 0, 47, json!([["", 0, 9]])),
+        (on, "function f() { throw 42 }", 0, 16, json!([["f", 0, 16]])),
+        (on, "() => { let a = ; }", 0, 17, json!([])),
+        (eval, "Promise.reject(new RangeError('нет'))", 1, 16, json!([["", 0, 15]])),
+    ] {
+        let d = details(&mut s, method, source);
+        assert_eq!((&d["lineNumber"], &d["columnNumber"]), (&json!(line), &json!(column)), "{source}: {d}");
+        let list = d["stackTrace"]["callFrames"].as_array().cloned().unwrap_or_default();
+        let got: Vec<Value> = list.iter().map(|f| json!([f["functionName"], f["lineNumber"], f["columnNumber"]])).collect();
+        assert_eq!(json!(got), frames, "{source}: {d}");
+        assert!(d["scriptId"].as_str().is_some_and(|i| i.parse::<u32>().is_ok_and(|i| i > 1)), "{source}: {d}");
+        assert!(list.iter().all(|f| f["scriptId"] == d["scriptId"]), "{source}: {d}");
+    }
+    // Создана в одном скрипте, брошена в другом: место и `scriptId` — броска, стек — создания.
+    call(&mut s, 60, &sid, "Runtime.evaluate", json!({"expression": "function make() {\n  return new Error('там');\n}\nvar saved = make(); 0"}));
+    let d = details(&mut s, eval, "function rethrow() {\n\n    throw saved;\n}\nrethrow();");
+    assert_eq!((&d["lineNumber"], &d["columnNumber"]), (&json!(2), &json!(4)), "{d}");
+    let f = &d["stackTrace"]["callFrames"][0];
+    assert_eq!((&f["functionName"], &f["lineNumber"], &f["columnNumber"]), (&json!("make"), &json!(1), &json!(9)), "{d}");
+    assert_ne!(d["scriptId"], f["scriptId"], "{d}");
+    // Сообщение без скрипта: место −1, номер — пустого скрипта V8.
+    let d = details(&mut s, on, "Symbol.prototype.toString");
+    assert_eq!((&d["lineNumber"], &d["columnNumber"], &d["scriptId"]), (&json!(-1), &json!(-1), &json!("1")), "{d}");
+    assert!(d.get("stackTrace").is_none(), "{d}");
+    // Отклонение без кадров: `scriptId` нет.
+    for source in ["Promise.reject(42)", "(async () => { throw 42 })()", "Promise.resolve().then(Symbol.prototype.toString)"] {
+        let d = details(&mut s, eval, source);
+        assert_eq!((&d["lineNumber"], &d["columnNumber"]), (&json!(0), &json!(0)), "{source}: {d}");
+        assert!(d.get("scriptId").is_none() && d.get("stackTrace").is_none(), "{source}: {d}");
+    }
+}
+
+/// До `Runtime.enable` V8 стека сообщениям не собирает: у броска есть место и `scriptId`, у отклонения — ни того ни другого;
+/// `executionContextId` нет и тут. Съёмка Chrome 157 — строки `off` в chrome-r1.txt.
+fn thrown_details_before_enable(engine: &str) {
+    let cdp = start(engine);
+    let mut s = connect(&cdp);
+    let sid = open_page(&mut s);
+    let (_, w) = call(&mut s, 10, &sid, "Runtime.evaluate", json!({"expression": "globalThis"}));
+    let window = w["result"]["result"]["objectId"].clone();
+    let thrown = ["columnNumber", "exception", "exceptionId", "lineNumber", "scriptId", "text"];
+    let rejected = ["columnNumber", "exception", "exceptionId", "lineNumber", "text"];
+    let (eval, on) = ("Runtime.evaluate", "Runtime.callFunctionOn");
+    for (i, (method, source, line, column, want)) in [
+        (eval, "throw 42", 0, 0, &thrown[..]),
+        (eval, "function thrower() {\n  throw 42;\n}\nthrower();", 1, 2, &thrown[..]),
+        (eval, "let a = ;", 0, 8, &thrown[..]),
+        (on, "function f() { throw 42 }", 0, 16, &thrown[..]),
+        (on, "Symbol.prototype.toString", -1, -1, &thrown[..]),
+        (eval, "Promise.reject(new RangeError('нет'))", 0, 0, &rejected[..]),
+        (eval, "(async () => { throw new Error('в async') })()", 0, 0, &rejected[..]),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let params = match method {
+            "Runtime.evaluate" => json!({"expression": source, "awaitPromise": true}),
+            _ => json!({"functionDeclaration": source, "objectId": window}),
+        };
+        let (_, r) = call(&mut s, 20 + i as i64, &sid, method, params);
+        let d = &r["result"]["exceptionDetails"];
+        let mut keys: Vec<&str> = d.as_object().unwrap_or_else(|| panic!("{source}: {r}")).keys().map(String::as_str).collect();
+        keys.sort_unstable();
+        assert_eq!(keys, want, "{source}: {r}");
+        assert_eq!((&d["lineNumber"], &d["columnNumber"]), (&json!(line), &json!(column)), "{source}: {r}");
+    }
 }
 
 /// Навигация главного кадра отвечает на ожидание ошибкой Chrome (`devtools_session.cc`, `kTargetClosedMessage`), снятие
@@ -781,6 +928,10 @@ both_engines!(
     await_splits_events,
     page_connections_do_not_share,
     await_rejection,
+    rejected_result_follows_the_options,
+    thrown_details,
+    thrown_details_before_enable,
+    properties_of_throwing_proxy,
     await_ends_with_context,
     await_ends_with_session,
     page_runs_while_awaiting,

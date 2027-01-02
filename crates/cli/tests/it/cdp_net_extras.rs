@@ -385,8 +385,10 @@ fn site(page: &'static str) -> (u16, Seen) {
                         _ => ("text/plain", b"ok"),
                     };
                     let cors = if path.starts_with("/x") { "Access-Control-Allow-Origin: *\r\nAccess-Control-Allow-Headers: *\r\n" } else { "" };
-                    let _ = write!(s, "HTTP/1.1 200 OK\r\nContent-Type: {ty}\r\n{cors}Content-Length: {}\r\nCache-Control: no-store\r\n\r\n", body.len());
-                    let _ = s.write_all(body);
+                    // Одной записью: вторая ждала бы отложенного подтверждения первой (десятки мс на ответ).
+                    let mut answer = format!("HTTP/1.1 200 OK\r\nContent-Type: {ty}\r\n{cors}Content-Length: {}\r\nCache-Control: no-store\r\n\r\n", body.len()).into_bytes();
+                    answer.extend_from_slice(body);
+                    let _ = s.write_all(&answer);
                 }
             });
         }
@@ -966,6 +968,108 @@ const NAMES: &[(&str, &str, Sent, Sent, Sent)] = &[
     ("Range", "bytes=0-1", Got("bytes=0-1"), Got("bytes=0-1"), Got("bytes=0-1")),
     ("If-None-Match", "\"x\"", Got("\"x\""), Got("\"x\""), Got("\"x\"")),
 ];
+
+/// Работа страницы без близкого срока: скрипт, после которого она остаётся. `hold` — порт, который не отвечает.
+fn far_work(port: u16, hold: u16) -> [String; 4] {
+    [
+        "1".to_string(),
+        "setTimeout(() => {}, 1e6); 1".to_string(),
+        format!("fetch('http://127.0.0.1:{hold}/', {{mode: 'no-cors'}}).catch(() => {{}}); 1"),
+        format!("new Promise(r => {{ window.w = new WebSocket('ws://127.0.0.1:{port}/sock'); w.onopen = () => r(1); w.onerror = () => r('ERR'); }})"),
+    ]
+}
+
+/// Открытый сокет, идущая загрузка и дальний таймер ответа на команду не держат: быстрейшая из двадцати — без
+/// ожидания цикла страницы (50 мс).
+fn commands_do_not_wait(engine: &str) {
+    let (port, _) = site("<!DOCTYPE html><title>h</title><body></body>");
+    let silent = TcpListener::bind("127.0.0.1:0").unwrap();
+    let cdp = start(engine);
+    let mut s = connect(&cdp);
+    let sid = open(&mut s);
+    ok(&mut s, 10, &sid, "Page.enable", json!({}));
+    let mut slow = Vec::new();
+    let work = far_work(port, silent.local_addr().unwrap().port());
+    for (i, keeps) in work.iter().enumerate() {
+        let id = 100 * (i as i64 + 1);
+        navigate(&mut s, id, &sid, &format!("http://127.0.0.1:{port}/"));
+        assert_eq!(eval(&mut s, id + 1, &sid, keeps), json!(1), "{keeps}");
+        let fastest = (2..22)
+            .map(|n| {
+                let t = std::time::Instant::now();
+                eval(&mut s, id + n, &sid, "1");
+                t.elapsed()
+            })
+            .min()
+            .unwrap();
+        if fastest >= std::time::Duration::from_millis(40) {
+            slow.push((keeps, fastest));
+        }
+    }
+    assert!(slow.is_empty(), "{slow:?}");
+}
+
+const LEAVING_PAGE: &str = "<!DOCTYPE html><title>h</title><body style='margin:0'>\
+    <a id=a href='/N?a' style='display:block;width:200px;height:50px'>go</a><form id=g action=/N><input name=q value=1></form>";
+
+/// Переход, начатый командой, объявлен до её ответа и при работе без близкого срока.
+fn commands_report_their_navigation(engine: &str) {
+    let (port, _) = site(LEAVING_PAGE);
+    let silent = TcpListener::bind("127.0.0.1:0").unwrap();
+    let cdp = start(engine);
+    let mut s = connect(&cdp);
+    let sid = open(&mut s);
+    ok(&mut s, 10, &sid, "Page.enable", json!({}));
+    let ways = [
+        ("location.href = '/N?l'", "/N?l"),
+        ("document.getElementById('a').click()", "/N?a"),
+        ("document.getElementById('g').submit()", "/N?q=1"),
+        ("setTimeout(() => { location.href = '/N?t' }, 0)", "/N?t"),
+        ("", "/N?a"),
+    ];
+    let (mut id, mut wrong) = (100, Vec::new());
+    for keeps in far_work(port, silent.local_addr().unwrap().port()) {
+        for (js, want) in ways {
+            navigate(&mut s, id, &sid, &format!("http://127.0.0.1:{port}/"));
+            assert_eq!(eval(&mut s, id + 1, &sid, &keeps), json!(1), "{keeps}");
+            // Пустой скрипт — щелчок мышью по ссылке.
+            let evs = if js.is_empty() {
+                let mouse = |ty: &str| json!({"type": ty, "x": 10, "y": 10, "button": "left", "clickCount": 1});
+                ok(&mut s, id + 2, &sid, "Input.dispatchMouseEvent", mouse("mousePressed"));
+                ok(&mut s, id + 3, &sid, "Input.dispatchMouseEvent", mouse("mouseReleased"))
+            } else {
+                ok(&mut s, id + 2, &sid, "Runtime.evaluate", json!({"expression": js}))
+            };
+            let url = format!("http://127.0.0.1:{port}{want}");
+            if !evs.iter().any(|e| e["method"] == "Page.frameRequestedNavigation" && e["params"]["url"] == url) {
+                wrong.push(format!("{keeps} | {js} | {want}"));
+            }
+            assert_eq!(eval(&mut s, id + 4, &sid, "location.href"), json!(url), "{keeps} | {js}");
+            id += 10;
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+#[test]
+fn commands_report_their_navigation_thread() {
+    commands_report_their_navigation("thread");
+}
+
+#[test]
+fn commands_report_their_navigation_process() {
+    commands_report_their_navigation("process");
+}
+
+#[test]
+fn commands_do_not_wait_thread() {
+    commands_do_not_wait("thread");
+}
+
+#[test]
+fn commands_do_not_wait_process() {
+    commands_do_not_wait("process");
+}
 
 /// Таблица [`NAMES`] целиком: расхождения собираются по всем строкам.
 fn forbidden_headers(engine: &str) {

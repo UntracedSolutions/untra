@@ -726,9 +726,9 @@ fn provider_builds_template_on_first_wrap() {
         // Без поставщика: промах реестра — ошибка, не авария.
         assert_eq!(
             outcome(s, "wPlain()"),
-            "Error:untra internal error: интерфейс Plain не зарегистрирован"
+            "Error:Internal error."
         );
-        assert!(outcome(s, "pPlain()").starts_with("Error:untra internal error: обёртка Plain"));
+        assert_eq!(outcome(s, "pPlain()"), "Error:Internal error.");
         assert_eq!(asked("Plain"), 0);
 
         glue::set_interface_provider(s, provider);
@@ -752,17 +752,15 @@ fn provider_builds_template_on_first_wrap() {
         for _ in 0..2 {
             assert_eq!(
                 outcome(s, "wPanics()"),
-                "Error:untra internal error: поставщик упал"
+                "Error:Internal error."
             );
             assert_eq!(outcome(s, "wFails()"), "RangeError:нет шаблона");
             assert_eq!(
                 outcome(s, "wForgets()"),
-                "Error:untra internal error: поставщик не построил Forgets"
+                "Error:Internal error."
             );
             assert_eq!(outcome(s, "wPartial()"), "TypeError:недостроен");
-            assert!(
-                outcome(s, "pFails()").starts_with("Error:untra internal error: обёртка Fails")
-            );
+            assert_eq!(outcome(s, "pFails()"), "Error:Internal error.");
             let t = glue::interface_template(s, "Partial").expect("шаблон Partial снят");
             assert!(partial.is_none_or(|p| p == t), "второй шаблон Partial");
             partial = Some(t);
@@ -793,7 +791,7 @@ fn provider_builds_template_on_first_wrap() {
             let s = &mut v8::ContextScope::new(s, c);
             let gc = item(s, "Twice");
             match glue::try_to_js(s, gc) {
-                Err(Error::Error(m)) => assert!(m.contains("уже зарегистрирован"), "{m}"),
+                Err(Error::Error(m)) => assert_eq!(m, "Internal error."),
                 r => panic!("ожидалась ошибка регистрации: {r:?}"),
             }
         }
@@ -802,7 +800,7 @@ fn provider_builds_template_on_first_wrap() {
         // Поставщик сам оборачивает объект своего интерфейса: ошибка, не цикл.
         assert_eq!(
             outcome(s, "wSelf()"),
-            "Error:untra internal error: повторный вход поставщика: Self"
+            "Error:Internal error."
         );
         assert_eq!(asked("Self"), 1);
         assert!(glue::interface_template(s, "Self").is_none());
@@ -816,6 +814,24 @@ fn provider_builds_template_on_first_wrap() {
         assert_eq!(outcome(s, "wInner(); wOuter(); wPlain()"), "ok");
         assert_eq!((asked("Outer"), asked("Inner"), asked("Plain")), (1, 1, 1));
     });
+}
+
+/// Причины внутренних ошибок [`provider_builds_template_on_first_wrap`] — в stderr:
+/// каждая столько раз, сколько отказов с ней получила страница.
+#[test]
+fn provider_failure_reasons_go_to_stderr() {
+    let err = crate::el::child_stderr("glue::provider_builds_template_on_first_wrap");
+    for (reason, n) in [
+        ("интерфейс Plain не зарегистрирован", 2),
+        ("обёртка Plain", 1),
+        ("поставщик упал", 2),
+        ("поставщик не построил Forgets", 2),
+        ("обёртка Fails", 2),
+        ("интерфейс Twice уже зарегистрирован", 1),
+        ("повторный вход поставщика: Self", 3),
+    ] {
+        assert_eq!(err.matches(&format!("untra internal error: {reason}")).count(), n, "{reason}: {err}");
+    }
 }
 
 /// Новая обёртка `iface` через `to_js` уровня 3 в текущем контексте.

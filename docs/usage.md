@@ -916,8 +916,8 @@ Available only when the server is started with `--handoff`.
 | `media.codecs` | array | each: object, `can_play`, `type` | yes | canPlayType; MediaSource.isTypeSupported | yes |
 | `media.devices.audio_inputs` | integer | at least 0 | yes | navigator.mediaDevices.enumerateDevices | yes |
 | `media.devices.audio_outputs` | integer | at least 0 | yes | navigator.mediaDevices.enumerateDevices | yes |
-| `media.devices.list` | array, optional | each: object, `device_id`, `group_id`, `kind`, `label` | yes | navigator.mediaDevices.enumerateDevices; the ids are hashed | no: enumerateDevices does not read the list |
-| `media.devices.salt` | string, optional | not empty | indirectly | navigator.mediaDevices.enumerateDevices: deviceId, groupId | no: enumerateDevices does not read the salt |
+| `media.devices.list` | array, optional | each: object, `device_id`, `group_id`, `kind`, `label` | yes | navigator.mediaDevices.enumerateDevices; the ids are hashed | reads by code, not checked on a page |
+| `media.devices.salt` | string, optional | not empty | indirectly | navigator.mediaDevices.enumerateDevices: deviceId, groupId | reads by code, not checked on a page |
 | `media.devices.video_inputs` | integer | at least 0 | yes | navigator.mediaDevices.enumerateDevices | yes |
 | `media.drm.key_systems` | array | each: string, not empty | yes | navigator.requestMediaKeySystemAccess | no: requestMediaKeySystemAccess is missing |
 | `media.drm.widevine` | boolean |  | yes | navigator.requestMediaKeySystemAccess | no: requestMediaKeySystemAccess is missing |
@@ -1012,5 +1012,5 @@ Available only when the server is started with `--handoff`.
 | `timing.performance_now_isolated_resolution_us` | integer | at least 1 | indirectly | step of performance.now | no: the engine has its own constant |
 | `timing.performance_now_resolution_us` | integer | at least 1 | indirectly | step of performance.now | no: the engine has its own constant |
 
-A site can see 184 fields. `untra profile set` changes and the engine reads 124 of them, 109 checked on a page.
+A site can see 184 fields. `untra profile set` changes and the engine reads 126 of them, 109 checked on a page.
 `navigator.oscpu` is not configurable: Chrome has no such property.

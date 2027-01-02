@@ -368,6 +368,7 @@ impl ConvTestMethods<T> for Obj {
         format!("{e} {c} {big}")
     }
     fn order<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, a: i32, b: String, c: f64) -> String {
+        assert!(b != "panic", "паника операции");
         this.log.with(cx, |l| l.push_str("order;"));
         format!("{a} {b} {c}")
     }
@@ -1574,7 +1575,8 @@ impl AsyncValueIterMethods<T> for Obj {
         Ok(o)
     }
     /// Значения по порядку; `boom` — отклонение, `err` — ошибка реализации,
-    /// `wait` — исход `gate`, за концом — `undefined`.
+    /// `wait` — исход `gate`, `panic` — паника, `thrown` — `Error::Thrown` без
+    /// исключения V8, за концом — `undefined`.
     fn async_iter_next<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, source: JsValue<'s>) -> Fallible<untra_js::JsPromise<'s>> {
         let i = async_step(cx, source)?;
         this.log.with(cx, |l| l.push_str(&format!("next:{i};")));
@@ -1589,6 +1591,8 @@ impl AsyncValueIterMethods<T> for Obj {
                 settled(cx, e, false)
             }
             Some("err") => Err(Error::Type("err".into())),
+            Some("panic") => panic!("паника шага"),
+            Some("thrown") => Err(Error::Thrown),
             Some("wait") => {
                 let g = source.as_object().expect("объект").get(cx, "gate").map_err(|_| Error::Thrown)?;
                 settled(cx, g, true)
@@ -2309,10 +2313,35 @@ fn ce_reactions_panic() {
         ev(s, "globalThis.m = new CollMap(); 0");
         CE_LOG.with(|l| l.borrow_mut().clear());
         CE_REACT.set("globalThis.ran = (globalThis.ran || 0) + 1");
-        assert_eq!(out(s, "m.panic = 1"), "Error:untra internal error: паника тела");
+        assert_eq!(out(s, "m.panic = 1"), "Error:Internal error.");
         assert_eq!(out(s, "(m.a = 1, [m.a, ran].join())"), "1,1");
         CE_REACT.set("");
         assert_eq!(CE_LOG.with(|l| l.borrow().clone()), "[set![set]");
+    });
+}
+
+/// Внутренняя ошибка и паника нативного тела для страницы — `Error` с нейтральным текстом:
+/// ни имени движка, ни текста паники, ни путей в `message` и `stack`; страница работает дальше.
+#[test]
+fn panic_text_is_hidden() {
+    with_page(|s| {
+        ev(s, "globalThis.show = e => [Object.getPrototypeOf(e) === Error.prototype, e.message, \
+                 /untra|паника|panic|thrown|[.]rs/i.test(e.message + e.stack)].join('|'); \
+               globalThis.probe = f => { try { f(); return 'нет исключения'; } catch (e) { return show(e); } }; \
+               globalThis.t = new ConvTest(); globalThis.m = new CollMap(); globalThis.g = new GenPart('panic-get'); \
+               globalThis.names = {op: 'panic', ctor: 'panic-new'}; 0");
+        let want = "true|Internal error.|false";
+        for body in ["t.order(1, names.op, 2)", "g.label", "new GenPart(names.ctor)", "m[names.op] = 1"] {
+            assert_eq!(out(s, &format!("probe(() => {{ {body} }})")), want, "{body}");
+        }
+        // Шаг асинхронной итерации: сразу и в реакции на прошлый промис.
+        for values in ["['panic']", "['thrown']", "['a', 'panic']", "['a', 'thrown']"] {
+            let first = if values.starts_with("['a'") { "it.next();" } else { "" };
+            let got = settle(s, &format!("(() => {{ const it = new AsyncValueIter({values}).values(); {first} return it.next(); }})()"));
+            assert_eq!(got, "Error:Internal error.", "{values}");
+        }
+        check(s, &[("t.order(1, 'b', 2)", "1 b 2"), ("new GenPart('ok').label", "ok"), ("(m.a = 1, m.a)", "1")]);
+        assert_eq!(settle(s, "new AsyncValueIter(['a']).values().next().then(r => r.value)"), "ok:a");
     });
 }
 
@@ -2749,6 +2778,7 @@ fn generator_extras() {
 
 impl GenPartMethods<T> for Obj {
     fn constructor<'s>(cx: &mut Scope<'s, '_>, label: String) -> Fallible<Gc<'s, Self>> {
+        assert!(label != "panic-new", "паника конструктора");
         let p = coll(cx, "GenPart", vec![label], Vec::new());
         // Окно объекта — окно текущего контекста (как документ узла).
         let home = untra_js::current_global(cx).and_then(|w| w.downcast::<Obj>());
@@ -2756,7 +2786,9 @@ impl GenPartMethods<T> for Obj {
         Ok(p)
     }
     fn label<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>) -> String {
-        gen_field(this, cx, 0)
+        let label = gen_field(this, cx, 0);
+        assert!(label != "panic-get", "паника геттера");
+        label
     }
 }
 
@@ -3726,8 +3758,8 @@ fn interface_sequence_result() {
     });
 }
 
-/// Объект не того типа Rust в `Vec<AnyGc>` исхода — ошибка реализации: `TypeError`
-/// (в отладочной сборке сначала `debug_assert`, паника на границе колбэка — `Error`).
+/// Объект не того типа Rust в `Vec<AnyGc>` исхода — ошибка реализации: странице
+/// нейтральный `Error` без имени типа (в отладочной сборке — через `debug_assert`).
 #[derive(Trace)]
 struct Alien {
     wrapper: WrapperSlot,
@@ -3746,9 +3778,7 @@ impl Wrappable for Alien {
 fn alien_element() {
     with_page(|s| {
         ev(s, "globalThis.q = new SeqIface(); 0");
-        let msg = out(s, "q.split('a,!alien')");
-        let want = if cfg!(debug_assertions) { "Error:untra internal error: GenPart: object " } else { "TypeError:GenPart: object " };
-        assert!(msg.starts_with(want) && msg.ends_with(" does not implement the interface"), "{msg}");
+        assert_eq!(out(s, "q.split('a,!alien')"), "Error:Internal error.");
         // Ошибка не ломает следующий вызов.
         check(s, &[("q.split('b')[0].label", "b")]);
     });
@@ -3988,7 +4018,7 @@ fn static_and_regular_same_name() {
 /// `any` как объект платформы интерфейса (`downcast_interface`, ADR 027): тип Rust
 /// и интерфейс с наследованием IDL; обычный объект с прототипом интерфейса,
 /// прокси, примитив, объект другого интерфейса того же типа Rust — нет;
-/// неизвестное имя интерфейса — паника (исключение для страницы).
+/// неизвестное имя интерфейса — паника (странице — внутренняя ошибка).
 #[test]
 fn any_as_platform_object() {
     with_page(|s| {
@@ -4016,8 +4046,20 @@ fn any_as_platform_object() {
                 ),
             ],
         );
-        assert!(out(s, "o.isA(p, 'NoSuchInterface')").contains("downcast_interface"));
+        assert_eq!(out(s, "o.isA(p, 'NoSuchInterface')"), "Error:Internal error.");
     });
+}
+
+/// Причина отказа на неизвестное имя в [`any_as_platform_object`] — в stderr.
+#[test]
+fn unknown_interface_name_goes_to_stderr() {
+    let out = std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", "any_as_platform_object", "--nocapture"])
+        .output()
+        .unwrap();
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(out.status.success(), "{err}");
+    assert!(err.contains("untra internal error: downcast_interface: нет интерфейса IDL \"NoSuchInterface\""), "{err}");
 }
 
 /// `object` вне аргумента: элемент последовательности (аргумента и члена словаря,

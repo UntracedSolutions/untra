@@ -22,7 +22,7 @@ use std::rc::Rc;
 
 use v8::{Local, PinScope, cppgc};
 
-use crate::callback::panic_error;
+use crate::callback::{INTERNAL_MESSAGE, log_internal, panic_error};
 use crate::event_loop::{InJs, Remote, TaskSource, checkpoint, is_detached, post_task, remote, report_exception};
 use crate::gc::{Gc, GcBox, MemberVec, Root, Trace, TracedPromise, TracedRef, Visitor, erase};
 use crate::import_map::{ImportMap, Specifier};
@@ -668,8 +668,8 @@ fn synthetic_steps<'s>(context: Local<'s, v8::Context>, module: Local<'s, v8::Mo
         rec.value.get(cx).map(|v| v.0)
     }));
     roots::truncate(mark);
-    let Some(value) = r.ok().flatten() else {
-        let e = error(s, Kind::Type, "untra internal error: synthetic module not in the module map");
+    let Some(value) = found(r, "synthetic module not in the module map") else {
+        let e = error(s, Kind::Type, INTERNAL_MESSAGE);
         s.throw_exception(e);
         return None;
     };
@@ -1065,12 +1065,24 @@ fn resolve_callback<'s>(
         map.record(cx, &key)?.module(cx.pin())
     }));
     roots::truncate(mark);
-    let r = r.ok().flatten();
+    let r = found(r, "module not in the module map");
     if r.is_none() {
-        let e = error(s, Kind::Type, "untra internal error: module not in the module map");
+        let e = error(s, Kind::Type, INTERNAL_MESSAGE);
         s.throw_exception(e);
     }
     r
+}
+
+/// Итог поиска на границе с V8; причина неудачи (паника или `missing`) — в stderr.
+fn found<T>(r: std::thread::Result<Option<T>>, missing: &str) -> Option<T> {
+    match r {
+        Ok(Some(v)) => return Some(v),
+        Ok(None) => log_internal(format_args!("{missing}")),
+        Err(p) => {
+            panic_error(&*p);
+        }
+    }
+    None
 }
 
 /// `HostInitializeImportMetaObject` (Blink `HostGetImportMetaProperties`):
@@ -1078,7 +1090,7 @@ fn resolve_callback<'s>(
 extern "C" fn import_meta(context: Local<v8::Context>, module: Local<v8::Module>, meta: Local<v8::Object>) {
     v8::callback_scope!(unsafe s, context);
     let mark = roots::height();
-    let _ = catch_unwind(AssertUnwindSafe(|| {
+    let r = catch_unwind(AssertUnwindSafe(|| {
         let cx = Scope::from_pin(s);
         let Some(map) = map_of(cx, context, false) else { return };
         let Some(rec) = map.by_module(cx, module) else { return };
@@ -1095,6 +1107,9 @@ extern "C" fn import_meta(context: Local<v8::Context>, module: Local<v8::Module>
         }
     }));
     roots::truncate(mark);
+    if let Err(p) = r {
+        panic_error(&*p);
+    }
 }
 
 /// `import.meta.resolve(specifier)` (Blink `ModuleImportMeta::Resolve`).
@@ -1197,7 +1212,8 @@ fn dynamic_import<'s>(
     let Some(promise) = JsPromise::new(cx) else {
         roots::truncate(mark);
         let s = cx.pin();
-        let e = error(s, Kind::Plain, "untra internal error: import() promise");
+        log_internal(format_args!("import() promise"));
+        let e = error(s, Kind::Plain, INTERNAL_MESSAGE);
         s.throw_exception(e);
         return None;
     };
@@ -1330,11 +1346,11 @@ fn import_rejected<'s>(cx: &mut Scope<'s, '_>, a: &Args<'s>) -> Fallible<JsValue
 }
 
 fn settle<'s>(cx: &mut Scope<'s, '_>, a: &Args<'s>, ok: bool) -> Fallible<JsValue<'s>> {
-    let data = a.data().as_object().ok_or_else(|| Error::Error("untra internal error: import data".into()))?;
+    let data = a.data().as_object().ok_or_else(|| Error::internal("import data"))?;
     let get = |cx: &mut Scope<'s, '_>, k: &str| data.get(cx, k).map_err(|e| Error::value(cx, e));
     let promise = get(cx, "0")?
         .as_own_promise(cx)
-        .ok_or_else(|| Error::Error("untra internal error: import promise".into()))?;
+        .ok_or_else(|| Error::internal("import promise"))?;
     let r = if ok {
         let ns = get(cx, "1")?;
         promise.resolve(cx, ns)

@@ -20,6 +20,7 @@ use untra_profile::Profile;
 use untra_profile::agent::AgentOverride;
 
 use crate::IDLE_TASKS;
+use crate::jobs::Bell;
 use crate::show::Sight;
 use crate::netloader::{NameRedirect, NetLoader, TabLoader};
 use crate::pageop::{BindingRec, Bytes, ConsoleBatch, DownloadRec, FileChooser, LaterEvaluation, LaterTo, Life, LogRec, SettledRec, ThrownRec, Turn};
@@ -34,6 +35,10 @@ const READY_STEPS: u32 = 3;
 /// Кругов [`FullPage::run_ready`]: стоявшее в очереди; таймеры, срок которых уже был (в очередь они встают на первом шаге
 /// первого круга); задача, чьё место занял кадр: голодающий идёт раньше очереди.
 const READY_ROUNDS: u32 = 3;
+/// Навигация из готовых задач ([`FullPage::take_navigation`]): таймер не дальше `READY_SLICE` — готовая задача, дольше
+/// `READY_WAIT` их ряд не исполняется.
+const READY_SLICE: Duration = Duration::from_millis(2);
+const READY_WAIT: Duration = Duration::from_millis(50);
 /// Изолированный мир собственных скриптов инструмента (`Page.getLayoutMetrics`).
 pub(crate) const INTERNAL_WORLD: &str = "untra-internal";
 /// Срок навигации: как `--timeout-ms` по умолчанию у `untra run`.
@@ -91,6 +96,8 @@ pub struct FullPage {
     page: Option<Page>,
     /// Окно `--show`, которому страница показывает себя.
     sight: Option<Sight>,
+    /// Звонок очереди заданий потока страницы ([`FullPage::pump_between`]).
+    bell: Option<Arc<Bell>>,
     /// Сессия ввода страницы (ADR 016): персона и шум — из зерна профиля; со страницей сменяется. С ней — конец
     /// последнего действия: время до следующего часы сессии узнают отсюда (`Actor::elapse`).
     actor: Option<(untra_input::Actor, Instant)>,
@@ -608,6 +615,37 @@ impl FullPage {
         self.sight = sight;
     }
 
+    /// Очередь заданий потока этой страницы.
+    pub(crate) fn set_bell(&mut self, bell: Arc<Bell>) {
+        self.bell = Some(bell);
+    }
+
+    /// Отрезок цикла событий между заданиями: как `pump`, но пришедшее задание прерывает ожидание
+    /// доставок. Сон до срока таймера или кадра оно не прерывает: ждать до конца отрезка.
+    pub(crate) fn pump_between(&mut self, wait: Duration) {
+        let bell = self.bell.clone();
+        self.pump_slice(wait, bell.as_deref());
+    }
+
+    fn pump_slice(&mut self, wait: Duration, bell: Option<&Bell>) {
+        let early = self.sight.as_ref().is_some_and(Sight::wake);
+        if let Some(page) = self.page.as_mut() {
+            // Разбудило окно, а не работа страницы: без окна этого отрезка не было бы.
+            if early && page.next_work().is_none_or(|due| !due.is_zero()) {
+                page.serve_watch();
+                if let Some(s) = &self.sight {
+                    s.looked();
+                }
+                return;
+            }
+            let limits = RunLimits { max_tasks: IDLE_TASKS, max_time: wait };
+            match bell {
+                Some(bell) => _ = bell.during(page.waker(), |stop| page.run_until_idle_or(limits, stop)),
+                None => _ = page.run_until_idle(limits),
+            }
+        }
+    }
+
     /// Навигации этой вкладки, отвергнутые из-за имени в сертификате, повторяются на соседнем имени `www`. Без этого —
     /// ошибка (`untra cdp`: вторую навигацию ведёт `CdpBackend` со своими событиями).
     pub(crate) fn set_name_redirect(&mut self, names: Arc<dyn NameRedirect>) {
@@ -628,6 +666,7 @@ impl FullPage {
         FullPage {
             page: None,
             sight: None,
+            bell: None,
             actor: None,
             loader: Arc::new(crate::cdpws::TapLoader::new(loader, tap.clone())),
             names: None,
@@ -1027,9 +1066,11 @@ impl FullPage {
     /// Запрос навигации верхнего окна, начатый страницей (`Page::take_requested_navigation`).
     pub fn take_navigation(&mut self) -> Option<untra_page::RequestedNavigation> {
         let page = self.page.as_mut()?;
-        if !page.has_requested_navigation() {
-            // Отправка формы и `location` из таймера нулевой задержки планируются задачей: даём исполниться готовым задачам.
-            page.run_until_idle(RunLimits { max_tasks: IDLE_TASKS, max_time: Duration::from_millis(50) });
+        // Отправка формы и `location` из таймера нулевой задержки планируются задачей: даём исполниться готовым задачам.
+        // Открытый сокет, идущую загрузку и дальний таймер не ждём: их навигацию исполнит цикл страницы.
+        let end = Instant::now() + READY_WAIT;
+        while !page.has_requested_navigation() && Instant::now() < end && page.known_work().is_some_and(|due| due <= READY_SLICE) {
+            page.run_until_idle(RunLimits { max_tasks: IDLE_TASKS, max_time: READY_SLICE });
         }
         page.take_requested_navigation()
     }
@@ -1056,6 +1097,7 @@ impl FullPage {
                     name: d.suggested_name,
                     frame: d.frame.get(),
                     initiator_url: d.initiator_url,
+                    initiator_origin: d.initiator_origin,
                     referrer: d.referrer,
                     user_activation: d.user_activation,
                     blob,
@@ -2083,21 +2125,7 @@ impl PageBackend for FullPage {
 
     fn pump(&mut self, wait: Duration) {
         // Между опросами `wait_for`: цикл событий страницы идёт не дольше `wait`.
-        let early = self.sight.as_ref().is_some_and(Sight::wake);
-        if let Some(page) = self.page.as_mut() {
-            // Разбудило окно, а не работа страницы: без окна этого отрезка не было бы.
-            if early && page.next_work().is_none_or(|due| !due.is_zero()) {
-                page.serve_watch();
-                if let Some(s) = &self.sight {
-                    s.looked();
-                }
-                return;
-            }
-            page.run_until_idle(RunLimits {
-                max_tasks: IDLE_TASKS,
-                max_time: wait,
-            });
-        }
+        self.pump_slice(wait, None);
     }
 
     fn follow_page(&mut self) {

@@ -36,6 +36,7 @@ mod handoff;
 mod har;
 mod help;
 mod identity;
+mod jobs;
 #[cfg(unix)]
 mod link;
 mod mcp;
@@ -426,8 +427,12 @@ fn follow_navigations(
     let mut changed = false;
     while page.has_requested_navigation() {
         let Some(nav) = page.take_requested_navigation() else { break };
+        if nav.is_blocked_popup() {
+            eprintln!("untra: popup {} blocked: no user activation", untra_url::without_userinfo(nav.url.as_str()));
+            continue;
+        }
         if window.end.is_some_and(|end| end <= Instant::now()) {
-            eprintln!("untra: navigation to {} not performed: total limit of {} ms exhausted", nav.url, window.ms);
+            eprintln!("untra: navigation to {} not performed: total limit of {} ms exhausted", untra_url::without_userinfo(nav.url.as_str()), window.ms);
             break;
         }
         note_navigation(opts, &nav.url);

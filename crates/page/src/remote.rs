@@ -5,7 +5,7 @@
 
 use crate::frames::Frames;
 use crate::worlds::ContextId;
-use crate::console::created_stack;
+use crate::console::{created_stack, message_stack};
 use crate::{CallFrame, EVAL_LIMITS, Page, interrupted, json};
 use std::collections::BTreeMap;
 use untra_js_core::glue::{self, GlobalRef};
@@ -41,7 +41,7 @@ pub struct RemoteObject {
     pub class_name: Option<String>,
     /// `None` — описание V8 без отладочного API недоступно (SPEC, долги).
     pub description: Option<String>,
-    /// Превью (`generatePreview`) — у объектов, не у функций и символов.
+    /// Превью (`generatePreview`; у брошенного объекта — всегда) — у объектов, не у функций и символов.
     pub preview: Option<Box<crate::ObjectPreview>>,
 }
 
@@ -70,13 +70,20 @@ pub struct RemoteOptions {
 pub struct Thrown {
     /// `Uncaught` или `Uncaught (in promise)…`.
     pub text: String,
-    /// Место (с 0); у отклонения — верхний кадр стека ошибки, без стека — 0.
-    pub line: u32,
-    pub column: u32,
-    /// Стек отклонения с нативной ошибкой, иначе пуст.
+    /// Место сообщения V8 (с 0; −1 — у сообщения нет скрипта). У отклонения — верхний кадр стека ошибки, как
+    /// шлёт V8 (`V8StackTraceImpl::topLineNumber`): с 1; без стека — 0.
+    pub line: i32,
+    pub column: i32,
+    /// Номер скрипта сообщения V8 десятичный, как [`CallFrame::script_id`]; у отклонения — верхнего кадра. `None` — нет сообщения (кадра): поле `scriptId` не шлётся.
+    pub script_id: Option<String>,
+    /// Стек сообщения V8: у нативной ошибки — места создания, у прочего значения — броска. Пуст, пока
+    /// ни у одной сессии нет `Runtime.enable`, без кадров JS (ошибка разбора) и у отклонения не-ошибкой.
     pub stack: Vec<CallFrame>,
     /// Брошенное значение по дескриптору (в группе вызова).
     pub exception: Remote,
+    /// Причина отклонения по опциям вызова — `result` ответа CDP (V8 `ProtocolPromiseHandler::catchCallback`). `None` — в
+    /// `result` идёт `exception`.
+    pub result: Option<Remote>,
 }
 
 /// Отказ: исключение страницы или ошибка протокола (текст — как у V8).
@@ -176,7 +183,7 @@ const CONTEXT_DESTROYED: &str = "Execution context was destroyed.";
 /// Первый шаг: исход скрипта или вызова.
 enum Step<'s> {
     Value(Local<'s, v8::Value>),
-    Thrown(Local<'s, v8::Value>, u32, u32),
+    Thrown(Local<'s, v8::Value>, Place),
     Failed(String),
 }
 
@@ -186,19 +193,43 @@ enum Started {
     Pending(GlobalRef<v8::Promise>),
 }
 
-/// Исход под `TryCatch` `$tc`: значение `$r`, исключение с местом (строка и столбец с 0) или
-/// прерывание.
+/// Место исключения по сообщению V8 (`InjectedScript::createExceptionDetails`): строка и столбец с 0,
+/// скрипт, стек; без сообщения — пустое.
+#[derive(Default)]
+struct Place {
+    line: i32,
+    column: i32,
+    script_id: Option<String>,
+    stack: Vec<CallFrame>,
+}
+
+impl Place {
+    fn of<'s>(scope: &mut v8::PinScope<'s, '_>, message: Option<Local<'s, v8::Message>>) -> Place {
+        let Some(m) = message else { return Place::default() };
+        Place {
+            line: m.get_line_number(scope).map_or(0, |n| i32::try_from(n).unwrap_or(i32::MAX) - 1),
+            // Крейт `v8` приводит `int` к `usize`: −1 (нет места) — обратно.
+            column: i32::try_from(m.get_start_column().cast_signed()).unwrap_or(i32::MAX),
+            script_id: Some(glue::message_script_id(scope, m).to_string()),
+            stack: message_stack(scope, m),
+        }
+    }
+
+    fn thrown(self, exception: Remote) -> Thrown {
+        let Place { line, column, script_id, stack } = self;
+        Thrown { text: "Uncaught".into(), line, column, script_id, stack, exception, result: None }
+    }
+}
+
+/// Исход под `TryCatch` `$tc`: значение `$r`, исключение с его [`Place`] или прерывание.
 macro_rules! caught {
     ($tc:ident, $r:expr) => {{
         let r = $r;
         match (r, $tc.exception()) {
             (Some(v), _) => Step::Value(v),
             (None, Some(e)) => {
-                let (line, column) = $tc.message().map_or((0, 0), |m| {
-                    let line = m.get_line_number($tc).unwrap_or(1).saturating_sub(1);
-                    (u32::try_from(line).unwrap_or(u32::MAX), u32::try_from(m.get_start_column()).unwrap_or(u32::MAX))
-                });
-                Step::Thrown(e, line, column)
+                let message = $tc.message();
+                Step::Thrown(e, Place::of($tc, message))
             }
             (None, None) => Step::Failed("execution terminated".into()),
         }
@@ -574,13 +605,25 @@ fn wrap_result<'s>(
     }
 }
 
+/// `exceptionDetails.exception` (V8 `InjectedScript::addExceptionToDetails`): по дескриптору, превью — у всего, кроме
+/// нативной ошибки; `returnByValue` и `generatePreview` не при чём.
+fn wrap_exception<'s>(
+    scope: &mut v8::PinScope<'s, '_>,
+    frames: &Frames,
+    ctx: ContextId,
+    opts: &RemoteOptions,
+    e: Local<'s, v8::Value>,
+) -> Result<Remote, String> {
+    wrap_result(scope, frames, ctx, opts, !e.is_native_error(), e, false)
+}
+
 /// Первый шаг → готовый результат или промис для ожидания (V8 `ProtocolPromiseHandler`:
 /// объект — через новый промис, разрешённый им, — так ждутся и thenable).
 fn start<'s>(scope: &mut v8::PinScope<'s, '_>, frames: &Frames, ctx: ContextId, opts: &RemoteOptions, preview: bool, step: Step<'s>) -> Started {
     match step {
         Step::Failed(e) => Started::Done(Err(RemoteError::Failed(e))),
-        Step::Thrown(e, line, column) => Started::Done(match wrap_result(scope, frames, ctx, opts, preview, e, false) {
-            Ok(exception) => Err(RemoteError::Thrown(Box::new(Thrown { text: "Uncaught".into(), line, column, stack: Vec::new(), exception }))),
+        Step::Thrown(e, place) => Started::Done(match wrap_exception(scope, frames, ctx, opts, e) {
+            Ok(exception) => Err(RemoteError::Thrown(Box::new(place.thrown(exception)))),
             Err(f) => Err(RemoteError::Failed(f)),
         }),
         Step::Value(v) if opts.await_promise && v.is_object() => {
@@ -597,7 +640,8 @@ fn start<'s>(scope: &mut v8::PinScope<'s, '_>, frames: &Frames, ctx: ContextId, 
     }
 }
 
-/// Исход отклонённого промиса (V8 `ProtocolPromiseHandler::catchCallback`): у нативной ошибки — её строка и стек.
+/// Исход отклонённого промиса (V8 `ProtocolPromiseHandler::catchCallback`): причина — дважды, в `result` по опциям вызова
+/// (не вышло — отказ команды) и в `exception`; у нативной ошибки — её строка и стек.
 fn rejected<'s>(
     scope: &mut v8::PinScope<'s, '_>,
     frames: &Frames,
@@ -606,7 +650,7 @@ fn rejected<'s>(
     preview: bool,
     reason: Local<'s, v8::Value>,
 ) -> Result<Remote, RemoteError> {
-    let exception = wrap_result(scope, frames, ctx, opts, preview, reason, false).map_err(RemoteError::Failed)?;
+    let result = wrap_result(scope, frames, ctx, opts, preview, reason, opts.return_by_value).map_err(RemoteError::Failed)?;
     let mut text = String::from("Uncaught (in promise)");
     let mut stack = Vec::new();
     if reason.is_native_error() {
@@ -616,8 +660,11 @@ fn rejected<'s>(
         }
         stack = created_stack(scope, reason);
     }
-    let (line, column) = stack.first().map_or((0, 0), |f| (f.line, f.column));
-    Err(RemoteError::Thrown(Box::new(Thrown { text, line, column, stack, exception })))
+    let from_one = |n: u32| i32::try_from(n).unwrap_or(i32::MAX).saturating_add(1);
+    let (line, column) = stack.first().map_or((0, 0), |f| (from_one(f.line), from_one(f.column)));
+    let script_id = stack.first().map(|f| f.script_id.clone());
+    let exception = wrap_exception(scope, frames, ctx, opts, reason).map_err(RemoteError::Failed)?;
+    Err(RemoteError::Thrown(Box::new(Thrown { text, line, column, script_id, stack, exception, result: Some(result) })))
 }
 
 /// Подписывает ожидание `later` на промис значения `v` (V8 `ProtocolPromiseHandler::add`): реакции — прямо на промисе
@@ -687,8 +734,9 @@ impl Page {
         self.evaluate_remote_preview(ctx, source, opts, false)
     }
 
-    /// [`Page::evaluate_remote`] с `generatePreview`: `preview` — у объекта-итога и брошенного
-    /// объекта [`RemoteObject::preview`] (V8 `WrapMode::kPreview`; при `return_by_value` — нет).
+    /// [`Page::evaluate_remote`] с `generatePreview`: `preview` — у объекта-итога и [`Thrown::result`]
+    /// есть [`RemoteObject::preview`] (V8 `WrapMode::kPreview`; при `return_by_value` — нет). У [`Thrown::exception`]-объекта
+    /// превью есть и без него, у ошибки — нет и с ним.
     pub fn evaluate_remote_preview(&mut self, ctx: ContextId, source: &str, opts: &RemoteOptions, preview: bool) -> Result<Remote, RemoteError> {
         let frames = self.frames.clone();
         self.remote_core(ctx, opts, preview, |scope| {
@@ -807,7 +855,7 @@ impl Page {
             Err(e) => Some(Err(RemoteError::Failed(e))),
             Ok((done, false)) => done,
             Ok((done, true)) => {
-                if let Some(h) = done.as_ref().and_then(handle_of) {
+                for h in done.iter().flat_map(handles_of) {
                     self.release(h);
                 }
                 // Прерванный шаг: ожидание могло завершиться до прерывания — тогда исход уже в журнале.
@@ -892,10 +940,10 @@ impl Page {
                 Started::Pending(p) => p,
             },
             (out, true) => {
-                if let Started::Done(r) = &out
-                    && let Some(h) = handle_of(r)
-                {
-                    self.release(h);
+                if let Started::Done(r) = &out {
+                    for h in handles_of(r) {
+                        self.release(h);
+                    }
                 }
                 return Err(fail(interrupted("evaluate", timeout)));
             }
@@ -919,7 +967,7 @@ impl Page {
             match settled {
                 Ok((out, false)) => out,
                 Ok((out, true)) => {
-                    if let Some(h) = out.as_ref().and_then(handle_of) {
+                    for h in out.iter().flat_map(handles_of) {
                         p.release(h);
                     }
                     Some(Err(fail(interrupted("evaluate", timeout))))
@@ -931,18 +979,20 @@ impl Page {
     }
 }
 
-/// Дескриптор, который несёт итог (объект или брошенный объект): итог, отброшенный прерыванием
-/// сторожа, снимает его — без утечки.
-fn handle_of(r: &Result<Remote, RemoteError>) -> Option<RemoteId> {
-    let r = match r {
-        Ok(r) => r,
-        Err(RemoteError::Thrown(t)) => &t.exception,
-        Err(RemoteError::Failed(_)) => return None,
+/// Дескрипторы, которые несёт итог (объект; брошенный объект и причина отклонения): итог, отброшенный прерыванием
+/// сторожа, снимает их — без утечки.
+fn handles_of(r: &Result<Remote, RemoteError>) -> impl Iterator<Item = RemoteId> + use<> {
+    let held = match r {
+        Ok(r) => [Some(r), None],
+        Err(RemoteError::Thrown(t)) => [Some(&t.exception), t.result.as_ref()],
+        Err(RemoteError::Failed(_)) => [None, None],
     };
-    match r {
-        Remote::Object(o) => Some(o.handle),
+    held.map(|r| match r {
+        Some(Remote::Object(o)) => Some(o.handle),
         _ => None,
-    }
+    })
+    .into_iter()
+    .flatten()
 }
 
 /// Вызов функции `function` (V8 `innerCallFunctionOn`): аргументы, компиляция `(function)`,

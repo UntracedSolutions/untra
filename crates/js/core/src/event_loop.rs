@@ -740,6 +740,22 @@ impl Shared {
     }
 }
 
+/// Будит ожидание цикла из другого потока: условие остановки [`run_until_idle_or`] проверяется сразу, а не в
+/// конце отрезка. Задачи цикла не ставит.
+#[derive(Clone)]
+pub struct LoopWaker(Arc<Shared>);
+
+impl LoopWaker {
+    pub fn wake(&self) {
+        self.0.poke();
+    }
+}
+
+/// Пробуждение этого цикла для других потоков.
+pub fn waker(rs: &mut RuntimeScope<'_, '_>) -> LoopWaker {
+    LoopWaker(state(rs.pin()).remote.clone())
+}
+
 /// Пробуждение цикла доставкой из другого потока или сигналом (группа
 /// активности, остановка) — для [`Clock::wait_until_woken`].
 pub struct Wake<'a> {
@@ -2143,7 +2159,7 @@ fn microtask_trampoline<'s>(
 ) {
     guard(scope, args, &mut rv, |s, a| {
         let f = Local::<v8::Function>::try_from(a.data())
-            .map_err(|_| Error::Error("untra internal error: microtask".into()))?;
+            .map_err(|_| Error::internal("microtask"))?;
         // `IsCallbackFunctionRunnable` Blink: текущий контекст — incumbent постановки
         // (контекст функции-микрозадачи), второй — контекст создания `f`.
         let ctx = s.get_current_context();
@@ -2270,7 +2286,7 @@ fn native_microtask_trampoline<'s>(
 ) {
     guard(scope, args, &mut rv, |s, a| {
         let id = Local::<v8::Number>::try_from(a.data())
-            .map_err(|_| Error::Error("untra internal error: native microtask".into()))?
+            .map_err(|_| Error::internal("native microtask"))?
             .value() as u64;
         let Some(task) = state(s).native_micro.remove(&id) else {
             return Ok(None);

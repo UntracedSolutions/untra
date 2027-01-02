@@ -144,7 +144,7 @@ fn site(cx: &mut Scope<'_, '_>, w: Gc<'_, Window>) -> String {
 /// Ключ хранения окна (Blink `RenderFrameHostImpl::CalculateStorageKey` без nonce): непрозрачное
 /// происхождение — только оно само; иначе происхождение, сайт верхнего кадра и бит цепочки
 /// предков (`kCrossSite`, если кадр или кто-то из предков другого сайта, чем верхний).
-fn window_key<'s>(cx: &mut Scope<'s, '_>, w: Gc<'s, Window>) -> String {
+pub(crate) fn window_key<'s>(cx: &mut Scope<'s, '_>, w: Gc<'s, Window>) -> String {
     if let Some(n) = w.opaque(cx) {
         return format!("opaque {n}");
     }

@@ -306,9 +306,9 @@
                 "required": ["kind", "label", "device_id", "group_id"],
                 "x-whole": ["kind", "label", "device_id", "group_id"],
                 "properties": { "kind": { "enum": ["audioinput", "videoinput", "audiooutput"] }, "label": { "type": "string" }, "device_id": { "$ref": "#/$defs/str" }, "group_id": { "type": "string" } }
-              }, "x-site": "yes", "x-api": "navigator.mediaDevices.enumerateDevices; the ids are hashed", "x-engine": "no: enumerateDevices does not read the list"
+              }, "x-site": "yes", "x-api": "navigator.mediaDevices.enumerateDevices; the ids are hashed"
             },
-            "salt": { "type": "string", "minLength": 1, "x-site": "indirect", "x-api": "navigator.mediaDevices.enumerateDevices: deviceId, groupId", "x-engine": "no: enumerateDevices does not read the salt" }
+            "salt": { "type": "string", "minLength": 1, "x-site": "indirect", "x-api": "navigator.mediaDevices.enumerateDevices: deviceId, groupId" }
           }
         },
         "drm": {

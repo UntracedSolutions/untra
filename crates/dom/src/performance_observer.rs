@@ -159,17 +159,24 @@ pub(crate) fn notify<'s>(cx: &mut Scope<'s, '_>, p: Gc<'s, Performance>, e: Gc<'
     }
 }
 
-/// Blink `Performance::ActivateObserver`: первый активный ставит задачу доставки.
+fn post_delivery(cx: &mut Scope<'_, '_>) {
+    event_loop::post_task(cx, TaskSource::DomManipulation, |cx| {
+        deliver_all(cx);
+        Ok(())
+    });
+}
+
+/// Blink `Performance::ActivateObserver`: первый активный ставит задачу доставки — в очередь окна
+/// `performance` (у воркера контекст один), какой бы контекст ни поставил запись.
 fn activate<'s>(cx: &mut Scope<'s, '_>, p: Gc<'s, Performance>, o: Gc<'s, PerformanceObserver>) {
     let active = &p.observers.active;
     if active.is_empty(cx) {
-        let wrapper = untra_js::to_js(cx, o);
-        untra_js::with_context_of(cx, wrapper, |cx| {
-            event_loop::post_task(cx, TaskSource::DomManipulation, |cx| {
-                deliver_all(cx);
-                Ok(())
-            });
-        });
+        match p.window.get(cx) {
+            Some(w) => {
+                untra_js::with_main_world_of(cx, w, post_delivery);
+            }
+            None => post_delivery(cx),
+        }
     }
     if position(cx, active, o).is_none() {
         active.push(cx, o);
@@ -197,7 +204,8 @@ fn deliver_all(cx: &mut Scope<'_, '_>) {
 }
 
 /// Blink `PerformanceObserver::Deliver`. Отброшенные записи бывают только у `resource`: прочие
-/// типы с ограниченным буфером (`kDroppableEntryTypes`) здесь не создаются.
+/// типы с ограниченным буфером (`kDroppableEntryTypes`) здесь не создаются. Параметры, вызов и
+/// сообщение об ошибке — в контексте функции (`InvokeAndReportException`).
 fn deliver<'s>(cx: &mut Scope<'s, '_>, o: Gc<'s, PerformanceObserver>) {
     // Колбэк предыдущего наблюдателя мог снять кадр.
     if untra_js::current_context_detached(cx) {
@@ -209,19 +217,21 @@ fn deliver<'s>(cx: &mut Scope<'s, '_>, o: Gc<'s, PerformanceObserver>) {
     let realm: JsObject<'s> = f.into();
     let entries: JsValue<'s> = untra_js::to_js_in(cx, list, realm).into();
     let this: JsValue<'s> = untra_js::to_js_in(cx, o, realm).into();
-    let options = JsObject::object(cx);
-    if dropped {
-        let n = match o.performance.get(cx) {
-            Some(p) if o.filter.get() & bit("resource") != 0 => p.dropped_resources(),
-            _ => 0,
-        };
-        let n = JsValue::number(cx, f64::from(n));
-        // Новый обычный объект: определение не срывается (кроме прерывания).
-        let _ = options.create_data_property(cx, "droppedEntriesCount", n);
-    }
-    if let Err(c) = f.call_caught(cx, this, &[entries, this, options.into()]) {
-        event_loop::report_caught(cx, c);
-    }
+    untra_js::with_context_of(cx, realm, |cx| {
+        let options = JsObject::object(cx);
+        if dropped {
+            let n = match o.performance.get(cx) {
+                Some(p) if o.filter.get() & bit("resource") != 0 => p.dropped_resources(),
+                _ => 0,
+            };
+            let n = JsValue::number(cx, f64::from(n));
+            // Новый обычный объект: определение не срывается (кроме прерывания).
+            let _ = options.create_data_property(cx, "droppedEntriesCount", n);
+        }
+        if let Err(c) = f.call_caught(cx, this, &[entries, this, options.into()]) {
+            event_loop::report_caught(cx, c);
+        }
+    });
 }
 
 /// `performance` глобального объекта текущего контекста.

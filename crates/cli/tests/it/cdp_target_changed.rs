@@ -166,8 +166,8 @@ fn run(s: &mut TcpStream, id: i64, sid: &str, expression: &str) -> Vec<Value> {
     evs
 }
 
-/// Скрипт щёлкает по новым ссылкам `target=_blank` с адресом и `rel`: события до ответа. `window.open` нового окна у нас
-/// пока не открывает (ADR window.open), порядок событий у них один (съёмка: 10, 13-15).
+/// Скрипт щёлкает по новым ссылкам `target=_blank` с адресом и `rel`: события до ответа. `window.open` без `noopener`
+/// нового окна у нас пока не открывает (ADR window.open), порядок событий у них один (съёмка: 10, 13-15).
 pub(super) fn open_windows(s: &mut TcpStream, id: i64, sid: &str, links: &[(&str, &str)]) -> Vec<Value> {
     let script = format!(
         "for (const [href, rel] of {}) {{ const a = document.createElement('a'); a.href = href; a.rel = rel; a.target = '_blank'; document.body.append(a); a.click(); a.remove() }}",

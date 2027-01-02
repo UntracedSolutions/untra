@@ -195,6 +195,9 @@ pub(crate) struct WindowExtras {
     crash_report: Member<crate::CrashReportContext>,
     pub(crate) service_worker: Member<crate::service_worker::State>,
     pub(crate) cache_storage: Member<crate::cache_storage::CacheStorage>,
+    /// Соль документа для `groupId` ([`crate::media_devices`]).
+    #[no_trace]
+    pub(crate) media_salt: std::cell::RefCell<Option<String>>,
 }
 
 /// Вложенные кадры окна (ADR 036): отдельный объект, чтобы окно страницы без кадров не росло.
@@ -645,6 +648,10 @@ impl Window {
         this.document.set(cx, Some(document));
         crate::user_state::document_replaced(cx, this);
         document.window.set(cx, Some(this));
+        // `media_device_id_salt_base_` Chrome меняет при каждой смене документа кадра.
+        if let Some(e) = this.extras.get(cx) {
+            e.media_salt.take();
+        }
         let old_frames = this.frame.get(cx).expect("окно кадра");
         let parent = old_frames.parent.get(cx).expect("родитель кадра");
         let owner = old_frames.frame_element.get(cx).expect("владелец кадра");
@@ -1037,7 +1044,12 @@ impl Window {
         }
         let e = Gc::new(
             cx,
-            WindowExtras { crash_report: Member::empty(), service_worker: Member::empty(), cache_storage: Member::empty() },
+            WindowExtras {
+                crash_report: Member::empty(),
+                service_worker: Member::empty(),
+                cache_storage: Member::empty(),
+                media_salt: std::cell::RefCell::default(),
+            },
         );
         this.extras.set(cx, Some(e));
         e
@@ -1518,15 +1530,16 @@ impl WindowMethods<Dom> for Window {
     /// скрипта (incumbent; Blink — entered), неразборный — `SyntaxError` до поиска цели;
     /// цель (`_self`, `_parent`, `_top`, имя кадра; пусто — `_blank`) ищет
     /// `FrameTree::FindOrCreateFrameForNavigation`, `CanNavigate` не пускает — `null`; найденный
-    /// кадр с непустым URL навигируется. Новое окно (`_blank`, имя не найдено) — всплывающее:
-    /// без пользовательской активации Chrome его блокирует (`null`), с ней — открывает;
-    /// здесь `null` и при активации (долг — `SPEC.md`).
+    /// кадр с непустым URL навигируется, исход — он, при `noopener` — `null` (кроме `_self`,
+    /// `_parent`, `_top`). Новое окно (`_blank`, имя не найдено): при `noopener`/`noreferrer` —
+    /// запрос хозяину ([`crate::top_navigation::open_without_opener`]; без активации блокирует он) и
+    /// `null`; без них Chrome возвращает окно, здесь — `null` без запроса (долг — `SPEC.md`).
     fn open<'s>(
         this: Gc<'s, Self>,
         cx: &mut Scope<'s, '_>,
         url: String,
         target: String,
-        _features: String,
+        features: String,
     ) -> Fallible<Option<Gc<'s, Window>>> {
         if this.is_closed(cx) {
             return Ok(None);
@@ -1545,17 +1558,34 @@ impl WindowMethods<Dom> for Window {
                 }
             }
         };
+        let features = crate::window_features::WindowFeatures::parse(&features);
         let name = if target.is_empty() { "_blank" } else { target.as_str() };
-        let Some(frame) = crate::submission::find_target(cx, this, name) else { return Ok(None) };
+        let Some(frame) = crate::submission::find_target(cx, this, name) else {
+            if features.noopener {
+                let url = completed.unwrap_or_else(|| Url::parse(crate::node::ABOUT_BLANK));
+                crate::top_navigation::open_without_opener(cx, this, entered, url, name, features);
+            }
+            return Ok(None);
+        };
         // Blink `FindOrCreateFrameForNavigation` → `CanNavigate` (с сообщением консоли).
         if let Err(reason) = crate::submission::can_navigate(cx, this, frame, completed.as_ref()) {
             crate::top_navigation::navigation_error(cx, this, frame, reason);
             return Ok(None);
         }
         if let Some(u) = completed {
-            crate::location::navigate(cx, frame, u, crate::history::Handling::Push);
+            let nav = crate::location::Nav {
+                source: entered,
+                kind: crate::top_navigation::InitiatorKind::Script,
+                post: None,
+                referrer_policy: if features.noreferrer { Some("no-referrer") } else { None },
+                decided: false,
+                element: None,
+                trusted: false,
+            };
+            crate::location::navigate_with(cx, frame, u, crate::history::Handling::Push, nav);
         }
-        Ok(Some(frame))
+        let special = ["_top", "_parent", "_self"].iter().any(|s| target.eq_ignore_ascii_case(s));
+        Ok(if features.noopener && !special { None } else { Some(frame) })
     }
     /// Кадр снят с документа родителя; верхний уровень жив, пока жива страница (`close()` нет).
     fn closed<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>) -> bool {

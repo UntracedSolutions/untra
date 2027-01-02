@@ -350,7 +350,7 @@ pub(crate) fn lazy_fn(isolate: &mut v8::Isolate, no: u32) -> Fallible<LazyFn> {
         .table
         .as_ref()
         .and_then(|t| t.lazy.get(no as usize).copied())
-        .ok_or_else(|| Error::Error("untra internal error: ленивое тело снимка".into()))
+        .ok_or_else(|| Error::internal("ленивое тело снимка"))
 }
 
 /// Флаги, к которым привязан снимок: строка `init_with_flags` без флагов

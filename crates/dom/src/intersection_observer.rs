@@ -943,7 +943,8 @@ fn clear_vec<T: Trace + 'static>(cx: &mut Scope<'_, '_>, v: &MemberVec<T>) {
 }
 
 /// Blink `IntersectionObserver::ReportUpdates`: первая запись — наблюдатель встаёт к доставке
-/// в своём окне и задача доставки ставится в его контексте.
+/// в своём окне и задача доставки ставится в очередь этого окна. Мир наблюдателя здесь не важен:
+/// обход отрисовки идёт в контексте вершины, а в свой мир входит [`deliver`].
 fn report_updates<'s>(cx: &mut Scope<'s, '_>, io: Gc<'s, IntersectionObserver>, o: Gc<'s, IntersectionObservation>) {
     let needs_scheduling = io.active.is_empty(cx);
     let mut i = 0;
@@ -972,8 +973,7 @@ fn report_updates<'s>(cx: &mut Scope<'s, '_>, io: Gc<'s, IntersectionObserver>, 
     if !queued {
         a.io_pending.push(cx, io);
     }
-    let wrapper = untra_js::to_js(cx, io);
-    untra_js::with_context_of(cx, wrapper, |cx| {
+    untra_js::with_main_world_of(cx, w, |cx| {
         event_loop::post_task(cx, event_loop::TaskSource::DomManipulation, |cx| {
             deliver_pending(cx);
             Ok(())
@@ -1071,7 +1071,8 @@ impl IntersectionObserver {
     }
 }
 
-/// Blink `IntersectionObserver::Deliver`.
+/// Blink `IntersectionObserver::Deliver`: массив, вызов и сообщение об ошибке — в контексте функции
+/// (`V8IntersectionObserverCallback::InvokeAndReportException`); снятому контексту вызова нет.
 fn deliver<'s>(cx: &mut Scope<'s, '_>, io: Gc<'s, IntersectionObserver>) {
     if io.active.is_empty(cx) {
         return;
@@ -1088,11 +1089,13 @@ fn deliver<'s>(cx: &mut Scope<'s, '_>, io: Gc<'s, IntersectionObserver>) {
         items.push(untra_js::to_js_in(cx, e, realm).into());
         i += 1;
     }
-    let arr = JsObject::array(cx, &items);
     let this: JsValue<'s> = untra_js::to_js_in(cx, io, realm).into();
-    if let Err(c) = f.call_caught(cx, this, &[arr.into(), this]) {
-        event_loop::report_caught(cx, c);
-    }
+    untra_js::with_context_of(cx, realm, |cx| {
+        let arr = JsObject::array(cx, &items);
+        if let Err(c) = f.call_caught(cx, this, &[arr.into(), this]) {
+            event_loop::report_caught(cx, c);
+        }
+    });
 }
 
 /// Живые наблюдатели списка `list` в сумку `out` (мёртвые ячейки уходят).

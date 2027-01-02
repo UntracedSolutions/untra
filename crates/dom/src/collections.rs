@@ -1,18 +1,53 @@
 //! Живые коллекции DOM: `NodeList` (`childNodes`), `HTMLCollection`
 //! (`children`, `getElementsBy…`), `NamedNodeMap` (`attributes`),
 //! `DOMTokenList` (`classList`), `DOMImplementation`. Коллекция держит корень
-//! и при каждом обращении обходит дерево (живая); один объект на (корень, вид)
+//! и при обращении обходит дерево (живая) от последнего места, начала или конца; один объект на (корень, вид)
 //! — в редких данных корня.
 
 use crate::{Dom, Window};
 use crate::element::{self, class_tokens};
-use crate::node::{Node, NodeKind, dom_err, next_in_tree, plain_name, qname};
+use crate::node::{ListDep, Node, NodeKind, dom_err, next_in_tree, plain_name, qname};
 use html5ever::ns;
+use selectors::attr::CaseSensitivity;
 use untra_bindings::{
     DOMImplementationMethods, DOMTokenListMethods, HTMLCollectionMethods, NamedNodeMapMethods,
     NodeListMethods,
 };
 use untra_js::{Error, Fallible, Gc, GcCell, Member, MemberVec, Scope, Trace, WeakMember, Wrappable, WrapperSlot};
+
+thread_local! {
+    static STEPS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+/// Число узлов, пройденных живыми списками на потоке (переходы к соседнему узлу вперёд и назад).
+pub fn collection_steps_for_testing() -> u64 {
+    STEPS.with(std::cell::Cell::get)
+}
+
+fn count_step() {
+    STEPS.with(|s| s.set(s.get().wrapping_add(1)));
+}
+
+/// Самый глубокий последний потомок `n` (сам `n`, если детей нет).
+fn last_within<'s>(cx: &mut Scope<'s, '_>, mut n: Gc<'s, Node>) -> Gc<'s, Node> {
+    while let Some(c) = n.last_child(cx) {
+        count_step();
+        n = c;
+    }
+    n
+}
+
+/// Предыдущий узел в порядке дерева среди потомков `root`; `None` в `cur` — последний потомок.
+fn prev_in_tree<'s>(cx: &mut Scope<'s, '_>, root: Gc<'s, Node>, cur: Option<Gc<'s, Node>>) -> Option<Gc<'s, Node>> {
+    let from = match cur {
+        None => root.last_child(cx),
+        Some(c) => match c.prev_sibling(cx) {
+            None => return c.parent(cx).filter(|p| !Gc::ptr_eq(*p, root)),
+            s => s,
+        },
+    };
+    from.map(|n| last_within(cx, n))
+}
 
 fn len32(n: usize) -> u32 {
     u32::try_from(n).unwrap_or(u32::MAX)
@@ -70,7 +105,7 @@ pub struct NodeList {
     #[no_trace]
     labels: bool,
     /// Кэш живого списка (Blink `CollectionIndexCache`): последний узел и его номер,
-    /// версия дерева и длина; сбрасывается при смене `node::tree_version`.
+    /// версия и длина; сбрасывается при смене версии ([`NodeList::validate`]).
     cache_node: Member<Node>,
     cache_idx: GcCell<u32>,
     #[no_trace]
@@ -137,8 +172,9 @@ impl NodeList {
     fn next_named<'s>(&self, cx: &mut Scope<'s, '_>, root: Gc<'s, Node>, cur: Option<Gc<'s, Node>>, name: &str) -> Option<Gc<'s, Node>> {
         let mut n = cur.unwrap_or(root);
         loop {
+            count_step();
             n = next_in_tree(cx, n, root)?;
-            if n.qual_name().is_some_and(|q| q.ns == ns!(html)) && n.attribute(cx, "name").as_deref() == Some(name) {
+            if is_named(cx, n, name) {
                 return Some(n);
             }
         }
@@ -161,6 +197,7 @@ impl NodeList {
             let owner = self.root.get(cx)?;
             let mut n = cur.unwrap_or(root);
             loop {
+                count_step();
                 n = next_through_targets(cx, owner, n, root)?;
                 if n.is_html_element("label") && crate::forms::label_target(cx, n).is_some_and(|c| Gc::ptr_eq(c, owner)) {
                     return Some(n);
@@ -169,16 +206,40 @@ impl NodeList {
         }
         match &self.by_name {
             Some(name) => self.next_named(cx, root, cur, name),
-            None => match cur {
-                Some(c) => c.next_sibling(cx),
-                None => root.first_child(cx),
-            },
+            None => {
+                count_step();
+                match cur {
+                    Some(c) => c.next_sibling(cx),
+                    None => root.first_child(cx),
+                }
+            }
         }
     }
 
-    /// Сбрасывает кэш, если дерево менялось.
-    fn validate(&self, cx: &mut Scope<'_, '_>) {
-        let v = crate::node::tree_version();
+    /// Список `childNodes`.
+    fn is_children(&self) -> bool {
+        self.by_name.is_none() && !self.labels
+    }
+
+    /// Вставка или отсоединение ребёнка: место забывается, известная длина меняется на единицу
+    /// (Blink `ChildNodeList::ChildrenChanged`).
+    pub(crate) fn children_changed(&self, cx: &mut Scope<'_, '_>, inserted: bool) {
+        self.cache_node.set(cx, None);
+        self.cache.with(cx, |c| c.1 = c.1.map(|n| if inserted { n + 1 } else { n - 1 }));
+    }
+
+    /// Сбрасывает кэш, если менялось то, от чего зависит список. Кэш `childNodes` правит
+    /// [`Self::children_changed`]; `labels` смотрят атрибуты и `referenceTarget` — им версия
+    /// всего дерева.
+    fn validate<'s>(&self, cx: &mut Scope<'s, '_>, root: Gc<'s, Node>) {
+        if self.is_children() {
+            return;
+        }
+        let v = if self.labels {
+            crate::node::tree_version()
+        } else {
+            crate::node::list_version(cx, root, ListDep::Name)
+        };
         if self.cache.get(cx).0 != v {
             self.cache.set(cx, (v, None));
             self.cache_node.set(cx, None);
@@ -187,7 +248,7 @@ impl NodeList {
 
     /// Длина живого списка (кэш до смены дерева).
     fn live_len<'s>(&self, cx: &mut Scope<'s, '_>, root: Gc<'s, Node>) -> u32 {
-        self.validate(cx);
+        self.validate(cx, root);
         if let (_, Some(n)) = self.cache.get(cx) {
             return n;
         }
@@ -202,43 +263,63 @@ impl NodeList {
         n
     }
 
-    /// Узел `index` живого списка: от кэшированного узла вперёд (у детей — и назад), иначе с начала.
+    /// Предыдущий узел списка перед `cur` (`None` — с конца); не для `labels`.
+    fn step_back<'s>(&self, cx: &mut Scope<'s, '_>, root: Gc<'s, Node>, cur: Option<Gc<'s, Node>>) -> Option<Gc<'s, Node>> {
+        let mut n = cur;
+        loop {
+            count_step();
+            let Some(name) = &self.by_name else {
+                return match n {
+                    Some(c) => c.prev_sibling(cx),
+                    None => root.last_child(cx),
+                };
+            };
+            let x = prev_in_tree(cx, root, n)?;
+            if is_named(cx, x, name) {
+                return Some(x);
+            }
+            n = Some(x);
+        }
+    }
+
+    /// Узел `index` живого списка — от начала, последнего места или конца, что ближе (как
+    /// [`HtmlCollection::nth`]).
     fn nth<'s>(&self, cx: &mut Scope<'s, '_>, root: Gc<'s, Node>, index: u32) -> Option<Gc<'s, Node>> {
-        self.validate(cx);
-        if self.cache.get(cx).1.is_some_and(|n| index >= n) {
+        self.validate(cx, root);
+        let len = self.cache.get(cx).1;
+        if len.is_some_and(|n| index >= n) {
             return None;
         }
-        let cached = self.cache_node.get(cx).map(|n| (n, self.cache_idx.get(cx)));
-        let mut found = None;
-        if let Some((n, at)) = cached
-            && self.by_name.is_none()
-            && !self.labels
-            && index < at
-            && at - index < index
-        {
-            // Назад от кэша по братьям ближе, чем вперёд от начала.
-            let mut cur = Some(n);
-            for _ in index..at {
-                cur = cur?.prev_sibling(cx);
-            }
-            found = cur;
-        } else {
-            let (mut cur, mut at) = match cached {
-                Some((n, at)) if at <= index => (Some(n), at),
-                _ => (self.step(cx, root, None), 0),
-            };
-            while at < index {
-                cur = self.step(cx, root, Some(cur?));
-                at += 1;
-            }
-            found = found.or(cur);
+        // Путь `labels` идёт через цели `referenceTarget`: назад не ходим.
+        let back = !self.labels;
+        let near = self
+            .cache_node
+            .get(cx)
+            .map(|n| (n, self.cache_idx.get(cx)))
+            .filter(|&(_, at)| at <= index || (back && at - index <= index));
+        let ahead = index - near.map_or(0, |(_, at)| at.min(index));
+        let (mut cur, mut at) = match (near, len) {
+            (_, Some(n)) if back && n - index < ahead => (self.step_back(cx, root, None)?, n - 1),
+            (Some(c), _) => c,
+            (None, _) => (self.step(cx, root, None)?, 0),
+        };
+        while at > index {
+            cur = self.step_back(cx, root, Some(cur))?;
+            at -= 1;
         }
-        if let Some(n) = found {
-            self.cache_node.set(cx, Some(n));
-            self.cache_idx.set(cx, index);
+        while at < index {
+            cur = self.step(cx, root, Some(cur))?;
+            at += 1;
         }
-        found
+        self.cache_node.set(cx, Some(cur));
+        self.cache_idx.set(cx, index);
+        Some(cur)
     }
+}
+
+/// Элемент HTML с атрибутом `name`, равным `name`.
+fn is_named<'s>(cx: &mut Scope<'s, '_>, n: Gc<'s, Node>, name: &str) -> bool {
+    n.is_html_element_any_ns() && n.with_attribute(cx, "name", |v| v == Some(name))
 }
 
 impl NodeListMethods<Dom> for NodeList {
@@ -399,7 +480,8 @@ pub struct HtmlCollection {
     root: Member<Node>,
     #[no_trace]
     kind: CollKind,
-    /// Кэш последнего обращения (как Chrome): элемент, его номер, длина и версия дерева.
+    /// Кэш последнего обращения (как Chrome): элемент, его номер, версия ([`HtmlCollection::version`])
+    /// и длина.
     cache_node: Member<Node>,
     cache_idx: GcCell<u32>,
     #[no_trace]
@@ -576,9 +658,7 @@ impl HtmlCollection {
             // Все токены есть среди токенов `class` (без разбора в список на каждый элемент).
             CollKind::ClassName(tokens) => {
                 !tokens.is_empty()
-                    && n.attribute(cx, "class").is_some_and(|v| {
-                        tokens.iter().all(|t| v.split(['\t', '\n', '\x0c', '\r', ' ']).any(|x| x == t))
-                    })
+                    && n.with_attrs(cx, |a| tokens.iter().all(|t| a.has_class(t, CaseSensitivity::CaseSensitive)))
             }
         }
     }
@@ -592,6 +672,7 @@ impl HtmlCollection {
     ) -> Option<Gc<'s, Node>> {
         let mut n = cur;
         loop {
+            count_step();
             n = match (&self.kind, n) {
                 (CollKind::Children, None) => root.first_child(cx),
                 (CollKind::Children, Some(c)) => c.next_sibling(cx),
@@ -607,10 +688,61 @@ impl HtmlCollection {
         }
     }
 
-    /// Сбрасывает кэш, если дерево менялось. У `selectedOptions` кэша нет: выбранность
+    /// Предыдущий элемент коллекции перед `cur` (`None` — с конца); только при
+    /// [`Self::can_step_back`].
+    fn step_back<'s>(
+        &self,
+        cx: &mut Scope<'s, '_>,
+        root: Gc<'s, Node>,
+        cur: Option<Gc<'s, Node>>,
+    ) -> Option<Gc<'s, Node>> {
+        let mut n = cur;
+        loop {
+            count_step();
+            n = match (&self.kind, n) {
+                (CollKind::Children, None) => root.last_child(cx),
+                (CollKind::Children, Some(c)) => c.prev_sibling(cx),
+                (_, c) => prev_in_tree(cx, root, c),
+            };
+            let x = n?;
+            if self.matches(cx, x) {
+                return Some(x);
+            }
+        }
+    }
+
+    /// Blink `HTMLCollection::CanTraverseBackward`: у списков со своим порядком обхода хода
+    /// назад нет.
+    fn can_step_back(&self) -> bool {
+        !matches!(self.kind, CollKind::FormControls | CollKind::Table(_))
+    }
+
+    /// Версия того, от чего зависит состав коллекции (Blink
+    /// `InvalidationTypeExcludingIdAndNameAttributes`). Поля форм и имена окна смотрят другие
+    /// атрибуты и состояние — им версия всего дерева.
+    fn version(&self, cx: &mut Scope<'_, '_>) -> u64 {
+        let dep = match self.kind {
+            CollKind::Children
+            | CollKind::TagName(_)
+            | CollKind::TagNameNs { .. }
+            | CollKind::Options
+            | CollKind::Table(_)
+            | CollKind::Doc(DocKind::Forms | DocKind::Images | DocKind::Embeds | DocKind::Scripts) => ListDep::Elements,
+            CollKind::ClassName(_) => ListDep::Class,
+            CollKind::Doc(DocKind::Anchors) => ListDep::Name,
+            CollKind::Doc(DocKind::Links) => ListDep::Href,
+            CollKind::FormControls | CollKind::FieldsetControls | CollKind::SelectedOptions | CollKind::WindowNamed(_) => {
+                return crate::node::tree_version();
+            }
+        };
+        let Some(root) = self.root.get(cx) else { return 0 };
+        crate::node::list_version(cx, root, dep)
+    }
+
+    /// Сбрасывает кэш, если версия сменилась. У `selectedOptions` кэша нет: выбранность
     /// меняется без правки дерева (Blink сбрасывает его в `InvalidateSelectedItems`).
     fn validate<'s>(&self, cx: &mut Scope<'s, '_>) {
-        let v = crate::node::tree_version();
+        let v = self.version(cx);
         if self.cache.get(cx).0 != v || self.kind == CollKind::SelectedOptions {
             self.cache.set(cx, (v, None));
             self.cache_node.set(cx, None);
@@ -624,20 +756,38 @@ impl HtmlCollection {
             return names.at(cx, false, index);
         }
         self.validate(cx);
-        // Идём от последнего обращения вперёд, иначе с начала.
-        let (mut cur, mut at) = match self.cache_node.get(cx) {
-            Some(n) if self.cache_idx.get(cx) <= index => (Some(n), self.cache_idx.get(cx)),
-            _ => (self.step(cx, root, None), 0),
+        let (v, len) = self.cache.get(cx);
+        if len.is_some_and(|n| index >= n) {
+            return None;
+        }
+        // Идём от начала, последнего обращения или конца — что ближе (Blink `CollectionIndexCache`).
+        let back = self.can_step_back();
+        let near = self
+            .cache_node
+            .get(cx)
+            .map(|n| (n, self.cache_idx.get(cx)))
+            .filter(|&(_, at)| at <= index || (back && at - index <= index));
+        let ahead = index - near.map_or(0, |(_, at)| at.min(index));
+        let (mut cur, mut at) = match (near, len) {
+            (_, Some(n)) if back && n - index < ahead => (self.step_back(cx, root, None)?, n - 1),
+            (Some(c), _) => c,
+            (None, _) => (self.step(cx, root, None)?, 0),
         };
+        while at > index {
+            cur = self.step_back(cx, root, Some(cur))?;
+            at -= 1;
+        }
         while at < index {
-            cur = self.step(cx, root, Some(cur?));
             at += 1;
+            let Some(n) = self.step(cx, root, Some(cur)) else {
+                self.cache.set(cx, (v, Some(at)));
+                return None;
+            };
+            cur = n;
         }
-        if let Some(n) = cur {
-            self.cache_node.set(cx, Some(n));
-            self.cache_idx.set(cx, index);
-        }
-        cur
+        self.cache_node.set(cx, Some(cur));
+        self.cache_idx.set(cx, index);
+        Some(cur)
     }
 }
 

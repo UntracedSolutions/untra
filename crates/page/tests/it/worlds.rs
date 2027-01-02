@@ -4,6 +4,7 @@
 //! навигации (кадра и верхнего уровня) мир и скрипты действуют.
 #![forbid(unsafe_code)]
 
+use std::sync::Arc;
 use std::time::Duration;
 use untra_page::{Automation, ContextEvent, ContextId, FrameId, LoadOptions, Page, RunLimits, Url};
 
@@ -25,6 +26,18 @@ fn load(html: &str) -> Page {
 
 fn load_auto(html: &str, a: Automation) -> Page {
     let mut p = Page::load_with_automation(html.as_bytes(), opts(), a).expect("загрузка");
+    idle(&mut p);
+    p
+}
+
+/// Страница с кадрами отрисовки: они идут только с частотой экрана профиля (ADR 042), а пересечения считает
+/// обход кадра.
+fn load_rendered(html: &str) -> Page {
+    let text = include_str!("../../../profile/examples/windows-x64-cft157-ref.json");
+    let mut profile = untra_profile::load(text).expect("пример профиля");
+    profile.screen.refresh_rate = Some(60.0);
+    let opts = LoadOptions { profile: Some(Arc::new(profile)), ..opts() };
+    let mut p = Page::load_with(html.as_bytes(), opts).expect("загрузка");
     idle(&mut p);
     p
 }
@@ -352,6 +365,99 @@ fn frame_navigation_recreates_world() {
     assert_eq!(ev_in(&mut p, main, "inj"), "about:srcdoc");
 }
 
+/// Наблюдатель за `#t` в своём контексте: вызовы обработчика — в `calls`.
+const WATCH: &str = "var t = document.getElementById('t'), calls = [];
+    var io = new IntersectionObserver(function (e, o) {
+      calls.push([e.length, e[0].target === t, e[0] instanceof IntersectionObserverEntry, e[0].isIntersecting,
+        o === io, this === io].join());
+    });
+    io.observe(t); ''";
+
+/// Мир главного кадра: записи — его обработчику, по одному разу.
+#[test]
+fn intersection_observer_of_a_main_frame_world() {
+    let mut p = load_rendered("<!DOCTYPE html><body><p id=t>t</p>");
+    let main = p.main_frame();
+    let w = p.create_isolated_world(main, "util", true).expect("мир");
+    ev_in(&mut p, w, WATCH);
+    idle(&mut p);
+    assert_eq!(ev_in(&mut p, w, "calls.join('|')"), "1,true,true,true,true,true");
+    assert_eq!(ev(&mut p, "typeof calls"), "undefined");
+}
+
+/// Страница кадра: свой обработчик и функция вершины. У второй окно наблюдателя и окно функции разные:
+/// задача — в очереди окна наблюдателя, записи оборачиваются в контексте функции.
+#[test]
+fn intersection_observer_of_a_frame_page() {
+    let mut p = load_rendered("<!DOCTYPE html><body><iframe srcdoc='<p id=t>t</p>'></iframe>");
+    let frame = child_frame(&mut p);
+    let main = context(&mut p, frame, None).expect("главный мир кадра");
+    ev_in(&mut p, main, WATCH);
+    ev(
+        &mut p,
+        "var calls = [];
+         var io = new frames[0].IntersectionObserver((e, o) => {
+           calls.push([e.length, e[0] instanceof IntersectionObserverEntry, o === io].join());
+         });
+         io.observe(frames[0].document.getElementById('t')); ''",
+    );
+    idle(&mut p);
+    assert_eq!(ev_in(&mut p, main, "calls.join('|')"), "1,true,true,true,true,true");
+    assert_eq!(ev(&mut p, "calls.join('|')"), "1,true,true");
+}
+
+/// Наблюдатели трёх миров одного кадра: каждому — свои записи, по одному разу на перемену.
+#[test]
+fn intersection_observers_of_every_frame_world() {
+    let mut p = load_rendered("<!DOCTYPE html><body><iframe srcdoc='<p id=t>t</p>'></iframe>");
+    let frame = child_frame(&mut p);
+    let one = p.create_isolated_world(frame, "one", true).expect("мир кадра");
+    let two = p.create_isolated_world(frame, "two", true).expect("мир кадра");
+    let main = context(&mut p, frame, None).expect("главный мир кадра");
+    for c in [one, two, main] {
+        ev_in(&mut p, c, WATCH);
+    }
+    idle(&mut p);
+    for c in [one, two, main] {
+        assert_eq!(ev_in(&mut p, c, "calls.splice(0).join('|')"), "1,true,true,true,true,true");
+    }
+    // Снятый наблюдатель одного мира остальным не мешает.
+    ev_in(&mut p, two, "io.disconnect(); ''");
+    ev_in(&mut p, main, "t.style.display = 'none'; ''");
+    idle(&mut p);
+    assert_eq!(ev_in(&mut p, one, "calls.join('|')"), "1,true,true,false,true,true");
+    assert_eq!(ev_in(&mut p, two, "calls.join('|')"), "");
+    assert_eq!(ev_in(&mut p, main, "calls.join('|')"), "1,true,true,false,true,true");
+}
+
+/// Обработчик одного мира снял кадр: обработчик другого мира из той же пачки не вызывается
+/// (Blink `IsCallbackFunctionRunnable`).
+#[test]
+fn intersection_observer_removes_its_frame() {
+    for remove in [false, true] {
+        let mut p = load_rendered("<!DOCTYPE html><body><iframe srcdoc='<p id=t>t</p>'></iframe>");
+        ev(&mut p, "document.documentElement.setAttribute('seen', ''); ''");
+        let frame = child_frame(&mut p);
+        for name in ["one", "two"] {
+            let w = p.create_isolated_world(frame, name, true).expect("мир кадра");
+            ev_in(
+                &mut p,
+                w,
+                &format!(
+                    "var root = top.document.documentElement, host = frameElement;
+                     new IntersectionObserver(() => {{
+                       root.setAttribute('seen', root.getAttribute('seen') + '{name};');
+                       if ({remove}) host.remove();
+                     }}).observe(document.getElementById('t')); ''"
+                ),
+            );
+        }
+        idle(&mut p);
+        let seen = if remove { "one;" } else { "one;two;" };
+        assert_eq!(ev(&mut p, "document.documentElement.getAttribute('seen')"), seen);
+    }
+}
+
 #[test]
 fn world_promise_and_json() {
     let mut p = load("<!DOCTYPE html><body>");
@@ -376,4 +482,96 @@ fn world_wrappers_survive_gc() {
     ev(&mut p, "document.querySelector('iframe').remove()");
     p.collect_garbage_precise();
     assert_eq!(ev_in(&mut p, w, "frames.length + ':' + fdoc.body.textContent"), "0:in");
+}
+
+/// Кадр с глобалом страницы и её `onerror`; второй итог — его мир инструмента.
+fn framed(mut p: Page) -> (Page, ContextId, ContextId) {
+    let frame = child_frame(&mut p);
+    let w = p.create_isolated_world(frame, "util", true).expect("мир кадра");
+    let main = context(&mut p, frame, None).expect("главный мир кадра");
+    ev_in(&mut p, main, "window.pageVar = 1; window.pageErrors = 0; onerror = () => { pageErrors++ }; ''");
+    ev_in(&mut p, w, "var got = [], errors = 0; addEventListener('error', () => { errors++ }); ''");
+    (p, main, w)
+}
+
+/// Записи наблюдателя мира кадра доставляются его обработчику в его мире, хотя собраны обходом
+/// отрисовки вершины (Blink: задача — в очереди окна наблюдателя, вызов — в контексте функции).
+#[test]
+fn intersection_observer_of_a_frame_world() {
+    let (mut p, main, w) = framed(load_rendered("<!DOCTYPE html><body><iframe srcdoc='<p id=t>t</p>'></iframe>"));
+    ev_in(
+        &mut p,
+        w,
+        "var t = document.getElementById('t');
+         var io = new IntersectionObserver(function (entries, o) {
+           got.push([typeof pageVar, Object.getPrototypeOf(entries) === Array.prototype,
+             entries[0] instanceof IntersectionObserverEntry, entries[0].target === t, entries[0].isIntersecting,
+             o === io, this === io].join());
+           throw new Error('свой');
+         });
+         io.observe(t); ''",
+    );
+    idle(&mut p);
+    assert_eq!(ev_in(&mut p, w, "got.join('|') + ' ' + errors"), "undefined,true,true,true,true,true,true 1");
+    assert_eq!(ev_in(&mut p, main, "String(pageErrors)"), "0");
+    // Следующие записи — тоже.
+    ev_in(&mut p, w, "t.style.display = 'none'; ''");
+    idle(&mut p);
+    assert_eq!(ev_in(&mut p, w, "got.length + ' ' + got[1].split(',')[4]"), "2 false");
+}
+
+/// Кадр снят обработчиком вершины до доставки: обработчик мира кадра не вызывается.
+#[test]
+fn intersection_observer_of_a_closed_frame_world() {
+    for remove in [false, true] {
+        let (mut p, _, w) = framed(load_rendered("<!DOCTYPE html><body><p id=a>a</p><iframe srcdoc='<p id=t>t</p>'></iframe>"));
+        ev_in(
+            &mut p,
+            w,
+            "var root = top.document.documentElement;
+             new IntersectionObserver(() => root.setAttribute('seen', root.getAttribute('seen') + 'F'))
+               .observe(document.getElementById('t')); ''",
+        );
+        ev(
+            &mut p,
+            &format!(
+                "document.documentElement.setAttribute('seen', '');
+                 new IntersectionObserver(() => {{
+                   document.documentElement.setAttribute('seen', document.documentElement.getAttribute('seen') + 'T');
+                   if ({remove}) document.querySelector('iframe').remove();
+                 }}).observe(document.getElementById('a')); ''"
+            ),
+        );
+        idle(&mut p);
+        assert_eq!(ev(&mut p, "document.documentElement.getAttribute('seen')"), if remove { "T" } else { "TF" });
+    }
+}
+
+/// То же у `PerformanceObserver`: запись поставлена своим кодом мира, страницей кадра и функцией
+/// вершины (текущий контекст — вершины).
+#[test]
+fn performance_observer_of_a_frame_world() {
+    let (mut p, main, w) = framed(load("<!DOCTYPE html><body><iframe srcdoc='<p>t</p>'></iframe>"));
+    ev_in(
+        &mut p,
+        w,
+        "var po = new PerformanceObserver(function (list, o, options) {
+           got.push([typeof pageVar, list.getEntries().map(e => e.name).join('+'), list instanceof PerformanceObserverEntryList,
+             o === po, this === po, Object.getPrototypeOf(options) === Object.prototype].join());
+           throw new Error('свой');
+         });
+         po.observe({ type: 'mark' }); ''",
+    );
+    let seen = |p: &mut Page| {
+        idle(p);
+        ev_in(p, w, "got.splice(0).join('|')")
+    };
+    ev_in(&mut p, w, "performance.mark('world'); ''");
+    assert_eq!(seen(&mut p), "undefined,world,true,true,true,true");
+    ev_in(&mut p, main, "performance.mark('page'); ''");
+    assert_eq!(seen(&mut p), "undefined,page,true,true,true,true");
+    ev(&mut p, "performance.mark.call(frames[0].performance, 'top'); ''");
+    assert_eq!(seen(&mut p), "undefined,top,true,true,true,true");
+    assert_eq!(ev_in(&mut p, w, "String(errors)"), "3");
+    assert_eq!(ev_in(&mut p, main, "String(pageErrors)"), "0");
 }

@@ -39,6 +39,7 @@ macro_rules! suite {
             tasks_fifo_across_sources_idle_last,
             task_observer_wraps_each_task,
             nested_run_is_rejected,
+            nested_run_reason_goes_to_stderr,
             long_microtask_chain_runs_before_next_task,
             unhandled_rejections_notified_as_tasks,
             timer_args_survive_gc,
@@ -58,6 +59,7 @@ macro_rules! suite {
             native_microtasks_and_gc,
             native_microtasks_dropped_unrun,
             remote_delivery_from_other_thread_wakes_loop,
+            remote_wait_interrupted_by_waker,
             remote_virtual_time_waits_for_delivery,
             remote_dropped_handle_and_dead_runtime,
             remote_many_threads,
@@ -552,6 +554,18 @@ fn rejections() -> Vec<String> {
     REJECTIONS.with(|e| e.borrow().clone())
 }
 
+/// stderr теста `name` этого же бинарника в отдельном процессе: подробности
+/// внутренних ошибок и паник, которых страница не видит.
+pub fn child_stderr(name: &str) -> String {
+    let out = std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", name, "--nocapture"])
+        .output()
+        .unwrap();
+    let err = String::from_utf8_lossy(&out.stderr).into_owned();
+    assert!(out.status.success(), "{err}");
+    err
+}
+
 pub fn microtasks_and_tasks_classic_order() {
     let mut e = env();
     let r = e.eval(
@@ -823,7 +837,7 @@ pub fn exception_in_task_reported_and_loop_continues() {
             // задач, поставленных после него.
             "Uncaught Error: boom",
             "Uncaught 7",
-            "Uncaught Error: untra internal error: сломано",
+            "Uncaught Error: Internal error.",
         ]
     );
 }
@@ -905,7 +919,7 @@ pub fn task_observer_wraps_each_task() {
 pub fn nested_run_is_rejected() {
     let mut e = env();
     let r = e.eval("try { runNested(); 'no' } catch (x) { String(x) }");
-    assert!(r.contains("вложенный цикл событий"), "{r}");
+    assert_eq!(r, "Error: Internal error.");
     e.with(|s| {
         event_loop::post_task(glue::cx(s), TaskSource::Networking, |cx| {
             event_loop::run_one(cx);
@@ -913,9 +927,15 @@ pub fn nested_run_is_rejected() {
         });
     });
     assert_eq!(e.run(RunLimits::default()), RunOutcome::Idle);
-    let errs = errors();
-    assert_eq!(errs.len(), 1);
-    assert!(errs[0].contains("вложенный цикл событий"), "{errs:?}");
+    assert_eq!(errors(), ["Uncaught Error: Internal error."]);
+}
+
+/// Причина обоих отказов [`nested_run_is_rejected`] (колбэк и задача) — в stderr.
+pub fn nested_run_reason_goes_to_stderr() {
+    // Стресс — отдельный бинарник, где набор лежит в корне.
+    let stress = STRESS.with(Cell::get);
+    let err = child_stderr(if stress { "nested_run_is_rejected" } else { "event_loop::nested_run_is_rejected" });
+    assert_eq!(err.matches("untra internal error: untra-js: вложенный цикл событий").count(), 2, "{err}");
 }
 
 pub fn long_microtask_chain_runs_before_next_task() {
@@ -1598,6 +1618,37 @@ pub fn remote_delivery_from_other_thread_wakes_loop() {
     assert!(notes().ends_with(",after,micro main,last"), "{}", notes());
 }
 
+/// Ожидание доставки кончает пробуждение с другого потока, если условие остановки истинно; иначе
+/// цикл ждёт дальше. Доставка после этого не теряется.
+pub fn remote_wait_interrupted_by_waker() {
+    use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
+    let mut e = env();
+    e.rt.scope(|rs| event_loop::set_clock(rs, event_loop::HostClock::new()));
+    let r = expect_note(&mut e, "net");
+    let waker = e.rt.scope(event_loop::waker);
+    let asked = std::sync::Arc::new(AtomicBool::new(false));
+    let ask = asked.clone();
+    let t = Instant::now();
+    let th = std::thread::spawn(move || {
+        waker.wake();
+        std::thread::sleep(Duration::from_millis(120));
+        ask.store(true, SeqCst);
+        waker.wake();
+    });
+    let limits = RunLimits { max_time: Duration::from_secs(30), ..RunLimits::default() };
+    let out = e.rt.scope(|rs| event_loop::run_until_idle_or(rs, limits, &|| asked.load(SeqCst)));
+    let waited = t.elapsed();
+    th.join().unwrap();
+    assert_eq!(out, None);
+    assert!(waited >= Duration::from_millis(120), "{waited:?}");
+    assert!(waited < Duration::from_secs(15), "{waited:?}");
+    assert!(e.pending());
+    assert_eq!(notes(), "");
+    r.deliver("body".into());
+    assert_eq!(e.run(RunLimits::default()), RunOutcome::Idle);
+    assert_eq!(notes(), "net:body");
+}
+
 /// Виртуальные часы стоят, пока ждётся доставка: таймер с меньшим сроком
 /// срабатывает после неё (как `pauseIfNetworkFetchesPending` Chrome).
 pub fn remote_virtual_time_waits_for_delivery() {
@@ -1973,7 +2024,7 @@ pub fn native_fn_microtasks_with_data() {
     let errs = errors();
     assert_eq!(errs.len(), 3, "{errs:?}");
     assert_eq!(errs[0], "Uncaught RangeError: boom-x");
-    assert!(errs[1].contains("untra internal error: паника y"), "{}", errs[1]);
+    assert_eq!(errs[1], "Uncaught Error: Internal error.");
     assert_eq!(errs[2], "Uncaught TypeError: из страницы");
     // Контекст постановки, а не контекст контрольной точки.
     NOTES.with(|n| n.borrow_mut().clear());

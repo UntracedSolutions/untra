@@ -20,6 +20,9 @@ pub struct RequestedNavigation {
     pub reason: NavigationReason,
     /// URL документа окна-инициатора (окно страницы или кадр).
     pub initiator_url: Url,
+    /// Происхождение этого документа на момент запроса (Chrome `initiator_origin`): у `about:blank` и `srcdoc` —
+    /// унаследованное, у непрозрачного и у документа `file:` — `null` (`untra_dom::Window::origin_text`).
+    pub initiator_origin: String,
     /// Тело отправки формы методом `POST`; `None` — `GET`.
     pub post: Option<NavigationPost>,
     /// Без реферера: `rel=noreferrer`, `referrerpolicy` ссылки или политика документа-инициатора —
@@ -48,6 +51,12 @@ pub struct RequestedNavigation {
 const MAX_WINDOWS: usize = 256;
 
 impl RequestedNavigation {
+    /// Новое окно скрипта (`window.open`) без активации пользователя: Chrome блокирует его (`ShouldBlockPopup`,
+    /// `components/blocked_content/popup_blocker.cc`), окна и запроса в сеть нет.
+    pub fn is_blocked_popup(&self) -> bool {
+        self.disposition != NavigationDisposition::CurrentTab && self.reason == NavigationReason::ScriptInitiated && !self.user_activation
+    }
+
     /// Просьба нового окна — в конец очереди `queue`, где просьб с жестом и просьб без жеста не больше `max` каждых;
     /// лишняя не хранится, а считается в последней такой же ([`Self::skipped`]).
     pub fn enqueue(self, queue: &mut VecDeque<RequestedNavigation>, max: usize) {
@@ -219,6 +228,7 @@ fn convert(nav: TopNavigation) -> RequestedNavigation {
         kind,
         reason,
         initiator_url: nav.initiator.frame_url,
+        initiator_origin: nav.initiator.frame_origin,
         post: nav.post.map(|p| NavigationPost { body: p.body, content_type: p.content_type }),
         no_referrer: nav.referrer_policy == Some("no-referrer"),
         disposition,

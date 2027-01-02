@@ -562,7 +562,12 @@ fn blank_target_popup_carries_opener_as_initiator() {
     assert_eq!(req.header("referer"), Some(format!("http://127.0.0.1:{port}/a").as_str()));
     // `window.open` без жеста блокируется, запроса нет (блокировщик всплывающих окон)
     evaluate(&mut s, 30, &sid, "window.open('/d')");
+    evaluate(&mut s, 31, &sid, "window.open('/d', '_blank', 'noopener')");
     std::thread::sleep(std::time::Duration::from_millis(300));
+    assert!(log.lock().unwrap().iter().all(|r| r.path != "/d"));
+    // Навигация своего окна из того же скрипта идёт до ответа команды, сколько бы окон ни стояло перед ней
+    evaluate(&mut s, 32, &sid, "for (let i = 0; i < 20; i++) window.open('/d', '_blank', 'noopener'); location.href = '/c'");
+    assert!(log.lock().unwrap().iter().any(|r| r.path == "/c"), "навигация своего окна не исполнена командой");
     assert!(log.lock().unwrap().iter().all(|r| r.path != "/d"));
 }
 

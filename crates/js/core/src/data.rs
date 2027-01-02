@@ -9,6 +9,7 @@ use std::any::Any;
 use std::cell::{Cell, RefCell};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::rc::Rc;
+use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::LocalKey;
 use v8::{Local, PinScope, ValueDeserializerHelper, ValueSerializerHelper};
@@ -327,12 +328,23 @@ impl<'s> JsBuffer<'s> {
         Some(Span { store, offset, len })
     }
 
-    /// Копия байт. `SharedArrayBuffer` — паника: память может меняться другим
-    /// потоком, ссылка Rust на неё некорректна.
+    /// Копия байт. Общую память (`SharedArrayBuffer`) другой поток может менять во
+    /// время копии: каждый байт — отдельное атомарное чтение (Blink `AtomicReadMemcpy`).
     pub fn to_vec(self, cx: &mut Scope<'s, '_>) -> Vec<u8> {
         let Some(s) = self.span(cx) else { return Vec::new() };
-        assert!(!s.store.is_shared(), "JsBuffer::to_vec: SharedArrayBuffer");
         let Some(base) = s.store.data() else { return Vec::new() };
+        if s.store.is_shared() {
+            let base = base.as_ptr().cast::<u8>();
+            return (s.offset..s.offset + s.len)
+                .map(|i| {
+                    // SAFETY: `offset + len <= byte_length` хранилища (проверено в `span`),
+                    // общее хранилище не сжимается и живо, пока жив `s.store`; у `AtomicU8`
+                    // выравнивание 1; Rust трогает эту память только атомарно, ссылок `&[u8]` на неё нет.
+                    let byte = unsafe { AtomicU8::from_ptr(base.add(i)) };
+                    byte.load(Ordering::Relaxed)
+                })
+                .collect();
+        }
         let mut out = vec![0u8; s.len];
         // SAFETY: `offset + len <= byte_length` хранилища (проверено в `span`);
         // хранилище живо, пока жив `s.store`; память не общая между потоками,
@@ -348,7 +360,7 @@ impl<'s> JsBuffer<'s> {
     }
 
     /// Пишет `src` с начала буфера (не больше его длины); возврат — записано
-    /// байт. `SharedArrayBuffer` — паника (см. [`JsBuffer::to_vec`]).
+    /// байт. `SharedArrayBuffer` — паника: запись не атомарная, с другим потоком была бы гонка.
     pub fn write(self, cx: &mut Scope<'s, '_>, src: &[u8]) -> usize {
         let Some(s) = self.span(cx) else { return 0 };
         assert!(!s.store.is_shared(), "JsBuffer::write: SharedArrayBuffer");

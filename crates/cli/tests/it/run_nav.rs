@@ -190,7 +190,42 @@ fn run_endless_task_chain_stops_at_task_limit() {
     assert!(stderr.contains("event loop did not go idle in 100000 tasks"), "{stderr}");
 }
 
-/// Новое окно (`<a target=_blank>`; `window.open` без активации у нас возвращает `null`, запроса нет) ожидание
+/// `window.open` с `noopener` без активации блокируется: нового документа нет, страница остаётся.
+#[test]
+fn run_blocked_popup_keeps_the_page() {
+    let (port_b, seen_b) = server(|| B.to_string());
+    let (port_a, _) = server(move || {
+        format!("<!DOCTYPE html><title>A</title><script>window.open('http://127.0.0.1:{port_b}/p', '_blank', 'noopener')</script>")
+    });
+    let out = untra()
+        .args(["run", &format!("http://127.0.0.1:{port_a}/p"), "--profile", PROFILE, "--allow-private", "--eval", "document.title"])
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(out.status.success(), "{stderr}");
+    assert!(stderr.contains("blocked: no user activation"), "{stderr}");
+    assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), "A", "{stderr}");
+    assert!(docs(&seen_b).is_empty(), "{stderr}");
+}
+
+/// Навигация своего окна, стоящая за заблокированным, исполняется.
+#[test]
+fn run_blocked_popup_does_not_stop_own_navigation() {
+    let (port_b, _) = server(|| B.to_string());
+    let (port_a, seen_a) = server(move || {
+        format!("<!DOCTYPE html><title>A</title><script>window.open('/w', '_blank', 'noopener'); location.href = 'http://127.0.0.1:{port_b}/p'</script>")
+    });
+    let out = untra()
+        .args(["run", &format!("http://127.0.0.1:{port_a}/p"), "--profile", PROFILE, "--allow-private", "--eval", "document.title"])
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), "B", "{stderr}");
+    assert!(stderr.contains("blocked: no user activation"), "{stderr}");
+    assert!(seen_a.lock().unwrap().iter().all(|(p, _)| p != "/w"), "{stderr}");
+}
+
+/// Новое окно (`<a target=_blank>`; `window.open` без активации блокируется) ожидание
 /// открывающей страницы не прерывает: таймер на 200 мс после щелчка успевает
 /// отправить запрос (в журнал сервера A попадает `/t`), и лишь затем исполняется навигация нового окна.
 #[test]

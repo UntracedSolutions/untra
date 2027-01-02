@@ -277,7 +277,7 @@ pub struct Performance {
     dropped: Cell<u32>,
     pub(crate) observers: Observers,
     /// Окно (у воркера нет): `timing`, `navigation`, отметки навигации в `measure`.
-    window: Member<Window>,
+    pub(crate) window: Member<Window>,
     timing: Member<nav::PerformanceTiming>,
     navigation: Member<nav::PerformanceNavigation>,
 }

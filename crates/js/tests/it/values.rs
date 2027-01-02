@@ -510,7 +510,7 @@ fn native_functions() {
         let bad = JsFunction::native(cx(s), fails, "bad", 1).expect("ошибка");
         assert_eq!(g.create_data_property(cx(s), "bad", bad.into()), Ok(true));
         assert_eq!(text(s, "try { bad(false) } catch (e) { e.constructor.name + ': ' + e.message }"), "TypeError: плохо");
-        assert_eq!(text(s, "try { bad(true) } catch (e) { e.constructor.name + ': ' + e.message }"), "Error: untra internal error: тело");
+        assert_eq!(text(s, "try { bad(true) } catch (e) { e.constructor.name + ': ' + e.message }"), "Error: Internal error.");
 
         // Одна функция на realm: тот же объект при повторе и после сборки, в другом
         // контексте — своя; ключ страница не видит.
@@ -721,6 +721,14 @@ fn buffer_views_and_transfer() {
         let e = wasm.detach(cx(s)).expect_err("WebAssembly");
         assert_eq!(err(s, e), "TypeError: Could not transfer ArrayBuffer");
         assert!(!wasm.is_detached(cx(s)));
+        // Общая память читается копией: целиком и окном представления.
+        let shared = "globalThis.sab = new WebAssembly.Memory({ initial: 1, maximum: 1, shared: true }).buffer; new Uint8Array(sab).set([1, 2, 3, 4])";
+        let whole = glue::js_value(eval(s, &format!("{shared}; sab"))).as_buffer().expect("общий буфер");
+        let window = glue::js_value(eval(s, "new Uint8Array(sab, 1, 3)")).as_buffer().expect("окно");
+        assert!(whole.is_shared(cx(s)) && window.is_shared(cx(s)));
+        let bytes = whole.to_vec(cx(s));
+        assert_eq!((bytes.len(), &bytes[..5]), (65536, &[1, 2, 3, 4, 0][..]));
+        assert_eq!(window.to_vec(cx(s)), [2, 3, 4]);
         // Растяжимый буфер: результат — фиксированной длины с байтами текущей длины.
         let rab = glue::js_value(eval(
             s,

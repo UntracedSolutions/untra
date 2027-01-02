@@ -300,7 +300,7 @@ fn table<'a>(s: &'a PinScope<'_, '_>, data: Local<'_, Value>) -> Fallible<&'a Ta
     registry_ref(s)
         .cross_origin
         .get(no)
-        .ok_or_else(|| Error::Error("untra internal error: cross-origin table".into()))
+        .ok_or_else(|| Error::internal("cross-origin table"))
 }
 
 /// Член таблицы по имени.

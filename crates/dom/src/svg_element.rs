@@ -155,6 +155,7 @@ impl SVGAnimatedStringMethods<Dom> for SvgAnimatedString {
                 None
             }
         });
+        node::class_changed(cx, el);
         let edit = node::bump_version();
         crate::rendering::attr_changed(cx, el, &name, old.as_deref(), edit);
         Ok(())

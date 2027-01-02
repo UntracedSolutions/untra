@@ -555,7 +555,8 @@ fn remote_objects_errors_and_details(engine: &str) {
     let (_, b) = call(&mut s, 31, sid, "Runtime.evaluate", json!({"expression": "throw 2"}));
     let (da, db) = (&a["result"]["exceptionDetails"], &b["result"]["exceptionDetails"]);
     assert!(db["exceptionId"].as_u64() > da["exceptionId"].as_u64(), "{a} {b}");
-    assert!(da["executionContextId"].is_u64() && da["scriptId"].is_string(), "{a}");
+    // `executionContextId` Chrome 157 здесь не шлёт: chrome-r1.txt, ключи всех случаев.
+    assert!(da.get("executionContextId").is_none() && da["scriptId"].is_string(), "{a}");
 }
 
 fn navigation_history_and_layout_metrics(engine: &str) {

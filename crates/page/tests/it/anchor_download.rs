@@ -384,6 +384,30 @@ fn frames() {
     assert_eq!(files, 1);
 }
 
+/// `initiator_origin`: `about:blank` и `srcdoc` наследуют происхождение создателя, у песочницы без
+/// `allow-same-origin` — `null`; снято при запросе, до снятия кадра.
+#[test]
+fn initiator_origin() {
+    let mut p = load("<iframe id=f></iframe>");
+    ev(&mut p, &format!("{BLOB} a.click(); 0"));
+    let d = one(&mut p);
+    assert_eq!((d.initiator_url.as_str(), d.initiator_origin.as_str()), (TOP, "https://a.test"));
+    ev(&mut p, "f.contentWindow.eval(\"const a = document.createElement('a'); a.download = ''; a.href = 'data:,x'; a.click()\"); f.remove(); 0");
+    let d = one(&mut p);
+    assert_eq!((d.initiator_url.as_str(), d.initiator_origin.as_str()), ("about:blank", "https://a.test"));
+    drop(p);
+    let script = "<script>const a = document.createElement(`a`); a.download = ``; a.href = URL.createObjectURL(new Blob([`z`])); a.click()</script>";
+    for (sandbox, want) in [
+        ("", "https://a.test"),
+        ("sandbox='allow-scripts allow-downloads allow-same-origin'", "https://a.test"),
+        ("sandbox='allow-scripts allow-downloads'", "null"),
+    ] {
+        let mut p = load(&format!("<iframe {sandbox} srcdoc='{script}'></iframe>"));
+        let d = one(&mut p);
+        assert_eq!((d.initiator_url.as_str(), d.initiator_origin.as_str()), ("about:srcdoc", want), "{sandbox}");
+    }
+}
+
 /// `ShouldThrottleDownload`: десять подряд, дальше молча ничего, пока с первой не прошло больше секунды.
 #[test]
 fn burst_limit() {

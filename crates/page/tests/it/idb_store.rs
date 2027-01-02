@@ -160,3 +160,26 @@ fn factory_cmp_key_order() {
         .expect("cmp");
     assert_eq!(got, "0|-1|1|-1|1|1|1|1|1|-1|DataError|Failed to execute 'cmp' on 'IDBFactory': The parameter is not a valid key.|DataError");
 }
+
+/// Общая память: ключ — копия байт (Blink `CreateIDBKeyFromSimpleValue`), значение не
+/// клонируется для хранения (Blink `GetSharedArrayBufferId`).
+#[test]
+fn shared_memory_key_and_value() {
+    let mut p = page();
+    let got = run(
+        &mut p,
+        "db.createObjectStore('s');",
+        "const s = db.transaction('s', 'readwrite').objectStore('s'); \
+         const whole = new WebAssembly.Memory({initial: 1, maximum: 1, shared: true}).buffer; \
+         const view = new Uint8Array(whole, 4, 2); view.set([7, 8]); \
+         for (const v of [whole, view, {a: view}]) { \
+           try { s.put(v, 1); log.push('принято'); } catch (e) { log.push(e.name, e.message); } \
+         } \
+         log.push(indexedDB.cmp(whole, new Uint8Array(whole).slice())); \
+         s.put('v', view); \
+         s.get(new Uint8Array([7, 8])).onsuccess = e => log.push(e.target.result); \
+         s.getAllKeys().onsuccess = e => log.push(e.target.result.map(k => k.constructor.name + new Uint8Array(k).join('.')).join());",
+    );
+    let refused = "DataCloneError|Failed to execute 'put' on 'IDBObjectStore': A SharedArrayBuffer can not be serialized for storage.";
+    assert_eq!(got, format!("{refused}|{refused}|{refused}|0|v|ArrayBuffer7.8"));
+}

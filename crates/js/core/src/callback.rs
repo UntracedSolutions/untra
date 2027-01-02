@@ -36,7 +36,26 @@ impl std::fmt::Debug for ThrownValue {
     }
 }
 
+/// Сообщение внутренней ошибки для страницы: без имени движка и подробностей.
+pub(crate) const INTERNAL_MESSAGE: &str = "Internal error.";
+
+/// Подробности внутренней ошибки — в stderr процесса. Не паникует (в отличие от
+/// `eprintln!`): зовётся на границе с C++ вне `catch_unwind`.
+pub(crate) fn log_internal(details: std::fmt::Arguments<'_>) {
+    use std::io::Write;
+    let _ = writeln!(std::io::stderr(), "untra internal error: {details}");
+}
+
 impl Error {
+    /// Внутренняя ошибка движка: странице — `Error` с нейтральным текстом, `details`
+    /// и место вызова — в stderr.
+    #[cold]
+    #[track_caller]
+    pub fn internal(details: &str) -> Error {
+        log_internal(format_args!("{details} ({})", std::panic::Location::caller()));
+        Error::Error(INTERNAL_MESSAGE.into())
+    }
+
     /// Ошибка, которая бросает значение `v` как есть (WebIDL «throw `v`»).
     pub fn value<'s>(cx: &mut crate::Scope<'s, '_>, v: crate::JsValue<'s>) -> Error {
         let s = cx.pin();
@@ -277,7 +296,7 @@ pub(crate) fn lazy_data<'s>(
 }
 
 fn split_lazy_data(d: Local<'_, Value>) -> Fallible<(u32, u32)> {
-    let bad = || Error::Error("untra internal error: lazy property data".into());
+    let bad = || Error::internal("lazy property data");
     let v = Local::<v8::Number>::try_from(d).map_err(|_| bad())?.value();
     if !(0.0..9_007_199_254_740_992.0).contains(&v) || v.fract() != 0.0 {
         return Err(bad());
@@ -290,7 +309,7 @@ fn split_lazy_data(d: Local<'_, Value>) -> Fallible<(u32, u32)> {
 pub(crate) fn data_u32(d: Local<'_, Value>) -> Fallible<u32> {
     Local::<v8::Uint32>::try_from(d)
         .map(|n| n.value())
-        .map_err(|_| Error::Error("untra internal error: callback data".into()))
+        .map_err(|_| Error::internal("callback data"))
 }
 
 /// Выполняет тело колбэка: результат — в `rv`, ошибка — исключение, паника —
@@ -365,14 +384,17 @@ fn panicked(scope: &mut PinScope<'_, '_>, panic: Box<dyn std::any::Any + Send>) 
     }
 }
 
-/// Ошибка `Error` из паники, пойманной на границе (`guard` и поставщик шаблонов).
+/// Ошибка `Error` из паники, пойманной на границе (`guard` и поставщик шаблонов):
+/// странице — нейтральный текст, текст паники — в stderr (место паники там же пишет
+/// обработчик паники Rust).
 pub(crate) fn panic_error(panic: &(dyn std::any::Any + Send)) -> Error {
     let msg = panic
         .downcast_ref::<String>()
         .map(String::as_str)
         .or_else(|| panic.downcast_ref::<&str>().copied())
         .unwrap_or("panic");
-    Error::Error(format!("untra internal error: {msg}"))
+    log_internal(format_args!("{msg}"));
+    Error::Error(INTERNAL_MESSAGE.into())
 }
 
 /// Бросает исключение в текущем контексте. Не паникует: строку, которую V8

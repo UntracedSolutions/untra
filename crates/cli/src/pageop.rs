@@ -421,7 +421,7 @@ wire_struct!(PermissionOverride { origins, kind, state });
 #[cfg(unix)]
 wire_struct!(NavigationPost { body, content_type });
 #[cfg(unix)]
-wire_struct!(RequestedNavigation { url, kind, reason, initiator_url, post, no_referrer, disposition, window_name, opener, user_activation, post_from_history, skipped });
+wire_struct!(RequestedNavigation { url, kind, reason, initiator_url, initiator_origin, post, no_referrer, disposition, window_name, opener, user_activation, post_from_history, skipped });
 #[cfg(unix)]
 wire_struct!(Navigated { url, status, title, errors, settled, obstacle });
 /// Без `tabs`: вкладки открывает брокер ([`TakeTabRequests`]), движок их не знает.
@@ -479,7 +479,7 @@ wire_struct!(Committed { contexts, frames, at });
 #[cfg(unix)]
 wire_struct!(RemoteOptions { await_promise, return_by_value, group });
 #[cfg(unix)]
-wire_struct!(Thrown { text, line, column, stack, exception });
+wire_struct!(Thrown { text, line, column, script_id, stack, exception, result });
 #[cfg(unix)]
 wire_struct!(NodeRect { x, y, width, height });
 #[cfg(unix)]
@@ -546,6 +546,8 @@ pub struct DownloadRec {
     pub frame: u64,
     /// URL документа ссылки.
     pub initiator_url: untra_page::Url,
+    /// Происхождение этого документа (`untra_page::RequestedDownload::initiator_origin`).
+    pub initiator_origin: String,
     /// Готовое значение `Referer`.
     pub referrer: Option<String>,
     /// У кадра ссылки была активация пользователя.
@@ -554,7 +556,7 @@ pub struct DownloadRec {
     pub blob: Option<(u64, String)>,
 }
 #[cfg(unix)]
-wire_struct!(DownloadRec { url, name, frame, initiator_url, referrer, user_activation, blob });
+wire_struct!(DownloadRec { url, name, frame, initiator_url, initiator_origin, referrer, user_activation, blob });
 
 /// Байты одним полем (снимок экрана), без разбора по элементу.
 pub struct Bytes(pub Vec<u8>);
@@ -1456,10 +1458,35 @@ mod tests {
         for r in [Remote::Undefined, Remote::Value { kind: "number", json: "1.5".into() }, Remote::Unserializable { kind: "bigint", text: "1n".into() }, obj] {
             assert_eq!(round(&r), r);
         }
-        let t: Evaluation = (Err(RemoteError::Thrown(Box::new(Thrown { text: "x".into(), line: 1, column: 2, stack: Vec::new(), exception: Remote::Undefined }))), 3);
-        assert_eq!(round(&t), t);
+        let value = Remote::Value { kind: "object", json: "{}".into() };
+        for (line, column, script_id, result) in [(1, 2, None, Some(value)), (-1, -1, Some("1".to_string()), None)] {
+            let thrown = Thrown { text: "x".into(), line, column, script_id, stack: Vec::new(), exception: Remote::Undefined, result };
+            let t: Evaluation = (Err(RemoteError::Thrown(Box::new(thrown))), 3);
+            assert_eq!(round(&t), t);
+        }
         let args = vec![CallArg::Json("{}".into()), CallArg::Handle(4), CallArg::Undefined, CallArg::Unserializable("NaN".into())];
         assert_eq!(round(&args), args);
+    }
+
+    /// Запрос навигации доходит до другого процесса целиком, с происхождением инициатора.
+    #[test]
+    fn requested_navigation_round_trip() {
+        let nav = RequestedNavigation {
+            url: untra_page::Url::parse("https://b.test/p").unwrap(),
+            kind: untra_page::NavigationKind::Push,
+            reason: NavigationReason::FormSubmissionPost,
+            initiator_url: untra_page::Url::parse("about:blank").unwrap(),
+            initiator_origin: "https://a.test".into(),
+            post: Some(NavigationPost { body: b"q=1".to_vec(), content_type: "text/plain".into() }),
+            no_referrer: true,
+            disposition: untra_page::NavigationDisposition::NewWindow,
+            window_name: "w".into(),
+            opener: true,
+            user_activation: true,
+            post_from_history: false,
+            skipped: 3,
+        };
+        assert_eq!(round(&nav), nav);
     }
 
     /// Запись консоли со всеми полями `untra_page::ConsoleMessage` — туда и обратно; тип записи

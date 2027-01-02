@@ -29,13 +29,13 @@ impl M {
 
 impl Dict<()> for M {
     type Thrown = ();
-    fn bytes(&self, _: &mut (), n: &str) -> Result<Option<Option<Vec<u8>>>, ()> {
+    fn bytes(&self, _: &mut (), n: &str) -> Result<Option<Option<Vec<u8>>>, Fail<()>> {
         Ok(self.0.get(n).map(|v| match v {
             V::Bytes(b) | V::U8(b) => Some(b.clone()),
             _ => None,
         }))
     }
-    fn uint8_array(&self, _: &mut (), n: &str) -> Result<Option<Vec<u8>>, ()> {
+    fn uint8_array(&self, _: &mut (), n: &str) -> Result<Option<Vec<u8>>, Fail<()>> {
         Ok(match self.0.get(n) {
             Some(V::U8(b)) => Some(b.clone()),
             _ => None,

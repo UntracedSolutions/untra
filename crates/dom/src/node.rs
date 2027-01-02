@@ -107,6 +107,9 @@ pub struct NodeRare {
     pub(crate) collections: MemberVec<crate::collections::CollSlot>,
     #[no_trace]
     pub(crate) coll_index: GcCell<crate::collections::CollIndex>,
+    /// Версии списков элементов с корнем в этом узле.
+    #[no_trace]
+    pub(crate) list_versions: GcCell<ListVersions>,
     /// `designMode`, объявление XML и `xmlStandalone` документа (`small_members.rs`).
     #[no_trace]
     pub(crate) doc_state: GcCell<crate::small_members::DocState>,
@@ -694,6 +697,14 @@ impl Node {
     /// родителя бывает только документ, фрагмент или отсоединённый узел).
     fn bump(&self, scope: &mut Scope<'_, '_>, why: TreeBump) -> Edit {
         let parent = self.parent(scope);
+        // Имя атрибута здесь неизвестно: среди добавленных мог быть любой.
+        if let (Some(p), TreeBump::Attr) = (parent, why) {
+            bump_lists(scope, p, |v| {
+                v.class = v.class.wrapping_add(1);
+                v.name = v.name.wrapping_add(1);
+                v.href = v.href.wrapping_add(1);
+            });
+        }
         if let (Some(p), TreeBump::Data | TreeBump::DataSame) = (parent, why) {
             crate::cssom_sheets::source_changed(scope, p);
         }
@@ -781,6 +792,7 @@ impl Node {
                 attr_elements: MemberVec::new(),
                 collections: MemberVec::new(),
                 coll_index: GcCell::new(Default::default()),
+                list_versions: GcCell::new(ListVersions::default()),
                 doc_state: GcCell::new(Default::default()),
                 base_url: GcCell::new(Default::default()),
                 link_colors: GcCell::new(None),
@@ -1039,6 +1051,7 @@ pub fn detach<'s>(scope: &mut Scope<'s, '_>, child: Gc<'s, Node>) {
     child.parent.set(scope, None);
     child.prev_sibling.set(scope, None);
     child.next_sibling.set(scope, None);
+    child_list_changed(scope, parent, child, false);
     crate::id_map::removed(scope, parent, child);
     if connected {
         crate::base_element::subtree_changed(scope, parent, child);
@@ -1082,6 +1095,7 @@ pub fn insert<'s>(
         Some(b) => b.prev_sibling.set(scope, Some(child)),
         None => parent.last_child.set(scope, Some(child)),
     }
+    child_list_changed(scope, parent, child, true);
     crate::id_map::inserted(scope, parent, child);
     if connected {
         crate::base_element::subtree_changed(scope, parent, child);
@@ -1144,9 +1158,15 @@ pub(crate) fn is_inclusive_ancestor<'s>(
 thread_local! {
     /// Версия дерева (Blink `Document::DomTreeVersion`): растёт при каждой вставке,
     /// отсоединении, смене атрибута, данных узла, состояния формы и цели `:target`, в том числе
-    /// в отсоединённых поддеревьях (кэши `HTMLCollection`/`NodeList`, назначенных узлов слота,
+    /// в отсоединённых поддеревьях (кэши списков форм и `labels`, назначенных узлов слота,
     /// итератора XPath действуют, пока версия та же).
     static TREE_VERSION: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+    /// На потоке есть живые списки элементов: без них мутации к корню не поднимаются (Blink
+    /// `Document::ShouldInvalidateNodeListCaches`).
+    static LISTS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// Мутации глубже [`CONNECTED_WALK`] от корня: меняют версии всех списков.
+    static DEEP_VERSIONS: std::cell::Cell<ListVersions> =
+        const { std::cell::Cell::new(ListVersions { element: 0, class: 0, name: 0, href: 0 }) };
     /// Версия входов стилей и раскладки (`style.rs`): как [`TREE_VERSION`], но мутации
     /// отсоединённых узлов её не двигают — Blink `Node::SetNeedsStyleRecalc` метит стиль только
     /// `InActiveDocument()`, а вставка поддерева в документ (`ContainerNode::ChildrenChanged` →
@@ -1154,6 +1174,82 @@ thread_local! {
     static STYLE_VERSION: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
     /// Сдвиги [`STYLE_VERSION`] с точечной инвалидацией ([`point_version`]).
     static POINT_VERSION: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+/// Что менялось под корнем живых списков элементов (Blink `NodeListInvalidationType`): каждая
+/// часть только растёт.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct ListVersions {
+    /// Вставки и отсоединения элементов.
+    element: u64,
+    /// Смены значения атрибутов `class`, `name`, `href`.
+    class: u64,
+    name: u64,
+    href: u64,
+}
+
+/// От чего, кроме состава элементов, зависит список.
+#[derive(Clone, Copy)]
+pub(crate) enum ListDep {
+    Elements,
+    Class,
+    Name,
+    Href,
+}
+
+/// Версия списков элементов с корнем `root`; пока она та же, кэш списка верен. Заводит корню
+/// [`NodeRare`]: без неё [`bump_lists`] сдвигать нечего.
+pub(crate) fn list_version<'s>(cx: &mut Scope<'s, '_>, root: Gc<'s, Node>, dep: ListDep) -> u64 {
+    LISTS.with(|l| l.set(true));
+    let of = |v: ListVersions| {
+        v.element.wrapping_add(match dep {
+            ListDep::Elements => 0,
+            ListDep::Class => v.class,
+            ListDep::Name => v.name,
+            ListDep::Href => v.href,
+        })
+    };
+    let own = of(root.ensure_rare(cx).list_versions.get(cx));
+    own.wrapping_add(of(DEEP_VERSIONS.with(std::cell::Cell::get)))
+}
+
+/// Сдвигает версии списков с корнем в `from` и его предках (Blink
+/// `ContainerNode::InvalidateNodeListCachesInAncestors`).
+fn bump_lists<'s>(cx: &mut Scope<'s, '_>, from: Gc<'s, Node>, f: impl Fn(&mut ListVersions)) {
+    if !LISTS.with(std::cell::Cell::get) {
+        return;
+    }
+    let mut cur = from;
+    for _ in 0..CONNECTED_WALK {
+        if let Some(r) = cur.rare(cx) {
+            r.list_versions.with(cx, &f);
+        }
+        match cur.parent(cx) {
+            Some(p) => cur = p,
+            None => return,
+        }
+    }
+    DEEP_VERSIONS.with(|c| {
+        let mut v = c.get();
+        f(&mut v);
+        c.set(v);
+    });
+}
+
+/// Сменились классы элемента `el`.
+pub(crate) fn class_changed<'s>(cx: &mut Scope<'s, '_>, el: Gc<'s, Node>) {
+    bump_lists(cx, el, |v| v.class = v.class.wrapping_add(1));
+}
+
+/// Живые списки после вставки (`inserted`) или отсоединения `child` у `parent`: рёбра дерева уже
+/// новые. Текст и комментарии состав списков элементов не меняют.
+fn child_list_changed<'s>(cx: &mut Scope<'s, '_>, parent: Gc<'s, Node>, child: Gc<'s, Node>, inserted: bool) {
+    if let Some(l) = parent.rare(cx).and_then(|r| r.child_nodes.get(cx)) {
+        l.children_changed(cx, inserted);
+    }
+    if child.is_element() {
+        bump_lists(cx, parent, |v| v.element = v.element.wrapping_add(1));
+    }
 }
 
 pub(crate) fn bump_version() -> Edit {
@@ -1280,6 +1376,14 @@ pub(crate) fn bump_dirty<'s>(cx: &mut Scope<'s, '_>, why: TreeBump, el: Gc<'s, N
         crate::collections::form_names::version_bumped();
     }
     let connected = connected_for_style(cx, el);
+    if let (TreeBump::Attr, StyleDirt::Attr(name)) = (why, dirt) {
+        match name {
+            "class" => class_changed(cx, el),
+            "name" => bump_lists(cx, el, |v| v.name = v.name.wrapping_add(1)),
+            "href" => bump_lists(cx, el, |v| v.href = v.href.wrapping_add(1)),
+            _ => {}
+        }
+    }
     bumped_with(cx, why, connected, Some((el, dirt)))
 }
 

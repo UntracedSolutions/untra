@@ -9,6 +9,7 @@
 
 use crate::Window;
 use crate::frames::FormPost;
+use crate::window_features::WindowFeatures;
 use std::borrow::Cow;
 use std::cell::RefCell;
 use std::rc::{Rc, Weak};
@@ -64,6 +65,10 @@ pub enum InitiatorKind {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NavigationInitiator {
     pub frame_url: url::Url,
+    /// Происхождение документа окна-источника ([`Window::origin_text`]) на момент запроса (Blink
+    /// `BeginNavigationParams`, `initiator_origin`): у `about:blank` и `srcdoc` — унаследованное, по `frame_url`
+    /// его не вывести; непрозрачное — `null`.
+    pub frame_origin: String,
     pub kind: InitiatorKind,
 }
 
@@ -74,7 +79,8 @@ pub enum NewWindowDisposition {
     ForegroundTab,
     /// `kNavigationPolicyNewBackgroundTab`: Ctrl/⌘+щелчок, средняя кнопка.
     BackgroundTab,
-    /// `kNavigationPolicyNewWindow`: Shift+щелчок.
+    /// `kNavigationPolicyNewWindow`: Shift+щелчок; `kNavigationPolicyNewPopup`: `window.open` со
+    /// списком features всплывающего окна (в CDP у обоих — `newWindow`).
     Window,
     /// `kNavigationPolicySplitView`: Ctrl/⌘+Alt+щелчок.
     SplitView,
@@ -180,6 +186,56 @@ fn policy_from_modifiers(button: i16, mods: u16) -> Policy {
     }
 }
 
+/// Blink `NavigationPolicyFromCurrentEvent`: политика по текущему событию ввода; без него и без
+/// кнопки щелчка — своё окно.
+fn policy_from_input(input: Option<CurrentInput>) -> Policy {
+    match input {
+        Some(CurrentInput { button: Some(b), mods }) => policy_from_modifiers(b, mods),
+        _ => Policy::CurrentTab,
+    }
+}
+
+/// Blink `NavigationPolicyForCreateWindow`: вид нового окна `window.open` — `popup` по списку
+/// features; модификаторы текущего ввода `input` (новая вкладка, окно, разделение) — поверх,
+/// загрузка — нет.
+fn new_window_disposition(popup: bool, input: Option<CurrentInput>) -> NewWindowDisposition {
+    match policy_from_input(input) {
+        Policy::New(d) => d,
+        Policy::CurrentTab | Policy::Download if popup => NewWindowDisposition::Window,
+        Policy::CurrentTab | Policy::Download => NewWindowDisposition::ForegroundTab,
+    }
+}
+
+/// Новое окно `window.open` без `opener` (Blink `FrameTree::FindOrCreateFrameForNavigation` →
+/// `CreateNewWindow`): `opener` — окно, у которого вызван `open` (его выгрузка, песочница и
+/// активация), `initiator` — окно скрипта (`FrameLoadRequest(entered_window, …)`: инициатор и
+/// реферер), `name` — имя нового окна или `_blank`.
+pub(crate) fn open_without_opener<'s>(
+    cx: &mut Scope<'s, '_>,
+    opener: Gc<'s, Window>,
+    initiator: Gc<'s, Window>,
+    url: Url,
+    name: &str,
+    features: WindowFeatures,
+) {
+    let name = if name.eq_ignore_ascii_case("_blank") { String::new() } else { name.to_owned() };
+    let disposition = new_window_disposition(features.opens_popup(), current_input());
+    let req = Request {
+        source: opener,
+        url,
+        handling: NavigationHandling::Push,
+        kind: InitiatorKind::Script,
+        post: None,
+        // `SecurityPolicy::GenerateReferrer` в `LocalDOMWindow::open`: `noreferrer` — `kNever`.
+        referrer_policy: if features.noreferrer { Some("no-referrer") } else { None },
+        target: NavigationTarget::New { name, opener: false, disposition },
+        decided: true,
+        by_policy: false,
+    };
+    let top = crate::submission::top(cx, opener);
+    Window::request_from(top, cx, req, initiator);
+}
+
 /// Blink `NavigationPolicyFromEvent`: политика по кнопке и модификаторам события щелчка
 /// (`NavigationPolicyFromEventInternal`) сверяется с текущим событием ввода `input`
 /// (`NavigationPolicyFromCurrentEvent`): загрузка, фоновая вкладка и разделение окна — только
@@ -188,10 +244,7 @@ fn policy_from_modifiers(button: i16, mods: u16) -> Policy {
 /// нет: изолированных миров с конструкторами событий нет.
 pub(crate) fn policy_from_event(button: i16, mods: u16, input: Option<CurrentInput>) -> Policy {
     let event = policy_from_modifiers(button, mods);
-    let user = match input {
-        Some(CurrentInput { button: Some(b), mods }) => policy_from_modifiers(b, mods),
-        _ => Policy::CurrentTab,
-    };
+    let user = policy_from_input(input);
     match event {
         Policy::Download if user != Policy::Download => Policy::CurrentTab,
         Policy::New(NewWindowDisposition::BackgroundTab) if user != Policy::New(NewWindowDisposition::BackgroundTab) => {
@@ -284,6 +337,13 @@ impl Window {
     ///   `filesystem:` отсекает навигация уже нового окна — оно открывается пустым
     ///   (`about:blank`), сообщение — в его консоли, не этой страницы.
     pub(crate) fn request_top_navigation<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, req: Request<'s>) {
+        let initiator = req.source;
+        Self::request_from(this, cx, req, initiator);
+    }
+
+    /// [`Window::request_top_navigation`], где документ-инициатор (адрес и политика реферера) — окна
+    /// `initiator`, а не `req.source`: у `window.open` это окно скрипта.
+    fn request_from<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, req: Request<'s>, initiator: Gc<'s, Window>) {
         let Request { source, mut url, mut handling, kind, mut post, referrer_policy, target, decided, by_policy } = req;
         if url.protocol() == "javascript" {
             eprintln!("untra: navigation to javascript: is not supported: {}", untra_url::without_userinfo(url.as_str()));
@@ -356,13 +416,14 @@ impl Window {
             eprintln!("untra: navigation is not supported: {}", untra_url::without_userinfo(url.as_str()));
             return;
         };
-        let frame_url = source.url(cx);
+        let frame_url = initiator.url(cx);
+        let frame_origin = initiator.origin_text(cx);
         host.request(TopNavigation {
             url: boundary,
             handling,
-            initiator: NavigationInitiator { frame_url, kind },
+            initiator: NavigationInitiator { frame_url, frame_origin, kind },
             post,
-            referrer_policy: referrer_policy.or_else(|| source.referrer_policy()),
+            referrer_policy: referrer_policy.or_else(|| initiator.referrer_policy()),
             target,
             user_activation,
         });
@@ -420,6 +481,19 @@ mod tests {
         // Ввод без кнопки щелчка (`mousedown`, клавиша не Enter) — как без ввода.
         let down = Some(CurrentInput { button: None, mods: MOD_ALT });
         assert_eq!(policy_from_event(0, MOD_ALT, down), Policy::CurrentTab);
+    }
+
+    /// Таблица — чтение `NavigationPolicyForCreateWindow` (`navigation_policy.cc:163`).
+    #[test]
+    fn disposition_of_opened_window() {
+        use NewWindowDisposition::*;
+        let d = |popup, button, mods| new_window_disposition(popup, Some(CurrentInput { button, mods }));
+        assert_eq!((new_window_disposition(false, None), new_window_disposition(true, None)), (ForegroundTab, Window));
+        assert_eq!((d(false, Some(0), 0), d(true, Some(0), 0)), (ForegroundTab, Window));
+        assert_eq!((d(false, Some(0), MOD_CTRL), d(true, Some(0), MOD_CTRL)), (BackgroundTab, BackgroundTab));
+        assert_eq!((d(false, Some(0), MOD_SHIFT), d(true, Some(0), MOD_SHIFT)), (Window, Window));
+        assert_eq!((d(false, Some(0), MOD_ALT), d(true, Some(0), MOD_ALT)), (ForegroundTab, Window));
+        assert_eq!((d(false, None, MOD_CTRL), d(true, None, MOD_CTRL)), (ForegroundTab, Window));
     }
 
     #[test]

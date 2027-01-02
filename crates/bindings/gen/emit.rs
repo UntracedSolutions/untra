@@ -2763,11 +2763,11 @@ impl<'a> Gen<'a> {
             Ty::Seq(t, frozen) => {
                 // Элемент — объект интерфейса среза (не `polymorphic`): `AnyGc` (не `Gc`
                 // в `Vec`, ADR 001), тип `D::I` общий у потомков (инвариант SPEC);
-                // чужой тип — ошибка реализации: `TypeError` (в отладочной сборке —
-                // ещё и `debug_assert`).
+                // чужой тип — ошибка реализации: `Error::internal`, имя типа Rust — только
+                // в stderr (в отладочной сборке — ещё и `debug_assert`).
                 let elem = match &**t {
                     Ty::Named(n) if self.erased(t) => format!(
-                        "match x{d}.downcast::<D::{n}>() {{ Some(g{d}) => crate::conv::wrap_to_js(scope, g{d})?, None => {{ let m{d} = format!(\"{n}: object {{}} does not implement the interface\", x{d}.type_name()); debug_assert!(false, \"{{m{d}}}\"); Err(untra_js::Error::Type(m{d}))? }} }}"
+                        "match x{d}.downcast::<D::{n}>() {{ Some(g{d}) => crate::conv::wrap_to_js(scope, g{d})?, None => {{ let m{d} = format!(\"{n}: object {{}} does not implement the interface\", x{d}.type_name()); debug_assert!(false, \"{{m{d}}}\"); Err(untra_js::Error::internal(&m{d}))? }} }}"
                     ),
                     // Интерфейс вне среза — объект JS как есть (см. [`Self::foreign_seq`]).
                     t if self.foreign(t).is_some() => format!("untra_js_core::glue::object_local(x{d}).into()"),
@@ -2807,11 +2807,11 @@ impl<'a> Gen<'a> {
             for x in self.descendants(&n) {
                 writeln!(w, "        if let Some(g) = a.downcast::<D::{x}>() {{ return untra_js_core::glue::try_to_js_value(scope, g, recv); }}").unwrap();
             }
-            // Объект не того типа Rust — ошибка реализации: `TypeError` (в отладочной
+            // Объект не того типа Rust — ошибка реализации: `Error::internal` (в отладочной
             // сборке — ещё `debug_assert`), как у элемента `Vec<AnyGc>`, без паники.
             writeln!(w, "        let m = format!(\"{n}: object {{}} does not implement the interface\", a.type_name());").unwrap();
             writeln!(w, "        debug_assert!(false, \"{{m}}\");").unwrap();
-            writeln!(w, "        Err(untra_js::Error::Type(m))\n}}\n").unwrap();
+            writeln!(w, "        Err(untra_js::Error::internal(&m))\n}}\n").unwrap();
             self.out.push_str(&w);
         }
     }
@@ -3171,10 +3171,7 @@ impl<'a> Gen<'a> {
                     let pending = self.pending.get(n).is_some_and(|s| s.contains(entry));
                     let null_ret = self.null_ret.get(n).is_some_and(|s| s.contains(entry));
                     if self.overloads.get(n).is_some_and(|s| s.contains(entry)) {
-                        if null_ret {
-                            return Err(format!("{n}.{name}: null_ret с overloads не поддержан"));
-                        }
-                        planned.push(self.plan_overloads(n, name, &found, pending)?);
+                        planned.push(self.plan_overloads(n, name, &found, pending, null_ret)?);
                         continue;
                     }
                     let mut chosen = self.merge_str_fn(&format!("{n}.{name}"), &found)?;
@@ -3236,8 +3233,9 @@ impl<'a> Gen<'a> {
     /// Операция `n.name` из `overloads`: все выставленные перегрузки (условие у
     /// всех одно), каждая поддержана целиком; не статическая, без вариативных
     /// аргументов; `Promise<T>` — у всех перегрузок или ни у одной (WebIDL §2.5.3),
-    /// `pending` — только с ним (иначе ошибка генератора).
-    fn plan_overloads(&self, n: &str, name: &str, found: &[&Mem], pending: bool) -> Result<Implemented, String> {
+    /// `pending` — только с ним (иначе ошибка генератора). `null_ret` — у каждой
+    /// перегрузки: исход необнуляемого интерфейса становится `Option<T>`.
+    fn plan_overloads(&self, n: &str, name: &str, found: &[&Mem], pending: bool, null_ret: bool) -> Result<Implemented, String> {
         let what = format!("{n}.{name}");
         // Условия сравниваются там, где выставлен интерфейс.
         let on = self.m.ifaces.get(n).map(|i| i.cond).filter(|c| !c.never()).map_or(u128::MAX, |c| c.mask);
@@ -3277,6 +3275,13 @@ impl<'a> Gen<'a> {
             if !self.supported_ret(&ret) {
                 return Err(format!("{what}: overloads — исход {ret:?} не поддержан"));
             }
+            let ret = match ret {
+                Ty::Named(_) if null_ret => Ty::Nullable(Box::new(ret)),
+                _ if null_ret => {
+                    return Err(format!("{what}: null_ret — только исход необнуляемого интерфейса"));
+                }
+                r => r,
+            };
             if args.iter().any(|a| a.variadic) {
                 return Err(format!("{what}: overloads — вариативный аргумент не поддержан"));
             }

@@ -22,6 +22,7 @@ use crate::broker::EngineProc;
 use crate::cdpctx;
 #[cfg(unix)]
 use crate::frame::{Dec, Enc};
+use crate::jobs::{JobSender, jobs};
 #[cfg(unix)]
 use crate::link::CallError;
 use crate::pageop as op;
@@ -94,8 +95,12 @@ fn client_nav(req: RequestedNavigation) -> ClientNav {
 /// Виртуальный код клавиши F5 (Windows `VK_F5`).
 const VKEY_F5: u32 = 116;
 
-/// Предел цепочки навигаций, начатых страницей, за одну команду.
+/// Предел цепочки навигаций своего окна, начатых страницей, за одну команду.
 const CLIENT_CHAIN: usize = 8;
+
+/// Предел просьб о других окнах за одну команду: вся очередь страницы (`MAX_WINDOWS` в `page`, с жестом и без), чтобы навигация
+/// своего окна, стоящая за ней, не застряла.
+const CLIENT_WINDOWS: usize = 512;
 
 /// Навигация, начатая страницей, как её видит загрузка документа.
 struct ClientNav {
@@ -135,7 +140,7 @@ enum Job {
 /// Где живёт страница цели: поток этого процесса или поток процесса движка (`--engine process`).
 #[derive(Clone)]
 enum Host {
-    Thread(Sender<Job>),
+    Thread(JobSender<Job>),
     #[cfg(unix)]
     Engine(Arc<EngineProc>, u32),
 }
@@ -461,8 +466,16 @@ struct HistEntry {
     /// `has_user_gesture` ложно (у записи, созданной отрисовщиком, оно не выставляется, `navigation_entry_impl.cc:488`),
     /// поэтому переход к ней по истории идёт без `Sec-Fetch-User` (`navigation_url_loader_impl.cc:310-316`).
     link: bool,
-    /// Тело и документ-инициатор запроса `POST`, создавшего запись: перезагрузка и переход по истории повторяют `POST`.
-    post: Option<(untra_page::NavigationPost, String)>,
+    /// Запрос `POST`, создавший запись: перезагрузка и переход по истории повторяют `POST`.
+    post: Option<SentPost>,
+}
+
+/// Запрос `POST` записи истории: тело и документ-инициатор (`FrameNavigationEntry`, `initiator_origin`).
+#[derive(Clone)]
+struct SentPost {
+    post: untra_page::NavigationPost,
+    initiator_url: String,
+    initiator_origin: String,
 }
 
 /// Метод после цепочки редиректов запроса `POST` (`ComputeMethodForRedirect`, `net/url_request/redirect_info.cc:19-33`):
@@ -474,14 +487,15 @@ fn method_after(statuses: &[u16]) -> &'static str {
 impl HistEntry {
     /// Запрос страницы, повторяющий `POST` записи при перезагрузке (`NavigationController::Reload`): `None` у `GET`.
     fn replay(&self, url: &str) -> Option<RequestedNavigation> {
-        let (post, initiator) = self.post.clone()?;
+        let SentPost { post, initiator_url, initiator_origin } = self.post.clone()?;
         let url = untra_page::Url::parse(url).ok()?;
-        let initiator_url = untra_page::Url::parse(&initiator).unwrap_or_else(|_| url.clone());
+        let initiator_url = untra_page::Url::parse(&initiator_url).unwrap_or_else(|_| url.clone());
         Some(RequestedNavigation {
             url,
             kind: NavigationKind::Reload,
             reason: NavigationReason::Reload,
             initiator_url,
+            initiator_origin,
             post: Some(post),
             no_referrer: false,
             disposition: NavigationDisposition::CurrentTab,
@@ -571,7 +585,7 @@ impl Entry {
 
     /// Запись истории после фиксации навигации: первая навигация заменяет начальный `about:blank`, переход на
     /// тот же адрес — замена текущей записи, иначе запись добавляется после текущей (хвост отбрасывается).
-    fn record(&mut self, url: &str, title: &str, link: bool, post: Option<(untra_page::NavigationPost, String)>) {
+    fn record(&mut self, url: &str, title: &str, link: bool, post: Option<SentPost>) {
         self.entry_ids += 1;
         let e = HistEntry { id: self.entry_ids, url: url.to_string(), title: title.to_string(), link, post };
         let initial = self.history.len() == 1 && self.history[0].url == "about:blank";
@@ -1077,10 +1091,10 @@ impl CdpBackend {
         }
         // У процесса движка журнал читает задание его потока: на каждую часть тела это дорого, там её события ждут другой записи.
         link.names.2.ring(link.net.clone());
-        let (tx, rx) = channel::<Job>();
+        let (tx, rx) = jobs::<Job>();
         if let Some(s) = &sight {
             let tx = tx.clone();
-            s.on_ask(move || _ = tx.send(Job::Look));
+            s.on_ask(move || _ = tx.send_quiet(Job::Look));
         }
         let (loader, ls, favicons) = self.context_parts(context).ok_or("Failed to find browser context")?;
         let (profile, st) = (self.profile.clone(), self.script_timeout);
@@ -1114,6 +1128,7 @@ impl CdpBackend {
                 let rx = rx;
                 let mut page = FullPage::with_parts(page_loader, cookies, ls, favicons, profile, st);
                 page.set_sight(sight.clone());
+                page.set_bell(rx.bell());
                 let _ = tap_slot.tap.set(page.tap());
                 drop(tap_slot);
                 let mut seen = 0;
@@ -1162,7 +1177,7 @@ impl CdpBackend {
                             flags.turn.store(false, SeqCst);
                             flags.busy.store(true, SeqCst);
                             if !flags.hold.load(SeqCst) {
-                                page.pump(PUMP_SLICE);
+                                page.pump_between(PUMP_SLICE);
                             }
                             flags.busy.store(false, SeqCst);
                         }
@@ -1895,22 +1910,33 @@ impl CdpBackend {
     /// Навигация верхнего окна, начатая страницей (клик по ссылке, форма, `location`): запрос забирается после
     /// каждой команды, исполнившей код страницы, и идёт путём `Page.navigate`. Цепочка (скрипт нового документа
     /// снова уходит по адресу) ограничена: `location.reload()` в `load` в Chrome бесконечен, здесь — `CLIENT_CHAIN` шагов.
+    /// Просьбы о других окнах считаются отдельно (`CLIENT_WINDOWS`).
     fn follow_navigation(&self, target: &str) {
-        for _ in 0..CLIENT_CHAIN {
+        let (mut own, mut windows) = (0, 0);
+        while own < CLIENT_CHAIN && windows < CLIENT_WINDOWS {
             let Ok((nav, downloads)) = self.call(target, EVAL_WAIT, op::TakeNavigation {}) else { return };
             // До перехода: он сменит документ.
             for d in downloads {
                 self.start_download(target, d);
             }
             let Some(req) = nav else { return };
+            if req.disposition == NavigationDisposition::CurrentTab {
+                own += 1;
+            } else {
+                windows += 1;
+            }
             if !self.client_navigation(target, req) {
                 return;
             }
         }
     }
 
-    /// Исполняет один запрос страницы; `true` — документ вкладки заменён или открыто окно (могли остаться новые запросы).
+    /// Исполняет один запрос страницы; `true` — брать следующий: документ вкладки заменён или просьба была о другом окне.
     fn client_navigation(&self, target: &str, req: RequestedNavigation) -> bool {
+        if req.is_blocked_popup() {
+            eprintln!("untra: popup {} blocked: no user activation", untra_url::without_userinfo(req.url.as_str()));
+            return true;
+        }
         let url = req.url.to_string();
         self.emit(
             target,
@@ -1935,7 +1961,7 @@ impl CdpBackend {
             // `location.reload()` документа, пришедшего `POST`: тело записи повторяется (`navigation_controller_impl.cc:1021`).
             let entry = self.lock().pages.get(target).and_then(|e| e.history.get(e.current).cloned());
             if let Some(post) = entry.and_then(|h| h.post) {
-                req.post = Some(post.0);
+                req.post = Some(post.post);
             }
         }
         let nav = client_nav(req);
@@ -2321,7 +2347,10 @@ impl CdpBackend {
             Some(c) => (c.activation, c.cache, c.request.clone()),
             None => (entry.as_ref().is_none_or(|h| !h.link), untra_page::CacheMode::Default, None),
         };
-        let sent = request.as_ref().and_then(|r| r.post.clone().map(|p| (p, r.initiator_url.to_string(), r.url.to_string())));
+        let sent = request.as_ref().and_then(|r| {
+            let post = r.post.clone()?;
+            Some(SentPost { post, initiator_url: r.initiator_url.to_string(), initiator_origin: r.initiator_origin.clone() })
+        });
         let link = client.as_ref().is_some_and(|c| c.link);
         let reloading = client.as_ref().is_some_and(|c| c.reload);
         let r = match request {
@@ -2409,7 +2438,7 @@ impl CdpBackend {
             // ещё нет — его заменяет адрес (`NavigationEntryImpl::GetTitleForDisplay`).
             let kept = traverse.filter(|_| reloading || client.is_none()).and_then(|i| e.history.get(i)).map(|h| h.title.clone()).filter(|t| !t.is_empty());
             let title = kept.unwrap_or_else(|| cdptitle::display_title(&nav.url));
-            let post_meta = sent.filter(|_| method_after(&statuses) == "POST").map(|(p, i, _)| (p, i));
+            let post_meta = sent.filter(|_| method_after(&statuses) == "POST");
             match traverse {
                 // Перезагрузка и переход по истории: запись остаётся, у неё новые адрес, заголовок и метод фиксации.
                 Some(i) if i < e.history.len() && (reloading || client.is_none()) => {
@@ -2995,16 +3024,20 @@ impl CdpBackend {
         match r {
             Ok(v) => Ok(json!({"result": remote_object(&v, ctx)})),
             Err(RemoteError::Failed(e)) => Err(CdpError::server(e)),
-            Err(RemoteError::Thrown(t)) => Ok(json!({"result": remote_object(&t.exception, ctx), "exceptionDetails": self.exception_details(&t, ctx)})),
+            Err(RemoteError::Thrown(t)) => {
+                let result = remote_object(t.result.as_ref().unwrap_or(&t.exception), ctx);
+                Ok(json!({"result": result, "exceptionDetails": self.exception_details(&t, ctx)}))
+            }
         }
     }
 
     fn exception_details(&self, t: &Thrown, ctx: u64) -> Value {
         let mut d = json!({"exceptionId": self.exceptions.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1, "text": t.text, "lineNumber": t.line,
-            "columnNumber": t.column, "scriptId": "0", "executionContextId": ctx, "exception": remote_object(&t.exception, ctx)});
-        // У отклонения с нативной ошибкой место — из её стека (V8 `ProtocolPromiseHandler::catchCallback`).
-        if let Some(f) = t.stack.first() {
-            d["scriptId"] = json!(f.script_id);
+            "columnNumber": t.column, "exception": remote_object(&t.exception, ctx)});
+        if let Some(id) = &t.script_id {
+            d["scriptId"] = json!(id);
+        }
+        if !t.stack.is_empty() {
             d["stackTrace"] = crate::cdpruntime::stack_trace(&t.stack);
         }
         d
@@ -3893,7 +3926,7 @@ mod tests {
             let mut s = b.lock();
             let e = s.pages.get_mut(&id).unwrap();
             e.host.close();
-            e.host = Host::Thread(channel().0);
+            e.host = Host::Thread(jobs().0);
             e.net.enabled = true;
             e.loading = true;
             e.name_retry = Some(NameRetry { url: url.into(), note });
@@ -3916,6 +3949,18 @@ mod tests {
             ]
         );
         assert!(!b.lock().pages[&id].loading);
+    }
+
+    /// Повтор `POST` записи идёт от происхождения её инициатора: по адресу `about:blank` его не вывести.
+    #[test]
+    fn replay_keeps_the_initiator_origin() {
+        let post = SentPost {
+            post: untra_page::NavigationPost { body: b"q=1".to_vec(), content_type: "text/plain".into() },
+            initiator_url: "about:blank".into(),
+            initiator_origin: "https://a.test".into(),
+        };
+        let nav = HistEntry { post: Some(post), ..Default::default() }.replay("https://b.test/p").unwrap();
+        assert_eq!((nav.initiator_url.as_str(), nav.initiator_origin.as_str()), ("about:blank", "https://a.test"));
     }
 
     /// Метод записи после редиректов `POST` (`redirect_info.cc:19-33`).

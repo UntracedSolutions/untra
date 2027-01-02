@@ -887,7 +887,7 @@ fn body_errors_and_panics_become_exceptions() {
         let base = testing::root_count();
         MODE.with(|m| m.set(1));
         for expr in ["o[0]", "0 in o", "o.x", "Object.keys(o)", "delete o[0]"] {
-            assert_eq!(out(s, expr), "Error:untra internal error: тело коллекции упало", "{expr}");
+            assert_eq!(out(s, expr), "Error:Internal error.", "{expr}");
         }
         MODE.with(|m| m.set(2));
         for expr in ["o[0]", "'x' in o", "Object.getOwnPropertyNames(o)", "delete o.x"] {

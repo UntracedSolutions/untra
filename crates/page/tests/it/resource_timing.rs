@@ -508,3 +508,27 @@ fn observer_sees_new_entries() {
     run(&mut p);
     assert_eq!(ev(&mut p, "got.join()"), "late.txt");
 }
+
+/// Буфер кадра полон, а его `performance` видел только изолированный мир: событие — обработчику мира.
+/// Картинку ставит страница кадра: загрузки мира записей не дают (`isolated_world_loads_are_not_recorded`).
+#[test]
+fn buffer_full_reaches_a_frame_world() {
+    let mut p = load("<!DOCTYPE html><iframe src=/inner.html></iframe>");
+    let frame = p.enable_context_events().into_iter().map(|c| c.frame).find(|f| *f != untra_page::FrameId::MAIN).expect("кадр");
+    let w = p.create_isolated_world(frame, "util", true).expect("мир кадра");
+    let main = p.enable_context_events().into_iter().find(|c| c.frame == frame && c.world.is_none()).expect("главный мир кадра").id;
+    let world = |p: &mut Page, src: &str| p.evaluate_in_world(w, src).unwrap_or_else(|e| format!("ошибка: {e}"));
+    world(
+        &mut p,
+        "var got = []; performance.clearResourceTimings(); performance.setResourceTimingBufferSize(0);
+         performance.addEventListener('resourcetimingbufferfull', function (e) {
+           got.push([this === performance, e.target === performance, e instanceof Event].join());
+           performance.setResourceTimingBufferSize(9);
+         }); ''",
+    );
+    let img = "document.body.append(Object.assign(document.createElement('img'), { src: '/late.svg' })); ''";
+    p.evaluate_in_world(main, img).expect("главный мир кадра");
+    run(&mut p);
+    let src = "got.join('|') + ' ' + performance.getEntriesByType('resource').map(e => e.name.slice(15)).join()";
+    assert_eq!(world(&mut p, src), "true,true,true late.svg");
+}
