@@ -344,6 +344,12 @@ impl NetFacts {
         }
     }
 
+    /// [`NetFacts::set`] для тестов других модулей.
+    #[cfg(test)]
+    pub(crate) fn amend(&self, id: u64, f: impl FnOnce(&mut Facts)) {
+        self.set(id, f);
+    }
+
     /// Сессии с включённым `Network`. Пока замок взят, включённость цели не меняется.
     pub(crate) fn holders(&self) -> MutexGuard<'_, BTreeMap<String, Before>> {
         self.holders.lock().unwrap_or_else(|e| e.into_inner())
@@ -675,6 +681,7 @@ mod tests {
             bytes: 0,
             start_ms: 0,
             duration_ms: None,
+            events: vec![],
         }
     }
 

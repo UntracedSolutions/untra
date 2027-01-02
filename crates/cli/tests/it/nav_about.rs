@@ -11,7 +11,8 @@ use crate::cdp::{self, call, connect, eval, navigate_wait, recv};
 use crate::mcp_pages::{Mcp, ref_of};
 
 pub(crate) const PROFILE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../profile/examples/linux-x64-cft157-ref.json");
-const LINK: &str = "<!DOCTYPE html><title>Start</title><a id=l href='about:blank'>Leave</a>";
+/// Своя иконка: ответ `/favicon.ico` приходит после `load` и попадал в события следующего перехода.
+const LINK: &str = "<!DOCTYPE html><title>Start</title><link rel=icon href='data:,'><a id=l href='about:blank'>Leave</a>";
 
 /// `/s.js` — скрипт, прочие пути отвечают документом: `/go` уходит на `about:blank` скриптом, остальные — [`LINK`].
 fn site() -> String {

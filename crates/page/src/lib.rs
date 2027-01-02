@@ -94,7 +94,7 @@ pub use dom_cdp::{DomBackendRef, DomDocument, DomGroup, DomMaps, DomNode, DomPus
 pub use lifecycle::{LIFECYCLE_LOG_ENTRIES, Lifecycle, LifecycleEvent};
 pub use worlds::{Automation, ContextEvent, ContextId, ExecutionContext, FrameId, InitScript, ScriptId};
 pub use navigation::{NavigationDisposition, NavigationKind, NavigationPost, NavigationReason, RequestedNavigation};
-pub use netlog::{NET_BODY_BUDGET, NET_LOG_ENTRIES, NetEntry, NetResponse, NetWatch, Notify};
+pub use netlog::{NET_BODY_BUDGET, NET_LOG_ENTRIES, NetEntry, NetEvent, NetResponse, NetWatch, Notify};
 pub use netlog_journal::{
     Body, BodyCapture, BodyLimits, Direction, Dropped, Initiator, NET_JOURNAL_HEADS, NET_JOURNAL_RECORDS, NetHop, NetJournal, NetProbe, NetRecord, NetReply, NetSocket, NetSource, NetState,
     NetTimings, Unread, WsFrame,

@@ -722,3 +722,39 @@ fn a_dead_thread_closes_its_request() {
     let entries = crate::NetWatch::of(&log).changes_since(0).1;
     assert_eq!(entries.iter().map(|e| (e.failed.is_some(), e.duration_ms.is_some())).collect::<Vec<_>>(), [(true, true)]);
 }
+
+/// События `EventSource` — в пределе тел: старейшие уходят по одному, служебные поля в счёте, вытесненная запись забирает свои.
+#[test]
+fn event_source_events_stay_within_the_body_budget() {
+    struct Hangs(std::sync::Mutex<Vec<Reply>>);
+    impl ResourceLoader for Hangs {
+        fn start(&self, _: Request, reply: Reply) {
+            self.0.lock().unwrap().push(reply);
+        }
+    }
+    let log = crate::netlog::NetLog::new(true, None);
+    let loader = crate::netlog::wrap(Arc::new(Hangs(Default::default())), &log);
+    let ask = || loader.start(Request::navigation(Url::parse("http://a.test/sse").unwrap()), Reply::channel().0);
+    let watch = crate::NetWatch::of(&log);
+    let events = |since: u64| watch.changes_since(since).1.into_iter().flat_map(|e| e.events).map(|m| m.id.clone()).collect::<Vec<_>>();
+    ask();
+    let data = "d".repeat(crate::NET_BODY_BUDGET / 4);
+    for id in ["1", "2", "3", "4", "5"] {
+        crate::netlog::event(&log, 0, Some("message"), id, &data, 0);
+    }
+    assert_eq!(events(0), ["3", "4", "5"]);
+    // Пустое событие не бесплатно: предел держит и их.
+    crate::netlog::event(&log, 0, Some(""), "", &data[..data.len() - 1000], 0);
+    let seen = watch.revision();
+    for _ in 0..100 {
+        crate::netlog::event(&log, 0, Some(""), "", "", 0);
+    }
+    assert_eq!(events(seen).len(), 100);
+    assert_eq!(events(0).len(), 103);
+    (0..crate::NET_LOG_ENTRIES).for_each(|_| ask());
+    assert!(events(0).is_empty());
+    for id in ["6", "7", "8"] {
+        crate::netlog::event(&log, 1, Some("message"), id, &data, 0);
+    }
+    assert_eq!(events(0), ["6", "7", "8"]);
+}

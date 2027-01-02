@@ -486,13 +486,22 @@ struct FlowState {
     collected: bool,
     /// Исход, ждущий чтения: сеть кончилась, тело забрано не всё.
     unread: Option<Unread>,
+    /// Ответ `EventSource`, чей обработчик жив: исход, и отказ тоже, — после событий пришедшего тела.
+    events: bool,
+    /// Запись запроса в журнале страницы — для событий `EventSource`.
+    entry: Option<(crate::netlog::SharedLog, u64)>,
+    /// Отдано обработчику ответа ([`Flow::delivering`]).
+    delivered: u64,
 }
 
 /// Исход загрузки, чьё тело страница не дочитала к концу сети.
 struct Unread {
     tap: crate::netlog::Tap,
-    status: u16,
+    /// Статус ответа или ошибка тела.
+    outcome: Result<u16, String>,
     size: u64,
+    /// Ответ `EventSource`: сеть кончилась раньше отмены, и отмена исхода не меняет.
+    settled: bool,
     /// Кому ещё сообщить исход ([`Flow::await_read`]).
     record: Option<Sender<BodyFate>>,
 }
@@ -508,8 +517,8 @@ pub(crate) enum BodyFate {
 impl Unread {
     fn end(mut self, fate: BodyFate) {
         match fate {
-            BodyFate::Read => self.tap.finish(Some(self.status), self.size, None),
-            BodyFate::Cancelled | BodyFate::Aborted => self.tap.finish(None, self.size, Some("loader dropped the request".into())),
+            _ if fate == BodyFate::Read || self.settled => self.tap.outcome(self.outcome, self.size),
+            _ => self.tap.finish(None, self.size, Some("loader dropped the request".into())),
         }
         if let Some(record) = self.record {
             record.send(fate);
@@ -519,7 +528,7 @@ impl Unread {
 
 impl FlowState {
     fn awaits_read(&self) -> bool {
-        self.until_read && !self.closed && self.buffered > 0
+        (self.until_read || self.events) && !self.closed && self.buffered > 0
     }
 
     /// Ждавший исход, если страница забрала всё тело и знает о его конце.
@@ -530,7 +539,7 @@ impl FlowState {
 
 impl Flow {
     pub(crate) fn new(hold: Remote<()>) -> Arc<Self> {
-        Arc::new(Flow(Mutex::new(FlowState { buffered: 0, waker: None, hold: Some(hold), closed: false, until_read: false, end_seen: false, collected: false, unread: None })))
+        Arc::new(Flow(Mutex::new(FlowState { buffered: 0, waker: None, hold: Some(hold), closed: false, until_read: false, end_seen: false, collected: false, unread: None, events: false, entry: None, delivered: 0 })))
     }
 
     fn state(&self) -> std::sync::MutexGuard<'_, FlowState> {
@@ -539,6 +548,18 @@ impl Flow {
 
     fn add(&self, n: usize) {
         self.state().buffered += n;
+    }
+
+    /// Обработчик ответа получает `n` байт тела; у `EventSource` кусок — в журнал, раньше своих событий.
+    pub(crate) fn delivering(&self, n: usize) {
+        let events = {
+            let mut s = self.state();
+            s.delivered += n as u64;
+            s.events && n > 0
+        };
+        if events {
+            self.record(None, "", "");
+        }
     }
 
     /// Поток тела забрал `n` байт: есть место — ждущий загрузчик пробуждается; забрано всё —
@@ -599,34 +620,74 @@ impl Flow {
 
     /// Поток тела собран. Ждавший исход так и остаётся без конца (Chrome 157: у собранного ответа с
     /// `no-store` нет ни `loadingFinished`, ни `loadingFailed`, ни записи `resource`), но отпускается: его
-    /// `record` может держать этот же поток. Зовётся из финализатора, сброс — без замка потока.
+    /// `record` может держать этот же поток. Зовётся из финализатора, сброс — без замка потока. У `EventSource`
+    /// потока нет, конец его обработчика — [`Flow::deserted`].
     pub(crate) fn collected(&self) {
         let unread = {
             let mut s = self.state();
+            if s.events {
+                return;
+            }
             s.collected = true;
             s.unread.take()
         };
         drop(unread);
     }
 
-    /// Тело пришло целиком: исход идёт в журнал сразу либо ждёт чтения. Зовётся до
+    /// Тело кончилось: исход идёт в журнал сразу либо ждёт чтения (отказ — только у `EventSource`). Зовётся до
     /// [`Flow::release`]; журнал пишется без замка потока.
-    fn arrived(&self, mut tap: crate::netlog::Tap, status: u16, size: u64) {
-        if self.state().awaits_read() {
+    fn arrived(&self, mut tap: crate::netlog::Tap, outcome: Result<u16, String>, size: u64) {
+        let failed = outcome.is_err();
+        let waits = |s: &FlowState| s.awaits_read() && (s.events || !failed);
+        if waits(&self.state()) {
             tap.finish(None, size, None);
             let mut s = self.state();
-            if s.awaits_read() {
+            if waits(&s) {
                 if !s.collected {
-                    s.unread = Some(Unread { tap, status, size, record: None });
+                    s.unread = Some(Unread { tap, outcome, size, settled: s.events, record: None });
                 }
                 return;
             }
         }
-        tap.finish(Some(status), size, None);
+        tap.outcome(outcome, size);
+    }
+
+    /// Отдаёт ли ответ события (`EventSource`).
+    pub(crate) fn has_events(&self) -> bool {
+        self.state().events
+    }
+
+    /// Событие `EventSource` уходит странице — в журнал.
+    pub(crate) fn event(&self, event: &str, id: &str, data: &str) {
+        self.record(Some(event), id, data);
+    }
+
+    fn record(&self, event: Option<&str>, id: &str, data: &str) {
+        let (entry, received) = {
+            let s = self.state();
+            (s.entry.clone(), s.delivered)
+        };
+        if let Some((log, seq)) = entry {
+            crate::netlog::event(&log, seq, event, id, data, received);
+        }
+    }
+
+    /// Обработчик ответа брошен циклом: у `EventSource` событий больше не будет, ждавший их исход идёт в журнал.
+    pub(crate) fn deserted(&self) {
+        let unread = {
+            let mut s = self.state();
+            if !std::mem::take(&mut s.events) {
+                return;
+            }
+            s.unread.take()
+        };
+        if let Some(u) = unread {
+            u.end(BodyFate::Cancelled);
+        }
     }
 
     /// Страница отменила ответ, не забрав тело: ждавший исход — отказ (Chrome 157: `cancel()` и `abort()`
-    /// после конца сети у `no-store` — `loadingFailed`, `net::ERR_ABORTED`, `canceled`).
+    /// после конца сети у `no-store` — `loadingFailed`, `net::ERR_ABORTED`, `canceled`), кроме [`Unread::settled`].
     pub(crate) fn abandon(&self, fate: BodyFate) {
         let unread = self.state().unread.take();
         if let Some(u) = unread {
@@ -791,10 +852,7 @@ impl BodySink {
             Sink::Stream(mut tx, status, size) => {
                 if let Some(mut t) = tap {
                     t.end_track(result.as_ref().err().map(|e| e.0.as_str()));
-                    match &result {
-                        Ok(()) => tx.flow.arrived(t, status, size),
-                        Err(e) => t.finish(None, size, Some(e.0.clone())),
-                    }
+                    tx.flow.arrived(t, result.as_ref().map(|()| status).map_err(|e| e.0.clone()), size);
                 }
                 tx.send(match result {
                     Ok(()) => StreamMsg::End(totals),
@@ -882,8 +940,16 @@ impl Reply {
     pub(crate) fn with_events(mut self, on: bool) -> Self {
         if on {
             self.4.get_or_insert_default().event_source = true;
+            if let Inner::Stream(tx) = &self.0 {
+                tx.flow.state().events = true;
+            }
         }
         self
+    }
+
+    /// Запрос `EventSource` ([`Request`] его от `fetch()` не отличает).
+    pub fn has_events(&self) -> bool {
+        self.4.as_ref().is_some_and(|o| o.event_source)
     }
 
     pub(crate) fn origin(&self) -> NetOrigin {
@@ -898,6 +964,9 @@ impl Reply {
     /// Запись исхода в журнал запросов страницы.
     pub(crate) fn with_tap(mut self, mut t: crate::netlog::Tap) -> Self {
         t.set_cancel(self.1.clone());
+        if let Inner::Stream(tx) = &self.0 {
+            tx.flow.state().entry = Some(t.entry());
+        }
         self.2 = Some(t);
         self
     }
@@ -922,16 +991,28 @@ impl Reply {
 
     /// Отдаёт исход загрузки странице.
     pub fn send(self, result: LoadResult) {
-        if let Some(t) = self.2 {
+        let Reply(inner, _, mut tap, ..) = self;
+        // Исход ответа `EventSource` — после его событий.
+        let late = match (&inner, &result) {
+            (Inner::Stream(tx), Ok(r)) if tx.flow.has_events() => tap.take().map(|mut t| {
+                t.received(r);
+                (t, r.status, r.body.len() as u64)
+            }),
+            _ => None,
+        };
+        if let Some(t) = tap {
             t.record(&result);
         }
-        match self.0 {
+        match inner {
             Inner::Loop(r) => r.deliver(result),
             // Страница перестала ждать — ответ не нужен.
             Inner::Channel(tx) => drop(tx.send(result)),
             Inner::Stream(mut tx) => {
                 let ok = result.is_ok();
                 tx.send(StreamMsg::Head(result));
+                if let Some((tap, status, size)) = late {
+                    tx.flow.arrived(tap, Ok(status), size);
+                }
                 if ok {
                     tx.send(StreamMsg::End(BodyTotals::default()));
                 }

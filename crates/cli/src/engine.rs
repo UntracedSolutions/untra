@@ -6,6 +6,7 @@ use std::collections::{HashMap, VecDeque};
 use std::os::fd::AsFd;
 use std::os::unix::net::UnixStream;
 use std::process::ExitCode;
+use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
 use std::sync::mpsc::channel;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::thread::JoinHandle;
@@ -318,7 +319,15 @@ impl Drop for CrashBell {
 /// заданием: в журналах страницы новое — кадр `ACTIVITY` брокеру (события уходят по готовности, как у `untra cdp`).
 fn next_job(fp: &mut FullPage, rx: &JobReceiver<Frame>, mut watch: Option<(&Arc<Link>, u32, &mut u64)>) -> Option<Frame> {
     use std::sync::mpsc::RecvTimeoutError;
+    let asleep = ASLEEP.with(Arc::clone);
     loop {
+        if watch.is_none() {
+            // Переходы наблюдаемой страницы ведёт брокер.
+            fp.follow_page();
+        }
+        let due = fp.next_work();
+        // Отметка раньше проверки журналов: запись, которой проверка не застала, увидит отметку и сообщит о себе сама.
+        asleep.store(watch.is_some() && due.is_none_or(|d| d > PUMP_SLICE), SeqCst);
         if let Some((link, page, seen)) = watch.as_mut() {
             let now = fp.activity();
             if now != **seen {
@@ -326,20 +335,24 @@ fn next_job(fp: &mut FullPage, rx: &JobReceiver<Frame>, mut watch: Option<(&Arc<
                 let _ = link.send(0, kind::ACTIVITY, &Enc::new().u32(*page).done());
             }
         }
-        if watch.is_none() {
-            // Переходы наблюдаемой страницы ведёт брокер.
-            fp.follow_page();
-        }
-        let job = match fp.next_work() {
+        let job = match due {
             None => rx.recv().map_err(|_| RecvTimeoutError::Disconnected),
             Some(due) => rx.recv_timeout(due),
         };
+        asleep.store(false, SeqCst);
         match job {
             Ok(f) => return Some(f),
             Err(RecvTimeoutError::Disconnected) => return None,
             Err(RecvTimeoutError::Timeout) => fp.pump_between(PUMP_SLICE),
         }
     }
+}
+
+thread_local! {
+    /// Поток наблюдаемой страницы ждёт задания и журналов сам не проверит: о записи сообщает тот, кто её сделал
+    /// ([`BrokerLoader::net_watch`]). Без этого исход отменённого запроса — его пишет поток сети — ждал бы
+    /// следующей команды клиента.
+    static ASLEEP: Arc<AtomicBool> = Arc::default();
 }
 
 /// Отрезок цикла событий между проверками заданий (как у `untra_mcp::next_job`).
@@ -650,6 +663,18 @@ impl ResourceLoader for BrokerLoader {
                 let _ = e.link.send(0, kind::FETCH_CANCEL, &Enc::new().u32(id).done());
             }
         });
+    }
+
+    fn net_watch(&self, watch: &untra_page::NetWatch) {
+        let (link, page) = (self.0.link.clone(), self.2);
+        let (thread, asleep) = (std::thread::current(), ASLEEP.with(Arc::clone));
+        watch.set_notify(Some(Arc::new(move || {
+            // В запросе документа поток страницы ждёт исхода по журналу (`gate.rs`).
+            thread.unpark();
+            if asleep.load(SeqCst) {
+                let _ = link.send(0, kind::ACTIVITY, &Enc::new().u32(page).done());
+            }
+        })));
     }
 
     fn websocket(&self, request: WebSocketRequest, events: WebSocketEvents) -> WebSocketCommands {
@@ -1288,7 +1313,7 @@ pub(crate) mod tests {
         Arc::new(BrokerLoader(e, 0, 0))
     }
 
-    fn page(loader: impl ResourceLoader + 'static) -> FullPage {
+    pub(crate) fn page(loader: impl ResourceLoader + 'static) -> FullPage {
         let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../profile/examples/windows-x64-cft157-ref.json");
         let profile = untra_profile::load(&std::fs::read_to_string(path).unwrap()).unwrap();
         struct NoCookies;
@@ -1303,6 +1328,93 @@ pub(crate) mod tests {
         }
         let storage = StorageNamespace::with_backend(Arc::new(untra_web::MemoryBackend::new()));
         FullPage::with_parts(Arc::new(loader), Arc::new(NoCookies), storage, Default::default(), Arc::new(profile), None)
+    }
+
+    /// Документ — сразу, ответ на `/late` остаётся у «сети» — у теста.
+    struct Held(BrokerLoader, std::sync::mpsc::Sender<Reply>);
+
+    impl ResourceLoader for Held {
+        fn start(&self, request: Request, reply: Reply) {
+            if request.url.path() == "/late" {
+                return self.1.send(reply).unwrap();
+            }
+            reply.send(Ok(answer(request.url, "text/html")));
+        }
+        fn net_watch(&self, watch: &untra_page::NetWatch) {
+            self.0.net_watch(watch);
+        }
+    }
+
+    fn answer(url: Url, kind: &str) -> untra_page::Response {
+        let headers = vec![("Content-Type".into(), kind.into())];
+        untra_page::Response { nav: None, status: 200, status_text: String::new(), headers, body: Vec::new(), url, redirects: Vec::new(), tainting: Default::default() }
+    }
+
+    const WATCHED: u32 = 7;
+
+    /// Наблюдаемая страница исполнила `script` и ждёт заданий (`quiet` — когда своих дел, в том числе окна тишины сети, не
+    /// осталось): отметка сна, ответ на `/late`, конец заданий и поток.
+    fn watched(e: &Arc<Engine>, script: &'static str, quiet: bool) -> (Arc<AtomicBool>, Reply, JobSender<Frame>, JoinHandle<()>) {
+        let (tx, rx) = jobs::<Frame>();
+        let (late, held) = channel();
+        let (ready, asleep) = channel();
+        let engine = e.clone();
+        let t = std::thread::spawn(move || {
+            let mut fp = page(Held(BrokerLoader(engine.clone(), 0, WATCHED), late));
+            fp.navigate(&Url::parse("http://a.test/").unwrap(), Duration::from_secs(20)).unwrap();
+            fp.set_keep_bodies(true);
+            fp.evaluate(script, false).unwrap();
+            while quiet && fp.next_work().is_some() {
+                fp.pump_between(PUMP_SLICE);
+            }
+            let mut seen = fp.activity();
+            ready.send(ASLEEP.with(Arc::clone)).unwrap();
+            assert!(next_job(&mut fp, &rx, Some((&engine.link, WATCHED, &mut seen))).is_none());
+        });
+        (asleep.recv().unwrap(), held.recv().unwrap(), tx, t)
+    }
+
+    /// Исход отменённого запроса записан потоком сети, когда страница уже спит и делать ей нечего: брокер узнаёт о нём
+    /// сразу, а не после следующей команды.
+    #[test]
+    fn outcome_written_while_the_page_sleeps_is_announced() {
+        let (e, mut broker) = engine();
+        let (asleep, late, jobs, t) = watched(&e, "const c = new AbortController(); fetch('/late', { signal: c.signal }).catch(() => {}); c.abort(); 0", true);
+        while !asleep.load(SeqCst) {
+            std::thread::yield_now();
+        }
+        drop(late);
+        let f = frame::read_frame(&mut broker).unwrap().unwrap();
+        assert_eq!((f.kind, Dec::new(&f.body).u32().unwrap()), (kind::ACTIVITY, WATCHED));
+        drop(jobs);
+        t.join().unwrap();
+    }
+
+    /// Пока тело идёт, страница проверяет журналы сама, раз в отрезок цикла; пишущий сообщений не добавляет, сколько бы
+    /// кусков ни пришло.
+    #[test]
+    fn stream_of_small_chunks_adds_no_messages() {
+        const CHUNKS: usize = 1000;
+        let begun = std::time::Instant::now();
+        let (e, mut broker) = engine();
+        let (asleep, late, jobs, t) = watched(&e, "globalThis.es = new EventSource('/late'); 0", false);
+        let mut body = late.stream(answer(Url::parse("http://a.test/late").unwrap(), "text/event-stream"));
+        let mut slept = 0;
+        for _ in 0..CHUNKS {
+            body.push(b"data: a\n\n".to_vec());
+            std::thread::sleep(Duration::from_micros(200));
+            slept += usize::from(asleep.load(SeqCst));
+        }
+        drop(jobs);
+        t.join().unwrap();
+        drop(body);
+        e.link.send(0, kind::PUMP, &[]).unwrap();
+        let sent = std::iter::from_fn(|| frame::read_frame(&mut broker).unwrap().filter(|f| f.kind == kind::ACTIVITY)).count();
+        let slices = (begun.elapsed().as_millis() / PUMP_SLICE.as_millis()) as usize;
+        println!("кадров ACTIVITY на {CHUNKS} кусков: {sent}, отрезков {slices}");
+        assert_eq!(slept, 0);
+        // Запас — на отрезки, кончившиеся раньше срока; сообщение на каждый кусок дало бы сверх отрезков все `CHUNKS`.
+        assert!(sent > 0 && sent <= slices + CHUNKS / 10, "{sent} на {slices} отрезков");
     }
 
     /// Запрос с телом в десятки мегабайт: его кадр готовится заметное время.

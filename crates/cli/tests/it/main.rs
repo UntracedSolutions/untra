@@ -38,6 +38,7 @@ mod cdp_runtime;
 mod cdp_runtime_preview;
 mod cdp_print;
 mod cdp_screencast;
+mod cdp_sse;
 mod cdp_target_changed;
 mod cdp_touch;
 mod cdp_user_agent;

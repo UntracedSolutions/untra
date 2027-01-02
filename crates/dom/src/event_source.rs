@@ -300,7 +300,7 @@ impl EventSource {
         }
         // Начало тела, пришедшее с заголовками.
         let n = response.body.len();
-        Self::add_bytes(this, cx, attempt, &response.body);
+        Self::add_bytes(this, cx, attempt, &response.body, &drain);
         drain.bytes(n);
         if !Self::current(this, cx, attempt) {
             return Ok(None);
@@ -313,7 +313,7 @@ impl EventSource {
             }
             match event {
                 BodyEvent::Data(bytes) => {
-                    Self::add_bytes(this, cx, attempt, &bytes);
+                    Self::add_bytes(this, cx, attempt, &bytes, &drain);
                     drain.bytes(bytes.len());
                 }
                 // `DidFinishLoading` и `DidFail` без отмены: загрузчик кончил.
@@ -326,12 +326,13 @@ impl EventSource {
 
     /// Blink `DidReceiveData` → `EventSourceParser::AddBytes`: события — обработчикам; разборщик
     /// на время доставки у вызывающего (обработчик может вызвать `close()`).
-    fn add_bytes<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, attempt: u64, bytes: &[u8]) {
+    fn add_bytes<'s>(this: Gc<'s, Self>, cx: &mut Scope<'s, '_>, attempt: u64, bytes: &[u8], drain: &Drain) {
         let Some(mut parser) = this.state.with(cx, |s| s.parser.take()) else { return };
         parser.add_bytes(bytes, &mut |item| {
             match item {
                 Item::Retry(t) => this.state.with(cx, |s| s.reconnect_delay = t),
                 Item::Message { event, data, id } => {
+                    drain.event(&event, &id, &data);
                     let origin = this.state.with(cx, |s| s.stream_origin.clone());
                     let data = JsValue::string(cx, &data);
                     let e = Event::event_source_message(cx, &event, data, origin, id);

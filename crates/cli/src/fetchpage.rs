@@ -600,7 +600,7 @@ fn run(loader: NetLoader, profile: Arc<Profile>, url: &str, local: LocalFile, mu
         None
     };
 
-    let entries = page.net_entries(None);
+    let (_, entries) = page.net_entries(None, None);
     let first = entries.iter().find(|e| e.seq == 0);
     let original = first.and_then(|e| e.response.as_ref()).and_then(|r| r.body.as_ref()).map(|b| b.to_vec());
     let headers = first.and_then(|e| e.response.as_ref()).map(|r| r.headers.clone()).unwrap_or_default();

@@ -7,7 +7,7 @@ use crate::console::{CONSOLE_LOG_ENTRIES, ConsoleMessage};
 use crate::idleness::Idleness;
 use crate::loader::{BodyTotals, Cancel, Destination, LoadResult, Reply, Request, RequestSource, Response, ResourceLoader};
 use crate::netlog_journal::{Initiator, NetJournal, Track};
-use std::collections::VecDeque;
+use std::collections::{BTreeMap, VecDeque};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
@@ -15,8 +15,8 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 /// Сколько последних запросов держит журнал.
 pub const NET_LOG_ENTRIES: usize = 1000;
 
-/// Сколько байт тел ответов держит журнал (`Network.getResponseBody`); сверх — тела старейших
-/// записей отбрасываются (запись остаётся).
+/// Сколько байт тел ответов и событий `EventSource` держит журнал (`Network.getResponseBody`); сверх — они
+/// отбрасываются у старейших записей (запись остаётся).
 pub const NET_BODY_BUDGET: usize = 32 * 1024 * 1024;
 
 /// Ответ, как его отдал загрузчик (заголовки — до тела).
@@ -31,6 +31,27 @@ pub struct NetResponse {
     pub headers: Vec<(String, String)>,
     /// Тело (распакованное); `None` — потоковый ответ или тело вытеснено ([`NET_BODY_BUDGET`]).
     pub body: Option<Arc<Vec<u8>>>,
+}
+
+/// Запись о потоке `EventSource`: кусок тела отдан странице или его событие ушло обработчикам.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NetEvent {
+    /// [`NetWatch::revision`] его записи: у каждого события своя, по возрастанию.
+    pub revision: u64,
+    pub at: Instant,
+    /// Тип события (`message`, если в потоке его нет); `None` — отдан кусок тела, события — следующими записями.
+    pub event: Option<String>,
+    /// `lastEventId`.
+    pub id: String,
+    pub data: String,
+    /// Тело (распакованное), отданное странице к этой записи.
+    pub received: u64,
+}
+
+impl NetEvent {
+    fn size(&self) -> usize {
+        crate::netlog_journal::FRAME_COST as usize + self.event.as_ref().map_or(0, String::len) + self.id.len() + self.data.len()
+    }
 }
 
 /// Запрос в журнале.
@@ -56,7 +77,7 @@ pub struct NetEntry {
     /// Статус ответа; `None` — ответа ещё нет или ошибка.
     pub status: Option<u16>,
     /// Тип ресурса, как у DevTools: `document`, `stylesheet`, `image`, `script`, `font`, `media`,
-    /// `texttrack`, `manifest`, `fetch`, `xhr`, `ping`, `other`.
+    /// `texttrack`, `manifest`, `fetch`, `xhr`, `eventsource`, `ping`, `other`.
     pub resource_type: &'static str,
     /// Запрос `importScripts`: тип у него `other`, как и у предзагрузки, а содержимое — текст.
     pub import_scripts: bool,
@@ -68,6 +89,9 @@ pub struct NetEntry {
     pub start_ms: u64,
     /// Длительность до ответа или ошибки, мс; `None` — запрос идёт.
     pub duration_ms: Option<u64>,
+    /// События ответа `EventSource`, все раньше исхода; пишутся, только пока хранятся тела, в том же пределе
+    /// ([`NET_BODY_BUDGET`]). В изменениях ([`NetWatch::changes_since`]) — только новые.
+    pub events: Vec<Arc<NetEvent>>,
 }
 
 /// Журнал запросов страницы: последние [`NET_LOG_ENTRIES`] записей и число идущих.
@@ -98,6 +122,8 @@ pub(crate) struct NetLog {
     stamps: VecDeque<[u64; 3]>,
     /// Номер каждой записи `entries` в журнале сессии (тот же порядок).
     records: VecDeque<Option<u64>>,
+    /// События ответов `EventSource` по номеру записи; у самих записей `entries` поле пусто, его заполняет снимок.
+    events: BTreeMap<u64, VecDeque<Arc<NetEvent>>>,
     /// Границы отрезков страницы по порядку: ожидание и `revision` его исхода ([`NetWatch::changes_fenced`]).
     fences: Vec<(u64, u64)>,
     /// Уведомление о записи журнала ([`NetWatch::set_notify`]).
@@ -127,20 +153,22 @@ impl NetLog {
             revision: 0,
             stamps: VecDeque::new(),
             records: VecDeque::new(),
+            events: BTreeMap::new(),
             fences: Vec::new(),
             notify: None,
             idle: Idleness::default(),
         }))
     }
 
-    /// Начало запроса; `record` — его номер в журнале сессии.
-    fn start(&mut self, r: &Request, counted: bool, record: Option<u64>) -> u64 {
+    /// Начало запроса; `record` — его номер в журнале сессии, `events` — запрос `EventSource`.
+    fn start(&mut self, r: &Request, counted: bool, record: Option<u64>, events: bool) -> u64 {
         if counted {
             self.idle.will_send();
         }
         if self.entries.len() >= NET_LOG_ENTRIES {
             if let Some(old) = self.entries.pop_front() {
-                self.body_bytes -= body_len(&old);
+                let events = self.events.remove(&old.seq).unwrap_or_default();
+                self.body_bytes -= body_len(&old) + events.iter().map(|m| m.size()).sum::<usize>();
             }
             self.stamps.pop_front();
             self.records.pop_front();
@@ -158,12 +186,13 @@ impl NetLog {
             method: r.method.clone(),
             url: without_userinfo(&r.url),
             status: None,
-            resource_type: resource_type(r),
+            resource_type: if events { "eventsource" } else { resource_type(r) },
             import_scripts: r.destination == Destination::Script && r.synchronous,
             failed: None,
             bytes: 0,
             start_ms: self.origin.elapsed().as_millis() as u64,
             duration_ms: None,
+            events: Vec::new(),
         });
         self.pending += 1;
         self.total += 1;
@@ -184,9 +213,19 @@ impl NetLog {
     /// курсор следующего вызова.
     fn changes(&self, from: u64, until: u64) -> (u64, Vec<NetEntry>) {
         let until = until.min(self.revision);
-        let fresh = |s: &[u64; 3]| s.iter().any(|&r| r > from && r <= until);
-        let changed = self.entries.iter().zip(&self.stamps).filter(|(_, s)| fresh(s)).map(|(e, s)| as_of(e, s, until));
+        let changed = self.entries.iter().zip(&self.stamps).filter_map(|(e, s)| {
+            let events = self.events_of(e.seq, from, until);
+            let fresh = !events.is_empty() || s.iter().any(|&r| r > from && r <= until);
+            fresh.then(|| NetEntry { events, ..as_of(e, s, until) })
+        });
         (until.max(from.min(self.revision)), changed.collect())
+    }
+
+    /// События записи `seq` после отметки `from` и до `until` включительно.
+    fn events_of(&self, seq: u64, from: u64, until: u64) -> Vec<Arc<NetEvent>> {
+        let Some(all) = self.events.get(&seq) else { return Vec::new() };
+        let upto = |r: u64| all.partition_point(|m| m.revision <= r);
+        all.range(upto(from)..upto(until).max(upto(from))).cloned().collect()
     }
 
     /// Граница перед исходом ожидания `token`.
@@ -213,17 +252,37 @@ impl NetLog {
             body,
         });
         self.body_bytes += added;
-        // Бюджет тел: вытесняются тела старейших записей.
+        self.trim();
+    }
+
+    /// Бюджет тел: вытесняются тела и события старейших записей.
+    fn trim(&mut self) {
         let mut over = self.body_bytes.saturating_sub(NET_BODY_BUDGET);
         for e in self.entries.iter_mut() {
             if over == 0 {
                 break;
             }
-            if let Some(b) = e.response.as_mut().and_then(|r| r.body.take()) {
-                over = over.saturating_sub(b.len());
-                self.body_bytes -= b.len();
+            let mut freed = e.response.as_mut().and_then(|r| r.body.take()).map_or(0, |b| b.len());
+            if let Some(events) = self.events.get_mut(&e.seq) {
+                while freed < over && let Some(m) = events.pop_front() {
+                    freed += m.size();
+                }
             }
+            over = over.saturating_sub(freed);
+            self.body_bytes -= freed;
         }
+    }
+
+    /// Запись о потоке `EventSource` запроса `seq`. У завершённой записи (загрузчик бросил тело) его не бывает: исход уже сообщён.
+    fn event(&mut self, seq: u64, m: NetEvent) {
+        let entry = seq.checked_sub(self.first).and_then(|i| self.entries.get(i as usize));
+        if entry.is_none_or(|e| e.duration_ms.is_some()) {
+            return;
+        }
+        self.revision += 1;
+        self.body_bytes += m.size();
+        self.events.entry(seq).or_default().push_back(Arc::new(NetEvent { revision: self.revision, ..m }));
+        self.trim();
     }
 
     pub(crate) fn set_keep_bodies(&mut self, on: bool) {
@@ -234,6 +293,7 @@ impl NetLog {
                     r.body = None;
                 }
             }
+            self.events.clear();
             self.body_bytes = 0;
         }
     }
@@ -262,7 +322,7 @@ impl NetLog {
     }
 
     pub(crate) fn entries(&self) -> Vec<NetEntry> {
-        self.entries.iter().cloned().collect()
+        self.changes(0, u64::MAX).1
     }
 
     pub(crate) fn pending(&self) -> usize {
@@ -296,7 +356,7 @@ impl NetLog {
 const HEAD: usize = 1;
 const END: usize = 2;
 
-/// Запись `e`, какой она была на отметке `until`.
+/// Запись `e`, какой она была на отметке `until`; без событий.
 fn as_of(e: &NetEntry, stamps: &[u64; 3], until: u64) -> NetEntry {
     let mut e = e.clone();
     if stamps[HEAD] > until {
@@ -308,6 +368,7 @@ fn as_of(e: &NetEntry, stamps: &[u64; 3], until: u64) -> NetEntry {
     e
 }
 
+/// Байты тела записи.
 fn body_len(e: &NetEntry) -> usize {
     e.response.as_ref().and_then(|r| r.body.as_ref()).map_or(0, |b| b.len())
 }
@@ -332,6 +393,14 @@ fn write<R>(log: &SharedLog, f: impl FnOnce(&mut NetLog) -> R) -> R {
     r
 }
 
+/// Запись о потоке `EventSource` запроса `seq` ([`NetEvent`]); тела не хранятся — читать её некому.
+pub(crate) fn event(log: &SharedLog, seq: u64, event: Option<&str>, id: &str, data: &str, received: u64) {
+    if lock(log).keep_bodies {
+        let m = NetEvent { revision: 0, at: Instant::now(), event: event.map(Into::into), id: id.into(), data: data.into(), received };
+        write(log, |log| log.event(seq, m));
+    }
+}
+
 /// Журнал запросов страницы с любого потока (`Send + Sync`, клон — тот же журнал): записи пишет
 /// поток загрузчика по ответу, поэтому они видны, пока поток страницы занят. Курсор —
 /// [`NetWatch::revision`]: число изменений записей (начало, заголовки ответа, исход), как у
@@ -347,6 +416,11 @@ impl NetWatch {
     /// Число изменений записей журнала с его создания.
     pub fn revision(&self) -> u64 {
         lock(&self.0).revision
+    }
+
+    /// Документ журнала — [`crate::Page::document_id`].
+    pub fn document(&self) -> u64 {
+        lock(&self.0).document
     }
 
     /// Записи (в порядке начала), изменённые после `revision`: новые и те, чьи ответ или исход
@@ -516,7 +590,7 @@ impl ResourceLoader for Logged {
         let (journal, document) = self.journal();
         let track = journal.map(|j| Box::new(j.begin(&request, document, reply.origin(), reply.is_keepalive())));
         let id = track.as_ref().map(|t| t.id());
-        let seq = write(&self.log, |log| log.start(&request, counted, id));
+        let seq = write(&self.log, |log| log.start(&request, counted, id, reply.has_events()));
         let tap = Tap {
             log: self.log.clone(),
             seq,
@@ -570,16 +644,35 @@ pub(crate) struct Tap {
 
 impl Tap {
     pub(crate) fn record(mut self, result: &LoadResult) {
-        if let (Some(t), Ok(r)) = (&mut self.track, result) {
-            t.whole(r);
-        }
-        self.end_track(result.as_ref().err().map(|e| e.0.as_str()));
         match result {
             Ok(r) => {
-                self.response(r, Some(&r.body));
+                self.received(r);
                 self.finish(Some(r.status), r.body.len() as u64, None)
             }
-            Err(e) => self.finish(None, 0, Some(e.0.clone())),
+            Err(e) => {
+                self.end_track(Some(&e.0));
+                self.finish(None, 0, Some(e.0.clone()))
+            }
+        }
+    }
+
+    /// Ответ целиком, без исхода.
+    pub(crate) fn received(&mut self, r: &Response) {
+        self.begin_body(r);
+        self.end_track(None);
+        self.response(r, Some(&r.body));
+    }
+
+    /// Журнал и номер записи.
+    pub(crate) fn entry(&self) -> (SharedLog, u64) {
+        (self.log.clone(), self.seq)
+    }
+
+    /// Исход тела: статус ответа или ошибка.
+    pub(crate) fn outcome(&mut self, outcome: Result<u16, String>, size: u64) {
+        match outcome {
+            Ok(status) => self.finish(Some(status), size, None),
+            Err(e) => self.finish(None, size, Some(e)),
         }
     }
 
@@ -635,10 +728,10 @@ impl Tap {
     }
 
     /// Исход потокового ответа: статус, размер тела, ошибка. Ни статуса, ни ошибки — сеть кончилась, а
-    /// исход ждёт чтения тела: его даёт следующий вызов, со временем конца сети и без счёта и консоли.
+    /// исход ждёт чтения тела: его даёт следующий вызов, со временем конца сети и без счёта.
     pub(crate) fn finish(&mut self, status: Option<u16>, size: u64, error: Option<String>) {
         self.done = status.is_some() || error.is_some();
-        let console = self.console.take();
+        let console = self.console.take_if(|_| self.done);
         write(&self.log, |log| {
             let msg = match (&error, console) {
                 (Some(e), Some((url, context))) => log

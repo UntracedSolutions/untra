@@ -791,10 +791,17 @@ impl FullPage {
         self.page.as_mut().map(Page::history_entries)
     }
 
-    /// Журнал сети текущей страницы; без страницы — пусто.
-    pub fn net_entries(&self, until: Option<u64>) -> Vec<untra_page::NetEntry> {
-        let watch = self.page.as_ref().map(Page::network_watch);
-        watch.map(|w| until.map_or_else(|| w.changes_fenced(0), |u| w.changes_until(0, u)).1).unwrap_or_default()
+    /// Отметка журнала сети текущей страницы (документ и ревизия) и записи, изменённые после отметки `seen`; отметка
+    /// чужого документа — с начала. `None` — все записи, без событий `EventSource`. Без страницы — пусто.
+    pub fn net_entries(&self, seen: Option<(u64, u64)>, until: Option<u64>) -> ((u64, u64), Vec<untra_page::NetEntry>) {
+        let Some(w) = self.page.as_ref().map(Page::network_watch) else { return Default::default() };
+        let document = w.document();
+        let since = seen.filter(|s| s.0 == document).map_or(0, |s| s.1);
+        let (rev, mut entries) = until.map_or_else(|| w.changes_fenced(since), |u| w.changes_until(since, u));
+        if seen.is_none() {
+            entries.iter_mut().for_each(|e| e.events.clear());
+        }
+        ((document, rev), entries)
     }
 
     /// Текущий URL документа (`location.href`); без страницы — `None`.

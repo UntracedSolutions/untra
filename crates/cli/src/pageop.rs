@@ -26,7 +26,7 @@ use untra_profile::agent::AgentOverride;
 #[cfg(unix)]
 use untra_page::{
     ClipRect, DeviceMetrics, EntryPreview, InternalProperty, KeyAction, MouseAction, MouseButton, NavigationDisposition, NavigationKind,
-    NavigationPost, NavigationReason, NetResponse, ObjectPreview, PropertyDescriptor, PropertyPreview, RemoteObject, ScreenshotFormat, Thrown,
+    NavigationPost, NavigationReason, NetEvent, NetResponse, ObjectPreview, PropertyDescriptor, PropertyPreview, RemoteObject, ScreenshotFormat, Thrown,
     Url,
 };
 #[cfg(unix)]
@@ -536,6 +536,18 @@ wire_struct!(DeviceMetrics {
 });
 #[cfg(unix)]
 wire_struct!(NetResponse { url, status, status_text, headers, body });
+#[cfg(unix)]
+wire_struct!(NetEvent { revision, at, event, id, data, received });
+
+#[cfg(unix)]
+impl Wire for Arc<NetEvent> {
+    fn put(&self, e: Enc) -> Enc {
+        (**self).put(e)
+    }
+    fn get(d: &mut Dec) -> Result<Self, String> {
+        Ok(Arc::new(Wire::get(d)?))
+    }
+}
 
 /// Загрузка, запрошенная страницей (`untra_page::RequestedDownload`).
 pub struct DownloadRec {
@@ -938,7 +950,7 @@ impl Wire for NetEntry {
         let e = self.response.put(self.responded.put(self.wall_time_us.put(self.started.put(e))));
         let e = put_static(self.status.put(self.url.put(self.method.put(e))), self.resource_type);
         let e = self.import_scripts.put(e);
-        self.duration_ms.put(self.start_ms.put(self.bytes.put(self.failed.put(e))))
+        self.events.put(self.duration_ms.put(self.start_ms.put(self.bytes.put(self.failed.put(e)))))
     }
     fn get(d: &mut Dec) -> Result<Self, String> {
         Ok(NetEntry {
@@ -958,6 +970,7 @@ impl Wire for NetEntry {
             bytes: Wire::get(d)?,
             start_ms: Wire::get(d)?,
             duration_ms: Wire::get(d)?,
+            events: Wire::get(d)?,
         })
     }
 }
@@ -1257,7 +1270,8 @@ macro_rules! ops {
 ops! {
     // Записи журнала сети, какими были на отметке `until` (`NetWatch::revision`); `None` — сейчас, но не дальше исхода,
     // ответ на который не отправлен.
-    NetEntries = 32 { until: Option<u64> } -> Vec<NetEntry>, |s, f| f.net_entries(s.until);
+    // Ответ — отметка журнала для следующего `seen` и записи ([`FullPage::net_entries`]).
+    NetEntries = 32 { seen: Option<(u64, u64)>, until: Option<u64> } -> ((u64, u64), Vec<NetEntry>), |s, f| f.net_entries(s.seen, s.until);
     DocumentHistory = 33 {} -> Option<(String, (Vec<String>, usize))>, |s, f| f.document_url().zip(f.history_entries());
     // Журналы страницы отрезками; `acked` — номер последнего полученного: до подтверждения отрезок отдаётся снова.
     TakeTurns = 34 { acked: u64, collect: bool } -> (u64, Vec<Turn>), |s, f| f.take_turns(s.acked, s.collect);
@@ -1664,10 +1678,79 @@ mod tests {
             bytes: 2,
             start_ms: 0,
             duration_ms: Some(1000),
+            events: vec![Arc::new(NetEvent { revision: 4, at: started, event: Some("tick".into()), id: "7".into(), data: "а\nб".into(), received: 9 })],
         };
         let r = round(&e);
+        assert_eq!(r.events, e.events);
         assert_eq!((r.started, r.responded), (e.started, e.responded));
         assert_eq!((r.resource_type, r.import_scripts, r.response.unwrap().body.unwrap().as_slice()), ("script", true, &[1u8, 2][..]));
+    }
+
+    /// Длинный поток `EventSource`: проход по журналу с отметкой прошлого переносит от движка только новое, и каждое событие —
+    /// один раз; с отметки 0 — каждый раз всё.
+    #[test]
+    fn journal_pass_carries_only_new_events() {
+        use untra_page::{BodySink, Reply, Request, ResourceLoader, Response};
+        const EVENTS: usize = 5000;
+        const STEP: usize = 25;
+        #[derive(Clone, Default)]
+        struct Sse(Arc<std::sync::Mutex<Option<BodySink>>>);
+        impl ResourceLoader for Sse {
+            fn start(&self, request: Request, reply: Reply) {
+                let sse = request.url.path() == "/sse";
+                let kind = if sse { "text/event-stream" } else { "text/html" };
+                let sink = reply.stream(Response {
+                    nav: None,
+                    status: 200,
+                    status_text: String::new(),
+                    headers: vec![("Content-Type".into(), kind.into())],
+                    body: Vec::new(),
+                    url: request.url,
+                    redirects: vec![],
+                    tainting: Default::default(),
+                });
+                match sse {
+                    true => *self.0.lock().unwrap() = Some(sink),
+                    false => sink.finish(Ok(())),
+                }
+            }
+        }
+        let wire = Sse::default();
+        let mut f = crate::engine::tests::page(wire.clone());
+        f.navigate(&Url::parse("http://a.test/").unwrap(), Duration::from_secs(20)).unwrap();
+        SetKeepBodies { on: true }.exec(&mut f);
+        let eval = |f: &mut FullPage, src: &str| {
+            let r = f.evaluate_remote(None, src, &RemoteOptions { await_promise: true, ..RemoteOptions::default() }).0;
+            assert!(r.is_ok(), "{r:?}");
+        };
+        eval(&mut f, "globalThis.n = 0; globalThis.es = new EventSource('/sse'); es.onmessage = () => { n++; globalThis.go?.(); }; new Promise(r => es.onopen = r)");
+        let pass = |f: &mut FullPage, seen: (u64, u64)| {
+            let at = Instant::now();
+            let b = NetEntries { seen: Some(seen), until: None }.exec(f).put(Enc::new()).done();
+            let (mark, entries) = <((u64, u64), Vec<NetEntry>)>::get(&mut Dec::new(&b)).unwrap();
+            let events: Vec<String> = entries.iter().flat_map(|e| &e.events).filter(|m| m.event.is_some()).map(|m| m.data.clone()).collect();
+            (mark, events, b.len(), at.elapsed())
+        };
+        let mut mark = pass(&mut f, (0, 0)).0;
+        let (mut told, mut new, mut all) = (Vec::new(), (0, Duration::ZERO), (0, Duration::ZERO));
+        for i in (0..EVENTS).step_by(STEP) {
+            let chunk: String = (i..i + STEP).map(|i| format!("data: {i}\n\n")).collect();
+            wire.0.lock().unwrap().as_mut().unwrap().push(chunk.into_bytes());
+            eval(&mut f, &format!("new Promise(r => {{ globalThis.go = () => n >= {} && r(); go(); }})", i + STEP));
+            let (now, events, bytes, took) = pass(&mut f, mark);
+            mark = now;
+            told.extend(events);
+            new = (new.0 + bytes, new.1 + took);
+            let (_, events, bytes, took) = pass(&mut f, (mark.0, 0));
+            assert_eq!(events.len(), i + STEP);
+            all = (all.0 + bytes, all.1 + took);
+        }
+        eprintln!("{EVENTS} событий, проход на {STEP}: с отметкой {new:?}, с начала {all:?}");
+        assert!(told.iter().map(|d| d.parse::<usize>().unwrap()).eq(0..EVENTS));
+        assert!(new.0 * 20 < all.0, "{new:?} {all:?}");
+        // Отметка чужого документа не годится: журнал — с начала; полный снимок — без событий.
+        assert_eq!(pass(&mut f, (mark.0 + 1, mark.1)).1.len(), EVENTS);
+        assert!(NetEntries { seen: None, until: None }.exec(&mut f).1.iter().all(|e| e.events.is_empty()));
     }
 
     #[test]

@@ -240,7 +240,7 @@ pub struct Dropped {
 }
 
 /// Память служебных полей кадра WebSocket/EventSource в счёте [`BodyLimits::max_session`].
-const FRAME_COST: u64 = 128;
+pub(crate) const FRAME_COST: u64 = 128;
 
 struct Slot {
     record: Arc<NetRecord>,

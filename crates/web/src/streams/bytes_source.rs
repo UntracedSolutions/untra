@@ -139,7 +139,7 @@ impl Feed {
     }
 
     /// Страница отказалась от тела: загрузке, ждущей его чтения, это исход.
-    fn dropped(&self, taken: Taken) {
+    fn dropped(&self, taken: Taken<'_>) {
         if let Some(drain) = self.drain.as_ref().filter(|_| self.reading != Reading::Taken) {
             drain.tell(taken);
         }

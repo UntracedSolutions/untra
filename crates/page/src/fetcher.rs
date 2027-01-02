@@ -216,6 +216,7 @@ impl LoaderFetcher {
                         Ok(r) => {
                             load.head(cx, &r);
                             load.data(r.body.len());
+                            s.1.delivering(r.body.len());
                             Ok(r)
                         }
                         Err(e) => {
@@ -240,6 +241,7 @@ impl LoaderFetcher {
                 }
                 (Stage::Body(mut on_body), StreamMsg::Data(bytes)) => {
                     load.data(bytes.len());
+                    s.1.delivering(bytes.len());
                     let r = on_body(cx, BodyEvent::Data(bytes));
                     state = Stage::Body(on_body);
                     r?;
@@ -264,6 +266,7 @@ impl LoaderFetcher {
                 }
                 (Stage::Body(mut on_body), StreamMsg::Failed(e, totals)) => {
                     load.broken(cx, totals);
+                    s.1.end_seen();
                     on_body(cx, BodyEvent::Failed(failure(e.0)))?;
                 }
                 _ => {}
@@ -335,6 +338,7 @@ fn drain(flow: Arc<Flow>) -> untra_web::Drain {
         untra_web::Taken::Cancelled => reader.0.abandon(BodyFate::Cancelled),
         untra_web::Taken::Aborted => reader.0.abandon(BodyFate::Aborted),
         untra_web::Taken::Unneeded => reader.0.unwanted(),
+        untra_web::Taken::Event { event, id, data } => reader.0.event(event, id, data),
     })
 }
 
@@ -361,6 +365,7 @@ struct KeepaliveAbandon {
 
 impl Drop for KeepaliveAbandon {
     fn drop(&mut self) {
+        self.stop.1.deserted();
         if self.keepalive && !self.headed {
             self.stop.1.release();
         } else {

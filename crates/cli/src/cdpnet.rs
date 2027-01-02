@@ -38,6 +38,8 @@ pub struct NetCursor {
     pub enabled: bool,
     /// Изменения журнала, уже разобранные [`changes`] (`untra_page::NetWatch::revision`).
     pub rev: u64,
+    /// Документ этого журнала (`untra_page::NetWatch::document`) у страницы движка; 0 — ещё не известен.
+    pub document: u64,
     stages: BTreeMap<u64, Stage>,
     /// Что сообщено об идущих запросах с ответом.
     told: BTreeMap<u64, Told>,
@@ -57,7 +59,7 @@ impl NetCursor {
     pub fn reset(&mut self) {
         self.stages.clear();
         self.told.clear();
-        self.rev = 0;
+        (self.rev, self.document) = (0, 0);
         self.early = None;
     }
 
@@ -370,7 +372,7 @@ fn will_be_sent(scope: &NetScope, e: &NetEntry, id: &str, facts: Option<&Facts>)
     }
     let initiator = match e.resource_type {
         "document" if scope.is_document(e) => scope.document_initiator.cloned().unwrap_or_else(|| json!({"type": "other"})),
-        "fetch" | "xhr" | "ping" => json!({"type": "script"}),
+        "fetch" | "xhr" | "eventsource" | "ping" => json!({"type": "script"}),
         _ => json!({"type": "parser", "url": scope.document()}),
     };
     match (scope.document_post, e.resource_type, e.method.as_str()) {
@@ -798,6 +800,9 @@ fn report(cur: &mut NetCursor, entries: &[NetEntry], scope: &NetScope, main_only
                 st = Some(Stage::Responded);
             }
         }
+        if !main_only && st == Some(Stage::Responded) {
+            out.extend(source_events(scope, e, &id, facts.as_ref(), cur.told.entry(e.seq).or_default()));
+        }
         if !main_only && let Some(d) = e.duration_ms {
             // Запрос ушёл, ответа нет: проводные заголовки больше сообщить некогда. Редиректы упавшего запроса не описаны — их звеньев тоже нет.
             if st == Some(Stage::Started)
@@ -809,8 +814,7 @@ fn report(cur: &mut NetCursor, entries: &[NetEntry], scope: &NetScope, main_only
             let told = cur.told.remove(&e.seq).unwrap_or_default();
             let mut ts = ts(scope, e, d).max(told.at);
             if st == Some(Stage::Responded) && !facts.as_ref().is_some_and(|f| f.blocked(e)) {
-                // Ответ не из сети (`data:`, подмена `Fetch`): известен только размер тела.
-                let body = facts.as_ref().and_then(Facts::arrived).unwrap_or(Arrived { decoded: if e.failed.is_none() { e.bytes } else { 0 }, ..Arrived::default() });
+                let body = arrived(e, facts.as_ref());
                 if let Some(at) = body.at {
                     ts = ts.max(at.saturating_duration_since(scope.base).as_secs_f64());
                 }
@@ -836,12 +840,49 @@ fn report(cur: &mut NetCursor, entries: &[NetEntry], scope: &NetScope, main_only
         for (&seq, _) in cur.stages.iter().filter(|s| *s.1 == Stage::Responded) {
             let Some(body) = facts.arrived(scope.loader_id, seq) else { continue };
             let told = cur.told.entry(seq).or_default();
+            if told.source {
+                continue;
+            }
             let ts = body.at.map_or(scope.now, |at| at.saturating_duration_since(scope.base).as_secs_f64()).max(told.at);
             if let Some(e) = data_received(&request_id(scope, seq), ts, told, &body, false) {
                 out.push(e);
-                *told = Told { decoded: body.decoded, encoded: body.encoded, at: ts };
+                *told = Told { decoded: body.decoded, encoded: body.encoded, at: ts, ..*told };
             }
         }
+    }
+    out
+}
+
+/// Пришедшее тело. Ответ не из сети (`data:`, подмена `Fetch`): известен только размер.
+fn arrived(e: &NetEntry, facts: Option<&Facts>) -> Arrived {
+    let kept = || e.response.as_ref().and_then(|r| r.body.as_ref()).map_or(0, |b| b.len() as u64);
+    let whole = || Arrived { decoded: if e.failed.is_none() { e.bytes.max(kept()) } else { 0 }, ..Arrived::default() };
+    facts.and_then(Facts::arrived).unwrap_or_else(whole)
+}
+
+/// `Network.eventSourceMessageReceived` о событиях после сообщённых (`inspector_network_agent.cc:1904`). Перед событиями
+/// куска — его `dataReceived`: инспектор узнаёт о куске раньше разборщика событий (`resource_loader.cc:1041`, `:1054`).
+/// Байты — по выдаче странице, а не по приходу из сети: занятой странице кусок ещё не сообщён. Байты сети по кускам известны
+/// у несжатого тела; у сжатого все пришедшие — с первым куском.
+fn source_events(scope: &NetScope, e: &NetEntry, id: &str, facts: Option<&Facts>, told: &mut Told) -> Vec<(String, Value)> {
+    let new = &e.events[e.events.partition_point(|m| m.revision <= told.event)..];
+    if new.is_empty() {
+        return Vec::new();
+    }
+    let moment = |at: Instant| at.saturating_duration_since(scope.base).as_secs_f64();
+    let body = arrived(e, facts);
+    let plain = body.encoded == body.decoded;
+    let mut out = Vec::new();
+    for m in new {
+        let part = Arrived { decoded: m.received, encoded: if plain { m.received.min(body.encoded) } else { body.encoded }, at: None };
+        (told.at, told.event) = (moment(m.at).max(told.at), m.revision);
+        if let Some(e) = data_received(id, told.at, told, &part, false) {
+            out.push(e);
+            (told.decoded, told.encoded) = (part.decoded, part.encoded.max(told.encoded));
+        }
+        let Some(event) = &m.event else { continue };
+        let v = json!({"requestId": id, "timestamp": told.at, "eventName": event, "eventId": m.id, "data": m.data});
+        out.push(("Network.eventSourceMessageReceived".to_string(), v));
     }
     out
 }
@@ -853,11 +894,15 @@ struct Told {
     decoded: u64,
     encoded: u64,
     at: f64,
+    /// Последняя сообщённая запись о потоке `EventSource` (`untra_page::NetEvent::revision`).
+    event: u64,
+    /// Ответ `EventSource`: до исхода его байты сообщает [`source_events`].
+    source: bool,
 }
 
 impl Told {
     fn new(scope: &NetScope, e: &NetEntry) -> Told {
-        Told { at: e.responded.map_or(scope.now, |r| r.saturating_duration_since(scope.base).as_secs_f64()), ..Told::default() }
+        Told { at: e.responded.map_or(scope.now, |r| r.saturating_duration_since(scope.base).as_secs_f64()), source: e.resource_type == "eventsource", ..Told::default() }
     }
 }
 
@@ -1012,6 +1057,7 @@ pub(crate) mod tests {
             bytes: 3,
             start_ms: 0,
             duration_ms: done.then_some(5),
+            events: vec![],
         }
     }
 
@@ -1029,7 +1075,7 @@ pub(crate) mod tests {
     #[test]
     fn data_events_carry_only_the_new_bytes() {
         let body = |decoded, encoded| Arrived { decoded, encoded, at: None };
-        let new = |(decoded, encoded): (u64, u64), b: &Arrived, finished| data_received("r", 1.0, &Told { decoded, encoded, at: 0.0 }, b, finished).map(|(_, p)| (p["dataLength"].as_u64().unwrap(), p["encodedDataLength"].as_u64().unwrap()));
+        let new = |(decoded, encoded): (u64, u64), b: &Arrived, finished| data_received("r", 1.0, &Told { decoded, encoded, ..Told::default() }, b, finished).map(|(_, p)| (p["dataLength"].as_u64().unwrap(), p["encodedDataLength"].as_u64().unwrap()));
         assert_eq!(new((0, 0), &body(50, 7), false), Some((50, 7)));
         assert_eq!(new((50, 7), &body(80, 9), false), Some((30, 2)));
         assert_eq!(new((80, 9), &body(80, 12), false), None, "байты сети без распакованных ждут конца");
@@ -1443,6 +1489,77 @@ pub(crate) mod tests {
         let lost = NetEntry { failed: Some("x".into()), duration_ms: Some(1), ..entry(3, ty, "http://h/d", false) };
         assert_eq!(names(&changes(&mut cur, &[lost], &s, false)), ["Network.requestWillBeSent", "Network.loadingFailed"]);
         assert!(cur.settled());
+    }
+
+    /// События `EventSource`: после `dataReceived` пришедшего тела, до исхода, каждое один раз.
+    #[test]
+    fn event_source_messages() {
+        let base = Instant::now();
+        let s = scope(base);
+        let event = |revision, event: &str| {
+            Arc::new(untra_page::NetEvent { revision, at: base, event: Some(event.into()), id: "7".into(), data: "d".into(), received: 3 })
+        };
+        let mut cur = NetCursor::default();
+        let open = NetEntry { duration_ms: None, status: None, events: vec![event(3, "message")], ..entry(1, "eventsource", "http://h/sse", true) };
+        let out = changes(&mut cur, std::slice::from_ref(&open), &s, false);
+        let message = "Network.eventSourceMessageReceived";
+        assert_eq!(names(&out), ["Network.requestWillBeSent", "Network.responseReceived", "Network.dataReceived", message]);
+        assert_eq!((&out[0].1["type"], &out[1].1["type"]), (&json!("EventSource"), &json!("EventSource")));
+        let v = &out[3].1;
+        assert_eq!((&v["requestId"], &v["eventName"], &v["eventId"], &v["data"]), (&json!("L.1"), &json!("message"), &json!("7"), &json!("d")));
+        assert!(v["timestamp"].as_f64() >= out[2].1["timestamp"].as_f64());
+        let end = NetEntry { duration_ms: Some(5), events: vec![event(3, "message"), event(4, "tick")], ..open };
+        let out = changes(&mut cur, &[end], &s, false);
+        assert_eq!(names(&out), [message, "Network.loadingFinished"]);
+        assert_eq!(out[0].1["eventName"], "tick");
+    }
+
+    /// Байты из сети, ещё не отданные странице: о `EventSource` молчим до выдачи куска, о `fetch()` сообщаем сразу.
+    #[test]
+    fn event_source_bytes_wait_for_the_page() {
+        let (head, data, message) = (["Network.requestWillBeSent", "Network.responseReceived"], "Network.dataReceived", "Network.eventSourceMessageReceived");
+        for (ty, waiting) in [("eventsource", &[][..]), ("fetch", &[data][..])] {
+            let facts = NetFacts::default();
+            facts.enable(0);
+            let mut e = NetEntry { duration_ms: None, status: None, ..entry(1, ty, "http://h/sse", true) };
+            let mut s = scope(e.started);
+            let mut r = untra_page::Request::navigation(untra_page::Url::parse("http://h/sse").unwrap());
+            r.destination = untra_page::Destination::Empty;
+            facts.asked(&r);
+            facts.amend(facts.last(), |f| {
+                f.answer = answer(false, Default::default(), vec![]).answer;
+                f.arrived = Arrived { decoded: 20, encoded: 20, at: None };
+            });
+            s.facts = Some(&facts);
+            let mut cur = NetCursor::default();
+            let out = changes(&mut cur, std::slice::from_ref(&e), &s, false);
+            assert_eq!(names(&out), [&head[..], waiting].concat(), "{ty}");
+            if ty == "eventsource" {
+                let event = |revision, event: Option<&str>| {
+                    Arc::new(untra_page::NetEvent { revision, at: s.base, event: event.map(Into::into), id: String::new(), data: "d".into(), received: 9 })
+                };
+                e.events = vec![event(3, None), event(4, Some("message"))];
+                let out = changes(&mut cur, &[e], &s, false);
+                assert_eq!((names(&out), &out[0].1["dataLength"]), (vec![data, message], &json!(9)));
+            }
+        }
+    }
+
+    /// Куски, пришедшие к одному проходу: `dataReceived` каждого — прямо перед его событиями, остаток тела — после них.
+    #[test]
+    fn event_source_chunks_take_turns() {
+        let base = Instant::now();
+        let s = scope(base);
+        let event = |revision, received, message: bool| {
+            Arc::new(untra_page::NetEvent { revision, at: base, event: message.then(|| "message".into()), id: String::new(), data: "d".into(), received })
+        };
+        let events = vec![event(3, 9, false), event(4, 9, true), event(5, 9, true), event(6, 14, false), event(7, 20, false), event(8, 20, true)];
+        let end = NetEntry { bytes: 26, duration_ms: Some(5), events, ..entry(1, "eventsource", "http://h/sse", true) };
+        let out = changes(&mut NetCursor::default(), &[end], &s, false);
+        let (data, message) = ("Network.dataReceived", "Network.eventSourceMessageReceived");
+        assert_eq!(names(&out)[2..], [data, message, message, data, data, message, data, "Network.loadingFinished"]);
+        let sizes: Vec<u64> = out.iter().filter(|e| e.0 == data).map(|e| e.1["dataLength"].as_u64().unwrap()).collect();
+        assert_eq!(sizes, [9, 5, 6, 6]);
     }
 
     #[test]

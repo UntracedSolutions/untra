@@ -390,7 +390,7 @@ impl FetchState {
             };
             g.next += 1;
             let id = format!("interception-job-{}.0", g.next);
-            let ev = request_paused(&id, &request, self.target.get().map_or("", String::as_str), network.as_deref());
+            let ev = request_paused(&id, &request, reply.has_events(), self.target.get().map_or("", String::as_str), network.as_deref());
             g.paused.insert(id, Paused { session, request, reply, network });
             ev
         };
@@ -431,8 +431,9 @@ fn class_of(r: &Request) -> Class {
 }
 
 /// `resourceType` события (`Network.ResourceType`). Как в `Network.requestWillBeSent`, кроме `importScripts`: там `Other`
-/// (съёмка Chrome 157), здесь `Script` — что шлёт в `Fetch.requestPaused` Chrome, не снято.
-fn resource_type(r: &Request) -> &'static str {
+/// (съёмка Chrome 157), здесь `Script` — что шлёт в `Fetch.requestPaused` Chrome, не снято; и кроме `EventSource` (`events`):
+/// браузер знает о нём только `kXhr` (`request_conversion.cc:153`, `fetch_handler.cc:622`, `network_handler.cc:1353`).
+fn resource_type(r: &Request, events: bool) -> &'static str {
     match r.destination {
         Destination::Document | Destination::Iframe | Destination::Frame => "Document",
         Destination::Script | Destination::Worker => "Script",
@@ -445,8 +446,8 @@ fn resource_type(r: &Request) -> &'static str {
         Destination::Favicon => "Other",
         Destination::Manifest => "Manifest",
         Destination::Empty => match r.source {
-            RequestSource::Fetch => "Fetch",
-            RequestSource::Xhr => "XHR",
+            RequestSource::Fetch if !events => "Fetch",
+            RequestSource::Fetch | RequestSource::Xhr => "XHR",
             RequestSource::Beacon => "Ping",
         },
     }
@@ -486,7 +487,7 @@ fn referrer_policy(p: ReferrerPolicy) -> &'static str {
 /// `Fetch.requestPaused` (`FetchHandler::RequestIntercepted`, `fetch_handler.cc:585-626`): этапа ответа нет, поэтому без
 /// `response*`; `networkId` — при включённом `Network`; `redirectedRequestId` — только у шага редиректа (здесь шагов нет:
 /// редиректы ведёт сеть внутри загрузки, долг).
-fn request_paused(id: &str, r: &Request, frame: &str, network: Option<&str>) -> Value {
+fn request_paused(id: &str, r: &Request, events: bool, frame: &str, network: Option<&str>) -> Value {
     let mut headers = Map::new();
     let mut all: Vec<(&str, &str)> = r.headers.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
     if let Some(referrer) = &r.referrer {
@@ -518,7 +519,7 @@ fn request_paused(id: &str, r: &Request, frame: &str, network: Option<&str>) -> 
             request["postDataEntries"] = json!([{"bytes": base64(body)}]);
         }
     }
-    let mut ev = json!({"requestId": id, "request": request, "frameId": frame, "resourceType": resource_type(r)});
+    let mut ev = json!({"requestId": id, "request": request, "frameId": frame, "resourceType": resource_type(r, events)});
     if let Some(n) = network {
         ev["networkId"] = json!(n);
     }

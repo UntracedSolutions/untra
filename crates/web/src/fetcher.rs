@@ -137,7 +137,7 @@ pub type OnBody =
 
 /// Судьба тела у страницы ([`Drain`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Taken {
+pub enum Taken<'a> {
     /// Поток ответа забрал из буфера столько байт (Blink `DataPipeBytesConsumer::EndRead`
     /// освобождает место в канале данных) — сеть может читать дальше.
     Bytes(usize),
@@ -147,12 +147,14 @@ pub enum Taken {
     Aborted,
     /// Тела страница не получит (ORB, отказ вызова): читать его некому, ждать чтения нечего.
     Unneeded,
+    /// `EventSource` сейчас отдаст странице событие тела (Blink `probe::WillDispatchEventSourceEvent`).
+    Event { event: &'a str, id: &'a str, data: &'a str },
 }
 
 /// Канал тела ([`Fetcher::start_streaming`]): противодавление и отказ страницы от тела. Зовётся на
 /// потоке страницы.
 pub struct Drain {
-    taken: Box<dyn Fn(Taken) + Send>,
+    taken: Box<dyn Fn(Taken<'_>) + Send>,
     /// Ответ сети с `no-store`: тело вычитывает только страница, и загрузка кончается, когда поток
     /// дошёл до его конца (Blink `FetchManager::Loader::DidStartLoadingResponseBody`: без
     /// `BufferingBytesConsumer`).
@@ -160,7 +162,7 @@ pub struct Drain {
 }
 
 impl Drain {
-    pub fn new(no_store: bool, taken: impl Fn(Taken) + Send + 'static) -> Drain {
+    pub fn new(no_store: bool, taken: impl Fn(Taken<'_>) + Send + 'static) -> Drain {
         Drain { taken: Box::new(taken), no_store }
     }
 
@@ -170,7 +172,12 @@ impl Drain {
         }
     }
 
-    pub(crate) fn tell(&self, taken: Taken) {
+    /// Событие `EventSource` перед его отправкой обработчикам.
+    pub fn event(&self, event: &str, id: &str, data: &str) {
+        self.tell(Taken::Event { event, id, data });
+    }
+
+    pub(crate) fn tell(&self, taken: Taken<'_>) {
         (self.taken)(taken);
     }
 }

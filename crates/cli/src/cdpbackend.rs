@@ -1244,6 +1244,7 @@ impl CdpBackend {
             bytes: 0,
             start_ms: 0,
             duration_ms: Some(0),
+            events: Vec::new(),
         };
         let now = self.now();
         let scope = NetScope { agent: &self.agent, frame_id: target, loader_id, document_url: url, requested: true, base: self.start, now, document_initiator: nav.as_ref().map(|n| &n.0), user_gesture: nav.as_ref().is_some_and(|n| n.1), document_post: post.as_deref(), facts: None };
@@ -1383,18 +1384,30 @@ impl CdpBackend {
     }
 
     fn net_journal_events(&self, target: &str, main_only: bool, until: Option<u64>) -> Result<Vec<(String, Value)>, CdpError> {
-        let (thread, watch, rev) = {
+        let (thread, watch, document, rev) = {
             let s = self.lock();
             let Some(e) = s.pages.get(target).filter(|e| e.net.enabled) else { return Ok(Vec::new()) };
-            (matches!(e.host, Host::Thread(_)), e.staged.clone().or_else(|| e.watch.clone()), e.net.rev)
+            (matches!(e.host, Host::Thread(_)), e.staged.clone().or_else(|| e.watch.clone()), e.net.document, e.net.rev)
         };
         if thread {
             let changes = |w: NetWatch| until.map_or_else(|| w.changes_fenced(rev), |u| w.changes_until(rev, u));
             return Ok(watch.map(|w| self.net_changes(target, changes(w), main_only)).unwrap_or_default());
         }
-        // Страница в процессе движка: журнал целиком заданием её потока.
-        let entries = self.call(target, EVAL_WAIT, op::NetEntries { until })?;
-        Ok(self.with_net_scope(target, |cur, scope| cdpnet::events(cur, &entries, scope, main_only)).unwrap_or_default())
+        // Страница в процессе движка: изменения журнала заданием её потока.
+        let ((now, now_rev), entries) = self.call(target, EVAL_WAIT, op::NetEntries { seen: Some((document, rev)), until })?;
+        if now != document {
+            let mut s = self.lock();
+            let Some(e) = s.pages.get_mut(target) else { return Ok(Vec::new()) };
+            if document != 0 {
+                // Журнал идущей навигации примет её команда; страница, созданная вне навигации, — с новым курсором.
+                if e.navigating {
+                    return Ok(Vec::new());
+                }
+                e.net.reset();
+            }
+            e.net.document = now;
+        }
+        Ok(self.net_changes(target, (now_rev, entries), main_only))
     }
 
     /// События по изменениям журнала после курсора цели (он сдвигается, кроме прохода `main_only`).
@@ -1428,17 +1441,21 @@ impl CdpBackend {
         Some(f(&mut e.net, &scope))
     }
 
-    /// Журнал сети цели целиком и его `revision` (у страницы движка — 0): с потока страницы движка или из журнала.
-    fn net_entries(&self, target: &str) -> Result<(u64, Vec<untra_page::NetEntry>), CdpError> {
+    /// Журнал сети цели целиком и его отметка (документ и `revision`): с потока страницы движка или из журнала.
+    fn net_entries(&self, target: &str) -> Result<((u64, u64), Vec<untra_page::NetEntry>), CdpError> {
         let (thread, watch) = {
             let s = self.lock();
             let e = s.pages.get(target).ok_or_else(gone)?;
             (matches!(e.host, Host::Thread(_)), e.staged.clone().or_else(|| e.watch.clone()))
         };
         if thread {
-            return Ok(watch.map(|w| w.changes_since(0)).unwrap_or_default());
+            let all = |w: NetWatch| {
+                let (rev, entries) = w.changes_since(0);
+                ((w.document(), rev), entries)
+            };
+            return Ok(watch.map(all).unwrap_or_default());
         }
-        Ok((0, self.call(target, EVAL_WAIT, op::NetEntries { until: None })?))
+        self.call(target, EVAL_WAIT, op::NetEntries { seen: None, until: None })
     }
 
     /// Навигация внутри документа (`pushState`, `replaceState`, фрагмент, обход истории страницей): URL или
@@ -3278,7 +3295,7 @@ impl CdpBackend {
         ready?;
         let order = self.net_order(target).ok_or_else(gone)?;
         let _o = order.lock().unwrap_or_else(|e| e.into_inner());
-        let (rev, existing) = self.net_entries(target)?;
+        let (mark, existing) = self.net_entries(target)?;
         let mut h = facts.holders();
         // Сессию за это время могли отсоединить.
         let Some(before) = h.get_mut(session) else { return Ok(()) };
@@ -3289,7 +3306,7 @@ impl CdpBackend {
             // Другой сессии события уже идут: её курсор не трогается.
             if !e.net.enabled {
                 e.net.enable(&existing);
-                e.net.rev = rev;
+                (e.net.document, e.net.rev) = mark;
             }
             e.net_quiet = true;
         }
